@@ -20,6 +20,11 @@ jobs:
           node-version: 22
       - name: Probar cada fuente
         run: node scripts/probe-sources.mjs fuentes/candidatas.json fuentes/resultado-prueba.json
+      - name: Mostrar el resultado en el registro
+        run: |
+          echo "::group::resultado-prueba.json"
+          cat fuentes/resultado-prueba.json
+          echo "::endgroup::"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: resultado-prueba
