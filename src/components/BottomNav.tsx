@@ -1,16 +1,16 @@
 import type { ComponentType, SVGProps } from 'react';
-import { JarvisEmblem } from './Brand';
-import { IconCompass, IconHome, IconLayers, IconRadar } from './Icons';
+import { JarvisNavEmblem } from './Brand';
+import { IconBuilding, IconCompass, IconGlobe, IconHouse } from './Icons';
 import { Link, useRouter } from '../lib/router';
 
 type Item = { to: string; label: string; Icon: ComponentType<SVGProps<SVGSVGElement>> };
 
 const left: Item[] = [
-  { to: '/', label: 'Inicio', Icon: IconHome },
-  { to: '/radar', label: 'Radar', Icon: IconRadar },
+  { to: '/', label: 'Inicio', Icon: IconHouse },
+  { to: '/radar', label: 'Radar', Icon: IconGlobe },
 ];
 const right: Item[] = [
-  { to: '/caene', label: 'CAENE', Icon: IconLayers },
+  { to: '/caene', label: 'CAENE', Icon: IconBuilding },
   { to: '/explorar', label: 'Explorar', Icon: IconCompass },
 ];
 
@@ -41,11 +41,8 @@ export function BottomNav() {
   const { path } = useRouter();
   const jarvisActive = path.startsWith('/jarvis');
   return (
-    <nav
-      aria-label="Navegación principal"
-      className="fixed inset-x-0 bottom-0 z-30 glass border-t border-white/5 pb-[var(--safe-bottom)]"
-    >
-      <ul className="mx-auto grid h-[var(--nav-height)] max-w-xl grid-cols-5 items-center px-2">
+    <nav aria-label="Navegación principal" className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(var(--safe-bottom),10px)]">
+      <ul className="mx-auto grid h-[var(--nav-height)] max-w-xl grid-cols-5 items-center rounded-2xl border border-white/8 bg-[#070d17]/95 px-1 shadow-[0_8px_30px_rgb(0_0_0/0.45)] backdrop-blur-xl">
         {left.map((item) => (
           <NavItem key={item.to} item={item} path={path} />
         ))}
@@ -54,10 +51,10 @@ export function BottomNav() {
             to="/jarvis"
             aria-current={jarvisActive ? 'page' : undefined}
             aria-label="JARVIS, Mi asistente IA"
-            className={`jarvis-orb -mt-8 flex h-[80px] w-[80px] flex-col items-center justify-center gap-1 rounded-full ${jarvisActive ? 'is-active' : ''}`}
+            className={`jarvis-nav flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-2 ${jarvisActive ? 'is-active' : ''}`}
           >
-            <JarvisEmblem size={34} glow={false} />
-            <span className="font-display text-[11px] font-semibold leading-none tracking-[0.2em] text-ink">JARVIS</span>
+            <JarvisNavEmblem size={44} />
+            <span className="text-[12px] font-semibold text-accent">JARVIS</span>
           </Link>
         </li>
         {right.map((item) => (

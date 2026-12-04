@@ -32,3 +32,15 @@ export function JarvisEmblem({ size = 40, glow = true }: { size?: number; glow?:
     </svg>
   );
 }
+
+/** Emblema de navegación de JARVIS: núcleo, anillo sólido y dos anillos punteados (referencia del propietario). */
+export function JarvisNavEmblem({ size = 46 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" className="jarvis-emblem">
+      <circle cx="24" cy="24" r="22" stroke="#4dddd8" strokeWidth="1.2" strokeDasharray="3.2 2.6" fill="none" className="jarvis-ring-outer" />
+      <circle cx="24" cy="24" r="17" stroke="#4dddd8" strokeWidth="1.2" strokeDasharray="2.4 2.2" fill="none" strokeOpacity=".9" className="jarvis-ring-inner" />
+      <circle cx="24" cy="24" r="11" stroke="#4dddd8" strokeWidth="2" fill="none" />
+      <circle cx="24" cy="24" r="5.5" fill="#4dddd8" />
+    </svg>
+  );
+}

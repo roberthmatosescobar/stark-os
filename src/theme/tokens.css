@@ -16,7 +16,7 @@
   color-scheme: dark;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --nav-height: 72px;
+  --nav-height: 76px;
 }
 
 html,
@@ -48,22 +48,27 @@ body {
   box-shadow: 0 0 0 1px rgb(77 221 216 / 0.15), 0 0 24px rgb(77 221 216 / 0.18);
 }
 
-/* Botón central de JARVIS: orbe con anillo de separación, borde cian y halo, como en la maqueta. */
-.jarvis-orb {
-  position: relative;
-  background: radial-gradient(circle at 50% 30%, #163a52 0%, #0d2133 55%, #08121f 100%);
-  border: 1.5px solid rgb(77 221 216 / 0.75);
-  box-shadow:
-    0 0 0 6px #0f1c2b,
-    0 0 22px 4px rgb(77 221 216 / 0.28),
-    inset 0 0 16px rgb(77 221 216 / 0.22);
+/* JARVIS en la barra: brillo suave siempre; brillo intenso y anillos girando en su pantalla. */
+.jarvis-nav .jarvis-emblem {
+  filter: drop-shadow(0 0 4px rgb(77 221 216 / 0.45));
+  transition: filter 300ms ease;
 }
-.jarvis-orb.is-active {
-  border-color: rgb(77 221 216);
-  box-shadow:
-    0 0 0 6px #0f1c2b,
-    0 0 30px 8px rgb(77 221 216 / 0.42),
-    inset 0 0 18px rgb(77 221 216 / 0.32);
+.jarvis-nav.is-active .jarvis-emblem {
+  filter: drop-shadow(0 0 6px rgb(77 221 216 / 0.95)) drop-shadow(0 0 16px rgb(77 221 216 / 0.7));
+}
+.jarvis-nav.is-active span {
+  text-shadow: 0 0 10px rgb(77 221 216 / 0.8);
+}
+.jarvis-nav.is-active .jarvis-ring-outer {
+  transform-origin: 24px 24px;
+  animation: jarvis-spin 14s linear infinite;
+}
+.jarvis-nav.is-active .jarvis-ring-inner {
+  transform-origin: 24px 24px;
+  animation: jarvis-spin 9s linear infinite reverse;
+}
+@keyframes jarvis-spin {
+  to { transform: rotate(360deg); }
 }
 
 .glass {

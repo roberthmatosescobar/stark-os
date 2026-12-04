@@ -49,3 +49,12 @@ export const IconLock = (p: SVGProps<SVGSVGElement>) => (
 export const IconChevron = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="m9 6 6 6-6 6" /></svg>
 );
+export const IconGlobe = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" /></svg>
+);
+export const IconBuilding = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16" /><path d="M14 10h5a1 1 0 0 1 1 1v10" /><path d="M3 21h18M8 8h2M8 12h2M8 16h2" /></svg>
+);
+export const IconHouse = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M3 11 12 4l9 7" /><path d="M5 10v10h5v-6h4v6h5V10" /><path d="M16 6V4h2v3.5" /></svg>
+);
