@@ -1,0 +1,3 @@
+# STARK OS se mantiene fuera de los buscadores hasta que el propietario decida abrirlo.
+User-agent: *
+Disallow: /

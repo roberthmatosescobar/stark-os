@@ -1,0 +1,102 @@
+import { expect, test, type Page } from '@playwright/test';
+// @ts-expect-error módulo JS de pruebas
+import { TEST_ENROLL_CODE } from '../server.mjs';
+
+const shots = process.env.SHOTS_DIR;
+
+async function withVirtualAuthenticator(page: Page) {
+  // Autenticador de plataforma con verificación de usuario: equivale a Face ID en pruebas automáticas.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test('identidad: logo centrado, eslogan y barra inferior en el orden aprobado', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Panorama estratégico' })).toBeVisible();
+  await expect(page.getByText('Tu sistema personal de inteligencia')).toBeVisible();
+
+  const logo = await page.getByRole('link', { name: /STARK OS, Tu sistema personal de inteligencia/ }).boundingBox();
+  const viewport = page.viewportSize()!;
+  expect(Math.abs(logo!.x + logo!.width / 2 - viewport.width / 2)).toBeLessThan(4);
+
+  const nav = page.getByRole('navigation', { name: 'Navegación principal' });
+  const labels = await nav.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? e.textContent?.trim()));
+  expect(labels).toEqual(['Inicio', 'Radar', 'JARVIS, Mi asistente IA', 'CAENE', 'Explorar']);
+
+  const jarvis = await nav.getByRole('link', { name: 'JARVIS, Mi asistente IA' }).boundingBox();
+  expect(Math.abs(jarvis!.x + jarvis!.width / 2 - viewport.width / 2)).toBeLessThan(4);
+
+  await expect(page.getByText('Fixture de prueba').first()).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/inicio.png` });
+});
+
+test('módulos futuros visibles como pendientes', async ({ page }) => {
+  for (const [path, version] of [['/radar', '0.2'], ['/jarvis', '0.5'], ['/caene', '0.6'], ['/explorar', '0.4']]) {
+    await page.goto(path);
+    await expect(page.getByText(`Disponible en ${version}`).first()).toBeVisible();
+    if (shots) await page.screenshot({ path: `${shots}${path}.png` });
+  }
+  await page.goto('/caene');
+  for (const area of ['Legal', 'Administrativo', 'Financiero', 'Tecnológico']) await expect(page.getByText(area, { exact: true })).toBeVisible();
+});
+
+test('privado sin sesión: datos restringidos', async ({ page }) => {
+  await page.goto('/privado');
+  await expect(page.getByText('Datos restringidos.')).toBeVisible();
+  await expect(page.getByTestId('private-note')).toHaveCount(0);
+});
+
+test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ page }) => {
+  await withVirtualAuthenticator(page);
+  await page.goto('/perfil');
+  await page.getByLabel('Código de alta').fill(TEST_ENROLL_CODE);
+  await page.getByRole('button', { name: 'Crear passkey' }).click();
+  await expect(page.getByText('Guarda estos códigos de recuperación ahora.')).toBeVisible();
+  await expect(page.locator('li.font-mono, ul.font-mono li')).toHaveCount(8);
+  if (shots) await page.screenshot({ path: `${shots}/perfil-codigos.png` });
+  await page.getByRole('button', { name: 'Ya los guardé' }).click();
+
+  await page.getByRole('link', { name: /Ver datos privados/ }).click();
+  await expect(page.getByTestId('private-note')).toContainText('FIXTURE-PRIVADO-0.1');
+  if (shots) await page.screenshot({ path: `${shots}/privado-con-sesion.png` });
+
+  await page.goto('/perfil');
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await expect(page.getByRole('button', { name: 'Entrar con passkey' })).toBeVisible();
+  await page.goto('/privado');
+  await expect(page.getByText('Datos restringidos.')).toBeVisible();
+
+  await page.goto('/perfil');
+  await page.getByRole('button', { name: 'Entrar con passkey' }).click();
+  await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
+  await page.goto('/privado');
+  await expect(page.getByTestId('private-note')).toContainText('FIXTURE-PRIVADO-0.1');
+});
+
+test('el código de alta ya usado no reabre el alta', async ({ request }) => {
+  const state = await (await request.get('/api/auth/state')).json();
+  expect(state.enrollmentOpen).toBe(false);
+  const res = await request.post('/api/auth/enroll/options', {
+    data: { code: TEST_ENROLL_CODE },
+    headers: { Origin: 'http://localhost:8792' },
+  });
+  expect(res.status()).toBe(403);
+});
+
+test('diagnóstico sin entradas privadas en caché', async ({ page }) => {
+  await page.goto('/diagnostico');
+  await expect(page.getByTestId('diag-private-cache')).toHaveText('Ninguna entrada privada ni de autenticación en caché.');
+  if (shots) await page.screenshot({ path: `${shots}/diagnostico.png` });
+});

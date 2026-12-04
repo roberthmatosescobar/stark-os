@@ -1,0 +1,60 @@
+name: Desplegar
+
+# Solo manual y con aprobación del propietario en el entorno «produccion».
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  desplegar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: produccion
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Comprobar secretos
+        run: |
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!v}" ]; then echo "Falta el secreto $v en el entorno produccion"; exit 1; fi
+          done
+      - run: npm run build
+      - run: npm run scan:leaks
+      - name: Crear la base D1 si no existe y fijar su identificador
+        run: |
+          id=$(npx wrangler d1 list --json | node -e 'const l=JSON.parse(require("fs").readFileSync(0,"utf8"));const d=l.find(x=>x.name==="stark-os-db");process.stdout.write(d?d.uuid:"")')
+          if [ -z "$id" ]; then
+            npx wrangler d1 create stark-os-db
+            id=$(npx wrangler d1 list --json | node -e 'const l=JSON.parse(require("fs").readFileSync(0,"utf8"));process.stdout.write(l.find(x=>x.name==="stark-os-db").uuid)')
+          fi
+          sed -i "s/00000000-0000-0000-0000-000000000000/$id/" wrangler.jsonc
+          echo "Base D1 lista."
+      - name: Migraciones
+        run: npx wrangler d1 migrations apply stark-os-db --remote
+      - name: Desplegar el Worker
+        run: npx wrangler deploy
+      - name: Código de alta (solo si está definido)
+        env:
+          ENROLL_CODE: ${{ secrets.ENROLL_CODE }}
+        run: |
+          if [ -n "$ENROLL_CODE" ]; then
+            printf '%s' "$ENROLL_CODE" | npx wrangler secret put ENROLL_CODE
+          else
+            echo "Sin código de alta: el alta queda cerrada."
+          fi

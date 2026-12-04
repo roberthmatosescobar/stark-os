@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+/* STARK Signature · Midnight Titanium. Contraste verificado: texto 13,1–17,9:1, secundario 7,0–9,5:1, acento 8,5–11,6:1. */
+@theme {
+  --color-bg: #080f1b;
+  --color-surface: #101e2d;
+  --color-card: #192d3f;
+  --color-accent: #4dddd8;
+  --color-muted: #a5b8cd;
+  --color-ink: #f4f7fb;
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --nav-height: 72px;
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  min-height: 100dvh;
+  background-image:
+    radial-gradient(120% 60% at 85% 0%, rgb(77 221 216 / 0.08), transparent 60%),
+    radial-gradient(80% 50% at 0% 100%, rgb(77 221 216 / 0.05), transparent 60%);
+  background-attachment: fixed;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+.glow-border {
+  border: 1px solid rgb(77 221 216 / 0.55);
+  box-shadow: 0 0 0 1px rgb(77 221 216 / 0.15), 0 0 24px rgb(77 221 216 / 0.18);
+}
+
+.glass {
+  background: rgb(16 30 45 / 0.82);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

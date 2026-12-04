@@ -1,0 +1,58 @@
+import type { Env } from './env';
+import { handleAuth } from './auth/routes';
+import { getSession } from './auth/session';
+import { error, json } from './http/headers';
+
+async function handlePublic(request: Request, env: Env, path: string): Promise<Response> {
+  if (request.method !== 'GET') return error(405, 'method_not_allowed', 'public', 'Método no permitido.');
+  if (path === '/api/public/health') {
+    return json({ ok: true, version: env.APP_VERSION, time: new Date().toISOString() }, { surface: 'public' });
+  }
+  if (path === '/api/public/fixture') {
+    const row = await env.DB.prepare('SELECT id, title, summary, category FROM fixture_public LIMIT 1').first();
+    // Serializador explícito: solo campos públicos.
+    return json({ ok: true, fixture: true, item: row }, { surface: 'public' });
+  }
+  return error(404, 'not_found', 'public', 'Ruta no encontrada.');
+}
+
+async function handlePrivate(request: Request, env: Env, path: string): Promise<Response> {
+  const session = await getSession(request, env);
+  if (!session) return error(401, 'unauthenticated', 'private', 'Necesitas iniciar sesión con tu passkey.');
+  if (request.method !== 'GET') return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
+  if (path === '/api/private/whoami') {
+    const keys = await env.DB.prepare('SELECT COUNT(*) AS n FROM passkey_credential').first<{ n: number }>();
+    const codes = await env.DB.prepare('SELECT COUNT(*) AS n FROM recovery_code WHERE used_at IS NULL').first<{ n: number }>();
+    return json(
+      {
+        ok: true,
+        owner: 'propietario',
+        session: { createdAt: session.createdAt, expiresAt: session.expiresAt, method: session.method },
+        passkeys: keys?.n ?? 0,
+        recoveryCodesLeft: codes?.n ?? 0,
+      },
+      { surface: 'private' },
+    );
+  }
+  if (path === '/api/private/fixture') {
+    const row = await env.DB.prepare('SELECT id, note FROM fixture_private LIMIT 1').first();
+    return json({ ok: true, fixture: true, item: row }, { surface: 'private' });
+  }
+  return error(404, 'not_found', 'private', 'Ruta no encontrada.');
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const path = new URL(request.url).pathname;
+    try {
+      if (path.startsWith('/api/public/')) return await handlePublic(request, env, path);
+      if (path.startsWith('/api/private/')) return await handlePrivate(request, env, path);
+      if (path.startsWith('/api/auth/')) return await handleAuth(request, env, path);
+      if (path.startsWith('/api/')) return error(404, 'not_found', 'public', 'Ruta no encontrada.');
+      return env.ASSETS.fetch(request);
+    } catch (err) {
+      console.error(JSON.stringify({ level: 'error', path, message: err instanceof Error ? err.message : 'unknown' }));
+      return error(500, 'internal_error', path.startsWith('/api/public/') ? 'public' : 'private', 'Error interno.');
+    }
+  },
+} satisfies ExportedHandler<Env>;
