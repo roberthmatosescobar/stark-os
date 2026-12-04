@@ -425,12 +425,13 @@
    "id": "venturebeat-ai",
    "name": "VentureBeat",
    "origin": "pulso",
-   "kind": "rss",
-   "feed": "https://venturebeat.com/category/ai/feed/",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aventurebeat.com+AI&hl=en-US&gl=US&ceid=US%3Aen",
    "homepage": "https://venturebeat.com/category/ai",
    "region": "INT",
    "lang": "en",
-   "category": "ia-negocios"
+   "category": "ia-negocios",
+   "nota_prueba": "Alternativa por búsqueda en su sitio: el feed directo falló en la prueba del 4 dic 2026"
   },
   {
    "id": "techcrunch-ai",
@@ -868,12 +869,13 @@
    "name": "Indecopi",
    "origin": "nueva",
    "kind": "gn",
-   "feed": "https://news.google.com/rss/search?q=site%3Agob.pe%2Findecopi&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "feed": "https://news.google.com/rss/search?q=Indecopi&hl=es-419&gl=PE&ceid=PE%3Aes-419",
    "homepage": "https://www.gob.pe/indecopi",
    "region": "PE",
    "lang": "es",
    "category": "peru-oficial",
-   "why": "Competencia, consumidor y propiedad intelectual"
+   "why": "Competencia, consumidor y propiedad intelectual",
+   "nota_prueba": "Alternativa por búsqueda en su sitio: el feed directo falló en la prueba del 4 dic 2026"
   },
   {
    "id": "sgtd-pcm",
@@ -903,13 +905,14 @@
    "id": "semanaeconomica",
    "name": "Semana Económica",
    "origin": "nueva",
-   "kind": "rss",
-   "feed": "https://semanaeconomica.com/feed",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Asemanaeconomica.com&hl=es-419&gl=PE&ceid=PE%3Aes-419",
    "homepage": "https://semanaeconomica.com/",
    "region": "PE",
    "lang": "es",
    "category": "peru-negocios",
-   "why": "Referente de negocios en Perú (pasa de búsqueda a feed directo)"
+   "why": "Referente de negocios en Perú (pasa de búsqueda a feed directo)",
+   "nota_prueba": "Alternativa por búsqueda en su sitio: el feed directo falló en la prueba del 4 dic 2026"
   },
   {
    "id": "larepublica-economia",
@@ -939,25 +942,27 @@
    "id": "forbes-peru",
    "name": "Forbes Perú",
    "origin": "nueva",
-   "kind": "rss",
-   "feed": "",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aforbes.pe&hl=es-419&gl=PE&ceid=PE%3Aes-419",
    "homepage": "https://forbes.pe/",
    "region": "PE",
    "lang": "es",
    "category": "peru-negocios",
-   "why": "Empresas y líderes peruanos"
+   "why": "Empresas y líderes peruanos",
+   "nota_prueba": "Alternativa por búsqueda en su sitio: el feed directo falló en la prueba del 4 dic 2026"
   },
   {
    "id": "americaeconomia",
    "name": "América Economía",
    "origin": "nueva",
-   "kind": "rss",
-   "feed": "",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aamericaeconomia.com&hl=es-419&gl=PE&ceid=PE%3Aes-419",
    "homepage": "https://www.americaeconomia.com/",
    "region": "LATAM",
    "lang": "es",
    "category": "latam-negocios",
-   "why": "Negocios regionales (pasa a feed directo)"
+   "why": "Negocios regionales (pasa a feed directo)",
+   "nota_prueba": "Alternativa por búsqueda en su sitio: el feed directo falló en la prueba del 4 dic 2026"
   },
   {
    "id": "expansion-mx",
@@ -987,25 +992,27 @@
    "id": "df-chile",
    "name": "Diario Financiero (Chile)",
    "origin": "nueva",
-   "kind": "rss",
-   "feed": "",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Adf.cl&hl=es-419&gl=PE&ceid=PE%3Aes-419",
    "homepage": "https://www.df.cl/",
    "region": "LATAM",
    "lang": "es",
    "category": "latam-negocios",
-   "why": "Negocios en Chile"
+   "why": "Negocios en Chile",
+   "nota_prueba": "Alternativa por búsqueda en su sitio: el feed directo falló en la prueba del 4 dic 2026"
   },
   {
    "id": "contxto",
    "name": "Contxto",
    "origin": "nueva",
-   "kind": "rss",
-   "feed": "https://contxto.com/feed/",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Acontxto.com&hl=en-US&gl=US&ceid=US%3Aen",
    "homepage": "https://contxto.com/",
    "region": "LATAM",
    "lang": "en",
    "category": "capital",
-   "why": "Startups y capital de riesgo en Latinoamérica"
+   "why": "Startups y capital de riesgo en Latinoamérica",
+   "nota_prueba": "Alternativa por búsqueda en su sitio: el feed directo falló en la prueba del 4 dic 2026"
   },
   {
    "id": "latamlist",
@@ -1059,13 +1066,14 @@
    "id": "startse",
    "name": "StartSe",
    "origin": "nueva",
-   "kind": "rss",
-   "feed": "https://www.startse.com/feed/",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Astartse.com&hl=pt-BR&gl=BR&ceid=BR%3Apt-419",
    "homepage": "https://www.startse.com/",
    "region": "LATAM",
    "lang": "pt",
    "category": "capital",
-   "why": "Innovación y startups en Brasil (pasa a feed directo)"
+   "why": "Innovación y startups en Brasil (pasa a feed directo)",
+   "nota_prueba": "Alternativa por búsqueda en su sitio: el feed directo falló en la prueba del 4 dic 2026"
   },
   {
    "id": "olhar-digital",
@@ -1179,25 +1187,27 @@
    "id": "imf-blog",
    "name": "FMI · Blog",
    "origin": "nueva",
-   "kind": "rss",
-   "feed": "",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aimf.org%2Fen%2FBlogs&hl=en-US&gl=US&ceid=US%3Aen",
    "homepage": "https://www.imf.org/en/Blogs",
    "region": "INT",
    "lang": "en",
    "category": "multilaterales",
-   "why": "Economía mundial"
+   "why": "Economía mundial",
+   "nota_prueba": "Alternativa por búsqueda en su sitio: el feed directo falló en la prueba del 4 dic 2026"
   },
   {
    "id": "worldbank-blogs",
    "name": "Banco Mundial · Blogs",
    "origin": "nueva",
-   "kind": "rss",
-   "feed": "",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Ablogs.worldbank.org%2Fes&hl=es-419&gl=PE&ceid=PE%3Aes-419",
    "homepage": "https://blogs.worldbank.org/es",
    "region": "INT",
    "lang": "es",
    "category": "multilaterales",
-   "why": "Desarrollo y economía"
+   "why": "Desarrollo y economía",
+   "nota_prueba": "Alternativa por búsqueda en su sitio: el feed directo falló en la prueba del 4 dic 2026"
   },
   {
    "id": "mit-smr",
@@ -1215,13 +1225,14 @@
    "id": "a16z",
    "name": "Andreessen Horowitz (a16z)",
    "origin": "nueva",
-   "kind": "rss",
-   "feed": "https://a16z.com/feed/",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aa16z.com+AI&hl=en-US&gl=US&ceid=US%3Aen",
    "homepage": "https://a16z.com/",
    "region": "INT",
    "lang": "en",
    "category": "ia-negocios",
-   "why": "Tesis de inversión y adopción de IA"
+   "why": "Tesis de inversión y adopción de IA",
+   "nota_prueba": "Alternativa por búsqueda en su sitio: el feed directo falló en la prueba del 4 dic 2026"
   },
   {
    "id": "wef-ai",
@@ -1239,13 +1250,14 @@
    "id": "gartner",
    "name": "Gartner · Newsroom",
    "origin": "nueva",
-   "kind": "rss",
-   "feed": "",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Agartner.com%2Fen%2Fnewsroom&hl=en-US&gl=US&ceid=US%3Aen",
    "homepage": "https://www.gartner.com/en/newsroom",
    "region": "INT",
    "lang": "en",
    "category": "ia-negocios",
-   "why": "Adopción tecnológica en empresas"
+   "why": "Adopción tecnológica en empresas",
+   "nota_prueba": "Alternativa por búsqueda en su sitio: el feed directo falló en la prueba del 4 dic 2026"
   },
   {
    "id": "stratechery",
@@ -1275,13 +1287,14 @@
    "id": "import-ai",
    "name": "Import AI (Jack Clark)",
    "origin": "nueva",
-   "kind": "rss",
-   "feed": "https://importai.substack.com/feed",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aimportai.substack.com&hl=en-US&gl=US&ceid=US%3Aen",
    "homepage": "https://importai.substack.com/",
    "region": "INT",
    "lang": "en",
    "category": "newsletters",
-   "why": "Investigación y política de IA"
+   "why": "Investigación y política de IA",
+   "nota_prueba": "Alternativa por búsqueda en su sitio: el feed directo falló en la prueba del 4 dic 2026"
   },
   {
    "id": "ben-evans",
@@ -1299,13 +1312,14 @@
    "id": "gary-marcus",
    "name": "Marcus on AI (Gary Marcus)",
    "origin": "nueva",
-   "kind": "rss",
-   "feed": "https://garymarcus.substack.com/feed",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Agarymarcus.substack.com&hl=en-US&gl=US&ceid=US%3Aen",
    "homepage": "https://garymarcus.substack.com/",
    "region": "INT",
    "lang": "en",
    "category": "newsletters",
-   "why": "Mirada crítica: equilibra el entusiasmo"
+   "why": "Mirada crítica: equilibra el entusiasmo",
+   "nota_prueba": "Alternativa por búsqueda en su sitio: el feed directo falló en la prueba del 4 dic 2026"
   },
   {
    "id": "platformer",
@@ -1455,13 +1469,14 @@
    "id": "derechos-digitales",
    "name": "Derechos Digitales",
    "origin": "nueva",
-   "kind": "rss",
-   "feed": "https://www.derechosdigitales.org/feed/",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aderechosdigitales.org&hl=es-419&gl=PE&ceid=PE%3Aes-419",
    "homepage": "https://www.derechosdigitales.org/",
    "region": "LATAM",
    "lang": "es",
    "category": "regulacion",
-   "why": "Ética y derechos digitales en Latinoamérica"
+   "why": "Ética y derechos digitales en Latinoamérica",
+   "nota_prueba": "Alternativa por búsqueda en su sitio: el feed directo falló en la prueba del 4 dic 2026"
   },
   {
    "id": "accessnow",
