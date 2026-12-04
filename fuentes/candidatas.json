@@ -27,7 +27,7 @@
   },
   {
    "id": "gobpe-ia",
-   "name": "gob.pe",
+   "name": "gob.pe · búsqueda de IA",
    "origin": "pulso",
    "kind": "gn",
    "feed": "https://news.google.com/rss/search?q=%22inteligencia+artificial%22+site%3Agob.pe&hl=es-419&gl=PE&ceid=PE%3Aes-419",
@@ -38,7 +38,7 @@
   },
   {
    "id": "elperuano-ia",
-   "name": "El Peruano",
+   "name": "El Peruano · búsqueda de IA",
    "origin": "pulso",
    "kind": "gn",
    "feed": "https://news.google.com/rss/search?q=%22inteligencia+artificial%22+site%3Aelperuano.pe&hl=es-419&gl=PE&ceid=PE%3Aes-419",
@@ -126,7 +126,7 @@
   },
   {
    "id": "elcomercio-ia",
-   "name": "El Comercio",
+   "name": "El Comercio · búsqueda de IA",
    "origin": "pulso",
    "kind": "gn",
    "feed": "https://news.google.com/rss/search?q=%22inteligencia+artificial%22+site%3Aelcomercio.pe&hl=es-419&gl=PE&ceid=PE%3Aes-419",
@@ -137,7 +137,7 @@
   },
   {
    "id": "gestion-ia",
-   "name": "Gestión",
+   "name": "Gestión · búsqueda de IA",
    "origin": "pulso",
    "kind": "gn",
    "feed": "https://news.google.com/rss/search?q=%22inteligencia+artificial%22+site%3Agestion.pe&hl=es-419&gl=PE&ceid=PE%3Aes-419",
@@ -148,7 +148,7 @@
   },
   {
    "id": "larepublica-ia",
-   "name": "La República",
+   "name": "La República (portada)",
    "origin": "pulso",
    "kind": "rss",
    "feed": "https://larepublica.pe/rss/home.xml",
@@ -159,7 +159,7 @@
   },
   {
    "id": "rpp-ia",
-   "name": "RPP",
+   "name": "RPP · búsqueda de IA",
    "origin": "pulso",
    "kind": "gn",
    "feed": "https://news.google.com/rss/search?q=%22inteligencia+artificial%22+site%3Arpp.pe&hl=es-419&gl=PE&ceid=PE%3Aes-419",
@@ -181,7 +181,7 @@
   },
   {
    "id": "peru-ia-general",
-   "name": "Prensa peruana",
+   "name": "Prensa peruana · búsqueda de IA",
    "origin": "pulso",
    "kind": "gn",
    "feed": "https://news.google.com/rss/search?q=%22inteligencia+artificial%22+Per%C3%BA+empresas+OR+regulaci%C3%B3n+OR+ley&hl=es-419&gl=PE&ceid=PE%3Aes-419",
@@ -189,17 +189,6 @@
    "region": "PE",
    "lang": "es",
    "category": "ia-negocios"
-  },
-  {
-   "id": "semanaeconomica-ia",
-   "name": "Semana Económica",
-   "origin": "pulso",
-   "kind": "gn",
-   "feed": "https://news.google.com/rss/search?q=site%3Asemanaeconomica.com+%28%22inteligencia+artificial%22+OR+%22machine+learning%22+OR+ChatGPT+OR+%22IA+generativa%22%29&hl=es-419&gl=PE&ceid=PE%3Aes-419",
-   "homepage": "https://www.semanaeconomica.com/",
-   "region": "PE",
-   "lang": "es",
-   "category": "peru-negocios"
   },
   {
    "id": "bloomberglinea",
@@ -313,7 +302,7 @@
   },
   {
    "id": "latam-regulacion-ia",
-   "name": "Prensa latinoamericana",
+   "name": "Prensa latinoamericana · regulación de IA",
    "origin": "pulso",
    "kind": "gn",
    "feed": "https://news.google.com/rss/search?q=ley+%22inteligencia+artificial%22+Chile+OR+Colombia+OR+Brasil+OR+M%C3%A9xico+OR+Argentina+regulaci%C3%B3n&hl=es-419&gl=PE&ceid=PE%3Aes-419",
@@ -523,7 +512,7 @@
   },
   {
    "id": "eu-ai-act",
-   "name": "Comisión Europea",
+   "name": "Comisión Europea · AI Act",
    "origin": "pulso",
    "kind": "gn",
    "feed": "https://news.google.com/rss/search?q=%22AI+Act%22+site%3Aeuropa.eu&hl=en-US&gl=US&ceid=US%3Aen",
@@ -1518,6 +1507,7 @@
   "startup-daily-ai": "Startup Daily",
   "csiro-data61": "CSIRO Data61",
   "afr-ai": "Australian Financial Review",
-  "smol-ai": "AI News (Smol)"
+  "smol-ai": "AI News (Smol)",
+  "semanaeconomica-ia": "Semana Económica (búsqueda de IA; reemplazada por búsqueda general en su sitio)"
  }
 }
