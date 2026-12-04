@@ -33,6 +33,10 @@ npm run test:e2e       # iPhone 13 Pro Max con passkey virtual (requiere Chrome)
 
 Los datos de prueba están marcados como **Fixture de prueba**.
 
+## Alertas
+
+STARK OS avisa por [ntfy](https://ntfy.sh) a un tema privado guardado como secreto `NTFY_TOPIC` (nunca en el código). Hoy avisa de: CI fallida en `main`, despliegue publicado y despliegue fallido. La tarea **Alerta de prueba** comprueba el canal. Los avisos nunca contienen datos personales. Las alertas de noticias y las preferencias llegan con las ediciones.
+
 ## Despliegue
 
 Solo manual (`Desplegar` en Actions) y con aprobación en el entorno `produccion`, que guarda `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` y `ENROLL_CODE`.

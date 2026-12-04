@@ -48,7 +48,11 @@ jobs:
       - name: Migraciones
         run: npx wrangler d1 migrations apply stark-os-db --remote
       - name: Desplegar el Worker
-        run: npx wrangler deploy
+        id: deploy
+        run: |
+          npx wrangler deploy | tee deploy.log
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
       - name: Código de alta (solo si está definido)
         env:
           ENROLL_CODE: ${{ secrets.ENROLL_CODE }}
@@ -58,3 +62,27 @@ jobs:
           else
             echo "Sin código de alta: el alta queda cerrada."
           fi
+      - name: Avisar por ntfy que la nueva versión está publicada
+        if: success()
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+        run: >
+          node scripts/notify.mjs
+          --title "STARK OS · Nueva versión publicada"
+          --message "El despliegue terminó bien. Toca para abrir STARK OS."
+          --priority 3
+          --tags rocket
+          --click "${{ steps.deploy.outputs.url }}"
+      - name: Avisar por ntfy si el despliegue falla
+        if: failure()
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+        run: >
+          node scripts/notify.mjs
+          --title "STARK OS · Falló el despliegue"
+          --message "La versión anterior sigue en línea. Revisa el detalle."
+          --priority 4
+          --tags warning
+          --click "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"

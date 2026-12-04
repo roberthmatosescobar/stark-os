@@ -1,0 +1,36 @@
+name: Alerta de prueba
+
+# Envía una alerta de prueba a tu iPhone por ntfy. Solo manual.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Comprobar el secreto
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          if [ -z "$NTFY_TOPIC" ]; then echo "Falta el secreto NTFY_TOPIC en Settings → Secrets and variables → Actions"; exit 1; fi
+      - name: Enviar
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+        run: >
+          node scripts/notify.mjs
+          --title "STARK OS · Alerta de prueba"
+          --message "Si ves esto en tu iPhone, el canal de alertas de STARK OS funciona."
+          --priority 3
+          --tags white_check_mark
+          --click "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
