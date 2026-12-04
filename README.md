@@ -8,7 +8,7 @@ Proyecto personal de Roberth Matos Escobar. **Todos los derechos reservados.** E
 
 | Versión | Contenido | Estado |
 |---|---|---|
-| 0.1 · Foundations | Identidad Midnight Titanium, navegación, PWA, passkeys, recurso público y privado de prueba | En construcción |
+| 0.1 · Foundations | Identidad Midnight Titanium, navegación, PWA, passkeys, recurso público y privado de prueba | Publicada (4 dic 2026) |
 | 0.2 · Intelligence | Fuentes, noticias, tarjetas reversibles, radar | Pendiente |
 | 0.3 · Live | Seis ediciones diarias, alertas | Pendiente |
 | 0.4 – 1.0 | Academia, JARVIS, CAENE, sincronización, consolidación | Pendiente |
