@@ -54,10 +54,10 @@ export function BottomNav() {
             to="/jarvis"
             aria-current={jarvisActive ? 'page' : undefined}
             aria-label="JARVIS, Mi asistente IA"
-            className="-mt-9 flex h-[84px] w-[84px] flex-col items-center justify-center gap-0.5 rounded-full glow-border bg-bg"
+            className={`jarvis-orb -mt-8 flex h-[80px] w-[80px] flex-col items-center justify-center gap-1 rounded-full ${jarvisActive ? 'is-active' : ''}`}
           >
-            <JarvisEmblem size={38} />
-            <span className="font-display text-[12px] font-semibold tracking-[0.18em] text-ink">JARVIS</span>
+            <JarvisEmblem size={34} glow={false} />
+            <span className="font-display text-[11px] font-semibold leading-none tracking-[0.2em] text-ink">JARVIS</span>
           </Link>
         </li>
         {right.map((item) => (
