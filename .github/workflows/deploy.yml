@@ -46,6 +46,8 @@ jobs:
           sed -i "s/00000000-0000-0000-0000-000000000000/$id/" wrangler.jsonc
           echo "Base D1 lista."
       - name: Registrar el subdominio workers.dev si la cuenta no tiene uno
+        # Si el token no puede consultarlo, wrangler deploy confirma después si existe.
+        continue-on-error: true
         run: |
           set -euo pipefail
           api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
