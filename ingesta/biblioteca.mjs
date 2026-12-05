@@ -118,12 +118,16 @@ async function novedadesEditoriales(ahora, salud) {
     }
   }
   const lista = [];
+  let sinDescripcion = 0;
   for (const d of candidatos.slice(0, 30)) {
     if (lista.length >= 8) break;
     try {
       const w = await traer(`https://openlibrary.org${d.key}.json`, { json: true });
       const desc = typeof w.description === 'string' ? w.description : w.description?.value;
-      if (!desc || desc.length < 120) continue;
+      if (!desc || desc.length < 120) {
+        sinDescripcion++;
+        continue;
+      }
       lista.push({
         id: id(`ol:${d.key}`),
         titulo: limpiar(d.title + (d.subtitle ? `: ${d.subtitle}` : ''), 200),
@@ -139,7 +143,7 @@ async function novedadesEditoriales(ahora, salud) {
       /* sigue con el siguiente */
     }
   }
-  if (!lista.length) salud.push('Open Library: ningún libro reciente con descripción y portada');
+  salud.push(`Open Library: ${candidatos.length} candidatos recientes, ${sinDescripcion} sin descripción, ${lista.length} elegidos`);
   return lista;
 }
 
@@ -246,9 +250,10 @@ async function enParalelo(lista, n, fn) {
 const porRegion = (lista, max) => Object.fromEntries(['PE', 'LATAM', 'INT'].map((r) => [r, lista.filter((x) => x.region === r).sort((a, b) => b.puntaje - a.puntaje).slice(0, max)]));
 
 /** Traduce al español lo que verá el propietario (títulos de episodios y videos, y novedades). */
-async function alEspanol(cosas) {
+async function alEspanol(cosas, salud) {
   const notas = cosas.map((c) => ({ titulo: c.titulo, resumen: c.resumen ?? '', idioma: pareceEspanol(c.titulo) && pareceEspanol(c.resumen) ? 'es' : 'en', traducida: false, ref: c }));
-  await traducirPendientes(notas);
+  const r = await traducirPendientes(notas);
+  salud.push(`Traducción: ${r.traducidas} de ${r.pendientes} textos${r.motivo ? ` (${r.motivo})` : ''}${process.env.GEMINI_API_KEY ? '' : ' (sin clave de Gemini)'}`);
   for (const n of notas) {
     if (n.idioma === 'es' || n.traducida) {
       n.ref.titulo = n.titulo;
@@ -335,7 +340,7 @@ export async function generarBiblioteca({ ahora = new Date(), catalogo, programa
   const elegidosCan = porRegion(canales, 5);
 
   // Todo lo que se muestra va en español; lo que no se logra traducir no se publica.
-  await alEspanol([...novedades, ...Object.values(elegidosPod).flat().map((p) => p.ultimo), ...Object.values(elegidosCan).flat().map((c) => c.ultimo)]);
+  await alEspanol([...novedades, ...Object.values(elegidosPod).flat().map((p) => p.ultimo), ...Object.values(elegidosCan).flat().map((c) => c.ultimo)], salud.libros);
   const filtrar = (grupo) => Object.fromEntries(Object.entries(grupo).map(([r, lista]) => [r, lista.filter((x) => x.ultimo.enEspanol).map(({ puntaje, relevancia: _r, curado: _c, ...x }) => ({ ...x, ultimo: { ...x.ultimo, enEspanol: undefined } }))]));
 
   return {

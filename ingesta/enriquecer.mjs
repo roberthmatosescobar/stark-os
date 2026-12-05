@@ -205,6 +205,7 @@ export async function traducirPendientes(notas, { clave = process.env.GEMINI_API
   for (const n of pendientes) n.traducida = false;
   if (!clave || !pendientes.length) return { pendientes: pendientes.length, traducidas: 0 };
   let traducidas = 0;
+  let esperas = 0;
   for (let k = 0; k < pendientes.length; k += tamano) {
     const lote = pendientes.slice(k, k + tamano);
     for (let intento = 1; intento <= 2; intento++) {
@@ -221,7 +222,14 @@ ${faltan.map((n, i) => `[${i}] Titular: ${n.titulo}\nResumen: ${n.resumen || ''}
           body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: texto }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } }),
           signal: AbortSignal.timeout(60_000),
         });
-        if (res.status === 429) return { pendientes: pendientes.length, traducidas, motivo: 'cuota' };
+        if (res.status === 429) {
+          // Límite por minuto: se espera y se reintenta; si persiste, se conserva lo traducido.
+          esperas++;
+          if (esperas > 3) return { pendientes: pendientes.length, traducidas, motivo: 'cuota' };
+          await new Promise((r) => setTimeout(r, pausaMs ? 30_000 : 0));
+          intento--;
+          continue;
+        }
         if (res.ok) {
           const cuerpo = await res.json();
           const contenido = cuerpo?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') ?? '';
