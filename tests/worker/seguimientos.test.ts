@@ -116,3 +116,20 @@ describe('guardados', () => {
     expect((await llamar('/api/private/guardados')).body.ids).toEqual([]);
   });
 });
+
+describe('academia (progreso privado)', () => {
+  it('guarda hecho y nota por separado, solo con sesión y mismo origen', async () => {
+    expect((await llamar('/api/private/academia', {}, false)).status).toBe(401);
+    expect((await llamar('/api/private/academia/e1', { method: 'PUT', body: '{"hecho":true}', headers: { Origin: 'https://malicioso.example' } })).status).toBe(403);
+    expect((await llamar('/api/private/academia/e1', { method: 'PUT', body: JSON.stringify({ nota: 'Mi explicación' }) })).status).toBe(200);
+    expect((await llamar('/api/private/academia/e1', { method: 'PUT', body: JSON.stringify({ hecho: true }) })).status).toBe(200);
+    expect((await llamar('/api/private/academia/s1-karpathy', { method: 'PUT', body: JSON.stringify({ hecho: true }) })).status).toBe(200);
+    const r = await llamar('/api/private/academia');
+    expect(r.headers.get('cache-control')).toContain('no-store');
+    expect(r.body.progreso.e1).toMatchObject({ hecho: true, nota: 'Mi explicación' });
+    expect(r.body.progreso['s1-karpathy'].hecho).toBe(true);
+    expect((await llamar('/api/private/academia/e1', { method: 'PUT', body: JSON.stringify({ hecho: 'si' }) })).status).toBe(400);
+    expect((await llamar('/api/private/academia/e1', { method: 'PUT', body: JSON.stringify({ nota: 'x'.repeat(4001) }) })).status).toBe(400);
+    expect((await llamar('/api/private/academia/MAL_ID', { method: 'PUT', body: '{}' })).status).toBe(405);
+  });
+});

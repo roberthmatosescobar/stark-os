@@ -1,8 +1,8 @@
 // Comprueba que cada recurso de la Academia responde y guarda la fecha de verificación.
-// Uso: node scripts/verificar-enlaces.mjs academia/ruta.json [--escribir]
+// Uso: node scripts/verificar-enlaces.mjs src/data/academia-ruta.json [--escribir]
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 
-const archivo = process.argv[2] ?? 'academia/ruta.json';
+const archivo = process.argv[2] ?? 'src/data/academia-ruta.json';
 const escribir = process.argv.includes('--escribir');
 const datos = JSON.parse(readFileSync(archivo, 'utf8'));
 const UA = 'Mozilla/5.0 (compatible; STARK-OS/0.4; +https://github.com/roberthmatosescobar/stark-os)';

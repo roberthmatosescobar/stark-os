@@ -169,3 +169,43 @@ export async function rutasGuardados(request: Request, env: Env, path: string): 
   }
   return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
 }
+
+// ---------- Academia: progreso y notas (privado) ----------
+
+export async function rutasAcademia(request: Request, env: Env, path: string): Promise<Response | null> {
+  if (!path.startsWith('/api/private/academia')) return null;
+  const metodo = request.method;
+  if (metodo !== 'GET' && !sameOrigin(request)) return error(403, 'origin', 'private', 'Origen no permitido.');
+
+  if (path === '/api/private/academia' && metodo === 'GET') {
+    const { results } = await env.DB.prepare('SELECT item_id, hecho, nota, actualizado FROM academia_progreso').all<{
+      item_id: string;
+      hecho: number;
+      nota: string | null;
+      actualizado: string;
+    }>();
+    const progreso = Object.fromEntries(results.map((r) => [r.item_id, { hecho: Boolean(r.hecho), nota: r.nota ?? '', actualizado: r.actualizado }]));
+    return json({ ok: true, progreso }, { surface: 'private' });
+  }
+
+  const m = path.match(/^\/api\/private\/academia\/([a-z0-9-]{2,40})$/);
+  if (m && metodo === 'PUT') {
+    let datos: { hecho?: unknown; nota?: unknown };
+    try {
+      datos = await request.json();
+    } catch {
+      return error(400, 'json', 'private', 'Solicitud inválida.');
+    }
+    if (datos.hecho !== undefined && typeof datos.hecho !== 'boolean') return error(400, 'hecho', 'private', 'Valor inválido.');
+    if (datos.nota !== undefined && (typeof datos.nota !== 'string' || datos.nota.length > 4000)) return error(400, 'nota', 'private', 'La nota admite hasta 4000 caracteres.');
+    const ahora = new Date().toISOString();
+    await env.DB.prepare(
+      `INSERT INTO academia_progreso (item_id, hecho, nota, actualizado) VALUES (?1, coalesce(?2, 0), ?3, ?4)
+       ON CONFLICT(item_id) DO UPDATE SET hecho = coalesce(?2, hecho), nota = coalesce(?3, nota), actualizado = ?4`,
+    )
+      .bind(m[1], datos.hecho === undefined ? null : datos.hecho ? 1 : 0, datos.nota === undefined ? null : datos.nota, ahora)
+      .run();
+    return json({ ok: true, actualizado: ahora }, { surface: 'private' });
+  }
+  return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
+}

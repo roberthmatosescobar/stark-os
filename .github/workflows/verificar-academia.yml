@@ -22,12 +22,12 @@ jobs:
       - name: Comprobar enlaces
         id: verificar
         continue-on-error: true
-        run: node scripts/verificar-enlaces.mjs academia/ruta.json --escribir
+        run: node scripts/verificar-enlaces.mjs src/data/academia-ruta.json --escribir
       - name: Guardar fechas de verificación
         run: |
           git config user.name "STARK OS · academia"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add academia
+          git add src/data/academia-ruta.json
           git diff --cached --quiet || git commit -m "Academia: enlaces verificados"
           git push || (git pull --rebase && git push)
       - name: Avisar si hay enlaces rotos
