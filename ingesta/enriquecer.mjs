@@ -62,7 +62,8 @@ export async function enriquecer(notas, { clave = process.env.GEMINI_API_KEY, mo
       const texto = cuerpo?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') ?? '';
       for (const r of validarRespuesta(texto, lote)) {
         const nota = lote[r.i];
-        if (nota.idioma !== 'es') {
+        // Solo cuenta como traducida si el modelo devolvió un titular distinto del original.
+        if (nota.idioma !== 'es' && r.titulo.toLowerCase() !== nota.titulo.toLowerCase()) {
           nota.tituloOriginal = nota.titulo;
           nota.titulo = r.titulo;
           nota.traducida = true;
