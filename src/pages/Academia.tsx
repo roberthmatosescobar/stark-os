@@ -21,10 +21,6 @@ export function Explorar() {
   const { estado, hechos } = useProgreso();
   const todos = RUTA.semanas.flatMap(itemsDe);
   const hecho = estado === 'ok' ? hechos(todos) : 0;
-  const proximas = [
-    { titulo: 'Biblioteca de prompts', texto: 'Prompts probados para ChatGPT Plus y Claude Pro, listos para copiar.' },
-    { titulo: 'Libros y podcasts', texto: 'Selección comentada para tu especialización.' },
-  ];
   return (
     <>
       <header className="pb-2 pt-6">
@@ -49,17 +45,11 @@ export function Explorar() {
         <h2 className="mt-1 font-display text-[19px] font-semibold leading-snug">Qué incluye tu ChatGPT Plus y tu Claude Pro, y qué hay gratis</h2>
         <p className="mt-1 text-[14px] text-muted">Precios y funciones tomados de las páginas oficiales, con fecha de verificación.</p>
       </Link>
-      <ul className="mt-4 space-y-3" aria-label="Próximas secciones de Explorar">
-        {proximas.map((p) => (
-          <li key={p.titulo} className="rounded-2xl border border-white/10 bg-surface p-4">
-            <div className="flex items-center justify-between gap-3">
-              <span className="font-medium">{p.titulo}</span>
-              <span className="shrink-0 text-[13px] text-muted">Próximamente</span>
-            </div>
-            <p className="mt-1 text-[14px] text-muted">{p.texto}</p>
-          </li>
-        ))}
-      </ul>
+      <Link to="/explorar/biblioteca" className="mt-3 block rounded-2xl border border-white/10 bg-surface p-5 hover:border-accent/50">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Biblioteca</p>
+        <h2 className="mt-1 font-display text-[19px] font-semibold leading-snug">Prompts para copiar, libros, podcasts y canales</h2>
+        <p className="mt-1 text-[14px] text-muted">Plantillas para tu trabajo diario y una selección comentada para tu especialización.</p>
+      </Link>
     </>
   );
 }

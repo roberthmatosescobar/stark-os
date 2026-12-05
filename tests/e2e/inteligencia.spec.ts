@@ -138,3 +138,26 @@ test('Catálogo verificado: filtros, fuentes oficiales y lo que ya tienes', asyn
   await expect(page.getByRole('link', { name: 'Planes y precios de Claude' }).first()).toHaveAttribute('href', 'https://claude.com/pricing');
   if (shots) await page.screenshot({ path: `${shots}/05-catalogo.png` });
 });
+
+test('Biblioteca: copiar un prompt y ver libros y podcasts', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/explorar');
+  await page.getByRole('link', { name: /Biblioteca/ }).click();
+  await page.getByRole('button', { name: 'Copiar prompt' }).first().click();
+  await expect(page.getByText('Copiado. Pégalo en Claude o ChatGPT.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Actúa como analista de estrategia');
+  await page.getByRole('button', { name: 'Libros' }).click();
+  await expect(page.getByRole('link', { name: /AI Engineering/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Podcasts y canales' }).click();
+  await expect(page.getByRole('link', { name: /monos estocásticos/ })).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/06-biblioteca.png` });
+});
+
+test('tocar la tarjeta la voltea; tocar un enlace no', async ({ page }) => {
+  await page.goto('/');
+  const t = page.locator('article').nth(1);
+  await t.getByRole('heading').first().click();
+  await expect(t.getByRole('button', { name: 'Volver' })).toBeVisible();
+  await t.getByText(/Esta nota no tiene análisis ampliado|Resumen ampliado/).first().click();
+  await expect(t.getByRole('button', { name: /^Ampliar/ })).toBeVisible();
+});

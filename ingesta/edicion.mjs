@@ -8,7 +8,10 @@ import { clasificar, OFERTA_LABORAL } from './clasificar.mjs';
 import { agrupar, seleccionar } from './agrupar.mjs';
 import { resolverLote, esGoogleNews } from './gnews.mjs';
 import { enriquecer } from './enriquecer.mjs';
-import { enLima, urlCanonica } from './texto.mjs';
+import { enLima, urlCanonica, host } from './texto.mjs';
+
+// Medios que bloquean la descarga de imágenes desde Cloudflare Workers (comprobado el 4 de diciembre de 2026).
+export const HOSTS_SIN_IMAGEN = ['infobae.com'];
 
 export const VERSION_FORMATO = 1;
 
@@ -143,6 +146,15 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
   }
   const seleccion = seleccionar(agrupar(pozo), { horasDestacadas: turno?.horasDestacadas ?? 72 });
   const lectura = resolver ? await leerArticulos(seleccion, { fetchImpl }) : { objetivo: 0, leidos: 0, completos: 0, imagenes: 0 };
+  // Medios cuyas imágenes no se pueden servir desde Cloudflare: se descartan para no dejar huecos.
+  for (const n of seleccion) if (n.imagen && HOSTS_SIN_IMAGEN.some((h) => host(n.imagen).endsWith(h))) n.imagen = null;
+  // La primera nota de la portada se muestra en grande: si puede, que sea una con imagen.
+  const portada = seleccion.filter((n) => n.portada);
+  const conImagen = portada.findIndex((n) => n.imagen);
+  if (conImagen > 0) {
+    const [elegida] = seleccion.splice(seleccion.indexOf(portada[conImagen]), 1);
+    seleccion.splice(seleccion.indexOf(portada[0]), 0, elegida);
+  }
   const enriquecimiento = await enriquecer(seleccion, { fetchImpl });
   const lima = enLima(ahora);
   const fallidas = salud.filter((s) => !s.ok);

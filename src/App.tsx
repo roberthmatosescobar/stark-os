@@ -5,6 +5,7 @@ import { Inicio } from './pages/Inicio';
 import { Caene, Jarvis, NoEncontrado } from './pages/Modules';
 import { Academia, Explorar } from './pages/Academia';
 import { Catalogo } from './pages/Catalogo';
+import { Biblioteca } from './pages/Biblioteca';
 import { Radar } from './pages/Radar';
 import { Buscar } from './pages/Buscar';
 import { Seguimientos } from './pages/Seguimientos';
@@ -22,6 +23,7 @@ const routes: Record<string, () => React.JSX.Element> = {
   '/explorar': Explorar,
   '/explorar/academia': Academia,
   '/explorar/catalogo': Catalogo,
+  '/explorar/biblioteca': Biblioteca,
   '/perfil': Perfil,
   '/privado': Privado,
   '/diagnostico': Diagnostico,

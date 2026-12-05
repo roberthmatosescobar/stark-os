@@ -59,7 +59,7 @@ export function Inicio() {
           <EstadoEdicion edicion={edicion} />
           <h2 className="sr-only">Portada</h2>
           <div className="mt-4 space-y-3">
-            {datos?.portada?.map((a, i) => <FlipCard key={a.id} articulo={a} grande={i === 0} />)}
+            {datos?.portada?.map((a, i) => <FlipCard key={a.id} articulo={a} grande={i === 0} imagenGrande />)}
           </div>
           <SectionTitle>Más destacadas</SectionTitle>
           <div className="space-y-3">

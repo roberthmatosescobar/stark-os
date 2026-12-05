@@ -1,0 +1,154 @@
+{
+ "version": "2026-12",
+ "notaPrompts": "Plantillas escritas para STARK OS. Reemplaza lo que está entre [corchetes]. Nunca pegues datos confidenciales ni personales de terceros.",
+ "prompts": [
+  {
+   "id": "p-noticia",
+   "titulo": "Analizar una noticia para tu trabajo",
+   "categoria": "Estrategia",
+   "para": "Claude Pro o ChatGPT Plus",
+   "uso": "Cuando una nota de STARK OS te parece importante y quieres saber qué hacer con ella.",
+   "texto": "Actúa como analista de estrategia para un ejecutivo en Perú que trabaja en [TU SECTOR].\nTe paso una noticia. Con base solo en su texto:\n1. Resume en 3 líneas qué pasó.\n2. Explica 2 implicaciones concretas para [TU SECTOR O EMPRESA].\n3. Propón 1 acción que podría tomar esta semana y 1 en los próximos 3 meses.\n4. Señala qué información falta para decidir y dónde la buscarías.\nSi algo no está en el texto, dilo; no lo inventes.\n\nNoticia:\n[PEGA AQUÍ EL TEXTO O EL ENLACE]"
+  },
+  {
+   "id": "p-investigacion",
+   "titulo": "Investigación con fuentes oficiales",
+   "categoria": "Investigación",
+   "para": "ChatGPT Plus (investigación profunda)",
+   "uso": "Para preguntas que necesitan datos verificables, como cifras de un mercado o una norma.",
+   "texto": "Investiga: [PREGUNTA].\nReglas:\n- Usa solo fuentes oficiales o primarias (organismos públicos, reguladores, informes de las propias empresas).\n- No estimes ni imputes valores: si un dato no está publicado, déjalo vacío y explica por qué.\n- Cita cada cifra con su fuente, fecha y enlace.\n- Al final, separa «hechos verificados» de «interpretaciones».\nAlcance: [PAÍS O REGIÓN], periodo [AÑOS]."
+  },
+  {
+   "id": "p-documento",
+   "titulo": "Resumen ejecutivo de un documento largo",
+   "categoria": "Productividad",
+   "para": "Claude Pro (en un Proyecto)",
+   "uso": "Informes, contratos públicos, normas o propuestas que no tienes tiempo de leer completos.",
+   "texto": "Lee el documento adjunto y prepara un resumen ejecutivo de una página para [QUIÉN LO VA A LEER]:\n- Qué es y para qué sirve (2 líneas).\n- Los 5 puntos más importantes, citando la sección o página.\n- Riesgos, plazos y obligaciones.\n- Preguntas que deberíamos hacer antes de decidir.\nUsa solo lo que dice el documento. Si algo es ambiguo, márcalo como «ambiguo» y explica por qué."
+  },
+  {
+   "id": "p-casos-uso",
+   "titulo": "Matriz de casos de uso de IA",
+   "categoria": "Estrategia",
+   "para": "Claude Pro o ChatGPT Plus",
+   "uso": "Para decidir dónde aplicar IA primero en un área o negocio.",
+   "texto": "Ayúdame a priorizar casos de uso de IA en [ÁREA O NEGOCIO].\n1. Hazme 5 preguntas sobre los procesos, datos y equipo antes de proponer nada.\n2. Con mis respuestas, propone 8 a 10 casos de uso.\n3. Califica cada uno de 1 a 5 en valor y en factibilidad, justificando en una línea.\n4. Elige los 2 mejores y describe un piloto de 30 días con su métrica de éxito.\nNo supongas datos que no te di."
+  },
+  {
+   "id": "p-tutor",
+   "titulo": "Tutor que te hace pensar",
+   "categoria": "Aprendizaje",
+   "para": "Claude Pro o ChatGPT Plus",
+   "uso": "Para aprender un concepto de la Academia de verdad, no solo leerlo.",
+   "texto": "Quiero aprender [CONCEPTO]. Actúa como tutor socrático:\n- Primero pregúntame qué sé del tema.\n- Explícame con un ejemplo de negocios en Perú.\n- Después de cada explicación, hazme una pregunta para comprobar que entendí.\n- Si me equivoco, no me des la respuesta: dame una pista.\n- Al final, resume en 5 líneas lo que aprendí y qué me falta."
+  },
+  {
+   "id": "p-automatizacion",
+   "titulo": "Diseñar una automatización",
+   "categoria": "Automatización",
+   "para": "Claude Pro o ChatGPT Plus",
+   "uso": "Antes de construir un flujo en n8n o con un asistente.",
+   "texto": "Quiero automatizar este proceso: [DESCRIBE EL PROCESO PASO A PASO].\n1. Dibuja el flujo en texto: disparador → pasos → decisiones → salida.\n2. Marca qué pasos necesitan IA y cuáles son reglas fijas.\n3. Para cada paso con IA, escribe sus instrucciones y el formato de salida.\n4. Enumera riesgos (datos personales, errores, costos) y cómo mitigarlos.\n5. Dime qué parte probar primero con datos de prueba."
+  },
+  {
+   "id": "p-reunion",
+   "titulo": "Preparar una reunión o negociación",
+   "categoria": "Productividad",
+   "para": "Claude Pro o ChatGPT Plus",
+   "uso": "Antes de una reunión con un aliado, cliente o institución.",
+   "texto": "Tengo una reunión con [CONTRAPARTE] sobre [TEMA]. Mi objetivo es [OBJETIVO].\nPrepárame:\n- 3 intereses probables de la otra parte y cómo comprobarlos en la reunión.\n- Mi propuesta principal y 2 alternativas.\n- 5 preguntas abiertas para hacer.\n- Las 3 objeciones más probables y cómo responderlas.\n- Un cierre con próximos pasos concretos."
+  },
+  {
+   "id": "p-revisar-prompt",
+   "titulo": "Mejorar un prompt",
+   "categoria": "Aprendizaje",
+   "para": "Claude Pro o ChatGPT Plus",
+   "uso": "Cuando un prompt tuyo da resultados irregulares.",
+   "texto": "Este es mi prompt:\n[PEGA TU PROMPT]\nY esta respuesta no me sirvió porque [QUÉ FALLÓ].\nRevísalo como experto en prompting:\n1. Diagnostica qué le falta (contexto, ejemplos, formato, criterios).\n2. Escribe una versión mejorada.\n3. Explica cada cambio en una línea para que aprenda a hacerlo yo."
+  },
+  {
+   "id": "p-producto",
+   "titulo": "Ficha de una función con IA",
+   "categoria": "Producto",
+   "para": "Claude Pro",
+   "uso": "Para pensar un producto o servicio con IA antes de construirlo.",
+   "texto": "Quiero diseñar esta función con IA: [IDEA].\nArma una ficha de una página con:\n- Usuario y problema.\n- Qué hace la IA y qué decide la persona.\n- Qué pasa cuando la IA se equivoca y cómo lo nota el usuario.\n- 3 criterios de éxito medibles.\n- 10 casos de prueba (incluye 3 difíciles).\nDespués, actúa como usuario escéptico y critica la ficha."
+  },
+  {
+   "id": "p-correo",
+   "titulo": "Responder un correo difícil",
+   "categoria": "Productividad",
+   "para": "Claude Pro o ChatGPT Plus",
+   "uso": "Cuando tienes que decir que no, reclamar o negociar por escrito.",
+   "texto": "Ayúdame a responder este correo:\n[PEGA EL CORREO, SIN DATOS SENSIBLES]\nMi objetivo es [OBJETIVO] y quiero mantener [LA RELACIÓN / UN TONO FIRME].\nDame 2 versiones (una breve y una más cálida), en español profesional de Perú, de máximo 150 palabras cada una. No prometas nada que yo no haya dicho."
+  }
+ ],
+ "recursos": [
+  {
+   "id": "l-cointeligencia",
+   "tipo": "libro",
+   "titulo": "Co-Intelligence: Living and Working with AI",
+   "autor": "Ethan Mollick",
+   "anio": 2024,
+   "editorial": "Portfolio (Penguin Random House)",
+   "idioma": "en",
+   "url": "https://www.penguinrandomhouse.com/books/741805/co-intelligence-by-ethan-mollick/",
+   "porque": "La guía más práctica para trabajar con IA como compañero, tutor y asistente. Hay edición en español con el título «Cointeligencia».",
+   "ruta": "negocios"
+  },
+  {
+   "id": "l-ai-engineering",
+   "tipo": "libro",
+   "titulo": "AI Engineering: Building Applications with Foundation Models",
+   "autor": "Chip Huyen",
+   "anio": 2024,
+   "editorial": "O'Reilly",
+   "idioma": "en",
+   "url": "https://www.oreilly.com/library/view/ai-engineering/9781098166298/",
+   "porque": "El manual de referencia para construir aplicaciones con modelos: prompting, RAG, agentes, ajuste fino y evaluación.",
+   "ruta": "tecnico"
+  },
+  {
+   "id": "l-power-prediction",
+   "tipo": "libro",
+   "titulo": "Power and Prediction: The Disruptive Economics of Artificial Intelligence",
+   "autor": "Ajay Agrawal, Joshua Gans y Avi Goldfarb",
+   "anio": 2022,
+   "editorial": "Harvard Business Review Press",
+   "idioma": "en",
+   "url": "https://store.hbr.org/product/power-and-prediction-the-disruptive-economics-of-artificial-intelligence/10580",
+   "porque": "Explica la IA como predicción barata y cómo cambia las decisiones y los sistemas de una empresa. Clave para la ruta de negocios.",
+   "ruta": "negocios"
+  },
+  {
+   "id": "p-monos",
+   "tipo": "podcast",
+   "titulo": "monos estocásticos",
+   "autor": "Antonio Ortiz y Matías S. Zavia",
+   "idioma": "es",
+   "url": "https://cuonda.com/monos-estocasticos",
+   "porque": "Podcast semanal en español sobre la actualidad de la IA, con humor y criterio. Ideal para mantenerte al día.",
+   "ruta": "negocios"
+  },
+  {
+   "id": "p-latent-space",
+   "tipo": "podcast",
+   "titulo": "Latent Space: The AI Engineer Podcast",
+   "autor": "Alessio Fanelli y swyx",
+   "idioma": "en",
+   "url": "https://www.latent.space/",
+   "porque": "Entrevistas técnicas con quienes construyen productos y herramientas de IA: agentes, evaluación, infraestructura.",
+   "ruta": "tecnico"
+  },
+  {
+   "id": "c-dotcsv",
+   "tipo": "canal",
+   "titulo": "Dot CSV",
+   "autor": "Carlos Santana Vega",
+   "idioma": "es",
+   "url": "https://www.youtube.com/@DotCSV",
+   "porque": "Divulgación de IA en español, clara y rigurosa: cómo funcionan los modelos y qué significan las novedades.",
+   "ruta": "tecnico"
+  }
+ ]
+}

@@ -45,7 +45,16 @@ function textoParaVoz(a: Articulo): string {
  * Reverso: resumen ampliado, datos clave verificados, por qué importa, qué debo saber; fuente, guardar, escuchar, JARVIS y volver.
  * Solo la cara visible es navegable (la otra queda «inert»). Con «Reducir movimiento» cambia de cara sin giro.
  */
-export function FlipCard({ articulo: a, grande = false }: { articulo: Articulo; grande?: boolean }) {
+/** Un toque en la tarjeta la voltea, salvo que se toque un enlace, un botón o un campo. */
+function tocarParaVoltear(accion: () => void) {
+  return (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('a, button, input, textarea, label, select, summary')) return;
+    if (window.getSelection()?.toString()) return; // estaba seleccionando texto
+    accion();
+  };
+}
+
+export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }: { articulo: Articulo; grande?: boolean; imagenGrande?: boolean }) {
   const [volteada, setVolteada] = useState(false);
   const [imagenRota, setImagenRota] = useState(false);
   const [aviso, setAviso] = useState('');
@@ -78,8 +87,13 @@ export function FlipCard({ articulo: a, grande = false }: { articulo: Articulo; 
     <article aria-labelledby={`${id}-t`} className="flip [perspective:1400px]" data-volteada={volteada || undefined}>
       <div className={`relative transition-transform duration-500 [transform-style:preserve-3d] ${volteada ? '[transform:rotateY(180deg)]' : ''}`}>
         {/* Frente */}
-        <div className={`${cara} ${volteada ? superpuesta : enFlujo} ${grande ? 'glow-border bg-card/70' : 'border border-white/10 bg-surface/90'}`} inert={volteada} aria-hidden={volteada}>
-          {imagen && grande && (
+        <div
+          className={`${cara} cursor-pointer ${volteada ? superpuesta : enFlujo} ${grande ? 'glow-border bg-card/70' : 'border border-white/10 bg-surface/90'}`}
+          inert={volteada}
+          aria-hidden={volteada}
+          onClick={tocarParaVoltear(() => voltear(true))}
+        >
+          {imagen && imagenGrande && (
             <figure className="-mx-5 -mt-5 mb-4">
               <img
                 src={imagen}
@@ -101,7 +115,7 @@ export function FlipCard({ articulo: a, grande = false }: { articulo: Articulo; 
             <h3 id={`${id}-t`} ref={frenteRef} tabIndex={-1} className={`min-w-0 flex-1 font-display font-semibold leading-snug ${grande ? 'text-[23px]' : 'text-[19px]'}`}>
               {a.titulo}
             </h3>
-            {imagen && !grande && (
+            {imagen && !imagenGrande && (
               <img
                 src={imagen}
                 alt=""
@@ -140,9 +154,10 @@ export function FlipCard({ articulo: a, grande = false }: { articulo: Articulo; 
 
         {/* Reverso: la cara frontal informa; el reverso ayuda a comprender y aprender. */}
         <div
-          className={`${cara} ${volteada ? enFlujo : superpuesta} border border-accent/40 bg-card [transform:rotateY(180deg)]`}
+          className={`${cara} cursor-pointer ${volteada ? enFlujo : superpuesta} border border-accent/40 bg-card [transform:rotateY(180deg)]`}
           inert={!volteada}
           aria-hidden={!volteada}
+          onClick={tocarParaVoltear(() => voltear(false))}
         >
           <h3 ref={reversoRef} tabIndex={-1} className="font-display text-[18px] font-semibold leading-snug">
             {a.titulo}

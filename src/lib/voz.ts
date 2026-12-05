@@ -12,13 +12,27 @@ const avisar = () => oyentes.forEach((f) => f());
 
 export const vozDisponible = () => typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 
+// Estilo «asistente»: voz masculina en español, serena y un poco más grave.
+// Se prefieren las versiones mejoradas o premium si el usuario las descargó en el iPhone
+// (Ajustes → Accesibilidad → Contenido leído → Voces → Español).
+const VOCES_PREFERIDAS = ['jorge', 'juan', 'diego', 'carlos', 'andrés', 'andres', 'eddy', 'reed', 'rocko'];
+const CALIDAD = /premium|enhanced|mejorada|neural|natural/i;
+
+export function elegirVoz(voces: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+  const es = voces.filter((v) => v.lang.toLowerCase().startsWith('es'));
+  const puntaje = (v: SpeechSynthesisVoice) => {
+    const nombre = v.name.toLowerCase();
+    const i = VOCES_PREFERIDAS.findIndex((p) => nombre.includes(p));
+    let p = i >= 0 ? 100 - i : 0;
+    if (CALIDAD.test(v.name) || CALIDAD.test(v.voiceURI)) p += 50;
+    if (/es-(mx|us|419|pe|co|ar)/i.test(v.lang)) p += 5; // acento latinoamericano si hay empate
+    return p;
+  };
+  return es.sort((a, b) => puntaje(b) - puntaje(a))[0];
+}
+
 function vozEspanol(): SpeechSynthesisVoice | undefined {
-  const voces = window.speechSynthesis.getVoices();
-  return (
-    voces.find((v) => v.lang === 'es-PE') ??
-    voces.find((v) => v.lang === 'es-MX' || v.lang === 'es-US' || v.lang === 'es-419') ??
-    voces.find((v) => v.lang.startsWith('es'))
-  );
+  return elegirVoz(window.speechSynthesis.getVoices());
 }
 
 /** Frases de hasta ~220 caracteres. */
@@ -71,7 +85,8 @@ export function useVoz(id: string) {
       const u = new SpeechSynthesisUtterance(t);
       if (voz) u.voice = voz;
       u.lang = voz?.lang ?? 'es-ES';
-      u.rate = 1;
+      u.rate = 0.97;
+      u.pitch = 0.85; // un poco más grave: tono de asistente
       u.volume = 1;
       if (i === partes.length - 1)
         u.onend = () => {

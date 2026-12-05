@@ -26,12 +26,13 @@ jobs:
           ok=0
           node scripts/verificar-enlaces.mjs src/data/academia-ruta.json --escribir || ok=1
           node scripts/verificar-enlaces.mjs src/data/catalogo.json --escribir || ok=1
+          node scripts/verificar-enlaces.mjs src/data/biblioteca.json --escribir || ok=1
           exit $ok
       - name: Guardar fechas de verificación
         run: |
           git config user.name "STARK OS · academia"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/data/academia-ruta.json src/data/catalogo.json
+          git add src/data/academia-ruta.json src/data/catalogo.json src/data/biblioteca.json
           git diff --cached --quiet || git commit -m "Academia: enlaces verificados"
           git push || (git pull --rebase && git push)
       - name: Avisar si hay enlaces rotos
