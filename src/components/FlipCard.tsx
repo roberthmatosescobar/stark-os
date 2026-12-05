@@ -50,7 +50,7 @@ export function FlipCard({ articulo: a, grande = false }: { articulo: Articulo; 
   const [imagenRota, setImagenRota] = useState(false);
   const [aviso, setAviso] = useState('');
   const { guardado, alternar: alternarGuardado, precargar } = useGuardado(a.id);
-  const { hablando, alternar: alternarVoz, disponible: vozOk } = useVoz(a.id);
+  const { hablando, alternar: alternarVoz, disponible: vozOk, mensaje: mensajeVoz } = useVoz(a.id);
   const p = a.profundo;
   const onGuardar = async () => setAviso(await alternarGuardado());
   const onEscuchar = () => alternarVoz(textoParaVoz(a));
@@ -234,7 +234,7 @@ export function FlipCard({ articulo: a, grande = false }: { articulo: Articulo; 
               Profundizar con JARVIS llega en la versión 0.5.
             </p>
             <p role="status" aria-live="polite" className="min-h-4 text-center text-[13px] text-accent">
-              {aviso}
+              {mensajeVoz || aviso}
             </p>
             <button type="button" onClick={() => voltear(false)} className="min-h-11 w-full rounded-full border border-white/20 px-4 text-[15px] font-semibold">
               Volver

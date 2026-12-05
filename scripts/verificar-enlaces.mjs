@@ -1,5 +1,5 @@
 // Comprueba que cada recurso de la Academia responde y guarda la fecha de verificación.
-// Uso: node scripts/verificar-enlaces.mjs src/data/academia-ruta.json [--escribir]
+// Uso: node scripts/verificar-enlaces.mjs src/data/academia-ruta.json [--escribir]  (también sirve para src/data/catalogo.json)
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 
 const archivo = process.argv[2] ?? 'src/data/academia-ruta.json';
@@ -11,6 +11,7 @@ function recursos(d) {
   const lista = [];
   for (const s of d.semanas ?? []) for (const l of s.lecciones ?? []) lista.push(l);
   for (const l of d.recursos ?? []) lista.push(l);
+  for (const it of d.items ?? []) for (const f of it.fuentes ?? []) lista.push(f);
   return lista;
 }
 

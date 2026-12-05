@@ -126,3 +126,15 @@ test('Academia sin sesión: se recorre la ruta y se invita a entrar para guardar
   await expect(page.getByRole('heading', { name: /Proyectos y GPTs/ })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/04-academia-sin-sesion.png` });
 });
+
+test('Catálogo verificado: filtros, fuentes oficiales y lo que ya tienes', async ({ page }) => {
+  await page.goto('/explorar');
+  await page.getByRole('link', { name: /Catálogo verificado/ }).click();
+  await expect(page.getByRole('heading', { name: 'Catálogo verificado' })).toBeVisible();
+  await page.getByRole('button', { name: 'Lo que ya tienes' }).click();
+  await expect(page.getByRole('heading', { name: 'ChatGPT Plus' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Claude Pro' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'API de Claude' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Planes y precios de Claude' }).first()).toHaveAttribute('href', 'https://claude.com/pricing');
+  if (shots) await page.screenshot({ path: `${shots}/05-catalogo.png` });
+});

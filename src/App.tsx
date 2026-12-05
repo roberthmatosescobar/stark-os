@@ -4,6 +4,7 @@ import { useRouter } from './lib/router';
 import { Inicio } from './pages/Inicio';
 import { Caene, Jarvis, NoEncontrado } from './pages/Modules';
 import { Academia, Explorar } from './pages/Academia';
+import { Catalogo } from './pages/Catalogo';
 import { Radar } from './pages/Radar';
 import { Buscar } from './pages/Buscar';
 import { Seguimientos } from './pages/Seguimientos';
@@ -20,6 +21,7 @@ const routes: Record<string, () => React.JSX.Element> = {
   '/caene': Caene,
   '/explorar': Explorar,
   '/explorar/academia': Academia,
+  '/explorar/catalogo': Catalogo,
   '/perfil': Perfil,
   '/privado': Privado,
   '/diagnostico': Diagnostico,

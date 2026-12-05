@@ -22,7 +22,6 @@ export function Explorar() {
   const todos = RUTA.semanas.flatMap(itemsDe);
   const hecho = estado === 'ok' ? hechos(todos) : 0;
   const proximas = [
-    { titulo: 'Catálogo verificado', texto: 'Modelos y herramientas con lo que incluye tu plan, precio oficial y fecha de verificación.' },
     { titulo: 'Biblioteca de prompts', texto: 'Prompts probados para ChatGPT Plus y Claude Pro, listos para copiar.' },
     { titulo: 'Libros y podcasts', texto: 'Selección comentada para tu especialización.' },
   ];
@@ -44,6 +43,11 @@ export function Explorar() {
           </div>
         )}
         <p className="mt-3 text-[15px] font-semibold text-accent">{hecho ? 'Continuar la ruta →' : 'Empezar la ruta →'}</p>
+      </Link>
+      <Link to="/explorar/catalogo" className="mt-3 block rounded-2xl border border-white/10 bg-surface p-5 hover:border-accent/50">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Catálogo verificado</p>
+        <h2 className="mt-1 font-display text-[19px] font-semibold leading-snug">Qué incluye tu ChatGPT Plus y tu Claude Pro, y qué hay gratis</h2>
+        <p className="mt-1 text-[14px] text-muted">Precios y funciones tomados de las páginas oficiales, con fecha de verificación.</p>
       </Link>
       <ul className="mt-4 space-y-3" aria-label="Próximas secciones de Explorar">
         {proximas.map((p) => (
