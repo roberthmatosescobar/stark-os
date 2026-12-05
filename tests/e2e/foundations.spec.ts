@@ -43,7 +43,7 @@ test('identidad: logo centrado, eslogan y barra inferior en el orden aprobado', 
 });
 
 test('módulos futuros visibles como pendientes', async ({ page }) => {
-  for (const [path, version] of [['/jarvis', '0.5'], ['/caene', '0.6'], ['/explorar', '0.4']]) {
+  for (const [path, version] of [['/jarvis', '0.5'], ['/caene', '0.6']]) {
     await page.goto(path);
     await expect(page.getByText(`Disponible en ${version}`).first()).toBeVisible();
     if (shots) await page.screenshot({ path: `${shots}${path}.png` });
@@ -94,6 +94,21 @@ test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ pa
   if (shots) await page.screenshot({ path: `${shots}/03-seguimientos.png` });
   await page.getByRole('button', { name: 'Dejar de seguir OpenAI' }).click();
   await expect(page.getByText('Dejaste de seguir «OpenAI».')).toBeVisible();
+
+  // Academia (0.4): progreso y notas privados.
+  await page.goto('/explorar/academia?semana=1');
+  await page.getByRole('checkbox', { name: 'Lo estudié' }).first().check();
+  await expect(page.getByText('Marcado como hecho.')).toBeVisible();
+  await page.getByLabel('Mis notas y resultado (privado)').fill('Token: unidad mínima de texto.');
+  await page.getByRole('button', { name: 'Guardar nota' }).click();
+  await expect(page.getByText('Nota guardada.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Mis notas y resultado (privado)')).toHaveValue('Token: unidad mínima de texto.');
+  await expect(page.getByRole('checkbox', { name: 'Lo estudié' }).first()).toBeChecked();
+  if (shots) await page.screenshot({ path: `${shots}/04-academia-semana.png` });
+  await page.goto('/explorar');
+  await expect(page.getByText('1 de 43 actividades completadas')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Explorar' })).toHaveAttribute('aria-current', 'page');
 });
 
 test('el código de alta ya usado no reabre el alta', async ({ request }) => {

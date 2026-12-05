@@ -1,21 +1,28 @@
 import { createContext, useCallback, useContext, useEffect, useState, type AnchorHTMLAttributes, type ReactNode } from 'react';
 
-const RouterContext = createContext<{ path: string; go: (to: string) => void }>({ path: '/', go: () => {} });
+// path: solo la ruta; ubicacion: ruta + consulta al navegar (cambia al pasar de ?semana=1 a ?semana=2).
+const RouterContext = createContext<{ path: string; ubicacion: string; go: (to: string) => void }>({ path: '/', ubicacion: '/', go: () => {} });
 
 export function Router({ children }: { children: ReactNode }) {
   const [path, setPath] = useState(() => window.location.pathname);
+  const [ubicacion, setUbicacion] = useState(() => window.location.pathname + window.location.search);
   useEffect(() => {
-    const onPop = () => setPath(window.location.pathname);
+    const onPop = () => {
+      setPath(window.location.pathname);
+      setUbicacion(window.location.pathname + window.location.search);
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
   const go = useCallback((to: string) => {
     if (to === window.location.pathname + window.location.search) return;
     window.history.pushState(null, '', to);
-    setPath(new URL(to, window.location.origin).pathname);
+    const u = new URL(to, window.location.origin);
+    setPath(u.pathname);
+    setUbicacion(u.pathname + u.search);
     window.scrollTo(0, 0);
   }, []);
-  return <RouterContext.Provider value={{ path, go }}>{children}</RouterContext.Provider>;
+  return <RouterContext.Provider value={{ path, ubicacion, go }}>{children}</RouterContext.Provider>;
 }
 
 export function useRouter() {

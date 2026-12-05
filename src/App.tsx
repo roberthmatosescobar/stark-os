@@ -2,7 +2,8 @@ import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { useRouter } from './lib/router';
 import { Inicio } from './pages/Inicio';
-import { Caene, Explorar, Jarvis, NoEncontrado } from './pages/Modules';
+import { Caene, Jarvis, NoEncontrado } from './pages/Modules';
+import { Academia, Explorar } from './pages/Academia';
 import { Radar } from './pages/Radar';
 import { Buscar } from './pages/Buscar';
 import { Seguimientos } from './pages/Seguimientos';
@@ -18,13 +19,14 @@ const routes: Record<string, () => React.JSX.Element> = {
   '/jarvis': Jarvis,
   '/caene': Caene,
   '/explorar': Explorar,
+  '/explorar/academia': Academia,
   '/perfil': Perfil,
   '/privado': Privado,
   '/diagnostico': Diagnostico,
 };
 
 export function App() {
-  const { path } = useRouter();
+  const { path, ubicacion } = useRouter();
   const Page = routes[path.replace(/\/+$/, '') || '/'] ?? NoEncontrado;
   return (
     <>
@@ -33,7 +35,7 @@ export function App() {
       </a>
       <Header />
       <main id="contenido" className="mx-auto max-w-xl px-4 pb-[calc(var(--nav-height)+var(--safe-bottom)+40px)]">
-        <Page key={path} />
+        <Page key={ubicacion} />
       </main>
       <BottomNav />
     </>

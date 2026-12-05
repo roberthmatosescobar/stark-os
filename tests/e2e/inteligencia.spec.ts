@@ -113,3 +113,16 @@ test('Seguimientos sin sesión pide entrar con passkey', async ({ page }) => {
   await expect(page.getByText('Tus seguimientos son privados: entra con tu passkey para verlos.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Ir a Perfil' })).toBeVisible();
 });
+
+test('Academia sin sesión: se recorre la ruta y se invita a entrar para guardar', async ({ page }) => {
+  await page.goto('/explorar');
+  await page.getByRole('link', { name: /Academia IA · 12 semanas/ }).click();
+  await expect(page.getByRole('heading', { name: 'Academia IA' })).toBeVisible();
+  await page.getByRole('link', { name: /Semana 2/ }).click();
+  await expect(page.getByRole('heading', { name: 'Prompting profesional' })).toBeVisible();
+  await expect(page.getByText(/Enlace verificado el/).first()).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Semana 3 →' }).click();
+  await expect(page.getByRole('heading', { name: /Proyectos y GPTs/ })).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/04-academia-sin-sesion.png` });
+});

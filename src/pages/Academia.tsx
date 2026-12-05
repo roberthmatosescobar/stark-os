@@ -1,0 +1,266 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from '../lib/router';
+import { NOMBRE_RUTA, RUTA, TIPO, TOTAL_ITEMS, itemsDe, useProgreso, type Semana } from '../lib/academia';
+
+const fechaCorta = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Lima' });
+const verificadoTexto = (f?: string) => (f ? `Enlace verificado el ${fechaCorta.format(new Date(`${f}T12:00:00-05:00`))}` : 'Enlace sin verificar');
+
+function Barra({ valor, total, etiqueta }: { valor: number; total: number; etiqueta: string }) {
+  const pct = total ? Math.round((valor / total) * 100) : 0;
+  return (
+    <div>
+      <div role="progressbar" aria-label={etiqueta} aria-valuemin={0} aria-valuemax={total} aria-valuenow={valor} aria-valuetext={`${valor} de ${total} (${pct} %)`} className="h-2 overflow-hidden rounded-full bg-white/10">
+        <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+/** Explorar: puerta de entrada a la Academia y sus secciones. */
+export function Explorar() {
+  const { estado, hechos } = useProgreso();
+  const todos = RUTA.semanas.flatMap(itemsDe);
+  const hecho = estado === 'ok' ? hechos(todos) : 0;
+  const proximas = [
+    { titulo: 'Catálogo verificado', texto: 'Modelos y herramientas con lo que incluye tu plan, precio oficial y fecha de verificación.' },
+    { titulo: 'Biblioteca de prompts', texto: 'Prompts probados para ChatGPT Plus y Claude Pro, listos para copiar.' },
+    { titulo: 'Libros y podcasts', texto: 'Selección comentada para tu especialización.' },
+  ];
+  return (
+    <>
+      <header className="pb-2 pt-6">
+        <h1 className="font-display text-[32px] font-bold leading-tight">Explorar</h1>
+        <p className="mt-1 text-muted">Tu Academia de IA: aprender, practicar y consultar.</p>
+      </header>
+      <Link to="/explorar/academia" className="glow-border mt-4 block rounded-2xl bg-card/70 p-5">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Academia IA · 12 semanas</p>
+        <h2 className="mt-1 font-display text-[22px] font-semibold leading-snug">{RUTA.titulo}</h2>
+        <p className="mt-2 text-[15px] text-muted">
+          {estado === 'ok' ? `${hecho} de ${TOTAL_ITEMS} actividades completadas` : `${TOTAL_ITEMS} actividades · unas 6 horas por semana`}
+        </p>
+        {estado === 'ok' && (
+          <div className="mt-3">
+            <Barra valor={hecho} total={TOTAL_ITEMS} etiqueta="Avance de la ruta" />
+          </div>
+        )}
+        <p className="mt-3 text-[15px] font-semibold text-accent">{hecho ? 'Continuar la ruta →' : 'Empezar la ruta →'}</p>
+      </Link>
+      <ul className="mt-4 space-y-3" aria-label="Próximas secciones de Explorar">
+        {proximas.map((p) => (
+          <li key={p.titulo} className="rounded-2xl border border-white/10 bg-surface p-4">
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-medium">{p.titulo}</span>
+              <span className="shrink-0 text-[13px] text-muted">Próximamente</span>
+            </div>
+            <p className="mt-1 text-[14px] text-muted">{p.texto}</p>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** Ruta de 12 semanas: lista y detalle (/explorar/academia?semana=N). */
+export function Academia() {
+  const [semanaN] = useState(() => Number(new URLSearchParams(window.location.search).get('semana')) || null);
+  const { progreso, estado, guardar, hechos } = useProgreso();
+  const semana = RUTA.semanas.find((s) => s.n === semanaN);
+  if (semana) return <DetalleSemana semana={semana} progreso={progreso} estado={estado} guardar={guardar} />;
+
+  // Primera semana con actividades pendientes, para «continuar».
+  const siguiente = RUTA.semanas.find((s) => hechos(itemsDe(s)) < itemsDe(s).length);
+  return (
+    <>
+      <header className="pb-2 pt-6">
+        <Link to="/explorar" className="text-[14px] text-accent">
+          ← Explorar
+        </Link>
+        <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">Academia IA</h1>
+        <p className="mt-1 text-[15px] text-muted">{RUTA.nota}</p>
+      </header>
+      {estado === 'sin_sesion' && (
+        <p className="mt-3 rounded-2xl border border-white/10 bg-surface p-4 text-[15px]">
+          Puedes recorrer la ruta sin sesión. Para guardar tu avance y tus notas, <Link to="/perfil" className="text-accent underline">entra con tu passkey</Link>.
+        </p>
+      )}
+      <ol className="mt-4 space-y-3">
+        {RUTA.semanas.map((s) => {
+          const total = itemsDe(s).length;
+          const h = hechos(itemsDe(s));
+          return (
+            <li key={s.n}>
+              <Link
+                to={`/explorar/academia?semana=${s.n}`}
+                className={`block rounded-2xl border p-4 ${siguiente?.n === s.n ? 'border-accent/60 bg-card/70' : 'border-white/10 bg-surface'}`}
+              >
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Semana {s.n}</span>
+                  <span className="text-[13px] text-muted">{estado === 'ok' ? `${h}/${total}` : `${total} actividades`}</span>
+                </div>
+                <p className="mt-1 font-display text-[18px] font-semibold leading-snug">{s.titulo}</p>
+                <p className="mt-1 text-[13px] text-muted">{s.rutas.map((r) => NOMBRE_RUTA[r]).join(' · ')}</p>
+                {estado === 'ok' && (
+                  <div className="mt-2">
+                    <Barra valor={h} total={total} etiqueta={`Avance de la semana ${s.n}`} />
+                  </div>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
+}
+
+function DetalleSemana({
+  semana: s,
+  progreso,
+  estado,
+  guardar,
+}: {
+  semana: Semana;
+  progreso: ReturnType<typeof useProgreso>['progreso'];
+  estado: ReturnType<typeof useProgreso>['estado'];
+  guardar: ReturnType<typeof useProgreso>['guardar'];
+}) {
+  const puedeGuardar = estado === 'ok';
+  const e = s.ejercicio;
+  const [nota, setNota] = useState(progreso[e.id]?.nota ?? '');
+  const [aviso, setAviso] = useState('');
+  const editada = useRef(false);
+  useEffect(() => {
+    if (!editada.current) setNota(progreso[e.id]?.nota ?? '');
+  }, [progreso, e.id]);
+
+  async function marcar(id: string, hecho: boolean) {
+    try {
+      await guardar(id, { hecho });
+      setAviso(hecho ? 'Marcado como hecho.' : 'Marcado como pendiente.');
+    } catch {
+      setAviso('No se pudo guardar. Revisa tu conexión.');
+    }
+  }
+  async function guardarNota() {
+    try {
+      await guardar(e.id, { nota });
+      editada.current = false;
+      setAviso('Nota guardada.');
+    } catch {
+      setAviso('No se pudo guardar la nota.');
+    }
+  }
+
+  const casilla = (id: string, etiqueta: string) =>
+    puedeGuardar ? (
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px]">
+        <input type="checkbox" checked={Boolean(progreso[id]?.hecho)} onChange={(ev) => void marcar(id, ev.target.checked)} className="h-5 w-5 accent-[var(--color-accent)]" />
+        {etiqueta}
+      </label>
+    ) : null;
+
+  return (
+    <>
+      <header className="pb-2 pt-6">
+        <Link to="/explorar/academia" className="text-[14px] text-accent">
+          ← Todas las semanas
+        </Link>
+        <p className="mt-3 text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
+          Semana {s.n} · {s.rutas.map((r) => NOMBRE_RUTA[r]).join(' · ')}
+        </p>
+        <h1 className="mt-1 font-display text-[28px] font-bold leading-tight">{s.titulo}</h1>
+        <p className="mt-2 text-[16px] leading-relaxed">{s.objetivo}</p>
+      </header>
+
+      <section aria-labelledby="lecciones" className="mt-5">
+        <h2 id="lecciones" className="font-display text-[20px] font-semibold">
+          Para estudiar
+        </h2>
+        <ul className="mt-3 space-y-3">
+          {s.lecciones.map((l) => (
+            <li key={l.id} className="rounded-2xl border border-white/10 bg-surface p-4">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">
+                {TIPO[l.tipo] ?? l.tipo} · {l.fuente} · {l.idioma === 'es' ? 'Español' : 'Inglés'}
+              </p>
+              <a href={l.url} target="_blank" rel="noopener noreferrer" className="mt-1 block font-display text-[17px] font-semibold leading-snug text-accent underline-offset-4 hover:underline">
+                {l.titulo}
+                <span className="sr-only"> (se abre en otra pestaña)</span>
+              </a>
+              <p className="mt-1 text-[15px] leading-relaxed">{l.porque}</p>
+              <p className="mt-1 text-[12px] text-muted">{verificadoTexto(l.verificado)}</p>
+              {casilla(l.id, 'Lo estudié')}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="ejercicio" className="mt-6 rounded-2xl border border-accent/40 bg-card p-5">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Ejercicio · {e.herramienta}</p>
+        <h2 id="ejercicio" className="mt-1 font-display text-[20px] font-semibold">
+          {e.titulo}
+        </h2>
+        <ol className="mt-3 list-decimal space-y-2 pl-5 text-[15px] leading-relaxed">
+          {e.pasos.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ol>
+        <p className="mt-3 text-[15px]">
+          <span className="font-semibold">Entregable: </span>
+          {e.entregable}
+        </p>
+        <p className="mt-3 text-[13px] font-semibold uppercase tracking-[0.12em] text-muted">Está bien hecho si…</p>
+        <ul className="mt-1 list-disc space-y-1 pl-5 text-[15px]">
+          {e.criterios.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
+        </ul>
+        {puedeGuardar ? (
+          <div className="mt-4">
+            <label htmlFor="nota-ejercicio" className="text-[14px] font-semibold">
+              Mis notas y resultado (privado)
+            </label>
+            <textarea
+              id="nota-ejercicio"
+              value={nota}
+              maxLength={4000}
+              rows={6}
+              onChange={(ev) => {
+                editada.current = true;
+                setNota(ev.target.value);
+              }}
+              className="mt-1 w-full rounded-xl border border-white/15 bg-bg p-3 text-[16px] leading-relaxed focus:border-accent focus:outline-none"
+            />
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <button type="button" onClick={() => void guardarNota()} className="min-h-11 rounded-full border border-accent/60 px-4 font-semibold text-accent">
+                Guardar nota
+              </button>
+              {casilla(e.id, 'Ejercicio hecho')}
+            </div>
+          </div>
+        ) : (
+          <p className="mt-4 text-[14px] text-muted">
+            Para guardar tus notas y marcar el ejercicio, <Link to="/perfil" className="text-accent underline">entra con tu passkey</Link>.
+          </p>
+        )}
+        <p role="status" aria-live="polite" className="mt-2 min-h-5 text-[14px] text-accent">
+          {aviso}
+        </p>
+      </section>
+
+      <nav aria-label="Otras semanas" className="mt-6 flex justify-between gap-3">
+        {s.n > 1 ? (
+          <Link to={`/explorar/academia?semana=${s.n - 1}`} className="min-h-11 rounded-full border border-white/15 px-4 py-2.5 text-[15px]">
+            ← Semana {s.n - 1}
+          </Link>
+        ) : (
+          <span />
+        )}
+        {s.n < RUTA.semanas.length && (
+          <Link to={`/explorar/academia?semana=${s.n + 1}`} className="min-h-11 rounded-full border border-white/15 px-4 py-2.5 text-[15px]">
+            Semana {s.n + 1} →
+          </Link>
+        )}
+      </nav>
+    </>
+  );
+}

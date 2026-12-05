@@ -50,24 +50,6 @@ export function Caene() {
   );
 }
 
-const explore = ['Catálogo de IA', 'Academia IA', 'Biblioteca y recursos', 'Skills & Prompts'];
-
-export function Explorar() {
-  return (
-    <>
-      <PageTitle title="Explorar" subtitle="Catálogo, Academia, recursos y Skills & Prompts." />
-      <ul className="mt-4 space-y-3" aria-label="Secciones de Explorar">
-        {explore.map((e) => (
-          <li key={e} className="flex items-center justify-between rounded-2xl border border-white/10 bg-surface p-4">
-            <span className="font-medium">{e}</span>
-            <span className="text-[13px] text-muted">Disponible en 0.4</span>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
 export function NoEncontrado() {
   return <PageTitle title="Página no encontrada" subtitle="Usa la barra inferior para volver." />;
 }

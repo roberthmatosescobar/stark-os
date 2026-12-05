@@ -23,7 +23,7 @@
     }
   ],
   "vars": {
-    "APP_VERSION": "0.3.0",
+    "APP_VERSION": "0.4.0",
     "RP_NAME": "STARK OS",
     "EDICION_URL": "https://raw.githubusercontent.com/roberthmatosescobar/stark-os/main/ediciones/ultima.json",
     "GITHUB_REPO": "roberthmatosescobar/stark-os",
