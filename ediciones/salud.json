@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-05T00:41:41.630Z",
+ "generado": "2026-12-05T01:44:39.523Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -21,8 +21,8 @@
    "id": "gobpe-ia",
    "nombre": "gob.pe · búsqueda de IA",
    "ok": true,
-   "notas": 0,
-   "vigentes": 0,
+   "notas": 100,
+   "vigentes": 12,
    "error": null
   },
   {
@@ -61,7 +61,7 @@
    "id": "gestion-economia",
    "nombre": "Gestión Economía",
    "ok": true,
-   "notas": 68,
+   "notas": 67,
    "vigentes": 41,
    "error": null
   },
@@ -126,7 +126,7 @@
    "nombre": "Empresas peruanas e IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 5,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -198,7 +198,7 @@
    "nombre": "Revista Mercado",
    "ok": true,
    "notas": 100,
-   "vigentes": 7,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -262,7 +262,7 @@
    "nombre": "Harvard Business Review",
    "ok": true,
    "notas": 100,
-   "vigentes": 10,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -310,7 +310,7 @@
    "nombre": "TechCrunch",
    "ok": true,
    "notas": 20,
-   "vigentes": 12,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -622,7 +622,7 @@
    "nombre": "Indecopi",
    "ok": true,
    "notas": 100,
-   "vigentes": 7,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -670,7 +670,7 @@
    "nombre": "Forbes Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 9,
+   "vigentes": 10,
    "error": null
   },
   {
@@ -694,7 +694,7 @@
    "nombre": "Diario Financiero (Chile)",
    "ok": true,
    "notas": 100,
-   "vigentes": 27,
+   "vigentes": 30,
    "error": null
   },
   {
@@ -702,7 +702,7 @@
    "nombre": "Contxto",
    "ok": true,
    "notas": 100,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -742,7 +742,7 @@
    "nombre": "StartSe",
    "ok": true,
    "notas": 100,
-   "vigentes": 32,
+   "vigentes": 31,
    "error": null
   },
   {
@@ -765,7 +765,7 @@
    "id": "dw-es",
    "nombre": "DW en español",
    "ok": true,
-   "notas": 23,
+   "notas": 24,
    "vigentes": 3,
    "error": null
   },
@@ -790,7 +790,7 @@
    "nombre": "Reuters · Negocios",
    "ok": true,
    "notas": 100,
-   "vigentes": 35,
+   "vigentes": 33,
    "error": null
   },
   {
@@ -806,7 +806,7 @@
    "nombre": "Fortune",
    "ok": true,
    "notas": 10,
-   "vigentes": 6,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -846,7 +846,7 @@
    "nombre": "Andreessen Horowitz (a16z)",
    "ok": true,
    "notas": 100,
-   "vigentes": 57,
+   "vigentes": 55,
    "error": null
   },
   {
@@ -996,10 +996,10 @@
   {
    "id": "crunchbase-news",
    "nombre": "Crunchbase News",
-   "ok": true,
-   "notas": 10,
-   "vigentes": 10,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 504"
   },
   {
    "id": "derechos-digitales",
