@@ -3,18 +3,304 @@
  "perfil": "Líder en estrategia y transformación con IA: IA aplicada a los negocios y a la gestión corporativa.",
  "horasSemana": 8,
  "meses": [
-  { "mes": "2026-12", "tema": "diagnostico", "titulo": "Diagnóstico e inducción" },
-  { "mes": "2027-01", "tema": "fundamentos", "titulo": "Fundamentos de inteligencia artificial" },
-  { "mes": "2027-02", "tema": "genai", "titulo": "IA generativa y grandes modelos de lenguaje" },
-  { "mes": "2027-03", "tema": "herramientas", "titulo": "Dominio profesional de herramientas de IA" },
-  { "mes": "2027-04", "tema": "gobernanza", "titulo": "Gobernanza, regulación y seguridad" },
-  { "mes": "2027-05", "tema": "programacion", "titulo": "Programación y arquitectura tecnológica" },
-  { "mes": "2027-06", "tema": "agentes", "titulo": "Agentes y automatización inteligente" },
-  { "mes": "2027-07", "tema": "rag", "titulo": "RAG y sistemas avanzados de IA" },
-  { "mes": "2027-08", "tema": "gestion", "titulo": "IA aplicada a la gestión corporativa" },
-  { "mes": "2027-09", "tema": "estrategia", "titulo": "Transformación digital y estrategia empresarial" },
-  { "mes": "2027-10", "tema": "finanzas", "titulo": "Economía y finanzas de la inteligencia artificial" },
-  { "mes": "2027-11", "tema": "investigacion", "titulo": "Investigación e inteligencia estratégica" },
-  { "mes": "2027-12", "tema": "liderazgo", "titulo": "Liderazgo y posicionamiento profesional" }
+  {
+   "mes": "2026-12",
+   "tema": "diagnostico",
+   "titulo": "Diagnóstico e inducción",
+   "contenidos": [
+    "Diagnóstico de las 8 competencias con JARVIS",
+    "Inducción: cómo funciona un modelo de lenguaje y prompting profesional",
+    "Definir tu línea editorial en LinkedIn",
+    "Documentar STARK OS como primer proyecto"
+   ],
+   "proyecto": "Diagnóstico inicial y plan personal de estudio",
+   "laboratorio": [
+    1,
+    2
+   ],
+   "horas": 32
+  },
+  {
+   "mes": "2027-01",
+   "tema": "fundamentos",
+   "titulo": "Fundamentos de inteligencia artificial",
+   "contenidos": [
+    "Historia de la IA, aprendizaje automático y aprendizaje profundo",
+    "Redes neuronales, clasificación y regresión",
+    "Probabilidad y límites de la IA"
+   ],
+   "proyecto": "Explicar cómo aprende un modelo de IA sin depender de definiciones memorizadas",
+   "laboratorio": [],
+   "horas": 32
+  },
+  {
+   "mes": "2027-02",
+   "tema": "genai",
+   "titulo": "IA generativa y grandes modelos de lenguaje",
+   "contenidos": [
+    "Transformers, tokens y embeddings",
+    "Entrenamiento, inferencia y razonamiento",
+    "Multimodalidad y alucinaciones"
+   ],
+   "proyecto": "Comparativa técnica de cinco familias de modelos",
+   "laboratorio": [],
+   "horas": 32
+  },
+  {
+   "mes": "2027-03",
+   "tema": "herramientas",
+   "titulo": "Dominio profesional de herramientas de IA",
+   "contenidos": [
+    "Prompt engineering y context engineering",
+    "ChatGPT, Claude y Gemini a nivel profesional",
+    "Investigación avanzada, evaluación y Skills"
+   ],
+   "proyecto": "Biblioteca personal de 30 flujos de trabajo y prompts probados",
+   "laboratorio": [
+    3
+   ],
+   "horas": 32
+  },
+  {
+   "mes": "2027-04",
+   "tema": "gobernanza",
+   "titulo": "Gobernanza, regulación y seguridad",
+   "contenidos": [
+    "Ley N.° 31814 y su Reglamento (D.S. 115-2025-PCM)",
+    "Privacidad, propiedad intelectual y NIST AI RMF",
+    "Regulación internacional y riesgos de los agentes"
+   ],
+   "proyecto": "Propuesta de política corporativa de uso responsable de IA para CAENE",
+   "laboratorio": [
+    12
+   ],
+   "horas": 32
+  },
+  {
+   "mes": "2027-05",
+   "tema": "programacion",
+   "titulo": "Programación y arquitectura tecnológica",
+   "contenidos": [
+    "Python, GitHub, APIs y JSON",
+    "SQL y bases de datos",
+    "Frontend, backend, nube y seguridad básica"
+   ],
+   "proyecto": "Comprender, documentar y auditar componentes de STARK OS",
+   "laboratorio": [
+    7
+   ],
+   "horas": 32
+  },
+  {
+   "mes": "2027-06",
+   "tema": "agentes",
+   "titulo": "Agentes y automatización inteligente",
+   "contenidos": [
+    "Agentes y uso de herramientas (tool calling)",
+    "MCP, memoria y flujos de trabajo",
+    "Permisos, supervisión y evaluaciones"
+   ],
+   "proyecto": "Tres automatizaciones aplicadas a tareas profesionales",
+   "laboratorio": [
+    4,
+    5,
+    6
+   ],
+   "horas": 32
+  },
+  {
+   "mes": "2027-07",
+   "tema": "rag",
+   "titulo": "RAG y sistemas avanzados de IA",
+   "contenidos": [
+    "Recuperación de información y bases vectoriales",
+    "Chunking y búsqueda semántica",
+    "Evaluaciones y ajuste fino (conceptual)"
+   ],
+   "proyecto": "Prototipo de asistente documental con fuentes verificables",
+   "laboratorio": [
+    8,
+    10
+   ],
+   "horas": 32
+  },
+  {
+   "mes": "2027-08",
+   "tema": "gestion",
+   "titulo": "IA aplicada a la gestión corporativa",
+   "contenidos": [
+    "IA en Legal, Finanzas, Administración y Tecnología",
+    "Rediseño de procesos",
+    "Productividad medible"
+   ],
+   "proyecto": "Mapa de oportunidades de implementación de IA en CAENE",
+   "laboratorio": [
+    9
+   ],
+   "horas": 32
+  },
+  {
+   "mes": "2027-09",
+   "tema": "estrategia",
+   "titulo": "Transformación digital y estrategia empresarial",
+   "contenidos": [
+    "Madurez digital y gestión del cambio",
+    "Dirección de proyectos y adopción",
+    "Indicadores y gestión de proveedores"
+   ],
+   "proyecto": "Estrategia de transformación con IA para una organización",
+   "laboratorio": [
+    11
+   ],
+   "horas": 32
+  },
+  {
+   "mes": "2027-10",
+   "tema": "finanzas",
+   "titulo": "Economía y finanzas de la inteligencia artificial",
+   "contenidos": [
+    "Economía de los modelos e infraestructura",
+    "Semiconductores, costos y pricing",
+    "Modelos de negocio y retorno de la inversión"
+   ],
+   "proyecto": "Informe económico sobre el impacto empresarial de la IA",
+   "laboratorio": [],
+   "horas": 32
+  },
+  {
+   "mes": "2027-11",
+   "tema": "investigacion",
+   "titulo": "Investigación e inteligencia estratégica",
+   "contenidos": [
+    "Lectura de papers y benchmarks",
+    "Evaluación de fuentes y tendencias",
+    "Escenarios tecnológicos"
+   ],
+   "proyecto": "Publicar un informe original sobre IA en Perú",
+   "laboratorio": [],
+   "horas": 32
+  },
+  {
+   "mes": "2027-12",
+   "tema": "liderazgo",
+   "titulo": "Liderazgo y posicionamiento profesional",
+   "contenidos": [
+    "Comunicación ejecutiva y conferencias",
+    "Divulgación y consultoría",
+    "Consolidación del portafolio"
+   ],
+   "proyecto": "Presentar una conferencia propia y un proyecto integrador",
+   "laboratorio": [],
+   "horas": 32
+  }
+ ],
+ "competencias": [
+  {
+   "id": "fundamentos",
+   "nombre": "Fundamentos de IA",
+   "descripcion": "Comprender cómo funciona realmente la IA."
+  },
+  {
+   "id": "genai",
+   "nombre": "IA generativa y modelos de lenguaje",
+   "descripcion": "Dominar LLM, razonamiento, multimodalidad y sus limitaciones."
+  },
+  {
+   "id": "agentes",
+   "nombre": "Agentes y automatización",
+   "descripcion": "Construir soluciones que ejecuten procesos reales."
+  },
+  {
+   "id": "estrategia",
+   "nombre": "Estrategia y transformación empresarial",
+   "descripcion": "Identificar oportunidades y liderar proyectos de implementación."
+  },
+  {
+   "id": "arquitectura",
+   "nombre": "Arquitectura y desarrollo con IA",
+   "descripcion": "Entender APIs, Python, RAG, MCP y bases de datos."
+  },
+  {
+   "id": "gobernanza",
+   "nombre": "Gobernanza, derecho y ética",
+   "descripcion": "Gestionar riesgos, privacidad, regulación y cumplimiento."
+  },
+  {
+   "id": "finanzas",
+   "nombre": "Economía y finanzas de la IA",
+   "descripcion": "Evaluar inversiones, productividad, costos y retorno."
+  },
+  {
+   "id": "comunicacion",
+   "nombre": "Comunicación y posicionamiento",
+   "descripcion": "Transmitir conocimiento, publicar análisis y dictar conferencias."
+  }
+ ],
+ "evaluacion": {
+  "meta": 85,
+  "criterios": [
+   {
+    "id": "comprension",
+    "nombre": "Comprensión conceptual",
+    "peso": 20
+   },
+   {
+    "id": "aplicacion",
+    "nombre": "Capacidad de aplicación",
+    "peso": 30
+   },
+   {
+    "id": "critico",
+    "nombre": "Pensamiento crítico",
+    "peso": 20
+   },
+   {
+    "id": "proyecto",
+    "nombre": "Resultados del proyecto",
+    "peso": 20
+   },
+   {
+    "id": "comunicar",
+    "nombre": "Capacidad de comunicar",
+    "peso": 10
+   }
+  ]
+ },
+ "rutina": [
+  [
+   "Lunes",
+   "Formación técnica",
+   "60 min"
+  ],
+  [
+   "Martes",
+   "Formación estratégica",
+   "60 min"
+  ],
+  [
+   "Miércoles",
+   "Laboratorio práctico",
+   "60 min"
+  ],
+  [
+   "Jueves",
+   "Lectura especializada",
+   "60 min"
+  ],
+  [
+   "Viernes",
+   "Investigación y publicación en LinkedIn",
+   "60 min"
+  ],
+  [
+   "Sábado",
+   "Desarrollo de proyectos",
+   "120 min"
+  ],
+  [
+   "Domingo",
+   "Evaluación y repaso semanal",
+   "60 min"
+  ]
  ]
 }

@@ -6,6 +6,7 @@ import { dispararEdicion, rutasInteligencia, sincronizar } from './inteligencia'
 import { rutasAcademia, rutasGuardados, rutasSeguimientos } from './seguimientos';
 import { rutasJarvis } from './jarvis';
 import { rutasConectado } from './conectado';
+import { rutasBiblioteca } from './biblioteca';
 import { informesDominicales, rutasCaene, rutasCaenePublicas } from './caene';
 
 async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
@@ -22,6 +23,8 @@ async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, p
   if (inteligencia) return inteligencia;
   const caene = await rutasCaenePublicas(env, path);
   if (caene) return caene;
+  const biblio = await rutasBiblioteca(request, env, ctx, path);
+  if (biblio) return biblio;
   return error(404, 'not_found', 'public', 'Ruta no encontrada.');
 }
 

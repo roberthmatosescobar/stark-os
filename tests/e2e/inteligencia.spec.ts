@@ -119,8 +119,17 @@ test('Seguimientos sin sesión pide entrar con passkey', async ({ page }) => {
 
 test('Academia sin sesión: se recorre la ruta y se invita a entrar para guardar', async ({ page }) => {
   await page.goto('/explorar');
-  await page.getByRole('link', { name: /Academia IA · 12 semanas/ }).click();
-  await expect(page.getByRole('heading', { name: 'Academia IA' })).toBeVisible();
+  await page.getByRole('link', { name: /STARK Academy · Programa 2027/ }).click();
+  await expect(page.getByRole('heading', { name: 'STARK Academy', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Diagnóstico e inducción' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Diagnóstico de tus 8 competencias' })).toBeVisible();
+  // Cursos gratuitos de la semana: la tarjeta se voltea con un toque y muestra por qué te sirve.
+  const curso = page.getByRole('region', { name: 'Cursos gratuitos de la semana' }).locator('article').first();
+  await curso.getByRole('heading').first().click();
+  await expect(curso.getByText('Por qué te sirve')).toBeVisible();
+  await expect(curso.getByRole('link', { name: 'Ir al curso' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Malla del programa' })).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/04-academia-programa.png`, fullPage: true });
   await page.getByRole('link', { name: /Semana 2/ }).click();
   await expect(page.getByRole('heading', { name: 'Prompting profesional' })).toBeVisible();
   await expect(page.getByText(/Enlace verificado el/).first()).toBeVisible();
@@ -142,18 +151,26 @@ test('Catálogo verificado: filtros, fuentes oficiales y lo que ya tienes', asyn
   if (shots) await page.screenshot({ path: `${shots}/05-catalogo.png` });
 });
 
-test('Biblioteca: copiar un prompt y ver libros y podcasts', async ({ page, context }) => {
+test('Biblioteca: 7 libros + especial que se voltean, podcasts y canales por región, y prompts', async ({ page, context }) => {
+  const bib = JSON.parse(readFileSync(new URL('../fixtures/biblioteca.json', import.meta.url), 'utf8'));
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/explorar');
   await page.getByRole('link', { name: /Biblioteca/ }).click();
+  await expect(page.getByRole('region', { name: 'Libros de la semana' }).locator('article')).toHaveCount(7);
+  const libro = page.getByRole('region', { name: 'Libros de la semana' }).locator('article').first();
+  await libro.getByRole('heading').first().click();
+  await expect(libro.getByText('Por qué te importa')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'El octavo: recomendación especial' })).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/06-biblioteca.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Podcasts' }).click();
+  for (const r of ['Perú', 'Latinoamérica', 'Resto del mundo']) await expect(page.getByRole('heading', { name: r })).toBeVisible();
+  await expect(page.getByRole('link', { name: bib.podcasts.INT[0].nombre })).toBeVisible();
+  await page.getByRole('button', { name: 'Canales' }).click();
+  await expect(page.getByRole('link', { name: bib.canales.INT[0].nombre })).toBeVisible();
+  await page.getByRole('button', { name: /^Prompts/ }).click();
   await page.getByRole('button', { name: 'Copiar prompt' }).first().click();
   await expect(page.getByText('Copiado. Pégalo en Claude o ChatGPT.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Actúa como analista de estrategia');
-  await page.getByRole('button', { name: 'Libros' }).click();
-  await expect(page.getByRole('link', { name: /AI Engineering/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Podcasts y canales' }).click();
-  await expect(page.getByRole('link', { name: /monos estocásticos/ })).toBeVisible();
-  if (shots) await page.screenshot({ path: `${shots}/06-biblioteca.png` });
 });
 
 test('tocar la tarjeta la voltea; tocar un enlace no', async ({ page }) => {
@@ -171,7 +188,7 @@ test('JARVIS sin sesión pide entrar con passkey', async ({ page }) => {
 });
 
 test('ninguna página se ensancha ni se corta a los lados (iPhone)', async ({ page }) => {
-  for (const ruta of ['/', '/radar', '/radar?tema=empleo', '/caene', '/caene?area=oportunidades', '/caene?area=normativa', '/explorar', '/explorar/catalogo', '/explorar/biblioteca', '/explorar/academia', '/jarvis', '/seguimientos', '/compartir', '/guardados', '/perfil', '/buscar']) {
+  for (const ruta of ['/', '/radar', '/radar?tema=empleo', '/caene', '/caene?area=oportunidades', '/caene?area=normativa', '/explorar', '/explorar/catalogo', '/explorar/biblioteca', '/explorar/academia', '/explorar/biblioteca?ver=podcasts', '/jarvis', '/seguimientos', '/compartir', '/guardados', '/perfil', '/buscar']) {
     await page.goto(ruta);
     await page.waitForLoadState('networkidle');
     const { ancho, vista } = await page.evaluate(() => ({ ancho: document.documentElement.scrollWidth, vista: window.innerWidth }));

@@ -12,6 +12,8 @@ export const TEST_ENROLL_CODE = 'fixture-alta-0001-prueba';
 
 // Edición de prueba (extracto real y público de una edición de STARK OS) servida como si fuera GitHub.
 const EDICION_TEXTO = readFileSync(new URL('./fixtures/edicion.json', import.meta.url), 'utf8');
+// Biblioteca de prueba (copia real de una semana generada por ingesta/biblioteca.mjs).
+const BIBLIOTECA_TEXTO = readFileSync(new URL('./fixtures/biblioteca.json', import.meta.url), 'utf8');
 // Imagen de prueba (degradado generado para STARK OS) para el proxy de imágenes.
 export const IMAGEN_PRUEBA = readFileSync(new URL('./fixtures/imagen.jpg', import.meta.url));
 
@@ -29,6 +31,10 @@ function servirEdiciones(port) {
     geminiModo: 'ok',
   };
   const srv = createServer((req, res) => {
+    if (req.url === '/biblioteca.json') {
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(BIBLIOTECA_TEXTO);
+      return;
+    }
     if (req.url === '/img.jpg') {
       estado.imagenes++;
       res.writeHead(200, { 'Content-Type': 'image/jpeg' }).end(IMAGEN_PRUEBA);
@@ -160,6 +166,8 @@ export async function startServer(port) {
       '--test-scheduled',
       '--var',
       `EDICION_URL:http://127.0.0.1:${port + 1000}/ultima.json`,
+      '--var',
+      `BIBLIOTECA_URL:http://127.0.0.1:${port + 1000}/biblioteca.json`,
       '--var',
       `GITHUB_API:http://127.0.0.1:${port + 1000}`,
       '--var',

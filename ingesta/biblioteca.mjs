@@ -97,6 +97,8 @@ async function fichaOpenLibrary(libro) {
   return { portada: `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`, url: `https://openlibrary.org${doc.key}` };
 }
 
+const EDITORIALES = /\b(penguin|random house|portfolio|harper|wiley|o'?reilly|manning|mit press|harvard business|hbr|mcgraw|simon|hachette|little,? brown|publicaffairs|basic books|norton|crown|currency|princeton|cambridge|oxford|springer|apress|no starch|debate|planeta|deusto|paid[oó]s|conecta|alianza|taurus|ariel|kogan page|st\.? martin|bloomsbury|yale|stanford|columbia|pearson|ft publishing|berrett|avid reader|grand central|riverhead|viking|knopf|doubleday|free press|atria|ecco|bantam|ballantine|houghton|mariner|profile books|john murray|routledge|sage|elsevier|packt)\b/i;
+
 /** Novedades editoriales sobre IA y negocios (Open Library, por fecha de publicación). */
 async function novedadesEditoriales(ahora, salud) {
   const anio = new Date(ahora).getUTCFullYear();
@@ -108,6 +110,8 @@ async function novedadesEditoriales(ahora, salud) {
       const r = await traer(`https://openlibrary.org/search.json?${new URLSearchParams({ q, sort: 'new', limit: '30', fields: 'key,title,subtitle,author_name,first_publish_year,cover_i,language,publisher' })}`, { json: true });
       for (const d of r.docs ?? []) {
         if (!d.cover_i || !d.author_name?.length || (d.first_publish_year ?? 0) < anio - 1) continue;
+        // Solo editoriales reconocidas: evita autopublicaciones de baja calidad.
+        if (!(d.publisher ?? []).some((p) => EDITORIALES.test(p))) continue;
         const clave = normalizar(d.title);
         if (vistos.has(clave)) continue;
         vistos.add(clave);
@@ -213,8 +217,9 @@ async function canal(c, ahora) {
   const nombre = limpiar(html.match(/<meta property="og:title" content="([^"]+)"/)?.[1] ?? c.handle, 120);
   const imagen = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1] ?? null;
   const xml = await traer(`https://www.youtube.com/feeds/videos.xml?channel_id=${canalId}`, { timeout: 15_000 });
-  const videos = leerRss(xml);
-  const ultimo = videos[0];
+  const videos = leerRss(xml).filter((v) => Number.isFinite(Date.parse(v.fecha)) && ahora - Date.parse(v.fecha) < 30 * 86_400_000);
+  // El video más pertinente para tus temas entre los del último mes (a igualdad, el más reciente).
+  const ultimo = [...videos].sort((a, b) => relevancia(b.titulo) - relevancia(a.titulo) || Date.parse(b.fecha) - Date.parse(a.fecha))[0];
   const t = Date.parse(ultimo?.fecha ?? '');
   if (!ultimo || !Number.isFinite(t) || ahora - t > 60 * 86_400_000) return null;
   return {

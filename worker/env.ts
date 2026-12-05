@@ -5,6 +5,7 @@ export interface Env {
   RP_NAME: string;
   /** Instantánea pública de la última edición (raw de GitHub). */
   EDICION_URL: string;
+  BIBLIOTECA_URL?: string;
   /** owner/repo donde vive el workflow de ediciones. */
   GITHUB_REPO: string;
   /** Token de GitHub con permiso solo de Actions sobre stark-os. Secreto del Worker; nunca en el repositorio. */

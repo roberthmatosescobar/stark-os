@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '../lib/router';
+import { Programa } from '../components/Programa';
 import { NOMBRE_RUTA, RUTA, TIPO, TOTAL_ITEMS, itemsDe, useProgreso, type Semana } from '../lib/academia';
 
 const fechaCorta = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Lima' });
@@ -9,7 +10,15 @@ function Barra({ valor, total, etiqueta }: { valor: number; total: number; etiqu
   const pct = total ? Math.round((valor / total) * 100) : 0;
   return (
     <div>
-      <div role="progressbar" aria-label={etiqueta} aria-valuemin={0} aria-valuemax={total} aria-valuenow={valor} aria-valuetext={`${valor} de ${total} (${pct} %)`} className="h-2 overflow-hidden rounded-full bg-white/10">
+      <div
+        role="progressbar"
+        aria-label={etiqueta}
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={valor}
+        aria-valuetext={`${valor} de ${total} (${pct} %)`}
+        className="h-2 overflow-hidden rounded-full bg-white/10"
+      >
         <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${pct}%` }} />
       </div>
     </div>
@@ -28,17 +37,17 @@ export function Explorar() {
         <p className="mt-1 text-muted">Tu Academia de IA: aprender, practicar y consultar.</p>
       </header>
       <Link to="/explorar/academia" className="glow-border mt-4 block rounded-2xl bg-card/70 p-5">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Academia IA · 12 semanas</p>
-        <h2 className="mt-1 font-display text-[22px] font-semibold leading-snug">{RUTA.titulo}</h2>
+        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">STARK Academy · Programa 2027</p>
+        <h2 className="mt-1 font-display text-[22px] font-semibold leading-snug">Líder en estrategia y transformación con IA</h2>
         <p className="mt-2 text-[15px] text-muted">
-          {estado === 'ok' ? `${hecho} de ${TOTAL_ITEMS} actividades completadas` : `${TOTAL_ITEMS} actividades · unas 6 horas por semana`}
+          {estado === 'ok' ? `Laboratorio: ${hecho} de ${TOTAL_ITEMS} actividades completadas` : '12 meses · 8 horas por semana · cursos gratuitos cada semana'}
         </p>
         {estado === 'ok' && (
           <div className="mt-3">
             <Barra valor={hecho} total={TOTAL_ITEMS} etiqueta="Avance de la ruta" />
           </div>
         )}
-        <p className="mt-3 text-[15px] font-semibold text-accent">{hecho ? 'Continuar la ruta →' : 'Empezar la ruta →'}</p>
+        <p className="mt-3 text-[15px] font-semibold text-accent">{hecho ? 'Continuar el programa →' : 'Empezar con el diagnóstico →'}</p>
       </Link>
       <Link to="/explorar/catalogo" className="mt-3 block rounded-2xl border border-white/10 bg-surface p-5 hover:border-accent/50">
         <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Catálogo verificado</p>
@@ -47,8 +56,8 @@ export function Explorar() {
       </Link>
       <Link to="/explorar/biblioteca" className="mt-3 block rounded-2xl border border-white/10 bg-surface p-5 hover:border-accent/50">
         <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Biblioteca</p>
-        <h2 className="mt-1 font-display text-[19px] font-semibold leading-snug">Prompts para copiar, libros, podcasts y canales</h2>
-        <p className="mt-1 text-[14px] text-muted">Plantillas para tu trabajo diario y una selección comentada para tu especialización.</p>
+        <h2 className="mt-1 font-display text-[19px] font-semibold leading-snug">7 libros + 1 especial cada semana, podcasts, canales y prompts</h2>
+        <p className="mt-1 text-[14px] text-muted">Se renueva cada lunes según el tema del mes de tu programa.</p>
       </Link>
     </>
   );
@@ -69,14 +78,24 @@ export function Academia() {
         <Link to="/explorar" className="text-[14px] text-accent">
           ← Explorar
         </Link>
-        <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">Academia IA</h1>
-        <p className="mt-1 text-[15px] text-muted">{RUTA.nota}</p>
+        <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">STARK Academy</h1>
+        <p className="mt-1 text-[15px] text-muted">
+          Tu programa de 12 meses para liderar la estrategia y la transformación con IA, con cursos gratuitos cada semana y proyectos reales.
+        </p>
       </header>
       {estado === 'sin_sesion' && (
         <p className="mt-3 rounded-2xl border border-white/10 bg-surface p-4 text-[15px]">
-          Puedes recorrer la ruta sin sesión. Para guardar tu avance y tus notas, <Link to="/perfil" className="text-accent underline">entra con tu passkey</Link>.
+          Puedes recorrer la ruta sin sesión. Para guardar tu avance y tus notas,{' '}
+          <Link to="/perfil" className="text-accent underline">
+            entra con tu passkey
+          </Link>
+          .
         </p>
       )}
+      <Programa progreso={progreso} estado={estado} guardar={guardar} />
+
+      <h2 className="mt-8 font-display text-[22px] font-semibold">Laboratorio práctico · 12 semanas</h2>
+      <p className="mt-1 text-[14px] text-muted">{RUTA.nota} Cada módulo enlaza las semanas que le corresponden; tu avance se conserva.</p>
       <ol className="mt-4 space-y-3">
         {RUTA.semanas.map((s) => {
           const total = itemsDe(s).length;
@@ -176,7 +195,12 @@ function DetalleSemana({
               <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">
                 {TIPO[l.tipo] ?? l.tipo} · {l.fuente} · {l.idioma === 'es' ? 'Español' : 'Inglés'}
               </p>
-              <a href={l.url} target="_blank" rel="noopener noreferrer" className="mt-1 block font-display text-[17px] font-semibold leading-snug text-accent underline-offset-4 hover:underline">
+              <a
+                href={l.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1 block font-display text-[17px] font-semibold leading-snug text-accent underline-offset-4 hover:underline"
+              >
                 {l.titulo}
                 <span className="sr-only"> (se abre en otra pestaña)</span>
               </a>
@@ -233,7 +257,11 @@ function DetalleSemana({
           </div>
         ) : (
           <p className="mt-4 text-[14px] text-muted">
-            Para guardar tus notas y marcar el ejercicio, <Link to="/perfil" className="text-accent underline">entra con tu passkey</Link>.
+            Para guardar tus notas y marcar el ejercicio,{' '}
+            <Link to="/perfil" className="text-accent underline">
+              entra con tu passkey
+            </Link>
+            .
           </p>
         )}
         <p role="status" aria-live="polite" className="mt-2 min-h-5 text-[14px] text-accent">

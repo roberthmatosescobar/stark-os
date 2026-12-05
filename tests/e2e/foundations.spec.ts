@@ -119,7 +119,16 @@ test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ pa
   await expect(page.getByRole('checkbox', { name: 'Lo estudié' }).first()).toBeChecked();
   if (shots) await page.screenshot({ path: `${shots}/04-academia-semana.png` });
   await page.goto('/explorar');
-  await expect(page.getByText('1 de 43 actividades completadas')).toBeVisible();
+  await expect(page.getByText('Laboratorio: 1 de 43 actividades completadas')).toBeVisible();
+  // Diagnóstico privado: se guarda y se conserva al recargar.
+  await page.goto('/explorar/academia');
+  await page.getByLabel('Fundamentos de IA').fill('7');
+  await expect(page.getByRole('list', { name: 'Puntaje por competencia' })).toContainText('7/10');
+  await page.waitForTimeout(500);
+  await page.reload();
+  await expect(page.getByRole('list', { name: 'Puntaje por competencia' })).toContainText('7/10');
+  await expect(page.getByRole('heading', { name: 'Portafolio de proyectos' })).toBeVisible();
+  await page.goto('/explorar');
   await expect(page.getByRole('link', { name: 'Explorar' })).toHaveAttribute('aria-current', 'page');
 
   // JARVIS (0.5): pregunta con fuentes, desde la tarjeta, y traspaso.

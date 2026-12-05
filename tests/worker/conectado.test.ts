@@ -76,3 +76,21 @@ describe('privado', () => {
     expect(r.body.senales).toBe(0);
   });
 });
+
+describe('biblioteca semanal', () => {
+  it('sirve libros, especial, cursos, podcasts y canales con imágenes propias', async () => {
+    const r = await llamar('/api/public/biblioteca', {}, false);
+    expect(r.status).toBe(200);
+    const b = r.body.biblioteca;
+    expect(b.libros).toHaveLength(7);
+    expect(b.especial).toBeTruthy();
+    expect(b.cursos.length).toBeGreaterThan(0);
+    for (const l of b.libros) expect(l.portada).toMatch(/^\/api\/public\/biblioteca\/imagen\/[a-z0-9-]+$/);
+    expect(Object.keys(b.podcasts).sort()).toEqual(['INT', 'LATAM', 'PE']);
+    expect(JSON.stringify(b)).not.toMatch(/covers\.openlibrary\.org|mzstatic|ytimg/);
+  });
+  it('no sirve imágenes que no estén en la biblioteca vigente', async () => {
+    const res = await fetch(`${server.url}/api/public/biblioteca/imagen/no-existe`);
+    expect(res.status).toBe(404);
+  });
+});
