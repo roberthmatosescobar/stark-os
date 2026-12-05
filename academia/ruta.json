@@ -201,7 +201,8 @@
      "url": "https://docs.n8n.io/courses/",
      "fuente": "n8n",
      "idioma": "en",
-     "porque": "Cursos oficiales y gratuitos, de nivel 1 y 2, para armar flujos de automatización paso a paso."
+     "porque": "Cursos oficiales y gratuitos, de nivel 1 y 2, para armar flujos de automatización paso a paso.",
+     "verificado": "2026-12-05"
     },
     {
      "id": "s4-ms-genai",
@@ -505,7 +506,8 @@
      "url": "https://github.com/anthropics/courses",
      "fuente": "Anthropic",
      "idioma": "en",
-     "porque": "Cursos gratuitos oficiales; uno está dedicado a evaluar prompts con casos de prueba."
+     "porque": "Cursos gratuitos oficiales; uno está dedicado a evaluar prompts con casos de prueba.",
+     "verificado": "2026-12-05"
     }
    ],
    "ejercicio": {
@@ -551,7 +553,8 @@
      "url": "https://oecd.ai/",
      "fuente": "OCDE",
      "idioma": "en",
-     "porque": "Datos comparables por país sobre inversión, talento y políticas de IA, incluido Perú."
+     "porque": "Datos comparables por país sobre inversión, talento y políticas de IA, incluido Perú.",
+     "verificado": "2026-12-05"
     },
     {
      "id": "s11-mollick",
