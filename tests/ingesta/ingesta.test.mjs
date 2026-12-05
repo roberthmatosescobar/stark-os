@@ -4,7 +4,8 @@ import { imagenSegura, parsearFeed, parsearSitemap, reglasRobots, permitido, enl
 import { decodificarAntiguo, leerRespuestaBatch, extraerFirma } from '../../ingesta/gnews.mjs';
 import { clasificar, regionDe, temasDe } from '../../ingesta/clasificar.mjs';
 import { agrupar, seleccionar } from '../../ingesta/agrupar.mjs';
-import { validarRespuesta, enriquecer } from '../../ingesta/enriquecer.mjs';
+import { validarRespuesta, enriquecer, numeros, datoVerificado } from '../../ingesta/enriquecer.mjs';
+import { extraerTexto } from '../../ingesta/articulo.mjs';
 import { generarEdicion, articuloPublico, resolverSlot, fechaDeEdicion, aplicarEnfoque } from '../../ingesta/edicion.mjs';
 
 const AHORA = Date.parse('2026-12-04T20:00:00Z');
@@ -206,17 +207,75 @@ describe('enriquecimiento', () => {
     expect(await enriquecer([], { clave: '' })).toMatchObject({ activo: false, motivo: 'sin_clave' });
   });
   it('valida la respuesta del modelo y descarta índices inválidos', () => {
-    const lote = [{}, {}];
-    expect(validarRespuesta('[{"i":0,"titulo":"Hola mundo","resumen":"R"},{"i":5,"titulo":"x","resumen":""},{"i":1}]', lote)).toEqual([{ i: 0, titulo: 'Hola mundo', resumen: 'R' }]);
+    const lote = [{ titulo: 'A', resumen: '' }, { titulo: 'B', resumen: '' }];
+    const r = validarRespuesta('[{"i":0,"titulo":"Hola mundo","resumen":"R"},{"i":5,"titulo":"x","resumen":""},{"i":1}]', lote);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ i: 0, titulo: 'Hola mundo', resumen: 'R' });
     expect(validarRespuesta('no json', lote)).toEqual([]);
   });
-  it('traduce solo notas en otro idioma y guarda el original', async () => {
-    const notas = [{ titulo: 'OpenAI raises', resumen: 'x', idioma: 'en', destacada: true }];
-    const fetchImpl = async () =>
-      new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '[{"i":0,"titulo":"OpenAI recauda","resumen":"Resumen."}]' }] } }] }));
-    const r = await enriquecer(notas, { clave: 'prueba', fetchImpl });
-    expect(r).toMatchObject({ activo: true, traducidas: 1 });
-    expect(notas[0]).toMatchObject({ titulo: 'OpenAI recauda', tituloOriginal: 'OpenAI raises', traducida: true, resumen: 'Resumen.' });
+  it('traduce solo notas en otro idioma, guarda el original y arma el reverso verificado', async () => {
+    const notas = [
+      {
+        titulo: 'OpenAI raises $40 billion',
+        resumen: 'x',
+        idioma: 'en',
+        destacada: true,
+        textoCompleto: true,
+        textoFuente: 'OpenAI raised $40 billion led by SoftBank in March 2026. ChatGPT Plus users get the feature first.',
+      },
+    ];
+    const respuesta = [
+      {
+        i: 0,
+        titulo: 'OpenAI recauda 40.000 millones',
+        resumen: 'Resumen.',
+        ampliado: 'Texto ampliado.',
+        datos: ['Recaudó 40.000 millones de dólares', 'La ronda la lideró SoftBank', 'Cerró en marzo de 2026', 'Vale 999 mil millones'],
+        porque: 'Importa.',
+        saber: [{ concepto: 'Ronda de inversión', explicacion: 'Explicación.' }],
+        planes: { chatgpt_plus: 'si', claude_pro: 'si' },
+      },
+    ];
+    const fetchImpl = async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(respuesta) }] } }] }));
+    const r = await enriquecer(notas, { clave: 'prueba', fetchImpl, pausaMs: 0 });
+    expect(r).toMatchObject({ activo: true, traducidas: 1, reversos: 1, datosDescartados: 1 });
+    expect(notas[0]).toMatchObject({ titulo: 'OpenAI recauda 40.000 millones', tituloOriginal: 'OpenAI raises $40 billion', traducida: true, resumen: 'Resumen.' });
+    expect(notas[0].profundo.datos).toEqual(['Recaudó 40.000 millones de dólares', 'La ronda la lideró SoftBank', 'Cerró en marzo de 2026']);
+    // El texto dice Plus de ChatGPT; no dice nada del plan Pro de Claude.
+    expect(notas[0].profundo.planes).toEqual({ chatgpt_plus: 'si', claude_pro: 'no_indica' });
+    expect(notas[0].profundo.base).toBe('articulo');
+  });
+  it('sin el artículo completo, un resumen ampliado largo se descarta como relleno', () => {
+    const lote = [{ titulo: 'T', resumen: 'e', textoCompleto: false }];
+    const largo = Array.from({ length: 150 }, () => 'palabra').join(' ');
+    const [r] = validarRespuesta(JSON.stringify([{ i: 0, titulo: 'Titular', resumen: 'R', ampliado: largo, datos: [] }]), lote);
+    expect(r.profundo.ampliado).toBe('');
+  });
+  it('números verificables', () => {
+    const fuente = new Set(numeros('Precio de US$ 20 al mes; 1,5 millones de usuarios; 2026'));
+    expect(datoVerificado('Cuesta 20 dólares mensuales', fuente)).toBe(true);
+    expect(datoVerificado('Tiene 1.5 millones de usuarios', fuente)).toBe(true);
+    expect(datoVerificado('Tiene 3 millones de usuarios', fuente)).toBe(false);
+    expect(datoVerificado('Llega en 2026', fuente)).toBe(true);
+    expect(datoVerificado('Sin cifras, solo un hecho', fuente)).toBe(true);
+  });
+});
+
+describe('lectura del artículo', () => {
+  it('prefiere articleBody y detecta muro de pago', () => {
+    const cuerpo = 'Párrafo largo del artículo. '.repeat(60);
+    const html = `<script type="application/ld+json">{"@type":"NewsArticle","articleBody":"${cuerpo}","isAccessibleForFree":false}</script>`;
+    const r = extraerTexto(html);
+    expect(r.texto.length).toBeGreaterThan(900);
+    expect(r).toMatchObject({ pago: true, completo: false });
+  });
+  it('si no hay articleBody, toma los párrafos del cuerpo sin ruido', () => {
+    const p = (t) => `<p>${t}</p>`;
+    const html = `<nav><p>${'Menú '.repeat(20)}</p></nav><article>${p('Suscríbete a nuestro newsletter para recibir más noticias cada día.')}${Array.from({ length: 12 }, (_, i) => p(`Este es el párrafo número ${i} con información relevante de la nota y bastante detalle.`)).join('')}</article>`;
+    const r = extraerTexto(html);
+    expect(r.texto).not.toMatch(/Suscríbete/);
+    expect(r.texto).toMatch(/párrafo número 11/);
+    expect(r.completo).toBe(true);
   });
 });
 

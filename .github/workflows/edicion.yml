@@ -15,6 +15,11 @@ on:
         description: "auto (según la hora), 0500, 0830, 1200, 1530, 1900, 2330 o manual (edición extraordinaria)"
         required: false
         default: auto
+      avisar:
+        description: Enviar aviso por ntfy
+        type: boolean
+        required: false
+        default: true
 
 permissions:
   contents: write
@@ -72,7 +77,7 @@ jobs:
           done
           echo "::warning::La app todavía no muestra $ID; la recogerá el reloj de 30 minutos del Worker."
       - name: Avisar la edición por ntfy
-        if: steps.edicion.outputs.omitida != '1'
+        if: steps.edicion.outputs.omitida != '1' && inputs.avisar != false
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}

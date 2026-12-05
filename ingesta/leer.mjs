@@ -244,28 +244,6 @@ export function descubrirFeed(html, base) {
   return null;
 }
 
-/** Para notas destacadas sin imagen: la imagen de portada (og:image) de la propia página del medio. */
-export async function completarImagenes(notas, { fetchImpl = fetch, maximo = 45, concurrencia = 4 } = {}) {
-  const pendientes = notas.filter((n) => !n.imagen && (n.portada || n.destacada) && !/news\.google\.com/.test(n.url)).slice(0, maximo);
-  let i = 0;
-  let halladas = 0;
-  await Promise.all(
-    Array.from({ length: concurrencia }, async () => {
-      while (i < pendientes.length) {
-        const n = pendientes[i++];
-        const r = await traer(n.url, { fetchImpl, timeout: 10_000, intentos: 1 });
-        if (r?.status !== 200 || host(r.url) !== host(n.url)) continue;
-        const { imagen } = metadatosDeNota(r.texto.slice(0, 400_000));
-        if (imagen) {
-          n.imagen = imagen;
-          halladas++;
-        }
-      }
-    }),
-  );
-  return { buscadas: pendientes.length, halladas };
-}
-
 /** Lee una fuente y devuelve sus notas crudas, con el detalle de salud. */
 export async function leerFuente(fuente, { fetchImpl = fetch, ahora = Date.now() } = {}) {
   if (fuente.kind === 'rss' || fuente.kind === 'gn') {
