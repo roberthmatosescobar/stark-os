@@ -27,36 +27,64 @@ export async function buscarCoincidencias(env: Env, edicionId: string): Promise<
     `INSERT OR IGNORE INTO coincidencia (seguimiento_id, articulo_id, edicion_id, creado, vista)
      SELECT s.id, f.id, ?1, ?2, 0
      FROM seguimiento s JOIN articulo_fts f ON articulo_fts MATCH s.consulta
-     WHERE f.id IN (SELECT articulo_id FROM edicion_articulo WHERE edicion_id = ?1)`,
+     WHERE f.id IN (SELECT articulo_id FROM edicion_articulo WHERE edicion_id = ?1 UNION SELECT articulo_id FROM caene_seccion WHERE edicion_id = ?1)`,
   )
     .bind(edicionId, ahora)
     .run();
   return r.meta.changes ?? 0;
 }
 
-/** Aviso mínimo por ntfy: solo el número. Silencioso de 23:00 a 06:00 de Lima. */
-export async function avisarCoincidencias(env: Env, nuevas: number): Promise<void> {
-  if (!nuevas || !env.NTFY_TOPIC || env.NTFY_TOPIC.length < 20) return;
+/** Envía un aviso por ntfy (con reintentos). El tema vive solo en el secreto NTFY_TOPIC. */
+export async function ntfy(
+  env: Env,
+  aviso: {
+    title: string;
+    message: string;
+    click: string;
+    tags: string[];
+    priority?: number;
+  },
+): Promise<boolean> {
+  if (!env.NTFY_TOPIC || env.NTFY_TOPIC.length < 20) return false;
   const horaLima = (new Date().getUTCHours() + 24 - 5) % 24;
   const silencio = horaLima >= 23 || horaLima < 6;
   const cuerpo = {
     topic: env.NTFY_TOPIC,
-    title: 'STARK OS · Tus seguimientos',
-    message: nuevas === 1 ? 'Hay 1 nota nueva sobre un tema que sigues.' : `Hay ${nuevas} notas nuevas sobre temas que sigues.`,
     priority: silencio ? 2 : 3,
-    tags: ['bell'],
-    click: `${env.APP_URL}/seguimientos`,
+    ...aviso,
   };
   for (let intento = 1; intento <= 3; intento++) {
     try {
-      const res = await fetch('https://ntfy.sh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
-      if (res.ok) return;
+      const res = await fetch('https://ntfy.sh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cuerpo),
+      });
+      if (res.ok) return true;
     } catch {
       /* se reintenta */
     }
     await new Promise((r) => setTimeout(r, 2000 * intento));
   }
-  console.error(JSON.stringify({ level: 'warn', evento: 'aviso_seguimientos', detalle: 'ntfy no respondió' }));
+  console.error(
+    JSON.stringify({
+      level: 'warn',
+      evento: 'aviso_ntfy',
+      detalle: 'ntfy no respondió',
+    }),
+  );
+  return false;
+}
+
+/** Aviso mínimo por ntfy: solo el número. Silencioso de 23:00 a 06:00 de Lima. */
+export async function avisarCoincidencias(env: Env, nuevas: number): Promise<void> {
+  if (!nuevas) return;
+  await ntfy(env, {
+    title: 'STARK OS · Tus seguimientos',
+    message: nuevas === 1 ? 'Hay 1 nota nueva sobre un tema que sigues.' : `Hay ${nuevas} notas nuevas sobre temas que sigues.`,
+    tags: ['bell'],
+    click: `${env.APP_URL}/seguimientos`,
+  });
 }
 
 async function listar(env: Env) {
@@ -77,7 +105,12 @@ async function listar(env: Env) {
     if (previa) {
       previa.terminos.push(f.termino);
       previa.nueva ||= !f.vista;
-    } else porId.set(f.id, { articulo: tarjeta(f), terminos: [f.termino], nueva: !f.vista });
+    } else
+      porId.set(f.id, {
+        articulo: tarjeta(f),
+        terminos: [f.termino],
+        nueva: !f.vista,
+      });
   }
   return { seguimientos, coincidencias: [...porId.values()] };
 }
@@ -150,10 +183,15 @@ export async function rutasGuardados(request: Request, env: Env, path: string): 
   if (metodo !== 'GET' && !sameOrigin(request)) return error(403, 'origin', 'private', 'Origen no permitido.');
 
   if (path === '/api/private/guardados' && metodo === 'GET') {
-    const { results } = await env.DB.prepare(
-      `SELECT ${COLUMNAS} FROM guardado g JOIN articulo a ON a.id = g.articulo_id ORDER BY g.creado DESC LIMIT 200`,
-    ).all<FilaArticulo>();
-    return json({ ok: true, ids: results.map((r) => r.id), articulos: results.map(tarjeta) }, { surface: 'private' });
+    const { results } = await env.DB.prepare(`SELECT ${COLUMNAS} FROM guardado g JOIN articulo a ON a.id = g.articulo_id ORDER BY g.creado DESC LIMIT 200`).all<FilaArticulo>();
+    return json(
+      {
+        ok: true,
+        ids: results.map((r) => r.id),
+        articulos: results.map(tarjeta),
+      },
+      { surface: 'private' },
+    );
   }
 
   const m = path.match(/^\/api\/private\/guardados\/([a-f0-9]{8,32})$/);
@@ -184,7 +222,16 @@ export async function rutasAcademia(request: Request, env: Env, path: string): P
       nota: string | null;
       actualizado: string;
     }>();
-    const progreso = Object.fromEntries(results.map((r) => [r.item_id, { hecho: Boolean(r.hecho), nota: r.nota ?? '', actualizado: r.actualizado }]));
+    const progreso = Object.fromEntries(
+      results.map((r) => [
+        r.item_id,
+        {
+          hecho: Boolean(r.hecho),
+          nota: r.nota ?? '',
+          actualizado: r.actualizado,
+        },
+      ]),
+    );
     return json({ ok: true, progreso }, { surface: 'private' });
   }
 

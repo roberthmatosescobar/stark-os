@@ -27,7 +27,11 @@ test('identidad: logo centrado, eslogan y barra inferior en el orden aprobado', 
   await expect(page.getByRole('heading', { name: 'Panorama estratégico' })).toBeVisible();
   await expect(page.getByText('Tu sistema personal de inteligencia')).toBeVisible();
 
-  const logo = await page.getByRole('link', { name: /STARK OS, Tu sistema personal de inteligencia/ }).boundingBox();
+  const logo = await page
+    .getByRole('link', {
+      name: /STARK OS, Tu sistema personal de inteligencia/,
+    })
+    .boundingBox();
   const viewport = page.viewportSize()!;
   expect(Math.abs(logo!.x + logo!.width / 2 - viewport.width / 2)).toBeLessThan(4);
 
@@ -42,14 +46,17 @@ test('identidad: logo centrado, eslogan y barra inferior en el orden aprobado', 
   if (shots) await page.screenshot({ path: `${shots}/inicio.png` });
 });
 
-test('módulos futuros visibles como pendientes', async ({ page }) => {
-  for (const [path, version] of [['/caene', '0.6']]) {
-    await page.goto(path);
-    await expect(page.getByText(`Disponible en ${version}`).first()).toBeVisible();
-    if (shots) await page.screenshot({ path: `${shots}${path}.png` });
-  }
+test('CAENE público: áreas, oportunidades y privado bajo passkey', async ({ page }) => {
   await page.goto('/caene');
-  for (const area of ['Legal', 'Administrativo', 'Financiero', 'Tecnológico']) await expect(page.getByText(area, { exact: true })).toBeVisible();
+  const areas = page.getByRole('group', { name: 'Áreas de CAENE' });
+  for (const area of ['Legal', 'Administrativo', 'Financiero', 'Tecnológico', 'Oportunidades']) await expect(areas.getByRole('button', { name: area, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Noticias · Legal' })).toBeVisible();
+  await expect(page.locator('article').first()).toBeVisible();
+  await expect(page.getByText('La vigilancia y los informes semanales son privados')).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/caene.png` });
+  await areas.getByRole('button', { name: 'Oportunidades' }).click();
+  await expect(page).toHaveURL(/area=oportunidades/);
+  await expect(page.getByText(/ProInnóvate abre convocatoria/).first()).toBeVisible();
 });
 
 test('privado sin sesión: datos restringidos', async ({ page }) => {
@@ -123,6 +130,23 @@ test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ pa
   if (shots) await page.screenshot({ path: `${shots}/07-jarvis.png`, fullPage: true });
   await page.getByRole('button', { name: 'Guardar en memoria' }).click();
   await expect(page.getByText('Guardado en tu memoria privada.')).toBeVisible();
+
+  // CAENE (0.6): vigilancia privada e informe semanal por área.
+  await page.goto('/caene?area=financiero');
+  await page.getByLabel('Organización a vigilar').fill('Indecopi');
+  await page.getByLabel('Tipo de relación').selectOption('regulador');
+  await page.getByRole('button', { name: 'Vigilar' }).click();
+  await expect(page.getByText('Ahora vigilas «Indecopi».')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Organizaciones vigiladas' })).toContainText('Regulador');
+  await page.getByRole('button', { name: 'Generar informe' }).click();
+  await expect(page.getByRole('heading', { name: 'Informe semanal · Financiero' })).toBeVisible();
+  await expect(page.getByText(/Motor esencial|Analizado por Gemini/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Profundizar en Claude' })).toBeVisible();
+  if (shots)
+    await page.screenshot({
+      path: `${shots}/08-caene-privado.png`,
+      fullPage: true,
+    });
 });
 
 test('el código de alta ya usado no reabre el alta', async ({ request }) => {

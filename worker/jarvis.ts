@@ -6,14 +6,52 @@ import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
 import { COLUMNAS, tarjeta, type FilaArticulo } from './inteligencia';
 
-const MODELO = 'gemini-flash-lite-latest';
-const LIMITE_DIARIO = 150;
+export const MODELO = 'gemini-flash-lite-latest';
+export const LIMITE_DIARIO = 150;
 const MAX_PREGUNTA = 1000;
 
-type Fuente = { n: number; id: string; titulo: string; medio: string; url: string };
+type Fuente = {
+  n: number;
+  id: string;
+  titulo: string;
+  medio: string;
+  url: string;
+};
 
 function fichasDe(texto: string): string | null {
-  const vacias = new Set(['que', 'qué', 'como', 'cómo', 'para', 'por', 'los', 'las', 'del', 'una', 'uno', 'con', 'sobre', 'esta', 'este', 'esto', 'cual', 'cuál', 'hay', 'son', 'fue', 'más', 'mas', 'puedo', 'debo', 'dame', 'explica', 'explícame', 'resume', 'noticias', 'noticia']);
+  const vacias = new Set([
+    'que',
+    'qué',
+    'como',
+    'cómo',
+    'para',
+    'por',
+    'los',
+    'las',
+    'del',
+    'una',
+    'uno',
+    'con',
+    'sobre',
+    'esta',
+    'este',
+    'esto',
+    'cual',
+    'cuál',
+    'hay',
+    'son',
+    'fue',
+    'más',
+    'mas',
+    'puedo',
+    'debo',
+    'dame',
+    'explica',
+    'explícame',
+    'resume',
+    'noticias',
+    'noticia',
+  ]);
   const fichas = texto
     .normalize('NFKC')
     .split(/[^\p{L}\p{N}]+/u)
@@ -45,7 +83,7 @@ async function contexto(env: Env, pregunta: string, articuloId: string | null): 
   return filas.slice(0, 8);
 }
 
-function bloqueNota(f: FilaArticulo, n: number): string {
+export function bloqueNota(f: FilaArticulo, n: number): string {
   const p = f.profundo ? JSON.parse(f.profundo) : null;
   return [
     `[${n}] ${f.titulo} — ${f.medio}${f.publicado ? `, ${f.publicado.slice(0, 10)}` : ''}`,
@@ -57,19 +95,36 @@ function bloqueNota(f: FilaArticulo, n: number): string {
     .join('\n');
 }
 
-async function gemini(env: Env, texto: string): Promise<{ ok: true; respuesta: string } | { ok: false; motivo: 'sin_clave' | 'cuota' | 'error' }> {
+export async function gemini(
+  env: Env,
+  texto: string,
+  { json: comoJson = false, max = 900 }: { json?: boolean; max?: number } = {},
+): Promise<{ ok: true; respuesta: string } | { ok: false; motivo: 'sin_clave' | 'cuota' | 'error' }> {
   if (!env.GEMINI_API_KEY) return { ok: false, motivo: 'sin_clave' };
   try {
     const res = await fetch(`${env.GEMINI_API ?? 'https://generativelanguage.googleapis.com'}/v1beta/models/${MODELO}:generateContent`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: texto }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 900 } }),
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': env.GEMINI_API_KEY,
+      },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: texto }] }],
+        generationConfig: {
+          temperature: 0.3,
+          maxOutputTokens: max,
+          ...(comoJson ? { responseMimeType: 'application/json' } : {}),
+        },
+      }),
       signal: AbortSignal.timeout(25_000),
     });
     if (res.status === 429) return { ok: false, motivo: 'cuota' };
     if (!res.ok) return { ok: false, motivo: 'error' };
     const cuerpo = (await res.json()) as any;
-    const respuesta = (cuerpo?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? '').join('').trim();
+    const respuesta = (cuerpo?.candidates?.[0]?.content?.parts ?? [])
+      .map((p: any) => p.text ?? '')
+      .join('')
+      .trim();
     return respuesta ? { ok: true, respuesta: respuesta.slice(0, 6000) } : { ok: false, motivo: 'error' };
   } catch {
     return { ok: false, motivo: 'error' };
@@ -99,13 +154,13 @@ Noticia:
 ${nota}`;
 }
 
-async function usoDelDia(env: Env): Promise<number> {
+export async function usoDelDia(env: Env): Promise<number> {
   const hoy = new Date(Date.now() - 5 * 3_600_000).toISOString().slice(0, 10);
   const fila = await env.DB.prepare('SELECT valor FROM jarvis_ajuste WHERE clave = ?').bind(`uso:${hoy}`).first<{ valor: string }>();
   return Number(fila?.valor ?? 0);
 }
 
-async function sumarUso(env: Env) {
+export async function sumarUso(env: Env) {
   const hoy = new Date(Date.now() - 5 * 3_600_000).toISOString().slice(0, 10);
   await env.DB.prepare(
     `INSERT INTO jarvis_ajuste (clave, valor, actualizado) VALUES (?1, '1', ?2)
@@ -141,7 +196,13 @@ export async function rutasJarvis(request: Request, env: Env, path: string): Pro
     const articuloId = typeof d?.articuloId === 'string' && /^[a-f0-9]{8,32}$/.test(d.articuloId) ? d.articuloId : null;
     if (pregunta.length < 3) return error(400, 'pregunta', 'private', 'Escribe tu pregunta.');
     const filas = await contexto(env, pregunta, articuloId);
-    const fuentes: Fuente[] = filas.map((f, i) => ({ n: i + 1, id: f.id, titulo: f.titulo, medio: f.medio, url: f.url }));
+    const fuentes: Fuente[] = filas.map((f, i) => ({
+      n: i + 1,
+      id: f.id,
+      titulo: f.titulo,
+      medio: f.medio,
+      url: f.url,
+    }));
     let motor: 'gemini' | 'esencial' = 'esencial';
     let aviso: string | null = null;
     let respuesta = '';
@@ -179,7 +240,13 @@ export async function rutasJarvis(request: Request, env: Env, path: string): Pro
     if (!f) return error(404, 'not_found', 'private', 'Esa nota ya no está disponible.');
     if ((await usoDelDia(env)) >= LIMITE_DIARIO) return error(429, 'limite', 'private', 'Llegaste al límite diario de JARVIS en la app. Usa «Personalizar en Claude».');
     const r = await gemini(env, instruccionesLinkedin(bloqueNota(f, 1)));
-    if (!r.ok) return error(503, r.motivo, 'private', r.motivo === 'cuota' ? 'Se agotó por ahora la cuota gratuita de Gemini. Usa «Personalizar en Claude».' : 'No se pudo generar el borrador ahora. Usa «Personalizar en Claude».');
+    if (!r.ok)
+      return error(
+        503,
+        r.motivo,
+        'private',
+        r.motivo === 'cuota' ? 'Se agotó por ahora la cuota gratuita de Gemini. Usa «Personalizar en Claude».' : 'No se pudo generar el borrador ahora. Usa «Personalizar en Claude».',
+      );
     await sumarUso(env);
     const fuentes: Fuente[] = [{ n: 1, id: f.id, titulo: f.titulo, medio: f.medio, url: f.url }];
     await guardarConversacion(env, 'linkedin', f.titulo, r.respuesta, 'gemini', fuentes, f.id);
@@ -189,7 +256,18 @@ export async function rutasJarvis(request: Request, env: Env, path: string): Pro
   // Historial
   if (path === '/api/private/jarvis/historial' && metodo === 'GET') {
     const { results } = await env.DB.prepare('SELECT id, creado, tipo, pregunta, respuesta, motor, fuentes, articulo_id FROM jarvis_conversacion ORDER BY id DESC LIMIT 40').all<any>();
-    return json({ ok: true, conversaciones: results.map((r) => ({ ...r, fuentes: JSON.parse(r.fuentes) })), usoHoy: await usoDelDia(env), limite: LIMITE_DIARIO }, { surface: 'private' });
+    return json(
+      {
+        ok: true,
+        conversaciones: results.map((r) => ({
+          ...r,
+          fuentes: JSON.parse(r.fuentes),
+        })),
+        usoHoy: await usoDelDia(env),
+        limite: LIMITE_DIARIO,
+      },
+      { surface: 'private' },
+    );
   }
   const borrarConv = path.match(/^\/api\/private\/jarvis\/historial\/(\d{1,9})$/);
   if (borrarConv && metodo === 'DELETE') {
@@ -226,9 +304,7 @@ export async function rutasJarvis(request: Request, env: Env, path: string): Pro
     const d = await leerJson(request);
     const perfil = typeof d?.perfil === 'string' ? d.perfil.trim() : null;
     if (perfil === null || perfil.length > 3000) return error(400, 'perfil', 'private', 'El perfil admite hasta 3000 caracteres.');
-    await env.DB.prepare(
-      "INSERT INTO jarvis_ajuste (clave, valor, actualizado) VALUES ('perfil', ?1, ?2) ON CONFLICT(clave) DO UPDATE SET valor = ?1, actualizado = ?2",
-    )
+    await env.DB.prepare("INSERT INTO jarvis_ajuste (clave, valor, actualizado) VALUES ('perfil', ?1, ?2) ON CONFLICT(clave) DO UPDATE SET valor = ?1, actualizado = ?2")
       .bind(perfil, new Date().toISOString())
       .run();
     return json({ ok: true }, { surface: 'private' });

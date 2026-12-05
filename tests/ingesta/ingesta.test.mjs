@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { limpiar, urlCanonica, fichas, parecido, enLima, fechaValida } from '../../ingesta/texto.mjs';
+import { areasDe, esOportunidad, paraCaene, armarCaene } from '../../ingesta/caene.mjs';
+import { limpiar, normalizar, urlCanonica, fichas, parecido, enLima, fechaValida } from '../../ingesta/texto.mjs';
 import { imagenSegura, parsearFeed, parsearSitemap, reglasRobots, permitido, enlacesDeIndice, metadatosDeNota } from '../../ingesta/leer.mjs';
 import { decodificarAntiguo, leerRespuestaBatch, extraerFirma } from '../../ingesta/gnews.mjs';
 import { clasificar, regionDe, temasDe } from '../../ingesta/clasificar.mjs';
@@ -22,7 +23,10 @@ describe('texto', () => {
     expect(urlCanonica('https://user:pw@ejemplo.pe/')).toBeNull();
   });
   it('fecha de Lima es UTC−5', () => {
-    expect(enLima(new Date('2026-12-05T03:30:00Z'))).toEqual({ fecha: '2026-12-04', hora: '2230' });
+    expect(enLima(new Date('2026-12-05T03:30:00Z'))).toEqual({
+      fecha: '2026-12-04',
+      hora: '2230',
+    });
   });
   it('rechaza fechas futuras', () => {
     expect(fechaValida('2030-01-01T00:00:00Z', AHORA)).toBeNull();
@@ -50,11 +54,18 @@ describe('lectura', () => {
   it('lee RSS y descarta notas sin enlace', () => {
     const n = parsearFeed(RSS, { ahora: AHORA });
     expect(n).toHaveLength(1);
-    expect(n[0]).toMatchObject({ titulo: 'Perú aprueba reglamento de IA', url: 'https://ejemplo.pe/nota-1', publicado: '2026-12-04T15:00:00.000Z' });
+    expect(n[0]).toMatchObject({
+      titulo: 'Perú aprueba reglamento de IA',
+      url: 'https://ejemplo.pe/nota-1',
+      publicado: '2026-12-04T15:00:00.000Z',
+    });
     expect(n[0].resumen).toBe('El reglamento de la Ley 31814 ...');
   });
   it('lee Atom', () => {
-    expect(parsearFeed(ATOM, { ahora: AHORA })[0]).toMatchObject({ titulo: 'Anthropic news', url: 'https://ejemplo.com/a' });
+    expect(parsearFeed(ATOM, { ahora: AHORA })[0]).toMatchObject({
+      titulo: 'Anthropic news',
+      url: 'https://ejemplo.com/a',
+    });
   });
   it('lee Google News: quita el medio del titular y guarda el medio real', () => {
     const [n] = parsearFeed(GN, { esGoogleNews: true, ahora: AHORA });
@@ -83,7 +94,12 @@ describe('lectura', () => {
   it('lee metadatos de la nota (JSON-LD y Open Graph)', () => {
     const html = `<meta property="og:title" content="T og"><meta property="og:description" content="D og">
       <script type="application/ld+json">{"@type":"NewsArticle","headline":"T ld","datePublished":"2026-12-04T10:00:00-05:00"}</script>`;
-    expect(metadatosDeNota(html, { ahora: AHORA })).toEqual({ titulo: 'T ld', publicado: '2026-12-04T15:00:00.000Z', resumen: 'D og', imagen: null });
+    expect(metadatosDeNota(html, { ahora: AHORA })).toEqual({
+      titulo: 'T ld',
+      publicado: '2026-12-04T15:00:00.000Z',
+      resumen: 'D og',
+      imagen: null,
+    });
   });
 });
 
@@ -127,7 +143,14 @@ describe('Google News', () => {
   });
 });
 
-const fuente = (o = {}) => ({ id: 'f1', name: 'Fuente 1', category: 'ia-negocios', region: 'INT', lang: 'en', ...o });
+const fuente = (o = {}) => ({
+  id: 'f1',
+  name: 'Fuente 1',
+  category: 'ia-negocios',
+  region: 'INT',
+  lang: 'en',
+  ...o,
+});
 
 describe('clasificación', () => {
   it('detecta temas sin confundir «ia» dentro de otras palabras', () => {
@@ -135,9 +158,18 @@ describe('clasificación', () => {
     expect(temasDe('nueva ley de ia en peru')).toEqual(expect.arrayContaining(['ia', 'regulacion']));
   });
   it('asigna región por mención', () => {
-    expect(regionDe('startups en colombia crecen', 'INT')).toEqual({ region: 'LATAM', pais: 'CO' });
-    expect(regionDe('sunat publica', 'INT')).toEqual({ region: 'PE', pais: 'PE' });
-    expect(regionDe('openai raises', 'INT')).toEqual({ region: 'INT', pais: null });
+    expect(regionDe('startups en colombia crecen', 'INT')).toEqual({
+      region: 'LATAM',
+      pais: 'CO',
+    });
+    expect(regionDe('sunat publica', 'INT')).toEqual({
+      region: 'PE',
+      pais: 'PE',
+    });
+    expect(regionDe('openai raises', 'INT')).toEqual({
+      region: 'INT',
+      pais: null,
+    });
   });
   it('excluye deportes y notas sin tema en fuentes generalistas', () => {
     expect(clasificar({ titulo: 'Gol de Perú en la Copa Libertadores', publicado: hace(1) }, fuente(), AHORA).fuera).toBe('deportes');
@@ -146,25 +178,66 @@ describe('clasificación', () => {
   it('aplica el filtro de IA por fuente y descarta ofertas de empleo y espectáculos', () => {
     expect(clasificar({ titulo: 'Liberan bisontes en un parque', publicado: hace(1) }, fuente({ filtro: 'ia' }), AHORA).fuera).toBe('espectaculos');
     expect(clasificar({ titulo: 'Congreso aprueba presupuesto', publicado: hace(1) }, fuente({ filtro: 'ia' }), AHORA).fuera).toBe('no_es_ia');
-    expect(clasificar({ titulo: 'Engineer at OpenAI', url: 'https://jobs.a16z.com/jobs/x', publicado: hace(1) }, fuente(), AHORA).fuera).toBe('oferta_laboral');
+    expect(
+      clasificar(
+        {
+          titulo: 'Engineer at OpenAI',
+          url: 'https://jobs.a16z.com/jobs/x',
+          publicado: hace(1),
+        },
+        fuente(),
+        AHORA,
+      ).fuera,
+    ).toBe('oferta_laboral');
     expect(clasificar({ titulo: 'Fiscal abre investigación a alcalde', publicado: hace(1) }, fuente({ category: 'peru-negocios' }), AHORA).fuera).toBe('sin_tema');
   });
   it('prioriza Perú y lo reciente', () => {
-    const pe = clasificar({ titulo: 'Empresas peruanas adoptan inteligencia artificial', publicado: hace(2) }, fuente(), AHORA);
-    const viejo = clasificar({ titulo: 'Empresas adoptan inteligencia artificial', publicado: hace(60) }, fuente(), AHORA);
+    const pe = clasificar(
+      {
+        titulo: 'Empresas peruanas adoptan inteligencia artificial',
+        publicado: hace(2),
+      },
+      fuente(),
+      AHORA,
+    );
+    const viejo = clasificar(
+      {
+        titulo: 'Empresas adoptan inteligencia artificial',
+        publicado: hace(60),
+      },
+      fuente(),
+      AHORA,
+    );
     expect(pe.region).toBe('PE');
     expect(pe.puntaje).toBeGreaterThan(viejo.puntaje);
   });
 });
 
 function nota(id, titulo, puntaje, o = {}) {
-  return { titulo, url: `https://m${id}.com/n`, publicado: hace(2), edadH: 2, puntaje, medio: `M${id}`, enlace: 'directo', idioma: 'es', region: 'PE', pais: 'PE', temas: ['ia'], fuente: { id: `f${id}`, name: `F${id}`, category: o.cat ?? 'ia-negocios' }, ...o };
+  return {
+    titulo,
+    url: `https://m${id}.com/n`,
+    publicado: hace(2),
+    edadH: 2,
+    puntaje,
+    medio: `M${id}`,
+    enlace: 'directo',
+    idioma: 'es',
+    region: 'PE',
+    pais: 'PE',
+    temas: ['ia'],
+    fuente: { id: `f${id}`, name: `F${id}`, category: o.cat ?? 'ia-negocios' },
+    ...o,
+  };
 }
 
 describe('agrupación y selección', () => {
   it('une la misma noticia de varios medios y prefiere el enlace directo', () => {
     const ev = agrupar([
-      nota(1, 'Gobierno aprueba reglamento de inteligencia artificial', 5, { url: 'https://news.google.com/rss/articles/x', enlace: 'google_news' }),
+      nota(1, 'Gobierno aprueba reglamento de inteligencia artificial', 5, {
+        url: 'https://news.google.com/rss/articles/x',
+        enlace: 'google_news',
+      }),
       nota(2, 'Gobierno aprueba el reglamento de inteligencia artificial', 4),
       nota(3, 'BCRP mantiene su tasa de referencia', 3),
       nota(4, 'Duplicado exacto', 2, { url: 'https://m3.com/n' }),
@@ -176,11 +249,21 @@ describe('agrupación y selección', () => {
   });
   it('limita destacadas por fuente y arma portada con categorías distintas', () => {
     const ev = agrupar([
-      nota(1, 'Alfa uno dos tres', 9, { fuente: { id: 'a', name: 'A', category: 'c1' } }),
-      nota(2, 'Beta cuatro cinco seis', 8.9, { fuente: { id: 'a', name: 'A', category: 'c1' } }),
-      nota(3, 'Gamma siete ocho nueve', 8.8, { fuente: { id: 'a', name: 'A', category: 'c1' } }),
-      nota(4, 'Delta diez once doce', 8, { fuente: { id: 'b', name: 'B', category: 'c2' } }),
-      nota(5, 'Epsilon trece catorce', 7, { fuente: { id: 'c', name: 'C', category: 'c3' } }),
+      nota(1, 'Alfa uno dos tres', 9, {
+        fuente: { id: 'a', name: 'A', category: 'c1' },
+      }),
+      nota(2, 'Beta cuatro cinco seis', 8.9, {
+        fuente: { id: 'a', name: 'A', category: 'c1' },
+      }),
+      nota(3, 'Gamma siete ocho nueve', 8.8, {
+        fuente: { id: 'a', name: 'A', category: 'c1' },
+      }),
+      nota(4, 'Delta diez once doce', 8, {
+        fuente: { id: 'b', name: 'B', category: 'c2' },
+      }),
+      nota(5, 'Epsilon trece catorce', 7, {
+        fuente: { id: 'c', name: 'C', category: 'c3' },
+      }),
     ]);
     const sel = seleccionar(ev);
     expect(sel.filter((a) => a.portada).map((a) => a.titulo)).toEqual(['Alfa uno dos tres', 'Delta diez once doce', 'Epsilon trece catorce']);
@@ -191,9 +274,13 @@ describe('agrupación y selección', () => {
 
 describe('cupos por región', () => {
   it('Perú no ocupa todas las destacadas aunque puntúe más', () => {
-    const ev = Array.from({ length: 40 }, (_, i) =>
-      ({ ...nota(i, `t${i}`, i < 25 ? 20 - i / 10 : 10 - i / 10, { region: i < 25 ? 'PE' : 'INT', fuente: { id: `f${i}`, name: `F${i}`, category: `c${i}` } }), id: `id${i}` }),
-    );
+    const ev = Array.from({ length: 40 }, (_, i) => ({
+      ...nota(i, `t${i}`, i < 25 ? 20 - i / 10 : 10 - i / 10, {
+        region: i < 25 ? 'PE' : 'INT',
+        fuente: { id: `f${i}`, name: `F${i}`, category: `c${i}` },
+      }),
+      id: `id${i}`,
+    }));
     const sel = seleccionar(ev);
     const destacadas = sel.filter((a) => a.destacada);
     expect(destacadas.filter((a) => a.region === 'PE')).toHaveLength(20); // 12 de cupo + 8 que completan las 30
@@ -204,10 +291,16 @@ describe('cupos por región', () => {
 
 describe('enriquecimiento', () => {
   it('sin clave la edición sale sin traducir', async () => {
-    expect(await enriquecer([], { clave: '' })).toMatchObject({ activo: false, motivo: 'sin_clave' });
+    expect(await enriquecer([], { clave: '' })).toMatchObject({
+      activo: false,
+      motivo: 'sin_clave',
+    });
   });
   it('valida la respuesta del modelo y descarta índices inválidos', () => {
-    const lote = [{ titulo: 'A', resumen: '' }, { titulo: 'B', resumen: '' }];
+    const lote = [
+      { titulo: 'A', resumen: '' },
+      { titulo: 'B', resumen: '' },
+    ];
     const r = validarRespuesta('[{"i":0,"titulo":"Hola mundo","resumen":"R"},{"i":5,"titulo":"x","resumen":""},{"i":1}]', lote);
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ i: 0, titulo: 'Hola mundo', resumen: 'R' });
@@ -236,13 +329,35 @@ describe('enriquecimiento', () => {
         planes: { chatgpt_plus: 'si', claude_pro: 'si' },
       },
     ];
-    const fetchImpl = async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(respuesta) }] } }] }));
-    const r = await enriquecer(notas, { clave: 'prueba', fetchImpl, pausaMs: 0 });
-    expect(r).toMatchObject({ activo: true, traducidas: 1, reversos: 1, datosDescartados: 1 });
-    expect(notas[0]).toMatchObject({ titulo: 'OpenAI recauda 40.000 millones', tituloOriginal: 'OpenAI raises $40 billion', traducida: true, resumen: 'Resumen.' });
+    const fetchImpl = async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: JSON.stringify(respuesta) }] } }],
+        }),
+      );
+    const r = await enriquecer(notas, {
+      clave: 'prueba',
+      fetchImpl,
+      pausaMs: 0,
+    });
+    expect(r).toMatchObject({
+      activo: true,
+      traducidas: 1,
+      reversos: 1,
+      datosDescartados: 1,
+    });
+    expect(notas[0]).toMatchObject({
+      titulo: 'OpenAI recauda 40.000 millones',
+      tituloOriginal: 'OpenAI raises $40 billion',
+      traducida: true,
+      resumen: 'Resumen.',
+    });
     expect(notas[0].profundo.datos).toEqual(['Recaudó 40.000 millones de dólares', 'La ronda la lideró SoftBank', 'Cerró en marzo de 2026']);
     // El texto dice Plus de ChatGPT; no dice nada del plan Pro de Claude.
-    expect(notas[0].profundo.planes).toEqual({ chatgpt_plus: 'si', claude_pro: 'no_indica' });
+    expect(notas[0].profundo.planes).toEqual({
+      chatgpt_plus: 'si',
+      claude_pro: 'no_indica',
+    });
     expect(notas[0].profundo.base).toBe('articulo');
   });
   it('un lote fallido se reintenta una vez', async () => {
@@ -250,9 +365,30 @@ describe('enriquecimiento', () => {
     const fetchImpl = async () => {
       llamadas++;
       if (llamadas === 1) return new Response('error', { status: 500 });
-      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '[{"i":0,"titulo":"Titular traducido","resumen":"R","porque":"Importa."}]' }] } }] }));
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: '[{"i":0,"titulo":"Titular traducido","resumen":"R","porque":"Importa."}]',
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      );
     };
-    const notas = [{ titulo: 'Original headline', resumen: '', idioma: 'en', destacada: true }];
+    const notas = [
+      {
+        titulo: 'Original headline',
+        resumen: '',
+        idioma: 'en',
+        destacada: true,
+      },
+    ];
     const r = await enriquecer(notas, { clave: 'x', fetchImpl, pausaMs: 0 });
     expect(llamadas).toBe(2);
     expect(r).toMatchObject({ traducidas: 1, errores: 0 });
@@ -294,19 +430,48 @@ describe('lectura del artículo', () => {
 describe('edición completa sin red', () => {
   it('genera la edición, registra la fuente caída y solo publica campos públicos', async () => {
     const fuentes = [
-      { id: 'pe', name: 'Medio PE', kind: 'rss', feed: 'https://pe.test/feed', region: 'PE', lang: 'es', category: 'peru-negocios' },
-      { id: 'caida', name: 'Medio caído', kind: 'rss', feed: 'https://caida.test/feed', region: 'INT', lang: 'en', category: 'global' },
+      {
+        id: 'pe',
+        name: 'Medio PE',
+        kind: 'rss',
+        feed: 'https://pe.test/feed',
+        region: 'PE',
+        lang: 'es',
+        category: 'peru-negocios',
+      },
+      {
+        id: 'caida',
+        name: 'Medio caído',
+        kind: 'rss',
+        feed: 'https://caida.test/feed',
+        region: 'INT',
+        lang: 'en',
+        category: 'global',
+      },
     ];
-    const items = Array.from({ length: 12 }, (_, i) => `<item><title>Empresa peruana ${['alfa', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta', 'iota', 'kappa', 'lambda', 'mu'][i]} invierte en inteligencia artificial</title><link>https://pe.test/n${i}</link><pubDate>${new Date(AHORA - i * 3_600_000).toUTCString()}</pubDate></item>`).join('');
-    const fetchImpl = async (url) =>
-      String(url).startsWith('https://pe.test') ? new Response(`<rss><channel>${items}</channel></rss>`) : new Response('caído', { status: 503 });
-    const ed = await generarEdicion({ fuentes, ahora: new Date(AHORA), fetchImpl, resolver: false });
+    const items = Array.from(
+      { length: 12 },
+      (_, i) =>
+        `<item><title>Empresa peruana ${['alfa', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta', 'iota', 'kappa', 'lambda', 'mu'][i]} invierte en inteligencia artificial</title><link>https://pe.test/n${i}</link><pubDate>${new Date(AHORA - i * 3_600_000).toUTCString()}</pubDate></item>`,
+    ).join('');
+    const fetchImpl = async (url) => (String(url).startsWith('https://pe.test') ? new Response(`<rss><channel>${items}</channel></rss>`) : new Response('caído', { status: 503 }));
+    const ed = await generarEdicion({
+      fuentes,
+      ahora: new Date(AHORA),
+      fetchImpl,
+      resolver: false,
+    });
     expect(ed.id).toBe('2026-12-04-1500');
     expect(ed.fuentes).toMatchObject({ total: 2, ok: 1 });
-    expect(ed.fuentes.fallidas[0]).toMatchObject({ id: 'caida', motivo: 'HTTP 503' });
+    expect(ed.fuentes.fallidas[0]).toMatchObject({
+      id: 'caida',
+      motivo: 'HTTP 503',
+    });
     expect(ed.articulos.length).toBeGreaterThan(0);
     expect(Object.keys(ed.articulos[0]).sort()).toEqual(Object.keys(articuloPublico(ed.articulos[0])).sort());
     expect(ed.articulos[0].region).toBe('PE');
+    expect(ed.caene.indice.tecnologico.length).toBeGreaterThan(0);
+    expect(ed.articulos.some((a) => a.areas.includes('tecnologico'))).toBe(true);
   });
 });
 
@@ -333,5 +498,69 @@ describe('seis ediciones', () => {
     expect(aplicarEnfoque(n, resolverSlot('1200').enfoque).puntaje).toBe(6);
     expect(aplicarEnfoque(n, resolverSlot('1900').enfoque).puntaje).toBe(6);
     expect(aplicarEnfoque(n, undefined).puntaje).toBe(5);
+  });
+});
+
+describe('CAENE (0.6)', () => {
+  const pe = {
+    id: 'pe',
+    name: 'Medio PE',
+    region: 'PE',
+    category: 'peru-negocios',
+  };
+  const normas = {
+    id: 'elperuano-normas',
+    name: 'El Peruano · Normas legales',
+    region: 'PE',
+    category: 'peru-oficial',
+  };
+  const int = { id: 'int', name: 'Global', region: 'INT', category: 'global' };
+  const nota = (titulo, extra = {}) => ({
+    titulo,
+    resumen: '',
+    url: `https://x.test/${encodeURIComponent(titulo)}`,
+    publicado: hace(5),
+    ...extra,
+  });
+
+  it('asigna áreas por tema', () => {
+    expect(areasDe(normalizar('SUNAT publica el nuevo reglamento del IGV'))).toEqual(expect.arrayContaining(['legal', 'financiero']));
+    expect(areasDe(normalizar('Empresas adoptan inteligencia artificial en sus procesos'))).toEqual(expect.arrayContaining(['administrativo', 'tecnologico']));
+    expect(esOportunidad(normalizar('ProInnóvate abre convocatoria con fondos no reembolsables'))).toBe(true);
+  });
+  it('filtra normas de rutina y deja las que tocan a la empresa', () => {
+    expect(paraCaene(nota('Designan director de la oficina de administración'), normas, AHORA)).toBeNull();
+    expect(paraCaene(nota('Decreto supremo que modifica el reglamento de la ley de teletrabajo'), normas, AHORA)?.areas).toContain('legal');
+  });
+  it('fuera de Perú solo entra IA aplicada a negocios u oportunidades', () => {
+    expect(paraCaene(nota('Bank raises interest rates in Europe'), int, AHORA)).toBeNull();
+    expect(paraCaene(nota('Companies deploy generative AI agents to cut costs'), int, AHORA)?.areas).toEqual(['tecnologico']);
+    expect(
+      paraCaene(
+        nota('Vieja noticia de SUNAT sobre impuestos', {
+          publicado: hace(200),
+        }),
+        pe,
+        AHORA,
+      ),
+    ).toBeNull();
+  });
+  it('arma la sección con topes por área y sin duplicar notas', async () => {
+    const pozo = Array.from({ length: 30 }, (_, i) =>
+      paraCaene(
+        nota(`SUNAT anuncia cambio tributario número ${i} para empresas ${'abcdefghijklmnopqrstuvwxyz0123'[i]}xq${i * 7}`, {
+          url: `https://f${i % 6}.test/n${i}`,
+          medio: `M${i % 6}`,
+          fuente: { id: `f${i % 6}`, name: 'F', category: 'peru-negocios' },
+        }),
+        { ...pe, id: `f${i % 6}` },
+        AHORA,
+      ),
+    );
+    const { indice, articulos } = await armarCaene(pozo, { resolver: false });
+    expect(indice.financiero.length).toBeLessThanOrEqual(10);
+    expect(indice.financiero.length).toBeGreaterThan(0);
+    expect(new Set(articulos.map((a) => a.id)).size).toBe(articulos.length);
+    for (const a of Object.keys(indice)) for (const id of indice[a]) expect(articulos.some((x) => x.id === id)).toBe(true);
   });
 });

@@ -1,8 +1,10 @@
 // 0.2 Intelligence: sincroniza la última edición pública (instantánea confirmada en GitHub) hacia D1
-// y sirve edición, radar, búsqueda y archivo. Todo es público: aquí no entra ningún dato privado.
+// y sirve edición, radar, búsqueda y archivo. Todo es público: aquí no entra ningún dato privado
+// (la vigilancia CAENE solo se dispara desde aquí; sus datos viven en caene.ts).
 import type { Env } from './env';
 import { error, json } from './http/headers';
 import { avisarCoincidencias, buscarCoincidencias } from './seguimientos';
+import { avisarVigilancia, buscarVigilancia } from './caene';
 
 const CONSULTA_MIN = 10; // como máximo una consulta a GitHub cada 10 minutos por petición de la app
 const MAX_ARTICULOS = 300;
@@ -25,10 +27,17 @@ interface ArticuloEntrada {
   region: 'PE' | 'LATAM' | 'INT';
   pais: string | null;
   temas: string[];
+  areas: string[];
   puntaje: number;
   portada: boolean;
   destacada: boolean;
-  relacionadas: { titulo: string; url: string; medio: string; enlace: string; idioma: string }[];
+  relacionadas: {
+    titulo: string;
+    url: string;
+    medio: string;
+    enlace: string;
+    idioma: string;
+  }[];
 }
 
 export interface Profundo {
@@ -48,15 +57,24 @@ function profundoSeguro(v: any): Profundo | null {
   const t = (x: unknown, max: number) => (typeof x === 'string' ? x.trim().slice(0, max) : '');
   const p: Profundo = {
     ampliado: t(v.ampliado, 1600),
-    datos: (Array.isArray(v.datos) ? v.datos : []).map((d: unknown) => t(d, 240)).filter(Boolean).slice(0, 5),
+    datos: (Array.isArray(v.datos) ? v.datos : [])
+      .map((d: unknown) => t(d, 240))
+      .filter(Boolean)
+      .slice(0, 5),
     porque: t(v.porque, 500),
     saber: (Array.isArray(v.saber) ? v.saber : [])
       .filter((s: any) => s && typeof s.concepto === 'string' && typeof s.explicacion === 'string')
       .slice(0, 2)
-      .map((s: any) => ({ concepto: t(s.concepto, 80), explicacion: t(s.explicacion, 400) })),
+      .map((s: any) => ({
+        concepto: t(s.concepto, 80),
+        explicacion: t(s.explicacion, 400),
+      })),
     planes:
       v.planes && PLAN.has(v.planes.chatgpt_plus) && PLAN.has(v.planes.claude_pro)
-        ? { chatgpt_plus: v.planes.chatgpt_plus, claude_pro: v.planes.claude_pro }
+        ? {
+            chatgpt_plus: v.planes.chatgpt_plus,
+            claude_pro: v.planes.claude_pro,
+          }
         : null,
     base: v.base === 'articulo' || v.base === 'pago' ? v.base : 'extracto',
   };
@@ -68,11 +86,24 @@ interface EdicionEntrada {
   fechaLima: string;
   slot: string;
   generado: string;
-  fuentes: { total: number; ok: number; fallidas: { id: string; nombre: string; motivo: string | null }[] };
+  fuentes: {
+    total: number;
+    ok: number;
+    fallidas: { id: string; nombre: string; motivo: string | null }[];
+  };
   enlaces: { intentadas: number; resueltas: number };
-  enriquecimiento: { activo: boolean; motivo: string; modelo: string | null; traducidas: number };
+  enriquecimiento: {
+    activo: boolean;
+    motivo: string;
+    modelo: string | null;
+    traducidas: number;
+  };
   articulos: ArticuloEntrada[];
+  caene: { indice: Record<string, string[]>; articulos: ArticuloEntrada[] };
 }
+
+export const AREAS_CAENE = ['legal', 'administrativo', 'financiero', 'tecnologico'] as const;
+export const SECCIONES_CAENE = [...AREAS_CAENE, 'oportunidades'] as const;
 
 // ---------- Validación estricta de la instantánea (dato externo aunque venga de nuestro repositorio) ----------
 
@@ -118,47 +149,75 @@ function imagenSegura(v: unknown): string | null {
 const ENLACES = new Set(['directo', 'resuelto', 'google_news']);
 const REGIONES = new Set(['PE', 'LATAM', 'INT']);
 
+function validarArticulo(a: any): ArticuloEntrada {
+  const aid = cadena(a.id, 32)!;
+  if (!/^[a-f0-9]{8,32}$/.test(aid)) throw new Error('id de artículo inválido');
+  if (!ENLACES.has(a.enlace)) throw new Error('tipo de enlace inválido');
+  if (!REGIONES.has(a.region)) throw new Error('región inválida');
+  return {
+    id: aid,
+    titulo: cadena(a.titulo, 300)!,
+    tituloOriginal: cadena(a.tituloOriginal, 300, true),
+    resumen: cadena(a.resumen, 500, true),
+    resumenGenerado: Boolean(a.resumenGenerado),
+    idioma: cadena(a.idioma, 5)!,
+    traducida: Boolean(a.traducida),
+    url: urlSegura(a.url),
+    enlace: a.enlace,
+    imagen: imagenSegura(a.imagen),
+    profundo: profundoSeguro(a.profundo),
+    medio: cadena(a.medio, 120)!,
+    fuente: {
+      id: cadena(a.fuente?.id, 60)!,
+      nombre: cadena(a.fuente?.nombre, 120)!,
+      categoria: cadena(a.fuente?.categoria, 40)!,
+    },
+    publicado: fecha(a.publicado, true),
+    region: a.region,
+    pais: cadena(a.pais, 2, true),
+    areas: Array.isArray(a.areas) ? a.areas.filter((x: unknown) => typeof x === 'string' && (AREAS_CAENE as readonly string[]).includes(x as string)) : [],
+    temas: Array.isArray(a.temas)
+      ? a.temas
+          .filter((t: unknown) => typeof t === 'string')
+          .slice(0, 10)
+          .map((t: string) => t.slice(0, 20))
+      : [],
+    puntaje: Number.isFinite(a.puntaje) ? Number(a.puntaje) : 0,
+    portada: Boolean(a.portada),
+    destacada: Boolean(a.destacada),
+    relacionadas: (Array.isArray(a.relacionadas) ? a.relacionadas : []).slice(0, 5).map((r: any) => ({
+      titulo: cadena(r.titulo, 300)!,
+      url: urlSegura(r.url),
+      medio: cadena(r.medio, 120)!,
+      enlace: ENLACES.has(r.enlace) ? r.enlace : 'directo',
+      idioma: cadena(r.idioma, 5, true) ?? 'es',
+    })),
+  };
+}
+
 export function validarEdicion(d: unknown): EdicionEntrada {
   const e = d as Record<string, any>;
   if (!e || e.formato !== 1) throw new Error('formato de edición desconocido');
   const id = cadena(e.id, 20)!;
   if (!/^\d{4}-\d{2}-\d{2}-\d{4}$/.test(id)) throw new Error('id de edición inválido');
   if (!Array.isArray(e.articulos) || e.articulos.length === 0) throw new Error('edición sin artículos');
-  const articulos = (e.articulos as any[]).slice(0, MAX_ARTICULOS).map((a): ArticuloEntrada => {
-    const aid = cadena(a.id, 32)!;
-    if (!/^[a-f0-9]{8,32}$/.test(aid)) throw new Error('id de artículo inválido');
-    if (!ENLACES.has(a.enlace)) throw new Error('tipo de enlace inválido');
-    if (!REGIONES.has(a.region)) throw new Error('región inválida');
-    return {
-      id: aid,
-      titulo: cadena(a.titulo, 300)!,
-      tituloOriginal: cadena(a.tituloOriginal, 300, true),
-      resumen: cadena(a.resumen, 500, true),
-      resumenGenerado: Boolean(a.resumenGenerado),
-      idioma: cadena(a.idioma, 5)!,
-      traducida: Boolean(a.traducida),
-      url: urlSegura(a.url),
-      enlace: a.enlace,
-      imagen: imagenSegura(a.imagen),
-      profundo: profundoSeguro(a.profundo),
-      medio: cadena(a.medio, 120)!,
-      fuente: { id: cadena(a.fuente?.id, 60)!, nombre: cadena(a.fuente?.nombre, 120)!, categoria: cadena(a.fuente?.categoria, 40)! },
-      publicado: fecha(a.publicado, true),
-      region: a.region,
-      pais: cadena(a.pais, 2, true),
-      temas: Array.isArray(a.temas) ? a.temas.filter((t: unknown) => typeof t === 'string').slice(0, 10).map((t: string) => t.slice(0, 20)) : [],
-      puntaje: Number.isFinite(a.puntaje) ? Number(a.puntaje) : 0,
-      portada: Boolean(a.portada),
-      destacada: Boolean(a.destacada),
-      relacionadas: (Array.isArray(a.relacionadas) ? a.relacionadas : []).slice(0, 5).map((r: any) => ({
-        titulo: cadena(r.titulo, 300)!,
-        url: urlSegura(r.url),
-        medio: cadena(r.medio, 120)!,
-        enlace: ENLACES.has(r.enlace) ? r.enlace : 'directo',
-        idioma: cadena(r.idioma, 5, true) ?? 'es',
-      })),
-    };
-  });
+  const articulos = (e.articulos as any[]).slice(0, MAX_ARTICULOS).map(validarArticulo);
+  // Sección CAENE (0.6): opcional; si viene mal formada se descarta sin tumbar la edición.
+  let caene: EdicionEntrada['caene'] = { indice: {}, articulos: [] };
+  try {
+    if (e.caene && typeof e.caene === 'object') {
+      const extra = (Array.isArray(e.caene.articulos) ? e.caene.articulos : []).slice(0, 80).map(validarArticulo);
+      const validos = new Set([...articulos, ...extra].map((a) => a.id));
+      const indice: Record<string, string[]> = {};
+      for (const sec of SECCIONES_CAENE) {
+        const lista = Array.isArray(e.caene.indice?.[sec]) ? e.caene.indice[sec] : [];
+        indice[sec] = [...new Set(lista.filter((x: unknown): x is string => typeof x === 'string' && validos.has(x)))].slice(0, 20);
+      }
+      caene = { indice, articulos: extra };
+    }
+  } catch {
+    caene = { indice: {}, articulos: [] };
+  }
   return {
     id,
     fechaLima: id.slice(0, 10),
@@ -173,7 +232,10 @@ export function validarEdicion(d: unknown): EdicionEntrada {
         motivo: cadena(f.motivo, 200, true),
       })),
     },
-    enlaces: { intentadas: Number(e.enlaces?.intentadas) || 0, resueltas: Number(e.enlaces?.resueltas) || 0 },
+    enlaces: {
+      intentadas: Number(e.enlaces?.intentadas) || 0,
+      resueltas: Number(e.enlaces?.resueltas) || 0,
+    },
     enriquecimiento: {
       activo: Boolean(e.enriquecimiento?.activo),
       motivo: cadena(e.enriquecimiento?.motivo, 40, true) ?? 'sin_clave',
@@ -181,6 +243,7 @@ export function validarEdicion(d: unknown): EdicionEntrada {
       traducidas: Number(e.enriquecimiento?.traducidas) || 0,
     },
     articulos,
+    caene,
   };
 }
 
@@ -193,14 +256,24 @@ async function leerClave(env: Env, clave: string): Promise<string | null> {
 
 const GUARDAR_CLAVE = 'INSERT INTO sincronizacion (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor';
 
-export async function sincronizar(env: Env, { fresco = false }: { fresco?: boolean } = {}): Promise<{ estado: 'nueva' | 'sin_cambios' | 'error'; id?: string; detalle?: string }> {
+export async function sincronizar(
+  env: Env,
+  { fresco = false }: { fresco?: boolean } = {},
+): Promise<{
+  estado: 'nueva' | 'sin_cambios' | 'error';
+  id?: string;
+  detalle?: string;
+}> {
   const ahora = new Date().toISOString();
   await env.DB.prepare(GUARDAR_CLAVE).bind('ultima_consulta', ahora).run();
   let edicion: EdicionEntrada;
   try {
     // «fresco»: se salta las cachés (de Cloudflare y de GitHub) cuando el workflow avisa de una edición recién publicada.
     const url = fresco ? `${env.EDICION_URL}${env.EDICION_URL.includes('?') ? '&' : '?'}t=${Date.now()}` : env.EDICION_URL;
-    const res = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'STARK-OS-worker' }, cf: fresco ? { cacheTtl: 0 } : { cacheTtl: 60 } } as RequestInit);
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json', 'User-Agent': 'STARK-OS-worker' },
+      cf: fresco ? { cacheTtl: 0 } : { cacheTtl: 60 },
+    } as RequestInit);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     edicion = validarEdicion(await res.json());
   } catch (err) {
@@ -231,9 +304,12 @@ export async function sincronizar(env: Env, { fresco = false }: { fresco?: boole
     ),
   ];
   // Una sola consulta por bloque con json_each: pocas sentencias por invocación (límite del plan gratuito).
-  for (let i = 0; i < edicion.articulos.length; i += 60) {
+  // Las notas extra de CAENE entran al archivo (búsqueda, JARVIS, seguimientos) pero no a la portada ni al radar.
+  const todos = [...edicion.articulos, ...edicion.caene.articulos];
+  const enEdicion = edicion.articulos.length;
+  for (let i = 0; i < todos.length; i += 60) {
     const bloque = JSON.stringify(
-      edicion.articulos.slice(i, i + 60).map((a, k) => ({
+      todos.slice(i, i + 60).map((a, k) => ({
         ...a,
         orden: i + k,
         temas: JSON.stringify(a.temas),
@@ -254,13 +330,23 @@ export async function sincronizar(env: Env, { fresco = false }: { fresco?: boole
       ).bind(bloque, edicion.id),
       env.DB.prepare(
         `INSERT INTO edicion_articulo (edicion_id, articulo_id, orden, puntaje, portada, destacada)
-         SELECT ?2, j->>'$.id', j->>'$.orden', j->>'$.puntaje', j->>'$.portada', j->>'$.destacada' FROM (SELECT value AS j FROM json_each(?1))`,
-      ).bind(bloque, edicion.id),
+         SELECT ?2, j->>'$.id', j->>'$.orden', j->>'$.puntaje', j->>'$.portada', j->>'$.destacada' FROM (SELECT value AS j FROM json_each(?1))
+         WHERE CAST(j->>'$.orden' AS INTEGER) < ?3`,
+      ).bind(bloque, edicion.id, enEdicion),
       env.DB.prepare(`DELETE FROM articulo_fts WHERE id IN (SELECT value->>'$.id' FROM json_each(?1))`).bind(bloque),
       env.DB.prepare(
         `INSERT INTO articulo_fts (id, titulo, titulo_original, resumen, medio)
          SELECT j->>'$.id', j->>'$.titulo', coalesce(j->>'$.tituloOriginal', ''), coalesce(j->>'$.resumen', ''), j->>'$.medio' FROM (SELECT value AS j FROM json_each(?1))`,
       ).bind(bloque),
+    );
+  }
+  const secciones = Object.entries(edicion.caene.indice).flatMap(([seccion, ids]) => ids.map((id, orden) => ({ seccion, id, orden })));
+  if (secciones.length) {
+    sentencias.push(
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO caene_seccion (edicion_id, seccion, articulo_id, orden)
+         SELECT ?2, j->>'$.seccion', j->>'$.id', j->>'$.orden' FROM (SELECT value AS j FROM json_each(?1))`,
+      ).bind(JSON.stringify(secciones), edicion.id),
     );
   }
   const actual = await leerClave(env, 'actual');
@@ -270,10 +356,24 @@ export async function sincronizar(env: Env, { fresco = false }: { fresco?: boole
   try {
     const nuevas = await buscarCoincidencias(env, edicion.id);
     await avisarCoincidencias(env, nuevas);
+    await avisarVigilancia(env, await buscarVigilancia(env, edicion.id));
   } catch (err) {
-    console.error(JSON.stringify({ level: 'warn', evento: 'seguimientos', detalle: err instanceof Error ? err.message : 'error' }));
+    console.error(
+      JSON.stringify({
+        level: 'warn',
+        evento: 'seguimientos',
+        detalle: err instanceof Error ? err.message : 'error',
+      }),
+    );
   }
-  console.log(JSON.stringify({ level: 'info', evento: 'sincronizacion', id: edicion.id, articulos: edicion.articulos.length }));
+  console.log(
+    JSON.stringify({
+      level: 'info',
+      evento: 'sincronizacion',
+      id: edicion.id,
+      articulos: edicion.articulos.length,
+    }),
+  );
   return { estado: 'nueva', id: edicion.id };
 }
 
@@ -339,7 +439,11 @@ export function tarjeta(f: FilaArticulo) {
     imagen: f.imagen ? `/api/public/imagen/${f.id}` : null,
     profundo: f.profundo ? (JSON.parse(f.profundo) as Profundo) : null,
     medio: f.medio,
-    fuente: { id: f.fuente_id, nombre: f.fuente_nombre, categoria: f.categoria },
+    fuente: {
+      id: f.fuente_id,
+      nombre: f.fuente_nombre,
+      categoria: f.categoria,
+    },
     publicado: f.publicado,
     region: f.region,
     pais: f.pais,
@@ -358,8 +462,15 @@ function metaEdicion(f: Record<string, any>) {
     slot: f.slot,
     generado: f.generado,
     antiguedadMin: Math.max(0, Math.round((Date.now() - Date.parse(f.generado)) / 60_000)),
-    fuentes: { total: f.fuentes_total, ok: f.fuentes_ok, fallidas: JSON.parse(f.fuentes_fallidas) },
-    traduccion: { activa: Boolean(enr.activo), traducidas: enr.traducidas ?? 0 },
+    fuentes: {
+      total: f.fuentes_total,
+      ok: f.fuentes_ok,
+      fallidas: JSON.parse(f.fuentes_fallidas),
+    },
+    traduccion: {
+      activa: Boolean(enr.activo),
+      traducidas: enr.traducidas ?? 0,
+    },
     enlaces: JSON.parse(f.enlaces),
     articulos: f.articulos,
   };
@@ -369,7 +480,14 @@ export const COLUMNAS = `a.id, a.titulo, a.titulo_original, a.resumen, a.resumen
   a.fuente_id, a.fuente_nombre, a.categoria, a.publicado, a.region, a.pais, a.temas, a.relacionadas`;
 
 const SIN_EDICION = () =>
-  json({ ok: true, edicion: null, mensaje: 'Todavía no hay una edición publicada.' }, { surface: 'public' });
+  json(
+    {
+      ok: true,
+      edicion: null,
+      mensaje: 'Todavía no hay una edición publicada.',
+    },
+    { surface: 'public' },
+  );
 
 export async function rutasInteligencia(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response | null> {
   const url = new URL(request.url);
@@ -386,7 +504,12 @@ export async function rutasInteligencia(request: Request, env: Env, ctx: Executi
       .all<FilaArticulo>();
     const tarjetas = results.map(tarjeta);
     return json(
-      { ok: true, edicion: metaEdicion(meta!), portada: tarjetas.filter((t) => t.portada), destacadas: tarjetas.filter((t) => !t.portada) },
+      {
+        ok: true,
+        edicion: metaEdicion(meta!),
+        portada: tarjetas.filter((t) => t.portada),
+        destacadas: tarjetas.filter((t) => !t.portada),
+      },
       { surface: 'public' },
     );
   }
@@ -406,7 +529,16 @@ export async function rutasInteligencia(request: Request, env: Env, ctx: Executi
     for (const r of results) conteo[r.region] = (conteo[r.region] ?? 0) + 1;
     const lista = (filtroRegion ? results.filter((r) => r.region === filtroRegion) : results).map(tarjeta);
     const meta = await env.DB.prepare('SELECT * FROM edicion WHERE id = ?').bind(id).first();
-    return json({ ok: true, edicion: metaEdicion(meta!), region: filtroRegion, conteo, articulos: lista }, { surface: 'public' });
+    return json(
+      {
+        ok: true,
+        edicion: metaEdicion(meta!),
+        region: filtroRegion,
+        conteo,
+        articulos: lista,
+      },
+      { surface: 'public' },
+    );
   }
 
   if (path === '/api/public/buscar') {
@@ -437,7 +569,10 @@ export async function rutasInteligencia(request: Request, env: Env, ctx: Executi
   if (path === '/api/public/ediciones') {
     const { results } = await env.DB.prepare('SELECT * FROM edicion ORDER BY generado DESC LIMIT 30').all();
     // Estado público del reloj (sin datos sensibles): cuándo se lanzó la última edición y cuándo se revisó GitHub.
-    const reloj = { ultimoDisparo: await leerClave(env, 'ultimo_disparo'), ultimaConsulta: await leerClave(env, 'ultima_consulta') };
+    const reloj = {
+      ultimoDisparo: await leerClave(env, 'ultimo_disparo'),
+      ultimaConsulta: await leerClave(env, 'ultima_consulta'),
+    };
     return json({ ok: true, reloj, ediciones: results.map(metaEdicion) }, { surface: 'public' });
   }
 
@@ -451,7 +586,14 @@ const TIPOS_IMAGEN = /^image\/(jpeg|png|webp|avif)$/;
 const MAX_IMAGEN = 4_000_000;
 
 const sinImagen = () =>
-  new Response(null, { status: 404, headers: { 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' } });
+  new Response(null, {
+    status: 404,
+    headers: {
+      'Cache-Control': 'public, max-age=3600',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Robots-Tag': 'noindex',
+    },
+  });
 
 async function servirImagen(request: Request, env: Env, ctx: ExecutionContext, id: string): Promise<Response> {
   const cache = caches.default;
@@ -463,7 +605,10 @@ async function servirImagen(request: Request, env: Env, ctx: ExecutionContext, i
   let res: Response;
   try {
     res = await fetch(fila.imagen, {
-      headers: { Accept: 'image/avif,image/webp,image/jpeg,image/png', 'User-Agent': 'STARK-OS-worker' },
+      headers: {
+        Accept: 'image/avif,image/webp,image/jpeg,image/png',
+        'User-Agent': 'STARK-OS-worker',
+      },
       redirect: 'follow',
       signal: AbortSignal.timeout(8000),
       cf: { cacheTtl: 86400, cacheEverything: true },
@@ -475,7 +620,12 @@ async function servirImagen(request: Request, env: Env, ctx: ExecutionContext, i
   const largo = Number(res.headers.get('Content-Length') ?? '0');
   // Rechazo definitivo del medio (bloqueo, enlace roto o no es imagen): se olvida la imagen para no reintentar.
   const olvidar = () => {
-    ctx.waitUntil(env.DB.prepare('UPDATE articulo SET imagen = NULL WHERE id = ?').bind(id).run().then(() => undefined));
+    ctx.waitUntil(
+      env.DB.prepare('UPDATE articulo SET imagen = NULL WHERE id = ?')
+        .bind(id)
+        .run()
+        .then(() => undefined),
+    );
     return sinImagen();
   };
   if (res.status >= 500) return sinImagen();

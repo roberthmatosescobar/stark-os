@@ -5,6 +5,7 @@ import { error, json } from './http/headers';
 import { dispararEdicion, rutasInteligencia, sincronizar } from './inteligencia';
 import { rutasAcademia, rutasGuardados, rutasSeguimientos } from './seguimientos';
 import { rutasJarvis } from './jarvis';
+import { informesDominicales, rutasCaene, rutasCaenePublicas } from './caene';
 
 async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'public', 'Método no permitido.');
@@ -18,13 +19,20 @@ async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, p
   }
   const inteligencia = await rutasInteligencia(request, env, ctx, path);
   if (inteligencia) return inteligencia;
+  const caene = await rutasCaenePublicas(env, path);
+  if (caene) return caene;
   return error(404, 'not_found', 'public', 'Ruta no encontrada.');
 }
 
 async function handlePrivate(request: Request, env: Env, path: string): Promise<Response> {
   const session = await getSession(request, env);
   if (!session) return error(401, 'unauthenticated', 'private', 'Necesitas iniciar sesión con tu passkey.');
-  const seguimientos = (await rutasSeguimientos(request, env, path)) ?? (await rutasGuardados(request, env, path)) ?? (await rutasAcademia(request, env, path)) ?? (await rutasJarvis(request, env, path));
+  const seguimientos =
+    (await rutasSeguimientos(request, env, path)) ??
+    (await rutasGuardados(request, env, path)) ??
+    (await rutasAcademia(request, env, path)) ??
+    (await rutasJarvis(request, env, path)) ??
+    (await rutasCaene(request, env, path));
   if (seguimientos) return seguimientos;
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
   if (path === '/api/private/whoami') {
@@ -34,7 +42,11 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
       {
         ok: true,
         owner: 'propietario',
-        session: { createdAt: session.createdAt, expiresAt: session.expiresAt, method: session.method },
+        session: {
+          createdAt: session.createdAt,
+          expiresAt: session.expiresAt,
+          method: session.method,
+        },
         passkeys: keys?.n ?? 0,
         recoveryCodesLeft: codes?.n ?? 0,
       },
@@ -60,14 +72,33 @@ export default {
       if (path.startsWith('/api/')) return error(404, 'not_found', 'public', 'Ruta no encontrada.');
       return env.ASSETS.fetch(request);
     } catch (err) {
-      console.error(JSON.stringify({ level: 'error', path, message: err instanceof Error ? err.message : 'unknown' }));
+      console.error(
+        JSON.stringify({
+          level: 'error',
+          path,
+          message: err instanceof Error ? err.message : 'unknown',
+        }),
+      );
       return error(500, 'internal_error', path.startsWith('/api/public/') ? 'public' : 'private', 'Error interno.');
     }
   },
 
-  // «*/30»: revisa si hay edición nueva y la pasa a D1. Los otros dos lanzan las seis ediciones (ver wrangler.jsonc).
+  // «*/30»: revisa si hay edición nueva y la pasa a D1 (y el domingo prepara los informes CAENE). Los otros dos lanzan las seis ediciones (ver wrangler.jsonc).
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    if (controller.cron === CRON_SINCRONIZAR) ctx.waitUntil(sincronizar(env).then(() => undefined));
-    else ctx.waitUntil(dispararEdicion(env).then(() => undefined));
+    if (controller.cron === CRON_SINCRONIZAR) {
+      ctx.waitUntil(
+        sincronizar(env)
+          .then(() => informesDominicales(env))
+          .catch((err) =>
+            console.error(
+              JSON.stringify({
+                level: 'warn',
+                evento: 'cron',
+                detalle: err instanceof Error ? err.message : 'error',
+              }),
+            ),
+          ),
+      );
+    } else ctx.waitUntil(dispararEdicion(env).then(() => undefined));
   },
 } satisfies ExportedHandler<Env>;

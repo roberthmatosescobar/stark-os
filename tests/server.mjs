@@ -17,7 +17,17 @@ export const IMAGEN_PRUEBA = readFileSync(new URL('./fixtures/imagen.jpg', impor
 
 function servirEdiciones(port) {
   const fixture = JSON.parse(EDICION_TEXTO.replaceAll('PUERTO', String(port)));
-  const estado = { respuesta: fixture, consultas: 0, fixture, imagenes: 0, disparos: [], gemini: [], geminiModo: 'ok' };
+  // La edición de prueba siempre es «reciente» (los informes CAENE miran los últimos 7 días).
+  fixture.generado = new Date(Date.now() - 3_600_000).toISOString();
+  const estado = {
+    respuesta: fixture,
+    consultas: 0,
+    fixture,
+    imagenes: 0,
+    disparos: [],
+    gemini: [],
+    geminiModo: 'ok',
+  };
   const srv = createServer((req, res) => {
     if (req.url === '/img.jpg') {
       estado.imagenes++;
@@ -30,19 +40,82 @@ function servirEdiciones(port) {
     }
     if (req.method === 'POST' && req.url?.startsWith('/v1beta/models/')) {
       let cuerpo = '';
-      req.on('data', (d) => (cuerpo += d)).on('end', () => {
-        estado.gemini.push({ url: req.url, key: req.headers['x-goog-api-key'], cuerpo: JSON.parse(cuerpo || '{}') });
-        if (estado.geminiModo === 'cuota') return res.writeHead(429).end('{}');
-        res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Respuesta de prueba basada en la nota [1].' }] } }] }));
-      });
+      req
+        .on('data', (d) => (cuerpo += d))
+        .on('end', () => {
+          estado.gemini.push({
+            url: req.url,
+            key: req.headers['x-goog-api-key'],
+            cuerpo: JSON.parse(cuerpo || '{}'),
+          });
+          if (estado.geminiModo === 'cuota') return res.writeHead(429).end('{}');
+          if (estado.geminiModo === 'informe')
+            return res.writeHead(200, { 'Content-Type': 'application/json' }).end(
+              JSON.stringify({
+                candidates: [
+                  {
+                    content: {
+                      parts: [
+                        {
+                          text: JSON.stringify({
+                            resumen: 'Semana con cambios tributarios y regulatorios relevantes [1].',
+                            hallazgos: [
+                              {
+                                texto: 'La recaudación creció.',
+                                fuentes: [1],
+                              },
+                              {
+                                texto: 'Indecopi ajusta multas.',
+                                fuentes: [2, 99],
+                              },
+                              {
+                                texto: 'Cita fuera de rango.',
+                                fuentes: [99],
+                              },
+                            ],
+                            oportunidades: [{ texto: 'Fondos abiertos.', fuentes: [3] }],
+                            riesgos: [],
+                            propuestas: [
+                              {
+                                titulo: 'Taller de cumplimiento',
+                                detalle: 'Organizar un taller.',
+                                fuentes: [2],
+                              },
+                            ],
+                          }),
+                        },
+                      ],
+                    },
+                  },
+                ],
+              }),
+            );
+          res.writeHead(200, { 'Content-Type': 'application/json' }).end(
+            JSON.stringify({
+              candidates: [
+                {
+                  content: {
+                    parts: [{ text: 'Respuesta de prueba basada en la nota [1].' }],
+                  },
+                },
+              ],
+            }),
+          );
+        });
       return;
     }
     if (req.method === 'POST' && req.url?.startsWith('/repos/')) {
       let cuerpo = '';
-      req.on('data', (d) => (cuerpo += d)).on('end', () => {
-        estado.disparos.push({ url: req.url, auth: req.headers.authorization, cuerpo: JSON.parse(cuerpo || '{}') });
-        res.writeHead(204).end();
-      });
+      req
+        .on('data', (d) => (cuerpo += d))
+        .on('end', () => {
+          estado.disparos.push({
+            url: req.url,
+            auth: req.headers.authorization,
+            cuerpo: JSON.parse(cuerpo || '{}'),
+          });
+          res.writeHead(204).end();
+        });
       return;
     }
     estado.consultas++;
@@ -59,7 +132,10 @@ export async function startServer(port) {
   const url = `http://localhost:${port}`;
   const ediciones = await servirEdiciones(port + 1000);
   // Un servidor anterior en el mismo puerto daría resultados falsos: se detiene la prueba.
-  const busy = await fetch(`${url}/api/public/health`).then(() => true, () => false);
+  const busy = await fetch(`${url}/api/public/health`).then(
+    () => true,
+    () => false,
+  );
   if (busy) throw new Error(`El puerto ${port} ya está ocupado por otro servidor`);
   const persist = mkdtempSync(join(tmpdir(), 'stark-d1-'));
   const root = new URL('..', import.meta.url).pathname;
@@ -70,12 +146,32 @@ export async function startServer(port) {
     env,
     stdio: 'ignore',
   });
-  const child = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', persist, '--test-scheduled', '--var', `EDICION_URL:http://127.0.0.1:${port + 1000}/ultima.json`, '--var', `GITHUB_API:http://127.0.0.1:${port + 1000}`, '--var', `GEMINI_API:http://127.0.0.1:${port + 1000}`], {
-    cwd: root,
-    env,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    detached: true, // grupo de procesos propio: al detenerlo se apagan también wrangler y workerd
-  });
+  const child = spawn(
+    'npx',
+    [
+      'wrangler',
+      'dev',
+      '--port',
+      String(port),
+      '--ip',
+      '127.0.0.1',
+      '--persist-to',
+      persist,
+      '--test-scheduled',
+      '--var',
+      `EDICION_URL:http://127.0.0.1:${port + 1000}/ultima.json`,
+      '--var',
+      `GITHUB_API:http://127.0.0.1:${port + 1000}`,
+      '--var',
+      `GEMINI_API:http://127.0.0.1:${port + 1000}`,
+    ],
+    {
+      cwd: root,
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: true, // grupo de procesos propio: al detenerlo se apagan también wrangler y workerd
+    },
+  );
   for (let i = 0; i < 120; i++) {
     try {
       const res = await fetch(`${url}/api/public/health`);
@@ -93,8 +189,17 @@ export async function startServer(port) {
     const vence = new Date(ahora.getTime() + 86_400_000).toISOString();
     execFileSync(
       'npx',
-      ['wrangler', 'd1', 'execute', 'stark-os-db', '--local', '--persist-to', persist, '--command',
-        `INSERT INTO session (id_hash, created_at, expires_at, last_seen_at, method) VALUES ('${hash}', '${ahora.toISOString()}', '${vence}', '${ahora.toISOString()}', 'passkey')`],
+      [
+        'wrangler',
+        'd1',
+        'execute',
+        'stark-os-db',
+        '--local',
+        '--persist-to',
+        persist,
+        '--command',
+        `INSERT INTO session (id_hash, created_at, expires_at, last_seen_at, method) VALUES ('${hash}', '${ahora.toISOString()}', '${vence}', '${ahora.toISOString()}', 'passkey')`,
+      ],
       { cwd: root, stdio: 'ignore' },
     );
     return `__Host-stark_sid=${token}`;

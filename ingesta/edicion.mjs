@@ -1,5 +1,6 @@
 // Genera una edición pública de STARK OS a partir de las fuentes aprobadas.
 // Uso: node ingesta/edicion.mjs [--slot manual] [--fuentes fuentes/fuentes.json] [--salida ediciones]
+import { paraCaene, armarCaene } from './caene.mjs';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { leerFuente } from './leer.mjs';
@@ -17,12 +18,46 @@ export const VERSION_FORMATO = 1;
 
 // Las seis ediciones del día (hora de Lima) y su enfoque editorial.
 export const SLOTS = [
-  { codigo: '0500', minutos: 5 * 60, nombre: 'Panorama ejecutivo', enfoque: { temas: { negocios: 0.6, economia: 0.6, ia: 0.3 } } },
-  { codigo: '0830', minutos: 8 * 60 + 30, nombre: 'Inteligencia empresarial', enfoque: { temas: { negocios: 1, startups: 0.8, economia: 0.4 } } },
-  { codigo: '1200', minutos: 12 * 60, nombre: 'Radar tecnológico', enfoque: { temas: { ia: 1, tecnologia: 0.8, startups: 0.3 } } },
-  { codigo: '1530', minutos: 15 * 60 + 30, nombre: 'Inteligencia CAENE', enfoque: { temas: { negocios: 0.7, empleo: 0.8, regulacion: 0.5 }, regiones: { PE: 0.8 } } },
-  { codigo: '1900', minutos: 19 * 60, nombre: 'Panorama mundial', enfoque: { regiones: { INT: 1, LATAM: 0.6 } } },
-  { codigo: '2330', minutos: 23 * 60 + 30, nombre: 'Cierre y aprendizaje', enfoque: { temas: { ia: 0.4, negocios: 0.4 } }, horasDestacadas: 24 },
+  {
+    codigo: '0500',
+    minutos: 5 * 60,
+    nombre: 'Panorama ejecutivo',
+    enfoque: { temas: { negocios: 0.6, economia: 0.6, ia: 0.3 } },
+  },
+  {
+    codigo: '0830',
+    minutos: 8 * 60 + 30,
+    nombre: 'Inteligencia empresarial',
+    enfoque: { temas: { negocios: 1, startups: 0.8, economia: 0.4 } },
+  },
+  {
+    codigo: '1200',
+    minutos: 12 * 60,
+    nombre: 'Radar tecnológico',
+    enfoque: { temas: { ia: 1, tecnologia: 0.8, startups: 0.3 } },
+  },
+  {
+    codigo: '1530',
+    minutos: 15 * 60 + 30,
+    nombre: 'Inteligencia CAENE',
+    enfoque: {
+      temas: { negocios: 0.7, empleo: 0.8, regulacion: 0.5 },
+      regiones: { PE: 0.8 },
+    },
+  },
+  {
+    codigo: '1900',
+    minutos: 19 * 60,
+    nombre: 'Panorama mundial',
+    enfoque: { regiones: { INT: 1, LATAM: 0.6 } },
+  },
+  {
+    codigo: '2330',
+    minutos: 23 * 60 + 30,
+    nombre: 'Cierre y aprendizaje',
+    enfoque: { temas: { ia: 0.4, negocios: 0.4 } },
+    horasDestacadas: 24,
+  },
 ];
 
 /** «auto»: la edición cuya hora objetivo está entre 40 minutos después y 3 horas antes de ahora (hora de Lima). */
@@ -51,7 +86,10 @@ export function aplicarEnfoque(nota, enfoque) {
   let extra = 0;
   for (const t of nota.temas) extra += enfoque.temas?.[t] ?? 0;
   extra += enfoque.regiones?.[nota.region] ?? 0;
-  return { ...nota, puntaje: Math.round((nota.puntaje + Math.min(1.5, extra)) * 100) / 100 };
+  return {
+    ...nota,
+    puntaje: Math.round((nota.puntaje + Math.min(1.5, extra)) * 100) / 100,
+  };
 }
 
 function argumento(nombre, porDefecto) {
@@ -89,7 +127,11 @@ export function articuloPublico(n) {
     // Reverso de la tarjeta (solo destacadas con Gemini). El texto del medio nunca se publica.
     profundo: n.profundo ?? null,
     medio: n.medio,
-    fuente: { id: n.fuente.id, nombre: n.fuente.name, categoria: n.fuente.category },
+    fuente: {
+      id: n.fuente.id,
+      nombre: n.fuente.name,
+      categoria: n.fuente.category,
+    },
     publicado: n.publicado,
     region: n.region,
     pais: n.pais,
@@ -97,28 +139,47 @@ export function articuloPublico(n) {
     puntaje: n.puntaje,
     portada: Boolean(n.portada),
     destacada: Boolean(n.destacada),
-    relacionadas: (n.relacionadas || []).map((r) => ({ titulo: r.titulo, url: r.url, medio: r.medio, enlace: r.enlace, idioma: r.idioma })),
+    areas: n.areas ?? [],
+    relacionadas: (n.relacionadas || []).map((r) => ({
+      titulo: r.titulo,
+      url: r.url,
+      medio: r.medio,
+      enlace: r.enlace,
+      idioma: r.idioma,
+    })),
   };
 }
 
 export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Date(), fetchImpl = fetch, resolver = true }) {
   const turno = resolverSlot(slot, ahora);
   const t = ahora.getTime();
-  const lecturas = await enParalelo(fuentes, 8, async (f) => ({ f, ...(await leerFuente(f, { fetchImpl, ahora: t })) }));
+  const lecturas = await enParalelo(fuentes, 8, async (f) => ({
+    f,
+    ...(await leerFuente(f, { fetchImpl, ahora: t })),
+  }));
   const salud = [];
   const exclusiones = {};
   const candidatas = [];
+  const pozoCaene = [];
   for (const { f, notas, error } of lecturas) {
     let vigentes = 0;
     const propias = [];
+    const propiasCaene = [];
     for (const n of notas) {
       const base = {
         ...n,
         idioma: f.lang,
         medio: n.medio || f.name,
         enlace: esGoogleNews(n.url) ? 'google_news' : 'directo',
-        fuente: { id: f.id, name: f.name, category: f.category, region: f.region },
+        fuente: {
+          id: f.id,
+          name: f.name,
+          category: f.category,
+          region: f.region,
+        },
       };
+      const k = paraCaene(base, f, t);
+      if (k) propiasCaene.push(k);
       const c = clasificar(base, f, t);
       if (c.fuera) {
         exclusiones[c.fuera] = (exclusiones[c.fuera] ?? 0) + 1;
@@ -133,7 +194,15 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
     }
     propias.sort((a, b) => b.puntaje - a.puntaje);
     candidatas.push(...propias.slice(0, 12));
-    salud.push({ id: f.id, nombre: f.name, ok: !error, notas: notas.length, vigentes, error: error ?? null });
+    pozoCaene.push(...propiasCaene.sort((a, b) => b.puntaje - a.puntaje).slice(0, 15));
+    salud.push({
+      id: f.id,
+      nombre: f.name,
+      ok: !error,
+      notas: notas.length,
+      vigentes,
+      error: error ?? null,
+    });
   }
   const pozoInicial = candidatas.sort((a, b) => b.puntaje - a.puntaje).slice(0, 260);
   const enlaces = resolver ? await resolverLote(pozoInicial, { fetchImpl }) : { intentadas: 0, resueltas: 0 };
@@ -144,7 +213,9 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
     if (OFERTA_LABORAL.test(n.url)) exclusiones.oferta_laboral = (exclusiones.oferta_laboral ?? 0) + 1;
     else pozo.push(n);
   }
-  const seleccion = seleccionar(agrupar(pozo), { horasDestacadas: turno?.horasDestacadas ?? 72 });
+  const seleccion = seleccionar(agrupar(pozo), {
+    horasDestacadas: turno?.horasDestacadas ?? 72,
+  });
   const lectura = resolver ? await leerArticulos(seleccion, { fetchImpl }) : { objetivo: 0, leidos: 0, completos: 0, imagenes: 0 };
   // Medios cuyas imágenes no se pueden servir desde Cloudflare: se descartan para no dejar huecos.
   for (const n of seleccion) if (n.imagen && HOSTS_SIN_IMAGEN.some((h) => host(n.imagen).endsWith(h))) n.imagen = null;
@@ -156,6 +227,20 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
     seleccion.splice(seleccion.indexOf(portada[0]), 0, elegida);
   }
   const enriquecimiento = await enriquecer(seleccion, { fetchImpl });
+  // Sección CAENE: reutiliza la versión de la edición cuando la nota ya está en ella (con su reverso e imagen).
+  const yaResueltas = new Map(pozoInicial.filter((n) => n.urlGoogleNews).map((n) => [n.urlGoogleNews, n.url]));
+  const caene = await armarCaene(pozoCaene, {
+    fetchImpl,
+    resolver,
+    yaResueltas,
+  });
+  const porId = new Map(seleccion.map((n) => [n.id, n]));
+  for (const n of caene.articulos) {
+    const enEdicion = porId.get(n.id);
+    if (enEdicion) enEdicion.areas = n.areas;
+  }
+  const caeneExtra = caene.articulos.filter((n) => !porId.has(n.id));
+  for (const n of caeneExtra) if (n.imagen && HOSTS_SIN_IMAGEN.some((h) => host(n.imagen).endsWith(h))) n.imagen = null;
   const lima = enLima(ahora);
   const fallidas = salud.filter((s) => !s.ok);
   return {
@@ -168,11 +253,22 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
     fuentes: {
       total: fuentes.length,
       ok: salud.length - fallidas.length,
-      fallidas: fallidas.map((s) => ({ id: s.id, nombre: s.nombre, motivo: s.error })),
+      fallidas: fallidas.map((s) => ({
+        id: s.id,
+        nombre: s.nombre,
+        motivo: s.error,
+      })),
     },
     enlaces,
-    imagenes: { con: seleccion.filter((a) => a.imagen).length, desdePagina: lectura.imagenes },
-    lectura: { destacadas: lectura.objetivo, leidas: lectura.leidos, completas: lectura.completos },
+    imagenes: {
+      con: seleccion.filter((a) => a.imagen).length,
+      desdePagina: lectura.imagenes,
+    },
+    lectura: {
+      destacadas: lectura.objetivo,
+      leidas: lectura.leidos,
+      completas: lectura.completos,
+    },
     enriquecimiento,
     exclusiones,
     conteo: {
@@ -181,6 +277,11 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
       porRegion: Object.fromEntries(['PE', 'LATAM', 'INT'].map((r) => [r, seleccion.filter((a) => a.region === r).length])),
     },
     articulos: seleccion.map(articuloPublico),
+    caene: {
+      indice: caene.indice,
+      enlaces: caene.enlaces,
+      articulos: caeneExtra.map(articuloPublico),
+    },
     _salud: salud,
   };
 }
@@ -221,7 +322,15 @@ async function principal() {
   writeFileSync(join(carpeta, `${publica.id.slice(11)}.json`), texto);
   writeFileSync(join(salida, 'ultima.json'), texto);
   indice.ediciones = [
-    { id: publica.id, fechaLima: publica.fechaLima, slot: publica.slot, nombre: publica.nombre, generado: publica.generado, articulos: publica.articulos.length, ruta: `${anio}/${mes}/${dia}/${publica.id.slice(11)}.json` },
+    {
+      id: publica.id,
+      fechaLima: publica.fechaLima,
+      slot: publica.slot,
+      nombre: publica.nombre,
+      generado: publica.generado,
+      articulos: publica.articulos.length,
+      ruta: `${anio}/${mes}/${dia}/${publica.id.slice(11)}.json`,
+    },
     ...indice.ediciones.filter((e) => e.id !== publica.id),
   ].slice(0, 400);
   writeFileSync(rutaIndice, JSON.stringify(indice, null, 1) + '\n');
@@ -237,7 +346,11 @@ async function principal() {
     `- Notas con imagen del medio: ${r.imagenes.con} de ${r.articulos.length} (${r.imagenes.desdePagina} tomadas de la página de la nota)`,
     `- Artículos leídos para el reverso: ${r.lectura.leidas} de ${r.lectura.destacadas} (completos: ${r.lectura.completas})`,
     `- Traducción y reverso: ${r.enriquecimiento.activo ? `${r.enriquecimiento.traducidas} notas traducidas, ${r.enriquecimiento.reversos} reversos completos, ${r.enriquecimiento.datosDescartados} datos descartados por no verificarse (${r.enriquecimiento.modelo}, ${r.enriquecimiento.motivo})` : 'desactivados (falta la clave de Gemini)'}`,
-    `- Excluidas: ${Object.entries(r.exclusiones).map(([k, v]) => `${k} ${v}`).join(', ') || 'ninguna'}`,
+    `- Excluidas: ${
+      Object.entries(r.exclusiones)
+        .map(([k, v]) => `${k} ${v}`)
+        .join(', ') || 'ninguna'
+    }`,
     '',
     '### Portada',
     ...r.articulos.filter((a) => a.portada).map((a) => `- ${a.titulo} · ${a.medio}`),
@@ -249,7 +362,12 @@ async function principal() {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, lineas.join('\n') + '\n');
   if (process.env.GITHUB_OUTPUT) {
     const portada = r.articulos.find((a) => a.portada);
-    const aviso = r.articulos.filter((a) => a.portada).map((a) => `• ${a.titulo}`).join('\n').replace(/[\r]/g, '').slice(0, 900);
+    const aviso = r.articulos
+      .filter((a) => a.portada)
+      .map((a) => `• ${a.titulo}`)
+      .join('\n')
+      .replace(/[\r]/g, '')
+      .slice(0, 900);
     appendFileSync(
       process.env.GITHUB_OUTPUT,
       `id=${r.id}\nnombre=${r.nombre}\narticulos=${r.articulos.length}\nfallidas=${r.fuentes.fallidas.length}\nomitida=0\nportada=${(portada?.titulo ?? '').replace(/\n/g, ' ')}\naviso<<FIN_AVISO\n${aviso}\nFIN_AVISO\n`,
