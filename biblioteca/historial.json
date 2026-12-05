@@ -2,13 +2,13 @@
  {
   "semana": "2026-W49",
   "libros": [
-   "tegmark-life3",
-   "raschka-build",
-   "olson-supremacy",
-   "berryman-prompt",
-   "huyen-ai-eng",
-   "russell-human",
-   "ananthaswamy-why",
+   "mitchell-ai",
+   "mollick-co",
+   "lopez-mantaras-ia",
+   "alammar-hands-on",
+   "christian-alignment",
+   "huyen-designing",
+   "domingos-master",
    "miller-chip"
   ]
  }
