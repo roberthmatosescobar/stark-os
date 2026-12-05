@@ -1,0 +1,121 @@
+{
+  "actualizado": "2026-12-05",
+  "nota": "Solo normas publicadas en El Peruano o en el portal del Congreso y de la PCM. Cada entrada enlaza a su fuente oficial. Resumen informativo: no es asesoría legal.",
+  "fases": [
+    {
+      "id": "promocion",
+      "nombre": "Promoción",
+      "periodo": "2023",
+      "estado": "vigente",
+      "items": [
+        {
+          "norma": "Ley N.° 31814",
+          "titulo": "Ley que promueve el uso de la inteligencia artificial en favor del desarrollo económico y social del país",
+          "fecha": "2023-07-05",
+          "estado": "vigente",
+          "resumen": "Declara de interés nacional el uso de la IA, fija principios (seguridad basada en riesgos, privacidad, ética, gobernanza) y designa a la PCM, a través de la Secretaría de Gobierno y Transformación Digital, como autoridad nacional.",
+          "fuente": { "nombre": "El Peruano", "url": "https://busquedas.elperuano.pe/normaslegales/ley-que-promueve-el-uso-de-la-inteligencia-artificial-en-fav-ley-n-31814-2192926-1/" }
+        }
+      ]
+    },
+    {
+      "id": "penal",
+      "nombre": "Respuesta penal",
+      "periodo": "2025",
+      "estado": "vigente",
+      "items": [
+        {
+          "norma": "Ley N.° 32314",
+          "titulo": "Modifica el Código Penal y la Ley de Delitos Informáticos para incluir el uso de la IA en la comisión de delitos",
+          "fecha": "2025-04-29",
+          "estado": "vigente",
+          "resumen": "El uso indebido de IA, incluidos los «deepfakes», pasa a ser agravante. En delitos informáticos, el juez puede aumentar la pena hasta en un tercio por encima del máximo legal.",
+          "fuente": { "nombre": "El Peruano", "url": "https://busquedas.elperuano.pe/dispositivo/NL/2394851-2" }
+        }
+      ]
+    },
+    {
+      "id": "reglamento",
+      "nombre": "Reglamentación",
+      "periodo": "2025–2026",
+      "estado": "vigente",
+      "items": [
+        {
+          "norma": "Decreto Supremo N.° 115-2025-PCM",
+          "titulo": "Reglamento de la Ley N.° 31814",
+          "fecha": "2025-09-09",
+          "vigencia": "2026-01-22",
+          "estado": "vigente",
+          "resumen": "Clasifica los usos de la IA por riesgo, prohíbe los usos indebidos y fija condiciones estrictas para los de riesgo alto. Exige transparencia, supervisión humana y registros a desarrolladores e implementadores. Entró en vigencia el 22 de enero de 2026, con adecuación gradual por sectores hasta 2029.",
+          "fuente": { "nombre": "El Peruano", "url": "https://busquedas.elperuano.pe/dispositivo/NL/2436426-1" }
+        }
+      ]
+    },
+    {
+      "id": "estrategia",
+      "nombre": "Estrategia nacional",
+      "periodo": "2026–2030",
+      "estado": "vigente",
+      "items": [
+        {
+          "norma": "Resolución Ministerial N.° 152-2026-PCM",
+          "titulo": "Estrategia Nacional de Inteligencia Artificial (ENIA) 2026–2030",
+          "fecha": "2026-05-01",
+          "estado": "vigente",
+          "resumen": "Ordena la acción del Estado en IA hasta 2030. Es obligatoria para las entidades públicas y referencial para el sector privado. Crea el Catálogo Nacional de Conjuntos de Datos y Modelos para IA (Catálogo IA Perú).",
+          "fuente": { "nombre": "El Peruano", "url": "https://busquedas.elperuano.pe/dispositivo/NL/2511535-1" }
+        }
+      ]
+    },
+    {
+      "id": "institucional",
+      "nombre": "Institucionalización",
+      "periodo": "2026",
+      "estado": "vigente",
+      "items": [
+        {
+          "norma": "Directiva N.° 002-2026-PCM/SGTD",
+          "titulo": "Perfil y responsabilidades del Oficial de Inteligencia Artificial (OIA)",
+          "fecha": "2026-10-21",
+          "estado": "vigente",
+          "resumen": "Crea la figura del Oficial de IA en las entidades públicas, con formación y experiencia en IA, para planificar y supervisar su uso ético y seguro. Aprobada por la Resolución de Secretaría de Gobierno y Transformación Digital N.° 004-2026-PCM/SGTD.",
+          "fuente": { "nombre": "El Peruano", "url": "https://busquedas.elperuano.pe/dispositivo/NL/2566694-1" }
+        }
+      ]
+    },
+    {
+      "id": "congreso",
+      "nombre": "En debate en el Congreso",
+      "periodo": "2025–2026",
+      "estado": "en_tramite",
+      "items": [
+        {
+          "norma": "Proyecto de Ley N.° 13553/2025-CR",
+          "titulo": "Modifica el artículo 4 de la Ley N.° 31814",
+          "estado": "en_tramite",
+          "resumen": "Propuesta para modificar la Ley 31814. La Comisión de Ciencia, Innovación y Tecnología pidió opinión a entidades del Ejecutivo. Aún no es ley.",
+          "fuente": { "nombre": "Congreso de la República", "url": "https://api.congreso.gob.pe/spley-portal-service/archivo/Mzg5MzM3/pdf" }
+        },
+        {
+          "norma": "Proyecto de Ley N.° 14544/2025-CR",
+          "titulo": "Complementa y fortalece el marco de gobernanza, transparencia, control y responsabilidad en el uso de la IA",
+          "estado": "en_tramite",
+          "resumen": "Propone el derecho a saber cuándo se usa IA y reglas de responsabilidad por daños, con criterios especiales para los sistemas de alto riesgo. Aún no es ley.",
+          "fuente": { "nombre": "Congreso de la República", "url": "https://api.congreso.gob.pe/spley-portal-service/archivo/MzkxMDI4/pdf" }
+        }
+      ]
+    }
+  ],
+  "plazos": {
+    "titulo": "Adecuación del sector privado al Reglamento (transparencia algorítmica y obligaciones por sector)",
+    "fuente": { "nombre": "El Peruano", "url": "https://elperuano.pe/noticia/304002-ley-de-ia-desde-el-jueves-10-de-setiembre-se-activan-obligaciones-especificas-para-cinco-sectores" },
+    "nota": "El Reglamento fija plazos diferenciados para MYPE y emprendimientos innovadores. Las obligaciones generales (rendición de cuentas, supervisión humana, transparencia) ya rigen desde el 22 de enero de 2026.",
+    "hitos": [
+      { "fecha": "2026-09-10", "sectores": "Salud, educación, justicia, seguridad, economía y finanzas" },
+      { "fecha": "2027-09-10", "sectores": "Transporte, comercio y trabajo" },
+      { "fecha": "2028-09-10", "sectores": "Producción, agricultura, energía y minería" },
+      { "fecha": "2029-09-10", "sectores": "Todos los demás usos" }
+    ]
+  },
+  "paraCaene": "CAENE ofrece educación ejecutiva: si desarrolla o implementa sistemas de IA en sus servicios educativos, podría estar en el primer tramo (vencido el 10 de septiembre de 2026). Eso implica informar con claridad cuándo un contenido o servicio usa IA y, en usos de riesgo alto, asegurar supervisión humana y registros. Conviene validarlo con asesoría legal, revisando también si aplica el régimen diferenciado para MYPE."
+}

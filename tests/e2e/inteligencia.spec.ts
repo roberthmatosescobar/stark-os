@@ -171,7 +171,7 @@ test('JARVIS sin sesión pide entrar con passkey', async ({ page }) => {
 });
 
 test('ninguna página se ensancha ni se corta a los lados (iPhone)', async ({ page }) => {
-  for (const ruta of ['/', '/radar', '/radar?tema=empleo', '/caene', '/caene?area=oportunidades', '/explorar', '/explorar/catalogo', '/explorar/biblioteca', '/explorar/academia', '/jarvis', '/seguimientos', '/compartir', '/guardados', '/perfil', '/buscar']) {
+  for (const ruta of ['/', '/radar', '/radar?tema=empleo', '/caene', '/caene?area=oportunidades', '/caene?area=normativa', '/explorar', '/explorar/catalogo', '/explorar/biblioteca', '/explorar/academia', '/jarvis', '/seguimientos', '/compartir', '/guardados', '/perfil', '/buscar']) {
     await page.goto(ruta);
     await page.waitForLoadState('networkidle');
     const { ancho, vista } = await page.evaluate(() => ({ ancho: document.documentElement.scrollWidth, vista: window.innerWidth }));

@@ -52,7 +52,25 @@ async function ultimaEdicionCaene(env: Env): Promise<{ id: string; generado: str
 
 // ---------- Público ----------
 
+/** Aviso cuando aparece una posible norma nueva sobre IA (solo el número). */
+export async function avisarNormativa(env: Env, nuevas: number): Promise<void> {
+  if (nuevas <= 0) return;
+  await ntfy(env, {
+    title: 'STARK OS · Normativa de IA',
+    message: nuevas === 1 ? 'Se detectó 1 posible novedad normativa sobre IA en Perú.' : `Se detectaron ${nuevas} posibles novedades normativas sobre IA en Perú.`,
+    tags: ['scales'],
+    click: `${env.APP_URL}/caene?area=normativa`,
+  });
+}
+
 export async function rutasCaenePublicas(env: Env, path: string): Promise<Response | null> {
+  if (path === '/api/public/normativa-ia') {
+    const desde = new Date(Date.now() - 120 * 86_400_000).toISOString();
+    const { results } = await env.DB.prepare('SELECT titulo, url, medio, publicado, detectado FROM normativa_novedad WHERE detectado >= ? ORDER BY detectado DESC, publicado DESC LIMIT 20')
+      .bind(desde)
+      .all();
+    return json({ ok: true, novedades: results }, { surface: 'public' });
+  }
   if (path !== '/api/public/caene') return null;
   const ed = await ultimaEdicionCaene(env);
   if (!ed)

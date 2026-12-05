@@ -615,3 +615,17 @@ describe('idioma: nada a medio traducir', () => {
     expect(notas[0].titulo).toBe('Google y Mozilla cambiarán el escudo que protege las contraseñas');
   });
 });
+
+describe('novedades normativas de IA', () => {
+  it('detecta normas nuevas y omite las ya registradas', async () => {
+    const { esNovedadNormativa, conocidasDe } = await import('../../ingesta/caene.mjs');
+    const { readFileSync } = await import('node:fs');
+    const conocidas = conocidasDe(JSON.parse(readFileSync('src/data/normativa-ia.json', 'utf8')));
+    const pe = { id: 'elperuano-normas', region: 'PE' };
+    const prensa = { id: 'gestion', region: 'PE' };
+    expect(esNovedadNormativa({ titulo: 'Aprueban lineamientos para el uso de inteligencia artificial en el sector salud' }, pe, conocidas)).toBe(true);
+    expect(esNovedadNormativa({ titulo: 'Decreto Supremo 115-2025-PCM: qué dice el reglamento de IA' }, prensa, conocidas)).toBe(false);
+    expect(esNovedadNormativa({ titulo: 'Congreso aprueba dictamen de ley sobre inteligencia artificial en escuelas' }, prensa, conocidas)).toBe(true);
+    expect(esNovedadNormativa({ titulo: 'La IA cambia el trabajo de los abogados' }, prensa, conocidas)).toBe(false);
+  });
+});

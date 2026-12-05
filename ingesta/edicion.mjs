@@ -1,6 +1,6 @@
 // Genera una edición pública de STARK OS a partir de las fuentes aprobadas.
 // Uso: node ingesta/edicion.mjs [--slot manual] [--fuentes fuentes/fuentes.json] [--salida ediciones]
-import { paraCaene, armarCaene } from './caene.mjs';
+import { paraCaene, armarCaene, esNovedadNormativa, conocidasDe } from './caene.mjs';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { leerFuente } from './leer.mjs';
@@ -162,6 +162,13 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
   const exclusiones = {};
   const candidatas = [];
   const pozoCaene = [];
+  const normativa = new Map();
+  let conocidas = new Set();
+  try {
+    conocidas = conocidasDe(JSON.parse(readFileSync(new URL('../src/data/normativa-ia.json', import.meta.url), 'utf8')));
+  } catch {
+    /* sin diagrama: todo lo detectado cuenta como novedad */
+  }
   for (const { f, notas, error } of lecturas) {
     let vigentes = 0;
     const propias = [];
@@ -179,6 +186,9 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
           region: f.region,
         },
       };
+      if (n.publicado && t - Date.parse(n.publicado) < 14 * 86_400_000 && esNovedadNormativa(base, f, conocidas) && normativa.size < 30) {
+        normativa.set(n.url, { titulo: n.titulo, url: n.url, medio: base.medio, publicado: n.publicado, fuente: f.id });
+      }
       const k = paraCaene(base, f, t);
       if (k) propiasCaene.push(k);
       const c = clasificar(base, f, t);
@@ -297,6 +307,8 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
       indice: caene.indice,
       enlaces: caene.enlaces,
       articulos: caeneExtra.map(articuloPublico),
+      // Posibles normas nuevas sobre IA (titular original del medio, solo para revisión).
+      normativa: [...normativa.values()].filter((x) => pareceEspanol(x.titulo)).slice(0, 15),
     },
     _salud: salud,
   };

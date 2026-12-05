@@ -5,6 +5,7 @@ import { FlipCard } from '../components/FlipCard';
 import { Cargando, ErrorCarga, usePublico } from '../components/EstadoEdicion';
 import { armarPrompt, traspasar, type Destino } from '../lib/traspaso';
 import type { Articulo } from '../lib/noticias';
+import { NormativaIA } from '../components/NormativaIA';
 
 const SECCIONES = [
   {
@@ -32,9 +33,10 @@ const SECCIONES = [
     nombre: 'Oportunidades',
     descripcion: 'Convocatorias, fondos, concursos y premios abiertos.',
   },
+  { id: 'normativa', nombre: 'Normativa IA', descripcion: 'El marco legal de la inteligencia artificial en Perú, fase por fase.' },
 ] as const;
 type Seccion = (typeof SECCIONES)[number]['id'];
-type Area = Exclude<Seccion, 'oportunidades'>;
+type Area = Exclude<Seccion, 'oportunidades' | 'normativa'>;
 
 const TIPOS = [
   { id: 'aliado', nombre: 'Aliado' },
@@ -413,7 +415,7 @@ export function Caene() {
   }
 
   const info = SECCIONES.find((s) => s.id === seccion)!;
-  const notas = publico.datos?.secciones?.[seccion] ?? [];
+  const notas = seccion === 'normativa' ? [] : (publico.datos?.secciones?.[seccion] ?? []);
 
   return (
     <>
@@ -431,7 +433,7 @@ export function Caene() {
       </div>
       <p className="mt-2 text-[14px] text-muted">{info.descripcion}</p>
 
-      {seccion !== 'oportunidades' && estadoPrivado === 'ok' && privado && (
+      {seccion !== 'oportunidades' && seccion !== 'normativa' && estadoPrivado === 'ok' && privado && (
         <>
           <InformeArea area={seccion} informe={privado.informes[seccion]} onGenerar={() => void generar(seccion)} ocupado={generando} />
           {avisoInforme && (
@@ -442,28 +444,32 @@ export function Caene() {
         </>
       )}
 
-      <section aria-labelledby="notas-area" className="mt-5">
-        <h2 id="notas-area" className="font-display text-[22px] font-semibold">
-          {seccion === 'oportunidades' ? 'Oportunidades abiertas' : `Noticias · ${info.nombre}`}
-        </h2>
-        {publico.estado === 'cargando' && <Cargando />}
-        {publico.estado === 'error' && <ErrorCarga mensaje={publico.error} reintentar={publico.reintentar} />}
-        {publico.estado === 'ok' &&
-          (notas.length === 0 ? (
-            <p className="mt-2 text-muted">
-              {publico.datos?.secciones ? 'No hay notas de esta área en la edición más reciente.' : 'La sección CAENE aparecerá con la próxima edición.'}
-            </p>
-          ) : (
-            <div className="mt-3 space-y-3">
-              {notas.map((a) => (
-                <FlipCard key={a.id} articulo={a} />
-              ))}
-            </div>
-          ))}
-        {seccion === 'oportunidades' && notas.length > 0 && (
-          <p className="mt-3 text-[13px] text-muted">Revisa siempre bases, plazos y requisitos en la fuente oficial antes de postular.</p>
-        )}
-      </section>
+      {seccion === 'normativa' && <NormativaIA />}
+
+      {seccion !== 'normativa' && (
+        <section aria-labelledby="notas-area" className="mt-5">
+          <h2 id="notas-area" className="font-display text-[22px] font-semibold">
+            {seccion === 'oportunidades' ? 'Oportunidades abiertas' : `Noticias · ${info.nombre}`}
+          </h2>
+          {publico.estado === 'cargando' && <Cargando />}
+          {publico.estado === 'error' && <ErrorCarga mensaje={publico.error} reintentar={publico.reintentar} />}
+          {publico.estado === 'ok' &&
+            (notas.length === 0 ? (
+              <p className="mt-2 text-muted">
+                {publico.datos?.secciones ? 'No hay notas de esta área en la edición más reciente.' : 'La sección CAENE aparecerá con la próxima edición.'}
+              </p>
+            ) : (
+              <div className="mt-3 space-y-3">
+                {notas.map((a) => (
+                  <FlipCard key={a.id} articulo={a} />
+                ))}
+              </div>
+            ))}
+          {seccion === 'oportunidades' && notas.length > 0 && (
+            <p className="mt-3 text-[13px] text-muted">Revisa siempre bases, plazos y requisitos en la fuente oficial antes de postular.</p>
+          )}
+        </section>
+      )}
 
       {estadoPrivado === 'sin_sesion' && (
         <div className="mt-6 rounded-2xl border border-white/10 bg-surface p-5">

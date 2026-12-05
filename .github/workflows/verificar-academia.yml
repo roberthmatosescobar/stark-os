@@ -27,6 +27,7 @@ jobs:
           node scripts/verificar-enlaces.mjs src/data/academia-ruta.json --escribir || ok=1
           node scripts/verificar-enlaces.mjs src/data/catalogo.json --escribir || ok=1
           node scripts/verificar-enlaces.mjs src/data/biblioteca.json --escribir || ok=1
+          node scripts/verificar-enlaces.mjs src/data/normativa-ia.json || ok=1
           exit $ok
       - name: Guardar fechas de verificación
         run: |

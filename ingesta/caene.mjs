@@ -119,3 +119,28 @@ export async function armarCaene(pozo, { porArea = 10, oportunidades = 8, porFue
   }
   return { indice, articulos: [...elegidas.values()], enlaces };
 }
+
+// ---------- Novedades normativas sobre IA en Perú ----------
+// Detecta posibles normas nuevas (o proyectos) sobre IA para revisarlas y, si se confirman en la fuente
+// oficial, sumarlas al diagrama de fases (src/data/normativa-ia.json). Las ya conocidas se ignoran.
+const TEMA_IA = /\b(inteligencia artificial|ia)\b/;
+const TIPO_NORMA = /\b(ley|leyes|decreto (supremo|legislativo|de urgencia)|resolucion (ministerial|de secretaria|suprema|directoral|jefatural)|directiva|lineamientos?|reglamento|proyecto de ley|dictamen|ordenanza|norma tecnica|guia)\b/;
+const ACCION = /\b(aprueba\w*|publica\w*|promulga\w*|oficializa\w*|establece\w*|modifica\w*|dictamen|presenta\w*|proponen?|propuesta)\b/;
+const FUENTES_NORMATIVAS = new Set(['elperuano-normas', 'elperuano-ia', 'gobpe-ia', 'sgtd-pcm', 'gobpe-economia', 'indecopi']);
+
+export function conocidasDe(datos) {
+  const numeros = new Set();
+  for (const f of datos?.fases ?? []) for (const it of f.items ?? []) for (const m of String(it.norma).matchAll(/\d[\d-]*\d(?:\/\d{4})?/g)) numeros.add(m[0]);
+  return numeros;
+}
+
+export function esNovedadNormativa(nota, fuente, conocidas = new Set()) {
+  if (fuente.region !== 'PE' && !FUENTES_NORMATIVAS.has(fuente.id)) return false;
+  const t = normalizar(`${nota.titulo} ${nota.resumen || ''}`);
+  if (!TEMA_IA.test(t) || !TIPO_NORMA.test(t)) return false;
+  if (!FUENTES_NORMATIVAS.has(fuente.id) && !ACCION.test(t)) return false;
+  const numeros = [...`${nota.titulo} ${nota.resumen || ''}`.matchAll(/\d[\d-]*\d(?:\/\d{4})?/g)].map((m) => m[0]).filter((n) => n.length >= 4);
+  // Si solo menciona normas ya registradas, no es novedad.
+  if (numeros.length && numeros.every((n) => [...conocidas].some((k) => k.includes(n) || n.includes(k)))) return false;
+  return true;
+}

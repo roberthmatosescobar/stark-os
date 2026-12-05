@@ -12,6 +12,9 @@ function recursos(d) {
   for (const s of d.semanas ?? []) for (const l of s.lecciones ?? []) lista.push(l);
   for (const l of d.recursos ?? []) lista.push(l);
   for (const it of d.items ?? []) for (const f of it.fuentes ?? []) lista.push(f);
+  // Normativa de IA: cada norma y los plazos enlazan a su fuente oficial.
+  for (const f of d.fases ?? []) for (const it of f.items ?? []) lista.push(it.fuente);
+  if (d.plazos?.fuente) lista.push(d.plazos.fuente);
   return lista;
 }
 
@@ -39,5 +42,5 @@ for (const r of recursos(datos)) {
 console.log(filas.join('\n'));
 console.log(`\n${filas.length - fallos} de ${filas.length} enlaces responden.`);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, '```\n' + filas.join('\n') + '\n```\n');
-if (escribir) writeFileSync(archivo, JSON.stringify(datos, null, 1) + '\n');
+if (escribir && !datos.fases) writeFileSync(archivo, JSON.stringify(datos, null, 1) + '\n');
 process.exitCode = fallos ? 1 : 0;

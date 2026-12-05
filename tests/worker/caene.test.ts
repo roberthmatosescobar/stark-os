@@ -221,3 +221,11 @@ describe("utilidades CAENE", () => {
     expect(ok?.hallazgos.length).toBe(2);
   });
 });
+
+describe("normativa de IA", () => {
+  it("publica las novedades detectadas y descarta enlaces inválidos", async () => {
+    const r = await llamar("/api/public/normativa-ia", {}, false);
+    expect(r.status).toBe(200);
+    expect(r.body.novedades.map((n: any) => n.titulo)).toEqual(["Aprueban lineamientos de prueba sobre inteligencia artificial"]);
+  });
+});

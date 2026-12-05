@@ -5,7 +5,7 @@ import type { Env } from './env';
 import { pareceEspanol } from './idioma';
 import { error, json } from './http/headers';
 import { avisarCoincidencias, buscarCoincidencias } from './seguimientos';
-import { avisarVigilancia, buscarVigilancia } from './caene';
+import { avisarNormativa, avisarVigilancia, buscarVigilancia } from './caene';
 
 const CONSULTA_MIN = 10; // como máximo una consulta a GitHub cada 10 minutos por petición de la app
 const MAX_ARTICULOS = 300;
@@ -100,7 +100,7 @@ interface EdicionEntrada {
     traducidas: number;
   };
   articulos: ArticuloEntrada[];
-  caene: { indice: Record<string, string[]>; articulos: ArticuloEntrada[] };
+  caene: { indice: Record<string, string[]>; articulos: ArticuloEntrada[]; normativa: { titulo: string; url: string; medio: string; publicado: string | null; fuente: string }[] };
 }
 
 export const AREAS_CAENE = ['legal', 'administrativo', 'financiero', 'tecnologico'] as const;
@@ -204,7 +204,7 @@ export function validarEdicion(d: unknown): EdicionEntrada {
   if (!Array.isArray(e.articulos) || e.articulos.length === 0) throw new Error('edición sin artículos');
   const articulos = (e.articulos as any[]).slice(0, MAX_ARTICULOS).map(validarArticulo);
   // Sección CAENE (0.6): opcional; si viene mal formada se descarta sin tumbar la edición.
-  let caene: EdicionEntrada['caene'] = { indice: {}, articulos: [] };
+  let caene: EdicionEntrada['caene'] = { indice: {}, articulos: [], normativa: [] };
   try {
     if (e.caene && typeof e.caene === 'object') {
       const extra = (Array.isArray(e.caene.articulos) ? e.caene.articulos : []).slice(0, 80).map(validarArticulo);
@@ -214,10 +214,17 @@ export function validarEdicion(d: unknown): EdicionEntrada {
         const lista = Array.isArray(e.caene.indice?.[sec]) ? e.caene.indice[sec] : [];
         indice[sec] = [...new Set(lista.filter((x: unknown): x is string => typeof x === 'string' && validos.has(x)))].slice(0, 20);
       }
-      caene = { indice, articulos: extra };
+      const normativa = (Array.isArray(e.caene.normativa) ? e.caene.normativa : []).slice(0, 15).flatMap((x: any) => {
+        try {
+          return [{ titulo: cadena(x.titulo, 300)!, url: urlSegura(x.url), medio: cadena(x.medio, 120)!, publicado: fecha(x.publicado, true), fuente: cadena(x.fuente, 60)! }];
+        } catch {
+          return [];
+        }
+      });
+      caene = { indice, articulos: extra, normativa };
     }
   } catch {
-    caene = { indice: {}, articulos: [] };
+    caene = { indice: {}, articulos: [], normativa: [] };
   }
   return {
     id,
@@ -350,6 +357,15 @@ export async function sincronizar(
       ).bind(JSON.stringify(secciones), edicion.id),
     );
   }
+  const normativaAntes = (await env.DB.prepare('SELECT COUNT(*) AS n FROM normativa_novedad').first<{ n: number }>())?.n ?? 0;
+  if (edicion.caene.normativa.length) {
+    sentencias.push(
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO normativa_novedad (url, titulo, medio, publicado, fuente, detectado)
+         SELECT j->>'$.url', j->>'$.titulo', j->>'$.medio', j->>'$.publicado', j->>'$.fuente', ?2 FROM (SELECT value AS j FROM json_each(?1))`,
+      ).bind(JSON.stringify(edicion.caene.normativa), ahora),
+    );
+  }
   const actual = await leerClave(env, 'actual');
   const actualGenerado = actual ? (await env.DB.prepare('SELECT generado FROM edicion WHERE id = ?').bind(actual).first<{ generado: string }>())?.generado : null;
   if (!actualGenerado || actualGenerado < edicion.generado) sentencias.push(env.DB.prepare(GUARDAR_CLAVE).bind('actual', edicion.id));
@@ -358,6 +374,8 @@ export async function sincronizar(
     const nuevas = await buscarCoincidencias(env, edicion.id);
     await avisarCoincidencias(env, nuevas);
     await avisarVigilancia(env, await buscarVigilancia(env, edicion.id));
+    const normativaDespues = (await env.DB.prepare('SELECT COUNT(*) AS n FROM normativa_novedad').first<{ n: number }>())?.n ?? 0;
+    await avisarNormativa(env, normativaDespues - normativaAntes);
   } catch (err) {
     console.error(
       JSON.stringify({

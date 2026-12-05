@@ -57,6 +57,11 @@ test('CAENE público: áreas, oportunidades y privado bajo passkey', async ({ pa
   await areas.getByRole('button', { name: 'Oportunidades' }).click();
   await expect(page).toHaveURL(/area=oportunidades/);
   await expect(page.getByText(/ProInnóvate abre convocatoria/).first()).toBeVisible();
+  await areas.getByRole('button', { name: 'Normativa IA' }).click();
+  await expect(page.getByRole('heading', { name: 'Cómo va el Perú en normativa de IA' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Fases de la normativa de IA' })).toContainText('Ley N.° 31814');
+  await expect(page.getByText('Aprueban lineamientos de prueba sobre inteligencia artificial')).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/caene-normativa.png`, fullPage: true });
 });
 
 test('privado sin sesión: datos restringidos', async ({ page }) => {
