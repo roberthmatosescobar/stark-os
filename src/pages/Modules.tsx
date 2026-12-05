@@ -1,4 +1,3 @@
-import { JarvisEmblem } from '../components/Brand';
 import { PendingModule } from '../components/PendingModule';
 
 function PageTitle({ title, subtitle }: { title: string; subtitle: string }) {
@@ -7,23 +6,6 @@ function PageTitle({ title, subtitle }: { title: string; subtitle: string }) {
       <h1 className="font-display text-[32px] font-bold leading-tight">{title}</h1>
       <p className="mt-1 text-muted">{subtitle}</p>
     </header>
-  );
-}
-
-export function Jarvis() {
-  return (
-    <>
-      <section className="flex flex-col items-center pb-4 pt-10 text-center">
-        <div className="grid h-36 w-36 place-items-center rounded-full glow-border bg-bg">
-          <JarvisEmblem size={96} />
-        </div>
-        <h1 className="mt-6 font-display text-[34px] font-bold tracking-[0.2em]">JARVIS</h1>
-        <p className="mt-1 text-muted">Mi asistente IA</p>
-      </section>
-      <PendingModule title="Asistente, memoria, análisis y voz" version="0.5">
-        Respuestas que citan el corpus de STARK OS, motor esencial sin costo y consultas preparadas para ChatGPT y Claude.
-      </PendingModule>
-    </>
   );
 }
 

@@ -96,6 +96,15 @@ jobs:
           else
             echo "Sin token: las ediciones salen solo con el reloj de respaldo de GitHub."
           fi
+      - name: Clave de Gemini para JARVIS (solo si está definida)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -n "$GEMINI_API_KEY" ]; then
+            printf '%s' "$GEMINI_API_KEY" | npx wrangler secret put GEMINI_API_KEY
+          else
+            echo "Sin clave de Gemini: JARVIS responde con el motor esencial."
+          fi
       - name: Tema de ntfy para los avisos de seguimientos (solo si está definido)
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}

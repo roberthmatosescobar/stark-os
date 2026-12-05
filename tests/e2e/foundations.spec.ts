@@ -43,7 +43,7 @@ test('identidad: logo centrado, eslogan y barra inferior en el orden aprobado', 
 });
 
 test('módulos futuros visibles como pendientes', async ({ page }) => {
-  for (const [path, version] of [['/jarvis', '0.5'], ['/caene', '0.6']]) {
+  for (const [path, version] of [['/caene', '0.6']]) {
     await page.goto(path);
     await expect(page.getByText(`Disponible en ${version}`).first()).toBeVisible();
     if (shots) await page.screenshot({ path: `${shots}${path}.png` });
@@ -109,6 +109,20 @@ test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ pa
   await page.goto('/explorar');
   await expect(page.getByText('1 de 43 actividades completadas')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Explorar' })).toHaveAttribute('aria-current', 'page');
+
+  // JARVIS (0.5): pregunta con fuentes, desde la tarjeta, y traspaso.
+  await page.goto('/');
+  const tarjeta = page.locator('article').first();
+  await tarjeta.getByRole('button', { name: /^Ampliar/ }).click();
+  await tarjeta.getByRole('link', { name: /^Profundizar con JARVIS/ }).click();
+  await expect(page.getByRole('heading', { name: 'JARVIS', level: 1 })).toBeVisible();
+  await expect(page.getByText('Profundizando en')).toBeVisible();
+  await page.getByRole('button', { name: '¿Qué significa esto para mi trabajo?' }).click();
+  await expect(page.getByRole('region', { name: 'Respuesta de JARVIS' })).toContainText('Respuesta de prueba basada en la nota');
+  await expect(page.getByRole('link', { name: /^Fuente 1:/ })).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/07-jarvis.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Guardar en memoria' }).click();
+  await expect(page.getByText('Guardado en tu memoria privada.')).toBeVisible();
 });
 
 test('el código de alta ya usado no reabre el alta', async ({ request }) => {

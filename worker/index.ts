@@ -4,6 +4,7 @@ import { getSession } from './auth/session';
 import { error, json } from './http/headers';
 import { dispararEdicion, rutasInteligencia, sincronizar } from './inteligencia';
 import { rutasAcademia, rutasGuardados, rutasSeguimientos } from './seguimientos';
+import { rutasJarvis } from './jarvis';
 
 async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'public', 'Método no permitido.');
@@ -23,7 +24,7 @@ async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, p
 async function handlePrivate(request: Request, env: Env, path: string): Promise<Response> {
   const session = await getSession(request, env);
   if (!session) return error(401, 'unauthenticated', 'private', 'Necesitas iniciar sesión con tu passkey.');
-  const seguimientos = (await rutasSeguimientos(request, env, path)) ?? (await rutasGuardados(request, env, path)) ?? (await rutasAcademia(request, env, path));
+  const seguimientos = (await rutasSeguimientos(request, env, path)) ?? (await rutasGuardados(request, env, path)) ?? (await rutasAcademia(request, env, path)) ?? (await rutasJarvis(request, env, path));
   if (seguimientos) return seguimientos;
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
   if (path === '/api/private/whoami') {

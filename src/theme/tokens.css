@@ -14,6 +14,8 @@
 
 :root {
   color-scheme: dark;
+  --acento-rgb: 77 221 216;
+  --vidrio: rgb(16 30 45 / 0.82);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --nav-height: 76px;
@@ -32,8 +34,8 @@ body {
 body {
   min-height: 100dvh;
   background-image:
-    radial-gradient(120% 60% at 85% 0%, rgb(77 221 216 / 0.08), transparent 60%),
-    radial-gradient(80% 50% at 0% 100%, rgb(77 221 216 / 0.05), transparent 60%);
+    radial-gradient(120% 60% at 85% 0%, rgb(var(--acento-rgb) / 0.08), transparent 60%),
+    radial-gradient(80% 50% at 0% 100%, rgb(var(--acento-rgb) / 0.05), transparent 60%);
   background-attachment: fixed;
 }
 
@@ -44,20 +46,20 @@ body {
 }
 
 .glow-border {
-  border: 1px solid rgb(77 221 216 / 0.55);
-  box-shadow: 0 0 0 1px rgb(77 221 216 / 0.15), 0 0 24px rgb(77 221 216 / 0.18);
+  border: 1px solid rgb(var(--acento-rgb) / 0.55);
+  box-shadow: 0 0 0 1px rgb(var(--acento-rgb) / 0.15), 0 0 24px rgb(var(--acento-rgb) / 0.18);
 }
 
 /* JARVIS en la barra: brillo suave siempre; brillo intenso y anillos girando en su pantalla. */
 .jarvis-nav .jarvis-emblem {
-  filter: drop-shadow(0 0 4px rgb(77 221 216 / 0.45));
+  filter: drop-shadow(0 0 4px rgb(var(--acento-rgb) / 0.45));
   transition: filter 300ms ease;
 }
 .jarvis-nav.is-active .jarvis-emblem {
-  filter: drop-shadow(0 0 6px rgb(77 221 216 / 0.95)) drop-shadow(0 0 16px rgb(77 221 216 / 0.7));
+  filter: drop-shadow(0 0 6px rgb(var(--acento-rgb) / 0.95)) drop-shadow(0 0 16px rgb(var(--acento-rgb) / 0.7));
 }
 .jarvis-nav.is-active span {
-  text-shadow: 0 0 10px rgb(77 221 216 / 0.8);
+  text-shadow: 0 0 10px rgb(var(--acento-rgb) / 0.8);
 }
 .jarvis-nav.is-active .jarvis-ring-outer {
   transform-origin: 24px 24px;
@@ -72,7 +74,7 @@ body {
 }
 
 .glass {
-  background: rgb(16 30 45 / 0.82);
+  background: var(--vidrio);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
@@ -84,5 +86,28 @@ body {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Tema claro «Titanium Light»: se activa con el modo claro del iPhone.
+   Contraste verificado (WCAG): texto 15,4–18,0:1, secundario 6,9–8,1:1, acento 5,4–6,3:1, texto sobre acento 5,9:1.
+   --color-white se invierte para que los bordes y fondos translúcidos (border-white/10…) sigan viéndose. */
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --color-bg: #f4f7fb;
+    --color-surface: #ffffff;
+    --color-card: #e6eef5;
+    --color-accent: #0a6b68;
+    --color-muted: #3f5166;
+    --color-ink: #0b1726;
+    --color-white: #0b1726;
+    --color-amber-100: #6b4300;
+    --color-amber-200: #6b4300;
+    --acento-rgb: 10 107 104;
+    --vidrio: rgb(255 255 255 / 0.86);
+  }
+  body {
+    background-image: none;
   }
 }

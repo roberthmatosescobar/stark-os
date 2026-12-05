@@ -15,6 +15,10 @@ export interface Env {
   APP_URL: string;
   /** Tema privado de ntfy. Secreto del Worker; el aviso nunca lleva datos privados. */
   NTFY_TOPIC?: string;
+  /** Clave del nivel gratuito de Gemini para JARVIS (solo contenido público). Secreto del Worker. */
+  GEMINI_API_KEY?: string;
+  /** Solo para pruebas locales. */
+  GEMINI_API?: string;
   /** Código de alta de un solo uso. Secreto del Worker; nunca en el repositorio. */
   ENROLL_CODE?: string;
 }

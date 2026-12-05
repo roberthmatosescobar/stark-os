@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { fechaHora, haceCuanto, lugar, nombreCategoria, nombreIdioma, textoEnlace, type Articulo, type Profundo } from '../lib/noticias';
 import { useGuardado } from '../lib/guardados';
+import { Link } from '../lib/router';
 import { detener, useVoz } from '../lib/voz';
 
 const etiqueta = 'text-[12px] font-semibold uppercase tracking-[0.12em] text-accent';
@@ -241,13 +242,10 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
               <button type="button" onClick={onEscuchar} disabled={!vozOk} aria-pressed={hablando} className={accion}>
                 {hablando ? 'Detener' : 'Escuchar'}
               </button>
-              <button type="button" disabled aria-describedby={`${id}-jarvis`} className={accion}>
+              <Link to={`/jarvis?articulo=${a.id}`} aria-label={`Profundizar con JARVIS: ${a.titulo}`} className={`${accion} inline-flex items-center justify-center`}>
                 JARVIS
-              </button>
+              </Link>
             </div>
-            <p id={`${id}-jarvis`} className="text-center text-[12px] text-muted">
-              Profundizar con JARVIS llega en la versión 0.5.
-            </p>
             <p role="status" aria-live="polite" className="min-h-4 text-center text-[13px] text-accent">
               {mensajeVoz || aviso}
             </p>

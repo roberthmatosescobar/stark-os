@@ -49,7 +49,7 @@ test('reverso: resumen ampliado, datos clave, qué debo saber y acciones; solo l
   await expect(tarjeta.getByText('Explicación general', { exact: true })).toBeVisible();
   if (!p.porque) await expect(tarjeta.getByRole('heading', { name: '¿Por qué importa?' })).toHaveCount(0); // apartado vacío: se omite
   await expect(tarjeta.getByRole('link', { name: /^Fuente original/ })).toHaveAttribute('href', portada[0].url);
-  await expect(tarjeta.getByRole('button', { name: 'JARVIS' })).toBeDisabled();
+  await expect(tarjeta.getByRole('link', { name: /^Profundizar con JARVIS/ })).toHaveAttribute('href', `/jarvis?articulo=${portada[0].id}`);
   await tarjeta.getByRole('button', { name: 'Guardar' }).click();
   await expect(tarjeta.getByText('Entra con tu passkey (en Perfil) para guardar notas.')).toBeVisible();
   await expect(tarjeta.getByRole('button', { name: /^Ampliar/ })).toHaveCount(0);
@@ -160,4 +160,9 @@ test('tocar la tarjeta la voltea; tocar un enlace no', async ({ page }) => {
   await expect(t.getByRole('button', { name: 'Volver' })).toBeVisible();
   await t.getByText(/Esta nota no tiene análisis ampliado|Resumen ampliado/).first().click();
   await expect(t.getByRole('button', { name: /^Ampliar/ })).toBeVisible();
+});
+
+test('JARVIS sin sesión pide entrar con passkey', async ({ page }) => {
+  await page.goto('/jarvis');
+  await expect(page.getByText('JARVIS es privado: entra con tu passkey para usarlo.')).toBeVisible();
 });

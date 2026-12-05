@@ -10,7 +10,7 @@ Proyecto personal de Roberth Matos Escobar. **Todos los derechos reservados.** E
 |---|---|---|
 | 0.1 · Foundations | Identidad Midnight Titanium, navegación, PWA, passkeys, recurso público y privado de prueba | Publicada (4 dic 2026) |
 | 0.2 · Intelligence | 127 fuentes aprobadas, ediciones reales traducidas, imágenes de los medios, tarjetas reversibles, radar por región y tema, buscador | Publicada (4 dic 2026) |
-| 0.3 · Live | Seis ediciones diarias (05:00, 08:30, 12:00, 15:30, 19:00, 23:30 de Lima) con doble reloj y aviso por ntfy | En despliegue |
+| 0.3 · Live | Seis ediciones diarias con doble reloj, aviso por ntfy, seguimientos y guardados | Publicada |
 | 0.4 – 1.0 | Academia, JARVIS, CAENE, sincronización, consolidación | Pendiente |
 
 ## Arquitectura
