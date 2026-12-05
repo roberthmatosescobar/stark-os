@@ -23,8 +23,16 @@
    ],
    "nota": "OpenAI indica que se aplican límites de uso.",
    "fuentes": [
-    { "titulo": "Planes y precios de ChatGPT", "url": "https://chatgpt.com/pricing/" },
-    { "titulo": "Precios de ChatGPT Work y Codex", "url": "https://learn.chatgpt.com/docs/pricing" }
+    {
+     "titulo": "Planes y precios de ChatGPT",
+     "url": "https://chatgpt.com/pricing/",
+     "verificado": "2026-12-05"
+    },
+    {
+     "titulo": "Precios de ChatGPT Work y Codex",
+     "url": "https://learn.chatgpt.com/docs/pricing",
+     "verificado": "2026-12-05"
+    }
    ]
   },
   {
@@ -40,7 +48,13 @@
     "Se puede ampliar con créditos de ChatGPT (con costo)"
    ],
    "nota": "Comparte precios, créditos y límites de uso con ChatGPT Work.",
-   "fuentes": [{ "titulo": "Precios de ChatGPT Work y Codex", "url": "https://learn.chatgpt.com/docs/pricing" }]
+   "fuentes": [
+    {
+     "titulo": "Precios de ChatGPT Work y Codex",
+     "url": "https://learn.chatgpt.com/docs/pricing",
+     "verificado": "2026-12-05"
+    }
+   ]
   },
   {
    "id": "chatgpt-otros",
@@ -56,8 +70,16 @@
    ],
    "nota": "Sirve para comparar: tú usas Plus.",
    "fuentes": [
-    { "titulo": "Precios de ChatGPT Work y Codex", "url": "https://learn.chatgpt.com/docs/pricing" },
-    { "titulo": "Planes de ChatGPT Pro", "url": "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers" }
+    {
+     "titulo": "Precios de ChatGPT Work y Codex",
+     "url": "https://learn.chatgpt.com/docs/pricing",
+     "verificado": "2026-12-05"
+    },
+    {
+     "titulo": "Planes de ChatGPT Pro",
+     "url": "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
+     "verificado": "2026-12-05"
+    }
    ]
   },
   {
@@ -80,8 +102,16 @@
    ],
    "nota": "Además, todo lo de Free: búsqueda web, archivos, ejecución de código, memoria, conexión con apps, Artifacts y Claude Design, Slides y Docs.",
    "fuentes": [
-    { "titulo": "Planes y precios de Claude", "url": "https://claude.com/pricing" },
-    { "titulo": "Qué es el plan Pro", "url": "https://support.claude.com/en/articles/8325606-what-is-the-pro-plan" }
+    {
+     "titulo": "Planes y precios de Claude",
+     "url": "https://claude.com/pricing",
+     "verificado": "2026-12-05"
+    },
+    {
+     "titulo": "Qué es el plan Pro",
+     "url": "https://support.claude.com/en/articles/8325606-what-is-the-pro-plan",
+     "verificado": "2026-12-05"
+    }
    ]
   },
   {
@@ -91,11 +121,21 @@
    "categoria": "programacion",
    "tuPlan": true,
    "precio": "Incluido en Claude Pro",
-   "incluye": ["Asistente de programación de Anthropic, incluido en el plan Pro"],
+   "incluye": [
+    "Asistente de programación de Anthropic, incluido en el plan Pro"
+   ],
    "nota": "Su uso cuenta dentro de los mismos límites de tu plan.",
    "fuentes": [
-    { "titulo": "Planes y precios de Claude", "url": "https://claude.com/pricing" },
-    { "titulo": "Qué es el plan Pro", "url": "https://support.claude.com/en/articles/8325606-what-is-the-pro-plan" }
+    {
+     "titulo": "Planes y precios de Claude",
+     "url": "https://claude.com/pricing",
+     "verificado": "2026-12-05"
+    },
+    {
+     "titulo": "Qué es el plan Pro",
+     "url": "https://support.claude.com/en/articles/8325606-what-is-the-pro-plan",
+     "verificado": "2026-12-05"
+    }
    ]
   },
   {
@@ -105,9 +145,18 @@
    "categoria": "asistente",
    "tuPlan": false,
    "precio": "Free US$ 0 · Max US$ 100 · Ultra US$ 200 al mes",
-   "incluye": ["Max: cinco veces el uso de Pro", "Ultra: el nivel más alto para personas"],
+   "incluye": [
+    "Max: cinco veces el uso de Pro",
+    "Ultra: el nivel más alto para personas"
+   ],
    "nota": "Sirve para comparar: tú usas Pro.",
-   "fuentes": [{ "titulo": "Planes y precios de Claude", "url": "https://claude.com/pricing" }]
+   "fuentes": [
+    {
+     "titulo": "Planes y precios de Claude",
+     "url": "https://claude.com/pricing",
+     "verificado": "2026-12-05"
+    }
+   ]
   },
   {
    "id": "claude-api",
@@ -116,9 +165,17 @@
    "categoria": "api",
    "tuPlan": false,
    "precio": "Pago por uso; sin nivel gratuito",
-   "incluye": ["Acceso por programación a los modelos de Claude"],
+   "incluye": [
+    "Acceso por programación a los modelos de Claude"
+   ],
    "nota": "Anthropic indica que la API no tiene nivel gratuito ni prueba, y que las cuentas nuevas no traen créditos. Para practicar sin costo usa la API de Gemini.",
-   "fuentes": [{ "titulo": "Precios de la plataforma de Claude", "url": "https://platform.claude.com/docs/en/about-claude/pricing" }]
+   "fuentes": [
+    {
+     "titulo": "Precios de la plataforma de Claude",
+     "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+     "verificado": "2026-12-05"
+    }
+   ]
   },
   {
    "id": "gemini-app",
@@ -134,7 +191,13 @@
     "AI Ultra: los límites más altos (5 o 20 veces Pro)"
    ],
    "nota": "El plan gratuito basta para practicar y comparar respuestas con tus otros dos asistentes.",
-   "fuentes": [{ "titulo": "Planes Google AI", "url": "https://gemini.google/subscriptions/" }]
+   "fuentes": [
+    {
+     "titulo": "Planes Google AI",
+     "url": "https://gemini.google/subscriptions/",
+     "verificado": "2026-12-05"
+    }
+   ]
   },
   {
    "id": "gemini-api",
@@ -149,8 +212,16 @@
    ],
    "nota": "En el nivel gratuito, Google indica que los datos se usan para mejorar sus productos; en el de pago, no. No envíes información confidencial.",
    "fuentes": [
-    { "titulo": "Precios de la API de Gemini", "url": "https://ai.google.dev/gemini-api/docs/pricing" },
-    { "titulo": "Facturación y niveles de uso", "url": "https://ai.google.dev/gemini-api/docs/billing" }
+    {
+     "titulo": "Precios de la API de Gemini",
+     "url": "https://ai.google.dev/gemini-api/docs/pricing",
+     "verificado": "2026-12-05"
+    },
+    {
+     "titulo": "Facturación y niveles de uso",
+     "url": "https://ai.google.dev/gemini-api/docs/billing",
+     "verificado": "2026-12-05"
+    }
    ]
   },
   {
@@ -160,9 +231,19 @@
    "categoria": "api",
    "tuPlan": true,
    "precio": "Gratis con cuota diaria",
-   "incluye": ["Probar prompts y modelos en el navegador", "Ver el código de la llamada equivalente", "Crear claves de la API"],
+   "incluye": [
+    "Probar prompts y modelos en el navegador",
+    "Ver el código de la llamada equivalente",
+    "Crear claves de la API"
+   ],
    "nota": "La cuota diaria del plan gratuito es modesta según Google.",
-   "fuentes": [{ "titulo": "Planes de Google AI en AI Studio", "url": "https://ai.google.dev/gemini-api/docs/google-ai-plans" }]
+   "fuentes": [
+    {
+     "titulo": "Planes de Google AI en AI Studio",
+     "url": "https://ai.google.dev/gemini-api/docs/google-ai-plans",
+     "verificado": "2026-12-05"
+    }
+   ]
   },
   {
    "id": "n8n",
@@ -171,9 +252,18 @@
    "categoria": "automatizacion",
    "tuPlan": false,
    "precio": "Gratis si lo instalas tú; la versión en la nube es de pago",
-   "incluye": ["Editor de flujos con pasos de IA y agentes", "Uso interno sin costo de licencia"],
+   "incluye": [
+    "Editor de flujos con pasos de IA y agentes",
+    "Uso interno sin costo de licencia"
+   ],
    "nota": "La licencia comunitaria es gratuita y aplica solo a la versión que instalas tú; n8n Cloud tiene otra suscripción y otros términos.",
-   "fuentes": [{ "titulo": "Preguntas frecuentes de la licencia", "url": "https://docs.n8n.io/n8n-community-license/community-license/license-faq" }]
+   "fuentes": [
+    {
+     "titulo": "Preguntas frecuentes de la licencia",
+     "url": "https://docs.n8n.io/n8n-community-license/community-license/license-faq",
+     "verificado": "2026-12-05"
+    }
+   ]
   }
  ]
 }
