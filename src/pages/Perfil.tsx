@@ -3,6 +3,7 @@ import { api, ApiError, type AuthState, type Whoami } from '../lib/api';
 import { addPasskey, enroll, login, logout, passkeyErrorMessage, passkeysSupported, recover } from '../lib/passkey';
 import { Link } from '../lib/router';
 import { PendingModule } from '../components/PendingModule';
+import { reiniciarGuardados } from '../lib/guardados';
 import { IconChevron, IconLock } from '../components/Icons';
 
 const primary =
@@ -37,6 +38,7 @@ export function Perfil() {
     setMessage(null);
     try {
       await action();
+      reiniciarGuardados(); // la sesión cambió: las tarjetas vuelven a consultar qué notas están guardadas
       if (ok) setMessage(ok);
       await refresh();
     } catch (e) {

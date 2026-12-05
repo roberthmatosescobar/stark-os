@@ -35,20 +35,34 @@ test('imágenes: se cargan desde STARK OS y la rota se oculta', async ({ page })
   expect(externas).toEqual([]);
 });
 
-test('flip card: solo la cara activa es navegable y el foco sigue a la cara', async ({ page }) => {
+test('reverso: resumen ampliado, datos clave, qué debo saber y acciones; solo la cara activa es navegable', async ({ page }) => {
   await page.goto('/');
   const tarjeta = page.locator('article').first();
-  await expect(tarjeta.getByRole('button', { name: 'Volver' })).toHaveCount(0); // el reverso está inert: fuera del árbol accesible
+  const p = fixture.articulos[0].profundo;
+  await expect(tarjeta.getByRole('button', { name: 'Volver' })).toHaveCount(0); // reverso inert: fuera del árbol accesible
   await tarjeta.getByRole('button', { name: /^Ampliar/ }).click();
-  await expect(tarjeta.getByRole('button', { name: 'Volver' })).toBeVisible();
-  await expect(tarjeta.getByText('Verificación')).toBeVisible();
-  await expect(tarjeta.getByRole('button', { name: /^Ampliar/ })).toHaveCount(0);
   await expect(page.locator(':focus')).toHaveText(portada[0].titulo);
-  if (shots) await page.screenshot({ path: `${shots}/02-reverso.png` });
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Enter'); // Volver con teclado
+  await expect(tarjeta.getByRole('heading', { name: 'Resumen ampliado' })).toBeVisible();
+  await expect(tarjeta.getByText(p.ampliado)).toBeVisible();
+  await expect(tarjeta.getByRole('region', { name: 'Datos clave' }).getByRole('listitem')).toHaveCount(p.datos.length);
+  await expect(tarjeta.getByRole('heading', { name: /¿Qué debo saber\?/ })).toBeVisible();
+  await expect(tarjeta.getByText('Explicación general', { exact: true })).toBeVisible();
+  if (!p.porque) await expect(tarjeta.getByRole('heading', { name: '¿Por qué importa?' })).toHaveCount(0); // apartado vacío: se omite
+  await expect(tarjeta.getByRole('link', { name: /^Fuente original/ })).toHaveAttribute('href', portada[0].url);
+  await expect(tarjeta.getByRole('button', { name: 'JARVIS' })).toBeDisabled();
+  await tarjeta.getByRole('button', { name: 'Guardar' }).click();
+  await expect(tarjeta.getByText('Entra con tu passkey (en Perfil) para guardar notas.')).toBeVisible();
+  await expect(tarjeta.getByRole('button', { name: /^Ampliar/ })).toHaveCount(0);
+  if (shots) await page.screenshot({ path: `${shots}/02-reverso.png`, fullPage: true });
+  await tarjeta.getByRole('button', { name: 'Volver' }).press('Enter'); // con teclado
   await expect(tarjeta.getByRole('button', { name: /^Ampliar/ })).toBeVisible();
+});
+
+test('nota sin análisis ampliado: lo dice y ofrece la fuente', async ({ page }) => {
+  await page.goto('/');
+  const tarjeta = page.locator('article').nth(1);
+  await tarjeta.getByRole('button', { name: /^Ampliar/ }).click();
+  await expect(tarjeta.getByText(/Esta nota no tiene análisis ampliado/)).toBeVisible();
 });
 
 test('con «Reducir movimiento» la tarjeta cambia de cara sin animación', async ({ browser }) => {

@@ -99,3 +99,20 @@ describe('seguimientos', () => {
     expect(fin.body).toMatchObject({ seguimientos: [], coincidencias: [] });
   });
 });
+
+describe('guardados', () => {
+  it('guardar, listar y quitar (privado)', async () => {
+    const id = server.fixture.articulos[2].id;
+    expect((await llamar(`/api/private/guardados/${id}`, { method: 'PUT' }, false)).status).toBe(401);
+    expect((await llamar(`/api/private/guardados/${id}`, { method: 'PUT', headers: { Origin: 'https://malicioso.example' } })).status).toBe(403);
+    expect((await llamar(`/api/private/guardados/${id}`, { method: 'PUT' })).status).toBe(200);
+    expect((await llamar(`/api/private/guardados/${id}`, { method: 'PUT' })).status).toBe(200); // idempotente
+    expect((await llamar('/api/private/guardados/ffffffffffffffff', { method: 'PUT' })).status).toBe(404);
+    const lista = await llamar('/api/private/guardados');
+    expect(lista.headers.get('cache-control')).toContain('no-store');
+    expect(lista.body.ids).toEqual([id]);
+    expect(lista.body.articulos[0].titulo).toBe(server.fixture.articulos[2].titulo);
+    expect((await llamar(`/api/private/guardados/${id}`, { method: 'DELETE' })).status).toBe(200);
+    expect((await llamar('/api/private/guardados')).body.ids).toEqual([]);
+  });
+});

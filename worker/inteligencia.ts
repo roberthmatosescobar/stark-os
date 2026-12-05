@@ -18,6 +18,7 @@ interface ArticuloEntrada {
   url: string;
   enlace: 'directo' | 'resuelto' | 'google_news';
   imagen: string | null;
+  profundo: Profundo | null;
   medio: string;
   fuente: { id: string; nombre: string; categoria: string };
   publicado: string | null;
@@ -28,6 +29,38 @@ interface ArticuloEntrada {
   portada: boolean;
   destacada: boolean;
   relacionadas: { titulo: string; url: string; medio: string; enlace: string; idioma: string }[];
+}
+
+export interface Profundo {
+  ampliado: string;
+  datos: string[];
+  porque: string;
+  saber: { concepto: string; explicacion: string }[];
+  planes: { chatgpt_plus: string; claude_pro: string } | null;
+  base: 'articulo' | 'extracto' | 'pago';
+}
+
+const PLAN = new Set(['si', 'no', 'no_indica']);
+
+/** Reverso validado: texto plano con límites; cualquier cosa rara lo anula sin invalidar la edición. */
+function profundoSeguro(v: any): Profundo | null {
+  if (!v || typeof v !== 'object') return null;
+  const t = (x: unknown, max: number) => (typeof x === 'string' ? x.trim().slice(0, max) : '');
+  const p: Profundo = {
+    ampliado: t(v.ampliado, 1600),
+    datos: (Array.isArray(v.datos) ? v.datos : []).map((d: unknown) => t(d, 240)).filter(Boolean).slice(0, 5),
+    porque: t(v.porque, 500),
+    saber: (Array.isArray(v.saber) ? v.saber : [])
+      .filter((s: any) => s && typeof s.concepto === 'string' && typeof s.explicacion === 'string')
+      .slice(0, 2)
+      .map((s: any) => ({ concepto: t(s.concepto, 80), explicacion: t(s.explicacion, 400) })),
+    planes:
+      v.planes && PLAN.has(v.planes.chatgpt_plus) && PLAN.has(v.planes.claude_pro)
+        ? { chatgpt_plus: v.planes.chatgpt_plus, claude_pro: v.planes.claude_pro }
+        : null,
+    base: v.base === 'articulo' || v.base === 'pago' ? v.base : 'extracto',
+  };
+  return p.ampliado || p.datos.length || p.porque || p.saber.length ? p : null;
 }
 
 interface EdicionEntrada {
@@ -107,6 +140,7 @@ export function validarEdicion(d: unknown): EdicionEntrada {
       url: urlSegura(a.url),
       enlace: a.enlace,
       imagen: imagenSegura(a.imagen),
+      profundo: profundoSeguro(a.profundo),
       medio: cadena(a.medio, 120)!,
       fuente: { id: cadena(a.fuente?.id, 60)!, nombre: cadena(a.fuente?.nombre, 120)!, categoria: cadena(a.fuente?.categoria, 40)! },
       publicado: fecha(a.publicado, true),
@@ -199,17 +233,23 @@ export async function sincronizar(env: Env, { fresco = false }: { fresco?: boole
   // Una sola consulta por bloque con json_each: pocas sentencias por invocación (límite del plan gratuito).
   for (let i = 0; i < edicion.articulos.length; i += 60) {
     const bloque = JSON.stringify(
-      edicion.articulos.slice(i, i + 60).map((a, k) => ({ ...a, orden: i + k, temas: JSON.stringify(a.temas), relacionadas: JSON.stringify(a.relacionadas) })),
+      edicion.articulos.slice(i, i + 60).map((a, k) => ({
+        ...a,
+        orden: i + k,
+        temas: JSON.stringify(a.temas),
+        relacionadas: JSON.stringify(a.relacionadas),
+        profundo: a.profundo ? JSON.stringify(a.profundo) : null,
+      })),
     );
     sentencias.push(
       env.DB.prepare(
-        `INSERT INTO articulo (id, titulo, titulo_original, resumen, resumen_generado, idioma, traducida, url, enlace, imagen, medio, fuente_id, fuente_nombre, categoria, publicado, region, pais, temas, relacionadas, primera_edicion, ultima_edicion)
-         SELECT j->>'$.id', j->>'$.titulo', j->>'$.tituloOriginal', j->>'$.resumen', j->>'$.resumenGenerado', j->>'$.idioma', j->>'$.traducida', j->>'$.url', j->>'$.enlace', j->>'$.imagen', j->>'$.medio',
+        `INSERT INTO articulo (id, titulo, titulo_original, resumen, resumen_generado, idioma, traducida, url, enlace, imagen, profundo, medio, fuente_id, fuente_nombre, categoria, publicado, region, pais, temas, relacionadas, primera_edicion, ultima_edicion)
+         SELECT j->>'$.id', j->>'$.titulo', j->>'$.tituloOriginal', j->>'$.resumen', j->>'$.resumenGenerado', j->>'$.idioma', j->>'$.traducida', j->>'$.url', j->>'$.enlace', j->>'$.imagen', j->>'$.profundo', j->>'$.medio',
                 j->>'$.fuente.id', j->>'$.fuente.nombre', j->>'$.fuente.categoria', j->>'$.publicado', j->>'$.region', j->>'$.pais', j->>'$.temas', j->>'$.relacionadas', ?2, ?2
          FROM (SELECT value AS j FROM json_each(?1)) WHERE true
          ON CONFLICT(id) DO UPDATE SET titulo = excluded.titulo, titulo_original = excluded.titulo_original, resumen = excluded.resumen,
            resumen_generado = excluded.resumen_generado, traducida = excluded.traducida, url = excluded.url, enlace = excluded.enlace,
-           imagen = coalesce(excluded.imagen, articulo.imagen),
+           imagen = coalesce(excluded.imagen, articulo.imagen), profundo = coalesce(excluded.profundo, articulo.profundo),
            temas = excluded.temas, relacionadas = excluded.relacionadas, region = excluded.region, pais = excluded.pais, ultima_edicion = excluded.ultima_edicion`,
       ).bind(bloque, edicion.id),
       env.DB.prepare(
@@ -269,6 +309,7 @@ export interface FilaArticulo {
   url: string;
   enlace: string;
   imagen: string | null;
+  profundo: string | null;
   medio: string;
   fuente_id: string;
   fuente_nombre: string;
@@ -296,6 +337,7 @@ export function tarjeta(f: FilaArticulo) {
     enlace: f.enlace,
     // La app recibe una ruta propia, nunca la URL del medio: el iPhone no contacta al medio para ver la imagen.
     imagen: f.imagen ? `/api/public/imagen/${f.id}` : null,
+    profundo: f.profundo ? (JSON.parse(f.profundo) as Profundo) : null,
     medio: f.medio,
     fuente: { id: f.fuente_id, nombre: f.fuente_nombre, categoria: f.categoria },
     publicado: f.publicado,
@@ -323,7 +365,7 @@ function metaEdicion(f: Record<string, any>) {
   };
 }
 
-export const COLUMNAS = `a.id, a.titulo, a.titulo_original, a.resumen, a.resumen_generado, a.idioma, a.traducida, a.url, a.enlace, a.imagen, a.medio,
+export const COLUMNAS = `a.id, a.titulo, a.titulo_original, a.resumen, a.resumen_generado, a.idioma, a.traducida, a.url, a.enlace, a.imagen, a.profundo, a.medio,
   a.fuente_id, a.fuente_nombre, a.categoria, a.publicado, a.region, a.pais, a.temas, a.relacionadas`;
 
 const SIN_EDICION = () =>

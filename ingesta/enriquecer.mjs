@@ -102,8 +102,15 @@ export async function enriquecer(notas, { clave = process.env.GEMINI_API_KEY, mo
   let descartados = 0;
   let errores = 0;
   let cuota = false;
-  for (let i = 0; i < objetivo.length; i += LOTE) {
-    const lote = objetivo.slice(i, i + LOTE);
+  const lotes = [];
+  for (let i = 0; i < objetivo.length; i += LOTE) lotes.push({ lote: objetivo.slice(i, i + LOTE), intento: 1 });
+  for (let k = 0; k < lotes.length; k++) {
+    const { lote, intento } = lotes[k];
+    // Un lote que falla (respuesta cortada o error del servicio) se reintenta una vez al final.
+    const reintentar = () => {
+      if (intento === 1) lotes.push({ lote, intento: 2 });
+      else errores++;
+    };
     try {
       const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
         method: 'POST',
@@ -120,12 +127,17 @@ export async function enriquecer(notas, { clave = process.env.GEMINI_API_KEY, mo
         break; // cuota agotada: se conserva lo hecho y la edición sale igual
       }
       if (!res.ok) {
-        errores++;
+        reintentar();
         continue;
       }
       const cuerpo = await res.json();
       const contenido = cuerpo?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') ?? '';
-      for (const r of validarRespuesta(contenido, lote)) {
+      const validas = validarRespuesta(contenido, lote);
+      if (!validas.length) {
+        reintentar();
+        continue;
+      }
+      for (const r of validas) {
         const nota = lote[r.i];
         // Solo cuenta como traducida si el modelo devolvió un titular distinto del original.
         if (nota.idioma !== 'es' && r.titulo.toLowerCase() !== nota.titulo.toLowerCase()) {
@@ -148,9 +160,9 @@ export async function enriquecer(notas, { clave = process.env.GEMINI_API_KEY, mo
         traducidas++;
       }
     } catch {
-      errores++;
+      reintentar();
     }
-    if (pausaMs && i + LOTE < objetivo.length) await new Promise((r) => setTimeout(r, pausaMs)); // margen con el límite por minuto
+    if (pausaMs && k + 1 < lotes.length) await new Promise((r) => setTimeout(r, pausaMs)); // margen con el límite por minuto
   }
   return { activo: true, motivo: cuota ? 'cuota' : errores ? 'parcial' : 'ok', modelo, traducidas, reversos, datosDescartados: descartados, errores };
 }

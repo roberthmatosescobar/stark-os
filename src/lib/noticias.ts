@@ -10,6 +10,15 @@ export interface Relacionada {
   idioma: string;
 }
 
+export interface Profundo {
+  ampliado: string;
+  datos: string[];
+  porque: string;
+  saber: { concepto: string; explicacion: string }[];
+  planes: { chatgpt_plus: 'si' | 'no' | 'no_indica'; claude_pro: 'si' | 'no' | 'no_indica' } | null;
+  base: 'articulo' | 'extracto' | 'pago';
+}
+
 export interface Articulo {
   id: string;
   titulo: string;
@@ -22,6 +31,8 @@ export interface Articulo {
   enlace: 'directo' | 'resuelto' | 'google_news';
   /** Ruta propia de STARK OS (/api/public/imagen/…) o null si el medio no publicó imagen. */
   imagen: string | null;
+  /** Reverso ampliado (solo notas destacadas con análisis). */
+  profundo: Profundo | null;
   medio: string;
   fuente: { id: string; nombre: string; categoria: string };
   publicado: string | null;

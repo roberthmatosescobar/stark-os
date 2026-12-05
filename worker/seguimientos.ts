@@ -141,3 +141,31 @@ export async function rutasSeguimientos(request: Request, env: Env, path: string
 
   return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
 }
+
+// ---------- Guardados (privado) ----------
+
+export async function rutasGuardados(request: Request, env: Env, path: string): Promise<Response | null> {
+  if (!path.startsWith('/api/private/guardados')) return null;
+  const metodo = request.method;
+  if (metodo !== 'GET' && !sameOrigin(request)) return error(403, 'origin', 'private', 'Origen no permitido.');
+
+  if (path === '/api/private/guardados' && metodo === 'GET') {
+    const { results } = await env.DB.prepare(
+      `SELECT ${COLUMNAS} FROM guardado g JOIN articulo a ON a.id = g.articulo_id ORDER BY g.creado DESC LIMIT 200`,
+    ).all<FilaArticulo>();
+    return json({ ok: true, ids: results.map((r) => r.id), articulos: results.map(tarjeta) }, { surface: 'private' });
+  }
+
+  const m = path.match(/^\/api\/private\/guardados\/([a-f0-9]{8,32})$/);
+  if (m && metodo === 'PUT') {
+    const existe = await env.DB.prepare('SELECT 1 FROM articulo WHERE id = ?').bind(m[1]).first();
+    if (!existe) return error(404, 'not_found', 'private', 'Esa nota ya no está disponible.');
+    await env.DB.prepare('INSERT OR IGNORE INTO guardado (articulo_id, creado) VALUES (?, ?)').bind(m[1], new Date().toISOString()).run();
+    return json({ ok: true, guardado: true }, { surface: 'private' });
+  }
+  if (m && metodo === 'DELETE') {
+    await env.DB.prepare('DELETE FROM guardado WHERE articulo_id = ?').bind(m[1]).run();
+    return json({ ok: true, guardado: false }, { surface: 'private' });
+  }
+  return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
+}

@@ -1,14 +1,59 @@
 import { useId, useRef, useState } from 'react';
-import { fechaHora, haceCuanto, lugar, nombreCategoria, nombreIdioma, nombreTema, textoEnlace, type Articulo } from '../lib/noticias';
+import { fechaHora, haceCuanto, lugar, nombreCategoria, nombreIdioma, textoEnlace, type Articulo, type Profundo } from '../lib/noticias';
+import { useGuardado } from '../lib/guardados';
+import { detener, useVoz } from '../lib/voz';
+
+const etiqueta = 'text-[12px] font-semibold uppercase tracking-[0.12em] text-accent';
+const accion =
+  'min-h-11 rounded-full border border-white/20 px-2 text-[14px] font-semibold hover:border-accent/60 aria-pressed:border-accent aria-pressed:text-accent disabled:opacity-45';
+
+/** Solo se menciona el plan si la nota lo dice explícitamente (verificado en la ingesta). */
+function textoPlanes(p: Profundo): string | null {
+  if (!p.planes) return null;
+  const partes: string[] = [];
+  if (p.planes.chatgpt_plus === 'si') partes.push('disponible con tu ChatGPT Plus');
+  if (p.planes.chatgpt_plus === 'no') partes.push('no incluido en ChatGPT Plus');
+  if (p.planes.claude_pro === 'si') partes.push('disponible con tu Claude Pro');
+  if (p.planes.claude_pro === 'no') partes.push('no incluido en Claude Pro');
+  if (!partes.length) return null;
+  const t = partes.join('; ');
+  return `Según la nota: ${t}.`;
+}
+
+function textoBase(base: Profundo['base'], medio: string): string {
+  if (base === 'articulo') return `Basado en el artículo de ${medio}. Análisis preparado por IA; «¿Qué debo saber?» es explicación general.`;
+  if (base === 'pago') return `Basado en el extracto: el artículo completo de ${medio} es de pago.`;
+  return `Basado en el extracto: no se pudo leer el artículo completo de ${medio}.`;
+}
+
+function textoParaVoz(a: Articulo): string {
+  const p = a.profundo;
+  if (!p) return `${a.titulo}. ${a.resumen ?? ''}`;
+  return [
+    a.titulo,
+    p.ampliado,
+    p.datos.length ? `Datos clave. ${p.datos.join('. ')}` : '',
+    p.porque ? `Por qué importa. ${p.porque}` : '',
+    p.saber.length ? `Qué debo saber. ${p.saber.map((c) => `${c.concepto}: ${c.explicacion}`).join('. ')}` : '',
+  ]
+    .filter(Boolean)
+    .join('. ');
+}
 
 /**
  * Tarjeta reversible. Frente: titular, categoría, lugar, medio, hora y resumen.
- * Reverso: verificación, temas, otras coberturas y enlace a la fuente.
+ * Reverso: resumen ampliado, datos clave verificados, por qué importa, qué debo saber; fuente, guardar, escuchar, JARVIS y volver.
  * Solo la cara visible es navegable (la otra queda «inert»). Con «Reducir movimiento» cambia de cara sin giro.
  */
 export function FlipCard({ articulo: a, grande = false }: { articulo: Articulo; grande?: boolean }) {
   const [volteada, setVolteada] = useState(false);
   const [imagenRota, setImagenRota] = useState(false);
+  const [aviso, setAviso] = useState('');
+  const { guardado, alternar: alternarGuardado, precargar } = useGuardado(a.id);
+  const { hablando, alternar: alternarVoz, disponible: vozOk } = useVoz(a.id);
+  const p = a.profundo;
+  const onGuardar = async () => setAviso(await alternarGuardado());
+  const onEscuchar = () => alternarVoz(textoParaVoz(a));
   const imagen = a.imagen && !imagenRota ? a.imagen : null;
   const id = useId();
   const frenteRef = useRef<HTMLHeadingElement>(null);
@@ -16,6 +61,9 @@ export function FlipCard({ articulo: a, grande = false }: { articulo: Articulo; 
 
   const voltear = (v: boolean) => {
     setVolteada(v);
+    setAviso('');
+    if (v) void precargar();
+    else if (hablando) detener();
     // El foco pasa al titular de la cara que queda visible.
     requestAnimationFrame(() => (v ? reversoRef : frenteRef).current?.focus());
   };
@@ -90,71 +138,105 @@ export function FlipCard({ articulo: a, grande = false }: { articulo: Articulo; 
           </div>
         </div>
 
-        {/* Reverso */}
+        {/* Reverso: la cara frontal informa; el reverso ayuda a comprender y aprender. */}
         <div
           className={`${cara} ${volteada ? enFlujo : superpuesta} border border-accent/40 bg-card [transform:rotateY(180deg)]`}
           inert={!volteada}
           aria-hidden={!volteada}
         >
-          <h3 ref={reversoRef} tabIndex={-1} className="font-display text-[17px] font-semibold leading-snug">
+          <h3 ref={reversoRef} tabIndex={-1} className="font-display text-[18px] font-semibold leading-snug">
             {a.titulo}
           </h3>
-          {a.tituloOriginal && <p className="mt-1 text-[14px] italic text-muted">Original: {a.tituloOriginal}</p>}
-
-          <dl className="mt-4 space-y-3 text-[15px]">
-            <div>
-              <dt className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Verificación</dt>
-              <dd className="mt-0.5">{textoEnlace(a)}. Fuente: {a.fuente.nombre}.</dd>
-            </div>
-            <div>
-              <dt className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Publicado</dt>
-              <dd className="mt-0.5">{fechaHora(a.publicado)} (hora de Lima)</dd>
-            </div>
-            {a.temas.length > 0 && (
-              <div>
-                <dt className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Temas</dt>
-                <dd className="mt-1 flex flex-wrap gap-1.5">
-                  {a.temas.map((t) => (
-                    <span key={t} className="rounded-full bg-white/8 px-2.5 py-0.5 text-[13px]">
-                      {nombreTema(t)}
-                    </span>
-                  ))}
-                </dd>
-              </div>
-            )}
-            {a.relacionadas.length > 0 && (
-              <div>
-                <dt className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">También lo cubren</dt>
-                <dd className="mt-1">
-                  <ul className="space-y-1.5">
-                    {a.relacionadas.map((r) => (
-                      <li key={r.url}>
-                        <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">
-                          {r.medio}
-                        </a>
-                        <span className="text-muted"> · {r.titulo}</span>
+          {p ? (
+            <div className="mt-3 space-y-4 text-[16px] leading-relaxed">
+              {p.ampliado && (
+                <section aria-label="Resumen ampliado">
+                  <h4 className={etiqueta}>Resumen ampliado</h4>
+                  <p className="mt-1 text-ink/95">{p.ampliado}</p>
+                </section>
+              )}
+              {p.datos.length > 0 && (
+                <section aria-label="Datos clave">
+                  <h4 className={etiqueta}>Datos clave</h4>
+                  <ul className="mt-1 space-y-1.5">
+                    {p.datos.map((d) => (
+                      <li key={d} className="flex gap-2">
+                        <span aria-hidden="true" className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                        <span>{d}</span>
                       </li>
                     ))}
                   </ul>
-                </dd>
-              </div>
-            )}
-            <div>
-              <dt className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Por qué importa</dt>
-              <dd className="mt-0.5 text-muted">
-                {a.resumenGenerado
-                  ? 'Resumen preparado por IA a partir del titular y el extracto del medio.'
-                  : 'El análisis de impacto llegará con JARVIS. Mientras tanto, la fuente original está a un toque.'}
-              </dd>
+                </section>
+              )}
+              {p.porque && (
+                <section aria-label="Por qué importa">
+                  <h4 className={etiqueta}>¿Por qué importa?</h4>
+                  <p className="mt-1">{p.porque}</p>
+                </section>
+              )}
+              {p.saber.length > 0 && (
+                <section aria-label="Qué debo saber">
+                  <h4 className={`${etiqueta} flex items-center gap-2`}>
+                    ¿Qué debo saber?
+                    <span className="rounded-full border border-white/15 px-2 py-px text-[10px] font-medium normal-case tracking-normal text-muted">Explicación general</span>
+                  </h4>
+                  <dl className="mt-1 space-y-2">
+                    {p.saber.map((c) => (
+                      <div key={c.concepto}>
+                        <dt className="font-semibold text-accent">{c.concepto}</dt>
+                        <dd>{c.explicacion}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              )}
+              {textoPlanes(p) && <p className="rounded-xl border border-accent/30 bg-accent/10 px-3 py-2 text-[15px]">{textoPlanes(p)}</p>}
+              <p className="text-[13px] text-muted">{textoBase(p.base, a.medio)}</p>
             </div>
-          </dl>
+          ) : (
+            <p className="mt-3 text-[15px] text-muted">Esta nota no tiene análisis ampliado. Las destacadas de cada edición sí lo tienen; la fuente original está a un toque.</p>
+          )}
 
-          <div className="flex items-center justify-between gap-3 pt-5">
-            <a href={a.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-[15px] font-semibold text-bg">
-              Leer en {a.medio}
+          <p className="mt-4 border-t border-white/10 pt-3 text-[13px] leading-relaxed text-muted">
+            {textoEnlace(a)} · {fechaHora(a.publicado)}
+            {a.relacionadas.length > 0 && (
+              <>
+                {' · También lo cubren: '}
+                {a.relacionadas.map((r, i) => (
+                  <span key={r.url}>
+                    {i > 0 && ', '}
+                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">
+                      {r.medio}
+                    </a>
+                  </span>
+                ))}
+              </>
+            )}
+          </p>
+
+          <div className="mt-4 space-y-2">
+            <a href={a.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center rounded-full bg-accent px-4 text-[15px] font-semibold text-bg">
+              Fuente original · {a.medio}
               <span className="sr-only"> (se abre en otra pestaña)</span>
             </a>
-            <button type="button" onClick={() => voltear(false)} className="min-h-11 rounded-full border border-white/20 px-4 text-[15px] font-semibold">
+            <div className="grid grid-cols-3 gap-2">
+              <button type="button" onClick={onGuardar} aria-pressed={guardado} className={accion}>
+                {guardado ? 'Guardada' : 'Guardar'}
+              </button>
+              <button type="button" onClick={onEscuchar} disabled={!vozOk} aria-pressed={hablando} className={accion}>
+                {hablando ? 'Detener' : 'Escuchar'}
+              </button>
+              <button type="button" disabled aria-describedby={`${id}-jarvis`} className={accion}>
+                JARVIS
+              </button>
+            </div>
+            <p id={`${id}-jarvis`} className="text-center text-[12px] text-muted">
+              Profundizar con JARVIS llega en la versión 0.5.
+            </p>
+            <p role="status" aria-live="polite" className="min-h-4 text-center text-[13px] text-accent">
+              {aviso}
+            </p>
+            <button type="button" onClick={() => voltear(false)} className="min-h-11 w-full rounded-full border border-white/20 px-4 text-[15px] font-semibold">
               Volver
             </button>
           </div>

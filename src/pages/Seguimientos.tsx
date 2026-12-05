@@ -15,6 +15,9 @@ interface Coincidencia {
   terminos: string[];
   nueva: boolean;
 }
+interface Guardados {
+  articulos: Articulo[];
+}
 interface Respuesta {
   seguimientos: Seguimiento[];
   coincidencias: Coincidencia[];
@@ -28,11 +31,13 @@ export function Seguimientos() {
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [termino, setTermino] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [guardados, setGuardados] = useState<Articulo[]>([]);
 
   const cargar = useCallback(async () => {
     try {
-      const d = await api.get<Respuesta>('/api/private/seguimientos');
+      const [d, g] = await Promise.all([api.get<Respuesta>('/api/private/seguimientos'), api.get<Guardados>('/api/private/guardados')]);
       setDatos(d);
+      setGuardados(g.articulos);
       setEstado('ok');
       if (d.coincidencias.some((c) => c.nueva)) void api.post('/api/private/seguimientos/vistas').then(() => window.dispatchEvent(new Event('stark:alertas')));
     } catch (e) {
@@ -154,6 +159,19 @@ export function Seguimientos() {
                 </li>
               ))}
             </ul>
+          )}
+
+          {guardados.length > 0 && (
+            <section aria-labelledby="guardados" className="mt-6">
+              <h2 id="guardados" className="font-display text-[22px] font-semibold">
+                Guardados
+              </h2>
+              <div className="mt-3 space-y-3">
+                {guardados.map((a) => (
+                  <FlipCard key={a.id} articulo={a} />
+                ))}
+              </div>
+            </section>
           )}
 
           {datos.seguimientos.length > 0 && (

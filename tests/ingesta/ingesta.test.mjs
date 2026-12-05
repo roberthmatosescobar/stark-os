@@ -245,6 +245,18 @@ describe('enriquecimiento', () => {
     expect(notas[0].profundo.planes).toEqual({ chatgpt_plus: 'si', claude_pro: 'no_indica' });
     expect(notas[0].profundo.base).toBe('articulo');
   });
+  it('un lote fallido se reintenta una vez', async () => {
+    let llamadas = 0;
+    const fetchImpl = async () => {
+      llamadas++;
+      if (llamadas === 1) return new Response('error', { status: 500 });
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '[{"i":0,"titulo":"Titular traducido","resumen":"R","porque":"Importa."}]' }] } }] }));
+    };
+    const notas = [{ titulo: 'Original headline', resumen: '', idioma: 'en', destacada: true }];
+    const r = await enriquecer(notas, { clave: 'x', fetchImpl, pausaMs: 0 });
+    expect(llamadas).toBe(2);
+    expect(r).toMatchObject({ traducidas: 1, errores: 0 });
+  });
   it('sin el artículo completo, un resumen ampliado largo se descarta como relleno', () => {
     const lote = [{ titulo: 'T', resumen: 'e', textoCompleto: false }];
     const largo = Array.from({ length: 150 }, () => 'palabra').join(' ');

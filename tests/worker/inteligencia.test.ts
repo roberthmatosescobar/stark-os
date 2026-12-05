@@ -37,8 +37,15 @@ describe('edición', () => {
   it('solo expone campos públicos', async () => {
     const { body } = await get('/api/public/edicion');
     expect(Object.keys(body.portada[0]).sort()).toEqual(
-      ['destacada', 'enlace', 'fuente', 'id', 'idioma', 'imagen', 'medio', 'pais', 'portada', 'publicado', 'region', 'relacionadas', 'resumen', 'resumenGenerado', 'temas', 'titulo', 'tituloOriginal', 'traducida', 'url'].sort(),
+      ['destacada', 'enlace', 'fuente', 'id', 'idioma', 'imagen', 'medio', 'profundo', 'pais', 'portada', 'publicado', 'region', 'relacionadas', 'resumen', 'resumenGenerado', 'temas', 'titulo', 'tituloOriginal', 'traducida', 'url'].sort(),
     );
+  });
+
+  it('incluye el reverso validado y nunca texto del medio', async () => {
+    const { body } = await get('/api/public/edicion');
+    const a = body.portada.find((x: any) => x.id === server.fixture.articulos[0].id);
+    expect(a.profundo).toEqual(server.fixture.articulos[0].profundo);
+    expect(JSON.stringify(body)).not.toMatch(/textoFuente|textoCompleto/);
   });
 
   it('si GitHub cae, conserva la última edición válida', async () => {
