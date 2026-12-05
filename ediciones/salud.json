@@ -1,0 +1,1021 @@
+{
+ "generado": "2026-12-05T00:37:37.143Z",
+ "fuentes": [
+  {
+   "id": "elperuano-normas",
+   "nombre": "El Peruano · Normas legales",
+   "ok": true,
+   "notas": 0,
+   "vigentes": 0,
+   "error": null
+  },
+  {
+   "id": "andina",
+   "nombre": "Andina",
+   "ok": true,
+   "notas": 8,
+   "vigentes": 5,
+   "error": null
+  },
+  {
+   "id": "gobpe-ia",
+   "nombre": "gob.pe · búsqueda de IA",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 38,
+   "error": null
+  },
+  {
+   "id": "elperuano-ia",
+   "nombre": "El Peruano · búsqueda de IA",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 12,
+   "error": null
+  },
+  {
+   "id": "elcomercio",
+   "nombre": "El Comercio",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 25,
+   "error": null
+  },
+  {
+   "id": "elcomercio-tec",
+   "nombre": "El Comercio Tecnología",
+   "ok": true,
+   "notas": 17,
+   "vigentes": 12,
+   "error": null
+  },
+  {
+   "id": "gestion",
+   "nombre": "Gestión",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 59,
+   "error": null
+  },
+  {
+   "id": "gestion-economia",
+   "nombre": "Gestión Economía",
+   "ok": true,
+   "notas": 68,
+   "vigentes": 52,
+   "error": null
+  },
+  {
+   "id": "infobae-peru",
+   "nombre": "Infobae Perú",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 19,
+   "error": null
+  },
+  {
+   "id": "camara-lima",
+   "nombre": "Cámara de Comercio de Lima",
+   "ok": true,
+   "notas": 10,
+   "vigentes": 10,
+   "error": null
+  },
+  {
+   "id": "enfoque-derecho",
+   "nombre": "Enfoque Derecho",
+   "ok": true,
+   "notas": 10,
+   "vigentes": 7,
+   "error": null
+  },
+  {
+   "id": "elcomercio-ia",
+   "nombre": "El Comercio · búsqueda de IA",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 99,
+   "error": null
+  },
+  {
+   "id": "gestion-ia",
+   "nombre": "Gestión · búsqueda de IA",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 96,
+   "error": null
+  },
+  {
+   "id": "larepublica-ia",
+   "nombre": "La República (portada)",
+   "ok": true,
+   "notas": 200,
+   "vigentes": 190,
+   "error": null
+  },
+  {
+   "id": "rpp-ia",
+   "nombre": "RPP · búsqueda de IA",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 41,
+   "error": null
+  },
+  {
+   "id": "peru-empresas-ia",
+   "nombre": "Empresas peruanas e IA",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 4,
+   "error": null
+  },
+  {
+   "id": "peru-ia-general",
+   "nombre": "Prensa peruana · búsqueda de IA",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 5,
+   "error": null
+  },
+  {
+   "id": "bloomberglinea",
+   "nombre": "Bloomberg Línea",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 44,
+   "error": null
+  },
+  {
+   "id": "elpais-america",
+   "nombre": "El País América",
+   "ok": true,
+   "notas": 121,
+   "vigentes": 24,
+   "error": null
+  },
+  {
+   "id": "dplnews",
+   "nombre": "DPL News",
+   "ok": true,
+   "notas": 10,
+   "vigentes": 10,
+   "error": null
+  },
+  {
+   "id": "infobae-tec",
+   "nombre": "Infobae Tecno",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 100,
+   "error": null
+  },
+  {
+   "id": "iproup",
+   "nombre": "iProUP",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 12,
+   "error": null
+  },
+  {
+   "id": "impactotic",
+   "nombre": "Impacto TIC",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 5,
+   "error": null
+  },
+  {
+   "id": "primicias",
+   "nombre": "Primicias",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 1,
+   "error": null
+  },
+  {
+   "id": "revista-mercado",
+   "nombre": "Revista Mercado",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 9,
+   "error": null
+  },
+  {
+   "id": "cepal-ia",
+   "nombre": "CEPAL",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 8,
+   "error": null
+  },
+  {
+   "id": "bid-ia",
+   "nombre": "BID",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 1,
+   "error": null
+  },
+  {
+   "id": "latam-regulacion-ia",
+   "nombre": "Prensa latinoamericana · regulación de IA",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 2,
+   "error": null
+  },
+  {
+   "id": "reuters-ai",
+   "nombre": "Reuters",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 64,
+   "error": null
+  },
+  {
+   "id": "ft-ai",
+   "nombre": "Financial Times",
+   "ok": true,
+   "notas": 25,
+   "vigentes": 25,
+   "error": null
+  },
+  {
+   "id": "economist-tech",
+   "nombre": "The Economist",
+   "ok": true,
+   "notas": 300,
+   "vigentes": 3,
+   "error": null
+  },
+  {
+   "id": "mckinsey",
+   "nombre": "McKinsey",
+   "ok": true,
+   "notas": 50,
+   "vigentes": 18,
+   "error": null
+  },
+  {
+   "id": "hbr-ai",
+   "nombre": "Harvard Business Review",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 16,
+   "error": null
+  },
+  {
+   "id": "mit-tr-ai",
+   "nombre": "MIT Technology Review",
+   "ok": true,
+   "notas": 10,
+   "vigentes": 10,
+   "error": null
+  },
+  {
+   "id": "mit-tr-es",
+   "nombre": "MIT Technology Review en español",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 11,
+   "error": null
+  },
+  {
+   "id": "scmp-ai",
+   "nombre": "South China Morning Post",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 27,
+   "error": null
+  },
+  {
+   "id": "nikkei-ai",
+   "nombre": "Nikkei Asia",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 33,
+   "error": null
+  },
+  {
+   "id": "venturebeat-ai",
+   "nombre": "VentureBeat",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 23,
+   "error": null
+  },
+  {
+   "id": "techcrunch-ai",
+   "nombre": "TechCrunch",
+   "ok": true,
+   "notas": 20,
+   "vigentes": 20,
+   "error": null
+  },
+  {
+   "id": "sifted",
+   "nombre": "Sifted",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 14,
+   "error": null
+  },
+  {
+   "id": "elpais-tec",
+   "nombre": "El País Tecnología",
+   "ok": true,
+   "notas": 22,
+   "vigentes": 16,
+   "error": null
+  },
+  {
+   "id": "xataka-ia",
+   "nombre": "Xataka",
+   "ok": true,
+   "notas": 10,
+   "vigentes": 10,
+   "error": null
+  },
+  {
+   "id": "wired-es",
+   "nombre": "Wired en español",
+   "ok": true,
+   "notas": 50,
+   "vigentes": 50,
+   "error": null
+  },
+  {
+   "id": "theverge-ai",
+   "nombre": "The Verge",
+   "ok": true,
+   "notas": 10,
+   "vigentes": 9,
+   "error": null
+  },
+  {
+   "id": "arstechnica-ai",
+   "nombre": "Ars Technica",
+   "ok": true,
+   "notas": 20,
+   "vigentes": 11,
+   "error": null
+  },
+  {
+   "id": "genbeta-ai",
+   "nombre": "Genbeta",
+   "ok": true,
+   "notas": 16,
+   "vigentes": 16,
+   "error": null
+  },
+  {
+   "id": "eu-ai-act",
+   "nombre": "Comisión Europea · AI Act",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 7,
+   "error": null
+  },
+  {
+   "id": "eu-digital",
+   "nombre": "Comisión Europea, estrategia digital",
+   "ok": true,
+   "notas": 10,
+   "vigentes": 4,
+   "error": null
+  },
+  {
+   "id": "nist",
+   "nombre": "NIST",
+   "ok": true,
+   "notas": 40,
+   "vigentes": 1,
+   "error": null
+  },
+  {
+   "id": "oecd-ai",
+   "nombre": "OCDE",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 8,
+   "error": null
+  },
+  {
+   "id": "unesco-ia",
+   "nombre": "UNESCO",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 4,
+   "error": null
+  },
+  {
+   "id": "openai",
+   "nombre": "OpenAI",
+   "ok": true,
+   "notas": 1446,
+   "vigentes": 16,
+   "error": null
+  },
+  {
+   "id": "anthropic",
+   "nombre": "Anthropic",
+   "ok": true,
+   "notas": 5,
+   "vigentes": 1,
+   "error": null
+  },
+  {
+   "id": "google-ai",
+   "nombre": "Google AI",
+   "ok": true,
+   "notas": 20,
+   "vigentes": 5,
+   "error": null
+  },
+  {
+   "id": "deepmind",
+   "nombre": "Google DeepMind",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 2,
+   "error": null
+  },
+  {
+   "id": "meta-ai",
+   "nombre": "Meta AI",
+   "ok": true,
+   "notas": 8,
+   "vigentes": 7,
+   "error": null
+  },
+  {
+   "id": "microsoft-ai",
+   "nombre": "Microsoft AI",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 9,
+   "error": null
+  },
+  {
+   "id": "nvidia-ai",
+   "nombre": "NVIDIA",
+   "ok": true,
+   "notas": 20,
+   "vigentes": 20,
+   "error": null
+  },
+  {
+   "id": "mistral-ai",
+   "nombre": "Mistral AI",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 6,
+   "error": null
+  },
+  {
+   "id": "deepseek",
+   "nombre": "DeepSeek",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 1,
+   "error": null
+  },
+  {
+   "id": "huggingface",
+   "nombre": "Hugging Face",
+   "ok": true,
+   "notas": 928,
+   "vigentes": 11,
+   "error": null
+  },
+  {
+   "id": "langchain-blog",
+   "nombre": "LangChain Blog",
+   "ok": true,
+   "notas": 8,
+   "vigentes": 2,
+   "error": null
+  },
+  {
+   "id": "n8n-blog",
+   "nombre": "n8n Blog",
+   "ok": true,
+   "notas": 15,
+   "vigentes": 8,
+   "error": null
+  },
+  {
+   "id": "arxiv-ai",
+   "nombre": "arXiv · Artificial Intelligence",
+   "ok": true,
+   "notas": 419,
+   "vigentes": 417,
+   "error": null
+  },
+  {
+   "id": "mit-news-ai",
+   "nombre": "MIT News · IA",
+   "ok": true,
+   "notas": 50,
+   "vigentes": 6,
+   "error": null
+  },
+  {
+   "id": "stanford-hai",
+   "nombre": "Stanford HAI",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 0,
+   "error": null
+  },
+  {
+   "id": "latent-space",
+   "nombre": "Latent Space",
+   "ok": true,
+   "notas": 20,
+   "vigentes": 12,
+   "error": null
+  },
+  {
+   "id": "simon-willison",
+   "nombre": "Simon Willison",
+   "ok": true,
+   "notas": 30,
+   "vigentes": 20,
+   "error": null
+  },
+  {
+   "id": "one-useful-thing",
+   "nombre": "One Useful Thing",
+   "ok": true,
+   "notas": 20,
+   "vigentes": 1,
+   "error": null
+  },
+  {
+   "id": "tldr-ai",
+   "nombre": "TLDR AI",
+   "ok": true,
+   "notas": 20,
+   "vigentes": 5,
+   "error": null
+  },
+  {
+   "id": "rundown-ai",
+   "nombre": "The Rundown AI",
+   "ok": true,
+   "notas": 20,
+   "vigentes": 5,
+   "error": null
+  },
+  {
+   "id": "bens-bites",
+   "nombre": "Ben’s Bites",
+   "ok": true,
+   "notas": 20,
+   "vigentes": 1,
+   "error": null
+  },
+  {
+   "id": "the-batch",
+   "nombre": "The Batch",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 0,
+   "error": null
+  },
+  {
+   "id": "monos-estocasticos",
+   "nombre": "Monos Estocásticos",
+   "ok": true,
+   "notas": 20,
+   "vigentes": 1,
+   "error": null
+  },
+  {
+   "id": "ialtanto",
+   "nombre": "IAltanto",
+   "ok": true,
+   "notas": 20,
+   "vigentes": 5,
+   "error": null
+  },
+  {
+   "id": "bcrp",
+   "nombre": "Banco Central de Reserva del Perú",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 1,
+   "error": null
+  },
+  {
+   "id": "gobpe-economia",
+   "nombre": "gob.pe · MEF, PRODUCE, SUNAT, INEI",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 18,
+   "error": null
+  },
+  {
+   "id": "indecopi",
+   "nombre": "Indecopi",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 13,
+   "error": null
+  },
+  {
+   "id": "sgtd-pcm",
+   "nombre": "Secretaría de Gobierno y Transformación Digital (PCM)",
+   "ok": true,
+   "notas": 47,
+   "vigentes": 0,
+   "error": null
+  },
+  {
+   "id": "hiperderecho",
+   "nombre": "Hiperderecho",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 1,
+   "error": null
+  },
+  {
+   "id": "semanaeconomica",
+   "nombre": "Semana Económica",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 0,
+   "error": null
+  },
+  {
+   "id": "larepublica-economia",
+   "nombre": "La República · Economía",
+   "ok": true,
+   "notas": 12,
+   "vigentes": 7,
+   "error": null
+  },
+  {
+   "id": "andina-economia",
+   "nombre": "Andina · Economía",
+   "ok": true,
+   "notas": 8,
+   "vigentes": 6,
+   "error": null
+  },
+  {
+   "id": "forbes-peru",
+   "nombre": "Forbes Perú",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 8,
+   "error": null
+  },
+  {
+   "id": "expansion-mx",
+   "nombre": "Expansión (México)",
+   "ok": true,
+   "notas": 37,
+   "vigentes": 27,
+   "error": null
+  },
+  {
+   "id": "larepublica-co",
+   "nombre": "La República (Colombia)",
+   "ok": true,
+   "notas": 60,
+   "vigentes": 38,
+   "error": null
+  },
+  {
+   "id": "df-chile",
+   "nombre": "Diario Financiero (Chile)",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 32,
+   "error": null
+  },
+  {
+   "id": "contxto",
+   "nombre": "Contxto",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 1,
+   "error": null
+  },
+  {
+   "id": "latamlist",
+   "nombre": "LatamList",
+   "ok": true,
+   "notas": 10,
+   "vigentes": 10,
+   "error": null
+  },
+  {
+   "id": "caf",
+   "nombre": "CAF · Banco de Desarrollo de América Latina",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 4,
+   "error": null
+  },
+  {
+   "id": "exame",
+   "nombre": "Exame",
+   "ok": true,
+   "notas": 25,
+   "vigentes": 14,
+   "error": null
+  },
+  {
+   "id": "infomoney",
+   "nombre": "InfoMoney",
+   "ok": true,
+   "notas": 10,
+   "vigentes": 10,
+   "error": null
+  },
+  {
+   "id": "startse",
+   "nombre": "StartSe",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 32,
+   "error": null
+  },
+  {
+   "id": "olhar-digital",
+   "nombre": "Olhar Digital",
+   "ok": true,
+   "notas": 10,
+   "vigentes": 10,
+   "error": null
+  },
+  {
+   "id": "bbc-mundo",
+   "nombre": "BBC Mundo",
+   "ok": true,
+   "notas": 34,
+   "vigentes": 6,
+   "error": null
+  },
+  {
+   "id": "dw-es",
+   "nombre": "DW en español",
+   "ok": true,
+   "notas": 23,
+   "vigentes": 5,
+   "error": null
+  },
+  {
+   "id": "france24-es",
+   "nombre": "France 24 en español",
+   "ok": true,
+   "notas": 24,
+   "vigentes": 2,
+   "error": null
+  },
+  {
+   "id": "elpais-economia",
+   "nombre": "El País · Economía",
+   "ok": true,
+   "notas": 41,
+   "vigentes": 22,
+   "error": null
+  },
+  {
+   "id": "reuters-business",
+   "nombre": "Reuters · Negocios",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 45,
+   "error": null
+  },
+  {
+   "id": "economist-business",
+   "nombre": "The Economist · Business",
+   "ok": true,
+   "notas": 300,
+   "vigentes": 5,
+   "error": null
+  },
+  {
+   "id": "fortune",
+   "nombre": "Fortune",
+   "ok": true,
+   "notas": 10,
+   "vigentes": 5,
+   "error": null
+  },
+  {
+   "id": "cnbc-tech",
+   "nombre": "CNBC · Tecnología",
+   "ok": true,
+   "notas": 30,
+   "vigentes": 24,
+   "error": null
+  },
+  {
+   "id": "imf-blog",
+   "nombre": "FMI · Blog",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 0,
+   "error": null
+  },
+  {
+   "id": "worldbank-blogs",
+   "nombre": "Banco Mundial · Blogs",
+   "ok": true,
+   "notas": 0,
+   "vigentes": 0,
+   "error": null
+  },
+  {
+   "id": "mit-smr",
+   "nombre": "MIT Sloan Management Review",
+   "ok": true,
+   "notas": 20,
+   "vigentes": 0,
+   "error": null
+  },
+  {
+   "id": "a16z",
+   "nombre": "Andreessen Horowitz (a16z)",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 56,
+   "error": null
+  },
+  {
+   "id": "wef-ai",
+   "nombre": "Foro Económico Mundial · IA",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 8,
+   "error": null
+  },
+  {
+   "id": "gartner",
+   "nombre": "Gartner · Newsroom",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 4,
+   "error": null
+  },
+  {
+   "id": "stratechery",
+   "nombre": "Stratechery",
+   "ok": true,
+   "notas": 10,
+   "vigentes": 6,
+   "error": null
+  },
+  {
+   "id": "exponential-view",
+   "nombre": "Exponential View",
+   "ok": true,
+   "notas": 20,
+   "vigentes": 4,
+   "error": null
+  },
+  {
+   "id": "import-ai",
+   "nombre": "Import AI (Jack Clark)",
+   "ok": true,
+   "notas": 40,
+   "vigentes": 0,
+   "error": null
+  },
+  {
+   "id": "ben-evans",
+   "nombre": "Benedict Evans",
+   "ok": true,
+   "notas": 20,
+   "vigentes": 0,
+   "error": null
+  },
+  {
+   "id": "gary-marcus",
+   "nombre": "Marcus on AI (Gary Marcus)",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 3,
+   "error": null
+  },
+  {
+   "id": "platformer",
+   "nombre": "Platformer",
+   "ok": true,
+   "notas": 15,
+   "vigentes": 1,
+   "error": null
+  },
+  {
+   "id": "the-decoder",
+   "nombre": "The Decoder",
+   "ok": true,
+   "notas": 10,
+   "vigentes": 10,
+   "error": null
+  },
+  {
+   "id": "github-ai",
+   "nombre": "GitHub Blog · IA",
+   "ok": true,
+   "notas": 10,
+   "vigentes": 3,
+   "error": null
+  },
+  {
+   "id": "aws-ml",
+   "nombre": "AWS Machine Learning Blog",
+   "ok": true,
+   "notas": 20,
+   "vigentes": 2,
+   "error": null
+  },
+  {
+   "id": "hipertextual",
+   "nombre": "Hipertextual",
+   "ok": true,
+   "notas": 15,
+   "vigentes": 15,
+   "error": null
+  },
+  {
+   "id": "bair",
+   "nombre": "Berkeley AI Research",
+   "ok": true,
+   "notas": 10,
+   "vigentes": 1,
+   "error": null
+  },
+  {
+   "id": "epoch-ai",
+   "nombre": "Epoch AI",
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "Failed to parse URL from "
+  },
+  {
+   "id": "ieee-ai",
+   "nombre": "IEEE Spectrum · IA",
+   "ok": true,
+   "notas": 30,
+   "vigentes": 5,
+   "error": null
+  },
+  {
+   "id": "ieee-robotics",
+   "nombre": "IEEE Spectrum · Robótica",
+   "ok": true,
+   "notas": 30,
+   "vigentes": 1,
+   "error": null
+  },
+  {
+   "id": "robot-report",
+   "nombre": "The Robot Report",
+   "ok": true,
+   "notas": 15,
+   "vigentes": 14,
+   "error": null
+  },
+  {
+   "id": "oit-empleo",
+   "nombre": "OIT · IA y empleo",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 0,
+   "error": null
+  },
+  {
+   "id": "crunchbase-news",
+   "nombre": "Crunchbase News",
+   "ok": true,
+   "notas": 10,
+   "vigentes": 10,
+   "error": null
+  },
+  {
+   "id": "derechos-digitales",
+   "nombre": "Derechos Digitales",
+   "ok": true,
+   "notas": 100,
+   "vigentes": 1,
+   "error": null
+  },
+  {
+   "id": "accessnow",
+   "nombre": "Access Now",
+   "ok": true,
+   "notas": 15,
+   "vigentes": 4,
+   "error": null
+  }
+ ]
+}
