@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-05T01:44:39.523Z",
+ "generado": "2026-12-05T01:52:08.141Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -38,7 +38,7 @@
    "nombre": "El Comercio",
    "ok": true,
    "notas": 100,
-   "vigentes": 18,
+   "vigentes": 17,
    "error": null
   },
   {
@@ -174,7 +174,7 @@
    "nombre": "iProUP",
    "ok": true,
    "notas": 100,
-   "vigentes": 11,
+   "vigentes": 25,
    "error": null
   },
   {
@@ -222,7 +222,7 @@
    "nombre": "Prensa latinoamericana · regulación de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 2,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -622,7 +622,7 @@
    "nombre": "Indecopi",
    "ok": true,
    "notas": 100,
-   "vigentes": 6,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -670,14 +670,14 @@
    "nombre": "Forbes Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 10,
+   "vigentes": 16,
    "error": null
   },
   {
    "id": "expansion-mx",
    "nombre": "Expansión (México)",
    "ok": true,
-   "notas": 37,
+   "notas": 38,
    "vigentes": 20,
    "error": null
   },
@@ -996,10 +996,10 @@
   {
    "id": "crunchbase-news",
    "nombre": "Crunchbase News",
-   "ok": false,
-   "notas": 0,
-   "vigentes": 0,
-   "error": "HTTP 504"
+   "ok": true,
+   "notas": 10,
+   "vigentes": 10,
+   "error": null
   },
   {
    "id": "derechos-digitales",
