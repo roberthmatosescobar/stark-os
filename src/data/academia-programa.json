@@ -1,0 +1,20 @@
+{
+ "nombre": "STARK Academy · Programa de liderazgo en IA 2027",
+ "perfil": "Líder en estrategia y transformación con IA: IA aplicada a los negocios y a la gestión corporativa.",
+ "horasSemana": 8,
+ "meses": [
+  { "mes": "2026-12", "tema": "diagnostico", "titulo": "Diagnóstico e inducción" },
+  { "mes": "2027-01", "tema": "fundamentos", "titulo": "Fundamentos de inteligencia artificial" },
+  { "mes": "2027-02", "tema": "genai", "titulo": "IA generativa y grandes modelos de lenguaje" },
+  { "mes": "2027-03", "tema": "herramientas", "titulo": "Dominio profesional de herramientas de IA" },
+  { "mes": "2027-04", "tema": "gobernanza", "titulo": "Gobernanza, regulación y seguridad" },
+  { "mes": "2027-05", "tema": "programacion", "titulo": "Programación y arquitectura tecnológica" },
+  { "mes": "2027-06", "tema": "agentes", "titulo": "Agentes y automatización inteligente" },
+  { "mes": "2027-07", "tema": "rag", "titulo": "RAG y sistemas avanzados de IA" },
+  { "mes": "2027-08", "tema": "gestion", "titulo": "IA aplicada a la gestión corporativa" },
+  { "mes": "2027-09", "tema": "estrategia", "titulo": "Transformación digital y estrategia empresarial" },
+  { "mes": "2027-10", "tema": "finanzas", "titulo": "Economía y finanzas de la inteligencia artificial" },
+  { "mes": "2027-11", "tema": "investigacion", "titulo": "Investigación e inteligencia estratégica" },
+  { "mes": "2027-12", "tema": "liderazgo", "titulo": "Liderazgo y posicionamiento profesional" }
+ ]
+}

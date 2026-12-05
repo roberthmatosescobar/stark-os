@@ -1,0 +1,330 @@
+// Biblioteca semanal de STARK OS: 7 libros + 1 recomendación especial, novedades editoriales,
+// podcasts y canales por región (Perú, Latinoamérica, resto del mundo) con su episodio o video más reciente.
+// Uso: node ingesta/biblioteca.mjs [--salida biblioteca]
+// Solo datos públicos y oficiales: Open Library (fichas y portadas), Google Books (novedades),
+// Apple Podcasts (búsqueda y feeds RSS) y YouTube (feeds RSS públicos). Nada privado sale de aquí.
+import { readFileSync, writeFileSync, mkdirSync, existsSync, appendFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { limpiar, normalizar } from './texto.mjs';
+import { pareceEspanol } from './idioma.mjs';
+import { traducirPendientes } from './enriquecer.mjs';
+
+const UA = 'Mozilla/5.0 (compatible; STARK-OS biblioteca; +https://github.com/roberthmatosescobar/stark-os)';
+const id = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16);
+
+/** Semana ISO de una fecha, en hora de Lima. */
+export function semanaIso(fecha = new Date()) {
+  const d = new Date(fecha.getTime() - 5 * 3_600_000);
+  const dia = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const ds = dia.getUTCDay() || 7;
+  dia.setUTCDate(dia.getUTCDate() + 4 - ds);
+  const ini = new Date(Date.UTC(dia.getUTCFullYear(), 0, 1));
+  return { anio: dia.getUTCFullYear(), semana: Math.ceil(((dia - ini) / 86_400_000 + 1) / 7) };
+}
+
+/** Tema del mes según el programa anual (en diciembre de 2026, diagnóstico). */
+export function temaDelMes(programa, fecha = new Date()) {
+  const lima = new Date(fecha.getTime() - 5 * 3_600_000).toISOString().slice(0, 7);
+  const meses = programa.meses;
+  return (meses.find((m) => m.mes === lima) ?? (lima < meses[0].mes ? meses[0] : meses[meses.length - 1])).tema;
+}
+
+/** Elige 7 libros + 1 especial: 3 del tema del mes y el resto variados, sin repetir los de las últimas 6 semanas. */
+export function elegirLibros(libros, { tema, recientes = new Set(), semilla = 0 }) {
+  const rotar = (lista) => {
+    const n = lista.length;
+    return n ? lista.map((_, i) => lista[(i + semilla) % n]) : lista;
+  };
+  const disponibles = libros.filter((l) => !recientes.has(l.id));
+  const base = disponibles.length >= 8 ? disponibles : libros;
+  const delTema = rotar(base.filter((l) => l.temas.includes(tema)));
+  const elegidos = [];
+  for (const l of delTema) if (elegidos.length < 3) elegidos.push(l);
+  // El resto: un libro por tema distinto, para que la semana sea variada.
+  const usados = new Set(elegidos.flatMap((l) => l.temas));
+  for (const l of rotar(base)) {
+    if (elegidos.length >= 7) break;
+    if (elegidos.includes(l) || l.especial) continue;
+    if (l.temas.every((t) => usados.has(t)) && base.length - elegidos.length > 7) continue;
+    elegidos.push(l);
+    for (const t of l.temas) usados.add(t);
+  }
+  for (const l of rotar(base)) if (elegidos.length < 7 && !elegidos.includes(l)) elegidos.push(l);
+  const especial = rotar(libros.filter((l) => l.especial && !elegidos.includes(l)))[0] ?? null;
+  return { libros: elegidos, especial };
+}
+
+async function traer(url, { json = false, timeout = 20_000 } = {}) {
+  const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: json ? 'application/json' : '*/*', 'Accept-Language': 'es-PE,es;q=0.9,en;q=0.5' }, redirect: 'follow', signal: AbortSignal.timeout(timeout) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return json ? res.json() : res.text();
+}
+
+/** Confirma el libro en Open Library y obtiene su portada. */
+async function fichaOpenLibrary(libro) {
+  const autor = libro.autor.split(/,| y /)[0].trim();
+  const q = new URLSearchParams({ title: libro.titulo.split(':')[0], author: autor, limit: '5', fields: 'key,title,cover_i,first_publish_year,author_name' });
+  const r = await traer(`https://openlibrary.org/search.json?${q}`, { json: true });
+  const doc = (r.docs ?? []).find((d) => d.cover_i) ?? null;
+  if (!doc) return null;
+  return { portada: `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`, url: `https://openlibrary.org${doc.key}` };
+}
+
+/** Novedades editoriales sobre IA y negocios (Google Books, ordenadas por fecha). */
+async function novedadesEditoriales(ahora) {
+  const consultas = ['subject:"artificial intelligence" business', 'inteligencia artificial empresa', 'generative AI leadership', 'inteligencia artificial'];
+  const vistos = new Set();
+  const lista = [];
+  for (const q of consultas) {
+    try {
+      const r = await traer(`https://www.googleapis.com/books/v1/volumes?${new URLSearchParams({ q, orderBy: 'newest', maxResults: '20', printType: 'books' })}`, { json: true });
+      for (const it of r.items ?? []) {
+        const v = it.volumeInfo ?? {};
+        const fecha = v.publishedDate ?? '';
+        const t = Date.parse(fecha.length === 4 ? `${fecha}-01-01` : fecha);
+        if (!Number.isFinite(t) || t > ahora + 86_400_000 * 31 || ahora - t > 200 * 86_400_000) continue;
+        if (!v.description || v.description.length < 120 || !v.imageLinks?.thumbnail || !v.authors?.length) continue;
+        const clave = normalizar(v.title);
+        if (vistos.has(clave)) continue;
+        vistos.add(clave);
+        lista.push({
+          id: id(`gb:${it.id}`),
+          titulo: limpiar(v.title + (v.subtitle ? `: ${v.subtitle}` : ''), 200),
+          autor: v.authors.slice(0, 3).join(', '),
+          publicado: fecha,
+          editorial: v.publisher ?? null,
+          resumen: limpiar(v.description, 420),
+          idioma: v.language === 'es' ? 'es' : v.language ?? 'en',
+          portada: v.imageLinks.thumbnail.replace(/^http:/, 'https:').replace('&edge=curl', ''),
+          url: v.canonicalVolumeLink ?? v.infoLink,
+        });
+      }
+    } catch {
+      /* una consulta fallida no detiene la biblioteca */
+    }
+  }
+  return lista.slice(0, 8);
+}
+
+// ---------- Podcasts y canales ----------
+const INTERESES = /\b(inteligencia artificial|ia|ai|negocios?|business|empresa\w*|estrategia|strategy|finanzas|finance|econom\w*|liderazgo|leadership|gestion|management|regulaci\w*|legal|derecho|tecnolog\w*|technology|startup\w*|emprendimiento|transformaci\w*|datos|data|agent\w*|productividad)\b/g;
+
+const relevancia = (texto) => (normalizar(texto).match(INTERESES) || []).length;
+
+function leerRss(xml) {
+  const items = [...xml.matchAll(/<(item|entry)\b[\s\S]*?<\/\1>/g)].map((m) => m[0]);
+  const tag = (s, t) => s.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)<\\/${t}>`))?.[1]?.replace(/<!\[CDATA\[|\]\]>/g, '') ?? '';
+  return items.slice(0, 5).map((s) => ({
+    titulo: limpiar(tag(s, 'title'), 220),
+    fecha: tag(s, 'pubDate') || tag(s, 'published') || tag(s, 'updated'),
+    url: (s.match(/<link[^>]*href="([^"]+)"/)?.[1] ?? tag(s, 'link')).trim() || (s.match(/<enclosure[^>]*url="([^"]+)"/)?.[1] ?? ''),
+    resumen: limpiar(tag(s, 'description') || tag(s, 'itunes:summary') || tag(s, 'media:description'), 300),
+    video: s.match(/<yt:videoId>([^<]+)<\/yt:videoId>/)?.[1] ?? null,
+  }));
+}
+
+async function buscarItunes(termino, pais) {
+  const r = await traer(`https://itunes.apple.com/search?${new URLSearchParams({ term: termino, media: 'podcast', country: pais, limit: '10' })}`, { json: true });
+  return r.results ?? [];
+}
+
+function regionDePodcast(p, idiomaFeed) {
+  const t = normalizar(`${p.collectionName} ${p.artistName} ${p.descripcion ?? ''}`);
+  if (/\b(peru|peruan\w*|lima)\b/.test(t) || /es-pe/i.test(idiomaFeed)) return 'PE';
+  if (/^es/i.test(idiomaFeed) && !/es-es/i.test(idiomaFeed) && !/\bespana\b/.test(t)) return 'LATAM';
+  return 'INT';
+}
+
+async function podcast(p, ahora, regionFija) {
+  if (!p.feedUrl) return null;
+  const xml = await traer(p.feedUrl, { timeout: 15_000 });
+  const idiomaFeed = xml.match(/<language>([^<]+)<\/language>/)?.[1] ?? '';
+  const descripcion = limpiar(xml.match(/<channel>[\s\S]*?<description>([\s\S]*?)<\/description>/)?.[1]?.replace(/<!\[CDATA\[|\]\]>/g, '') ?? '', 400);
+  const [ultimo] = leerRss(xml);
+  const t = Date.parse(ultimo?.fecha ?? '');
+  if (!ultimo || !Number.isFinite(t) || ahora - t > 45 * 86_400_000) return null; // solo programas activos
+  const region = regionFija ?? regionDePodcast({ ...p, descripcion }, idiomaFeed);
+  return {
+    id: id(`pod:${p.collectionId}`),
+    nombre: p.collectionName,
+    autor: p.artistName,
+    region,
+    idioma: /^es/i.test(idiomaFeed) ? 'es' : idiomaFeed.slice(0, 2).toLowerCase() || 'en',
+    imagen: p.artworkUrl600 ?? p.artworkUrl100 ?? null,
+    url: p.collectionViewUrl,
+    ultimo: { titulo: ultimo.titulo, fecha: new Date(t).toISOString(), url: ultimo.url || p.collectionViewUrl },
+    puntaje: relevancia(`${p.collectionName} ${descripcion} ${ultimo.titulo}`) + Math.max(0, 3 - (ahora - t) / (7 * 86_400_000)),
+  };
+}
+
+async function canal(c, ahora) {
+  const html = await traer(`https://www.youtube.com/@${encodeURIComponent(c.handle)}`, { timeout: 15_000 });
+  const canalId = html.match(/"channelId":"(UC[\w-]{22})"/)?.[1] ?? html.match(/channel\/(UC[\w-]{22})/)?.[1];
+  if (!canalId) return null;
+  const nombre = limpiar(html.match(/<meta property="og:title" content="([^"]+)"/)?.[1] ?? c.handle, 120);
+  const imagen = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1] ?? null;
+  const xml = await traer(`https://www.youtube.com/feeds/videos.xml?channel_id=${canalId}`, { timeout: 15_000 });
+  const videos = leerRss(xml);
+  const ultimo = videos[0];
+  const t = Date.parse(ultimo?.fecha ?? '');
+  if (!ultimo || !Number.isFinite(t) || ahora - t > 60 * 86_400_000) return null;
+  return {
+    id: id(`yt:${canalId}`),
+    nombre,
+    region: c.region,
+    imagen,
+    url: `https://www.youtube.com/channel/${canalId}`,
+    ultimo: { titulo: ultimo.titulo, fecha: new Date(t).toISOString(), url: ultimo.url, miniatura: ultimo.video ? `https://i.ytimg.com/vi/${ultimo.video}/hqdefault.jpg` : null },
+    puntaje: videos.reduce((s, v) => s + relevancia(v.titulo), 0) + Math.max(0, 3 - (ahora - t) / (7 * 86_400_000)),
+  };
+}
+
+async function enParalelo(lista, n, fn) {
+  const salida = [];
+  let i = 0;
+  await Promise.all(
+    Array.from({ length: n }, async () => {
+      while (i < lista.length) {
+        const x = lista[i++];
+        try {
+          const r = await fn(x);
+          if (r) salida.push(r);
+        } catch (e) {
+          salida.push({ error: true, de: x, motivo: e.message });
+        }
+      }
+    }),
+  );
+  return salida;
+}
+
+const porRegion = (lista, max) => Object.fromEntries(['PE', 'LATAM', 'INT'].map((r) => [r, lista.filter((x) => x.region === r).sort((a, b) => b.puntaje - a.puntaje).slice(0, max)]));
+
+/** Traduce al español lo que verá el propietario (títulos de episodios y videos, y novedades). */
+async function alEspanol(cosas) {
+  const notas = cosas.map((c) => ({ titulo: c.titulo, resumen: c.resumen ?? '', idioma: pareceEspanol(c.titulo) && pareceEspanol(c.resumen) ? 'es' : 'en', traducida: false, ref: c }));
+  await traducirPendientes(notas);
+  for (const n of notas) {
+    if (n.idioma === 'es' || n.traducida) {
+      n.ref.titulo = n.titulo;
+      if (n.ref.resumen !== undefined) n.ref.resumen = n.resumen || n.ref.resumen;
+      n.ref.enEspanol = true;
+    } else n.ref.enEspanol = false;
+  }
+}
+
+export async function generarBiblioteca({ ahora = new Date(), catalogo, programa, recientes = new Set() }) {
+  const t = ahora.getTime();
+  const { anio, semana } = semanaIso(ahora);
+  const tema = temaDelMes(programa, ahora);
+  const salud = { libros: [], podcasts: [], canales: [] };
+
+  // Libros: se confirma cada uno en Open Library; si falta, entra el siguiente candidato.
+  const { libros: candidatos, especial } = elegirLibros(catalogo.libros, { tema, recientes, semilla: anio * 53 + semana });
+  const reserva = catalogo.libros.filter((l) => !candidatos.includes(l) && l !== especial && !recientes.has(l.id));
+  const libros = [];
+  for (const l of [...candidatos, ...reserva]) {
+    if (libros.length >= 7) break;
+    try {
+      const f = await fichaOpenLibrary(l);
+      if (f) libros.push({ ...l, ...f });
+      else salud.libros.push(`${l.id}: sin ficha con portada en Open Library`);
+    } catch (e) {
+      salud.libros.push(`${l.id}: ${e.message}`);
+    }
+  }
+  let especialFicha = null;
+  if (especial) {
+    try {
+      const f = await fichaOpenLibrary(especial);
+      if (f) especialFicha = { ...especial, ...f };
+    } catch (e) {
+      salud.libros.push(`${especial.id}: ${e.message}`);
+    }
+  }
+
+  const novedades = await novedadesEditoriales(t);
+
+  // Podcasts: los curados y los encontrados en Apple Podcasts para Perú y Latinoamérica.
+  const curados = await enParalelo(catalogo.podcasts, 4, async (p) => {
+    const [r] = (await buscarItunes(p.nombre, 'US')).filter((x) => normalizar(x.collectionName).startsWith(normalizar(p.nombre).slice(0, 12)));
+    return r ? podcast(r, t, p.region) : null;
+  });
+  const busquedas = [];
+  for (const [region, terminos] of Object.entries(catalogo.busquedasPodcasts)) {
+    for (const termino of terminos) {
+      for (const pais of region === 'PE' ? ['PE'] : ['MX', 'CO', 'AR', 'CL']) {
+        try {
+          busquedas.push(...(await buscarItunes(termino, pais)));
+        } catch {
+          /* sigue */
+        }
+      }
+    }
+  }
+  const unicos = [...new Map(busquedas.map((p) => [p.collectionId, p])).values()].slice(0, 80);
+  const descubiertos = await enParalelo(unicos, 6, (p) => podcast(p, t, null));
+  const podcasts = [...curados, ...descubiertos].filter((x) => !x.error);
+  for (const e of [...curados, ...descubiertos].filter((x) => x.error)) salud.podcasts.push(`${e.de.nombre ?? e.de.collectionName}: ${e.motivo}`);
+  const canalesTodos = await enParalelo(catalogo.canales, 4, (c) => canal(c, t));
+  const canales = canalesTodos.filter((x) => !x.error);
+  for (const e of canalesTodos.filter((x) => x.error)) salud.canales.push(`@${e.de.handle}: ${e.motivo}`);
+
+  const elegidosPod = porRegion([...new Map(podcasts.map((p) => [p.id, p])).values()].filter((p) => relevancia(`${p.nombre} ${p.ultimo.titulo}`) > 0 || p.region === 'INT'), 5);
+  const elegidosCan = porRegion(canales, 5);
+
+  // Todo lo que se muestra va en español; lo que no se logra traducir no se publica.
+  await alEspanol([...novedades, ...Object.values(elegidosPod).flat().map((p) => p.ultimo), ...Object.values(elegidosCan).flat().map((c) => c.ultimo)]);
+  const filtrar = (grupo) => Object.fromEntries(Object.entries(grupo).map(([r, lista]) => [r, lista.filter((x) => x.ultimo.enEspanol).map(({ puntaje, ...x }) => ({ ...x, ultimo: { ...x.ultimo, enEspanol: undefined } }))]));
+
+  return {
+    formato: 1,
+    semana: `${anio}-W${String(semana).padStart(2, '0')}`,
+    generado: ahora.toISOString(),
+    tema,
+    libros: libros.map(({ temas, especial: _e, notaEspecial: _n, ...l }) => ({ ...l, temas })),
+    especial: especialFicha ? (({ temas, especial: _e, ...l }) => ({ ...l, temas }))(especialFicha) : null,
+    novedades: novedades.filter((n) => n.enEspanol).map(({ enEspanol, ...n }) => n),
+    podcasts: filtrar(elegidosPod),
+    canales: filtrar(elegidosCan),
+    _salud: salud,
+  };
+}
+
+function argumento(nombre, porDefecto) {
+  const i = process.argv.indexOf(`--${nombre}`);
+  return i > -1 ? process.argv[i + 1] : porDefecto;
+}
+
+async function principal() {
+  const salida = argumento('salida', 'biblioteca');
+  const catalogo = JSON.parse(readFileSync('ingesta/biblioteca-catalogo.json', 'utf8'));
+  const programa = JSON.parse(readFileSync('src/data/academia-programa.json', 'utf8'));
+  mkdirSync(salida, { recursive: true });
+  // Libros de las últimas 6 semanas, para no repetirlos.
+  const recientes = new Set();
+  const historial = join(salida, 'historial.json');
+  const previo = existsSync(historial) ? JSON.parse(readFileSync(historial, 'utf8')) : [];
+  for (const h of previo.slice(-6)) for (const l of h.libros) recientes.add(l);
+  const b = await generarBiblioteca({ catalogo, programa, recientes });
+  const { _salud, ...publica } = b;
+  writeFileSync(join(salida, 'ultima.json'), JSON.stringify(publica) + '\n');
+  writeFileSync(join(salida, `${b.semana}.json`), JSON.stringify(publica) + '\n');
+  const nuevo = previo.filter((h) => h.semana !== b.semana).concat({ semana: b.semana, libros: [...b.libros.map((l) => l.id), ...(b.especial ? [b.especial.id] : [])] });
+  writeFileSync(historial, JSON.stringify(nuevo.slice(-26), null, 1) + '\n');
+  const cuenta = (g) => Object.entries(g).map(([r, l]) => `${r} ${l.length}`).join(', ');
+  const resumen = [
+    `## Biblioteca ${b.semana} (tema: ${b.tema})`,
+    `- Libros: ${b.libros.length} + especial: ${b.especial ? b.especial.titulo : 'ninguno'}`,
+    `- Novedades editoriales: ${publica.novedades.length}`,
+    `- Podcasts: ${cuenta(publica.podcasts)}`,
+    `- Canales: ${cuenta(publica.canales)}`,
+    _salud.libros.length || _salud.podcasts.length || _salud.canales.length ? `\n### Avisos\n${[..._salud.libros, ..._salud.podcasts, ..._salud.canales].map((x) => `- ${x}`).join('\n')}` : '',
+  ].join('\n');
+  console.log(resumen);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, resumen + '\n');
+  if (b.libros.length < 7) process.exitCode = 1;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) await principal();
