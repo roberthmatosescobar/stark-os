@@ -206,6 +206,7 @@ export async function traducirPendientes(notas, { clave = process.env.GEMINI_API
   if (!clave || !pendientes.length) return { pendientes: pendientes.length, traducidas: 0 };
   let traducidas = 0;
   let esperas = 0;
+  let ultimoError = null;
   for (let k = 0; k < pendientes.length; k += tamano) {
     const lote = pendientes.slice(k, k + tamano);
     for (let intento = 1; intento <= 2; intento++) {
@@ -230,10 +231,13 @@ ${faltan.map((n, i) => `[${i}] Titular: ${n.titulo}\nResumen: ${n.resumen || ''}
           intento--;
           continue;
         }
+        if (!res.ok) ultimoError = `HTTP ${res.status}`;
         if (res.ok) {
           const cuerpo = await res.json();
           const contenido = cuerpo?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') ?? '';
-          for (const r of validarTraduccion(contenido, faltan)) {
+          const validas = validarTraduccion(contenido, faltan);
+          if (!validas.length) ultimoError = `respuesta sin traducciones válidas: ${contenido.slice(0, 160)}`;
+          for (const r of validas) {
             const nota = faltan[r.i];
             nota.tituloOriginal = nota.titulo;
             nota.titulo = r.titulo;
@@ -245,11 +249,11 @@ ${faltan.map((n, i) => `[${i}] Titular: ${n.titulo}\nResumen: ${n.resumen || ''}
             traducidas++;
           }
         }
-      } catch {
-        /* se reintenta una vez */
+      } catch (e) {
+        ultimoError = e.message; /* se reintenta una vez */
       }
       if (pausaMs) await new Promise((r) => setTimeout(r, pausaMs));
     }
   }
-  return { pendientes: pendientes.length, traducidas };
+  return { pendientes: pendientes.length, traducidas, ...(traducidas < pendientes.length && ultimoError ? { motivo: ultimoError } : {}) };
 }
