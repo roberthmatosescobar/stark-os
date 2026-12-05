@@ -2,7 +2,7 @@
 // Uso: node ingesta/edicion.mjs [--slot manual] [--fuentes fuentes/fuentes.json] [--salida ediciones]
 import { readFileSync, writeFileSync, mkdirSync, existsSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { leerFuente } from './leer.mjs';
+import { leerFuente, completarImagenes } from './leer.mjs';
 import { clasificar, OFERTA_LABORAL } from './clasificar.mjs';
 import { agrupar, seleccionar } from './agrupar.mjs';
 import { resolverLote, esGoogleNews } from './gnews.mjs';
@@ -42,6 +42,7 @@ export function articuloPublico(n) {
     traducida: Boolean(n.traducida),
     url: n.url,
     enlace: n.enlace,
+    imagen: n.imagen ?? null,
     medio: n.medio,
     fuente: { id: n.fuente.id, nombre: n.fuente.name, categoria: n.fuente.category },
     publicado: n.publicado,
@@ -98,6 +99,7 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
     else pozo.push(n);
   }
   const seleccion = seleccionar(agrupar(pozo));
+  const imagenes = resolver ? await completarImagenes(seleccion, { fetchImpl }) : { buscadas: 0, halladas: 0 };
   const enriquecimiento = await enriquecer(seleccion, { fetchImpl });
   const lima = enLima(ahora);
   const fallidas = salud.filter((s) => !s.ok);
@@ -113,6 +115,7 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
       fallidas: fallidas.map((s) => ({ id: s.id, nombre: s.nombre, motivo: s.error })),
     },
     enlaces,
+    imagenes: { ...imagenes, con: seleccion.filter((a) => a.imagen).length },
     enriquecimiento,
     exclusiones,
     conteo: {
@@ -159,6 +162,7 @@ async function principal() {
     `- Fuentes que respondieron: ${r.fuentes.ok} de ${r.fuentes.total}`,
     `- Artículos: ${r.conteo.articulos} · destacadas: ${r.conteo.destacadas} · Perú ${r.conteo.porRegion.PE} · Latinoamérica ${r.conteo.porRegion.LATAM} · Internacional ${r.conteo.porRegion.INT}`,
     `- Enlaces de Google News resueltos al original: ${r.enlaces.resueltas} de ${r.enlaces.intentadas}`,
+    `- Notas con imagen del medio: ${r.imagenes.con} de ${r.articulos.length} (destacadas completadas desde la página: ${r.imagenes.halladas} de ${r.imagenes.buscadas})`,
     `- Traducción y resumen: ${r.enriquecimiento.activo ? `${r.enriquecimiento.traducidas} notas con ${r.enriquecimiento.modelo} (${r.enriquecimiento.motivo})` : 'desactivados (falta la clave de Gemini)'}`,
     `- Excluidas: ${Object.entries(r.exclusiones).map(([k, v]) => `${k} ${v}`).join(', ') || 'ninguna'}`,
     '',

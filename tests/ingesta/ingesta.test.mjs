@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { limpiar, urlCanonica, fichas, parecido, enLima, fechaValida } from '../../ingesta/texto.mjs';
-import { parsearFeed, parsearSitemap, reglasRobots, permitido, enlacesDeIndice, metadatosDeNota } from '../../ingesta/leer.mjs';
+import { imagenSegura, parsearFeed, parsearSitemap, reglasRobots, permitido, enlacesDeIndice, metadatosDeNota } from '../../ingesta/leer.mjs';
 import { decodificarAntiguo, leerRespuestaBatch, extraerFirma } from '../../ingesta/gnews.mjs';
 import { clasificar, regionDe, temasDe } from '../../ingesta/clasificar.mjs';
 import { agrupar, seleccionar } from '../../ingesta/agrupar.mjs';
@@ -82,7 +82,31 @@ describe('lectura', () => {
   it('lee metadatos de la nota (JSON-LD y Open Graph)', () => {
     const html = `<meta property="og:title" content="T og"><meta property="og:description" content="D og">
       <script type="application/ld+json">{"@type":"NewsArticle","headline":"T ld","datePublished":"2026-12-04T10:00:00-05:00"}</script>`;
-    expect(metadatosDeNota(html, { ahora: AHORA })).toEqual({ titulo: 'T ld', publicado: '2026-12-04T15:00:00.000Z', resumen: 'D og' });
+    expect(metadatosDeNota(html, { ahora: AHORA })).toEqual({ titulo: 'T ld', publicado: '2026-12-04T15:00:00.000Z', resumen: 'D og', imagen: null });
+  });
+});
+
+describe('imágenes del medio', () => {
+  it('toma media:content, enclosure o la primera imagen del contenido, solo https', () => {
+    const rss = `<rss xmlns:media="m"><channel>
+      <item><title>Uno</title><link>https://a.pe/1</link><media:content url="https://a.pe/foto.jpg" medium="image"/></item>
+      <item><title>Dos</title><link>https://a.pe/2</link><enclosure url="https://a.pe/f2.webp" type="image/webp"/></item>
+      <item><title>Tres</title><link>https://a.pe/3</link><description>&lt;img src="https://a.pe/f3.png"&gt; texto</description></item>
+      <item><title>Cuatro</title><link>https://a.pe/4</link><media:thumbnail url="http://a.pe/inseguro.jpg"/></item>
+    </channel></rss>`;
+    expect(parsearFeed(rss, { ahora: AHORA }).map((n) => n.imagen)).toEqual(['https://a.pe/foto.jpg', 'https://a.pe/f2.webp', 'https://a.pe/f3.png', null]);
+  });
+  it('descarta logos, píxeles de rastreo y SVG', () => {
+    expect(imagenSegura('https://a.pe/logo-medio.png')).toBeNull();
+    expect(imagenSegura('https://a.pe/pixel.gif')).toBeNull();
+    expect(imagenSegura('https://a.pe/x.svg')).toBeNull();
+    expect(imagenSegura('https://a.pe/nota/foto.jpg?w=800')).toBe('https://a.pe/nota/foto.jpg?w=800');
+  });
+  it('lee og:image de la página de la nota', () => {
+    expect(metadatosDeNota('<meta property="og:image" content="https://a.pe/og.jpg">').imagen).toBe('https://a.pe/og.jpg');
+  });
+  it('Google News no aporta imagen propia', () => {
+    expect(parsearFeed(GN, { esGoogleNews: true, ahora: AHORA })[0].imagen).toBeNull();
   });
 });
 

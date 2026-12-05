@@ -20,6 +20,8 @@ export interface Articulo {
   traducida: boolean;
   url: string;
   enlace: 'directo' | 'resuelto' | 'google_news';
+  /** Ruta propia de STARK OS (/api/public/imagen/…) o null si el medio no publicó imagen. */
+  imagen: string | null;
   medio: string;
   fuente: { id: string; nombre: string; categoria: string };
   publicado: string | null;

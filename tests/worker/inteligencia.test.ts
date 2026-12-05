@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS de pruebas
 import { startServer } from '../server.mjs';
 
-type Estado = { respuesta: unknown; consultas: number };
+type Estado = { respuesta: unknown; consultas: number; imagenes: number };
 let server: { url: string; stop: () => void; ediciones: Estado; fixture: any };
 // Dispara el Cron Trigger como lo haría Cloudflare (wrangler dev --test-scheduled).
 const cron = async () => {
@@ -37,7 +37,7 @@ describe('edición', () => {
   it('solo expone campos públicos', async () => {
     const { body } = await get('/api/public/edicion');
     expect(Object.keys(body.portada[0]).sort()).toEqual(
-      ['destacada', 'enlace', 'fuente', 'id', 'idioma', 'medio', 'pais', 'portada', 'publicado', 'region', 'relacionadas', 'resumen', 'resumenGenerado', 'temas', 'titulo', 'tituloOriginal', 'traducida', 'url'].sort(),
+      ['destacada', 'enlace', 'fuente', 'id', 'idioma', 'imagen', 'medio', 'pais', 'portada', 'publicado', 'region', 'relacionadas', 'resumen', 'resumenGenerado', 'temas', 'titulo', 'tituloOriginal', 'traducida', 'url'].sort(),
     );
   });
 
@@ -48,6 +48,32 @@ describe('edición', () => {
     expect(status).toBe(200);
     expect(body.edicion.id).toBe(server.fixture.id);
     server.ediciones.respuesta = server.fixture;
+  });
+});
+
+describe('imágenes', () => {
+  it('la app recibe una ruta propia, nunca la URL del medio', async () => {
+    const { body } = await get('/api/public/radar');
+    const conImagen = body.articulos.find((a: any) => a.id === server.fixture.articulos[0].id);
+    expect(conImagen.imagen).toBe(`/api/public/imagen/${conImagen.id}`);
+    expect(JSON.stringify(body)).not.toContain('/img.jpg');
+    const sinImagen = body.articulos.find((a: any) => a.id === server.fixture.articulos[2].id);
+    expect(sinImagen.imagen).toBeNull();
+  });
+
+  it('el Worker sirve la imagen con tipo, caché y cabeceras seguras', async () => {
+    const res = await fetch(`${server.url}/api/public/imagen/${server.fixture.articulos[0].id}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/jpeg');
+    expect(res.headers.get('cache-control')).toContain('max-age=604800');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(1000);
+  });
+
+  it('no sirve lo que no es imagen, ni ids desconocidos, ni rutas raras', async () => {
+    expect((await fetch(`${server.url}/api/public/imagen/${server.fixture.articulos[1].id}`)).status).toBe(404);
+    expect((await fetch(`${server.url}/api/public/imagen/0000000000000000`)).status).toBe(404);
+    expect((await fetch(`${server.url}/api/public/imagen/..%2F..%2Fetc`)).status).toBe(404);
   });
 });
 

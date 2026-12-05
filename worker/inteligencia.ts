@@ -16,6 +16,7 @@ interface ArticuloEntrada {
   traducida: boolean;
   url: string;
   enlace: 'directo' | 'resuelto' | 'google_news';
+  imagen: string | null;
   medio: string;
   fuente: { id: string; nombre: string; categoria: string };
   publicado: string | null;
@@ -67,6 +68,19 @@ function fecha(v: unknown, opcional = false): string | null {
   return new Date(t).toISOString();
 }
 
+/** Solo imágenes https; cualquier otra cosa se descarta sin invalidar la edición. */
+function imagenSegura(v: unknown): string | null {
+  if (typeof v !== 'string' || !v) return null;
+  try {
+    const u = new URL(v.slice(0, 2000));
+    // http solo para el servidor local de pruebas; en producción el Worker no puede llegar a 127.0.0.1.
+    const permitido = u.protocol === 'https:' || (u.protocol === 'http:' && u.hostname === '127.0.0.1');
+    return permitido && !u.username && !u.password ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 const ENLACES = new Set(['directo', 'resuelto', 'google_news']);
 const REGIONES = new Set(['PE', 'LATAM', 'INT']);
 
@@ -91,6 +105,7 @@ export function validarEdicion(d: unknown): EdicionEntrada {
       traducida: Boolean(a.traducida),
       url: urlSegura(a.url),
       enlace: a.enlace,
+      imagen: imagenSegura(a.imagen),
       medio: cadena(a.medio, 120)!,
       fuente: { id: cadena(a.fuente?.id, 60)!, nombre: cadena(a.fuente?.nombre, 120)!, categoria: cadena(a.fuente?.categoria, 40)! },
       publicado: fecha(a.publicado, true),
@@ -185,12 +200,13 @@ export async function sincronizar(env: Env): Promise<{ estado: 'nueva' | 'sin_ca
     );
     sentencias.push(
       env.DB.prepare(
-        `INSERT INTO articulo (id, titulo, titulo_original, resumen, resumen_generado, idioma, traducida, url, enlace, medio, fuente_id, fuente_nombre, categoria, publicado, region, pais, temas, relacionadas, primera_edicion, ultima_edicion)
-         SELECT j->>'$.id', j->>'$.titulo', j->>'$.tituloOriginal', j->>'$.resumen', j->>'$.resumenGenerado', j->>'$.idioma', j->>'$.traducida', j->>'$.url', j->>'$.enlace', j->>'$.medio',
+        `INSERT INTO articulo (id, titulo, titulo_original, resumen, resumen_generado, idioma, traducida, url, enlace, imagen, medio, fuente_id, fuente_nombre, categoria, publicado, region, pais, temas, relacionadas, primera_edicion, ultima_edicion)
+         SELECT j->>'$.id', j->>'$.titulo', j->>'$.tituloOriginal', j->>'$.resumen', j->>'$.resumenGenerado', j->>'$.idioma', j->>'$.traducida', j->>'$.url', j->>'$.enlace', j->>'$.imagen', j->>'$.medio',
                 j->>'$.fuente.id', j->>'$.fuente.nombre', j->>'$.fuente.categoria', j->>'$.publicado', j->>'$.region', j->>'$.pais', j->>'$.temas', j->>'$.relacionadas', ?2, ?2
          FROM (SELECT value AS j FROM json_each(?1)) WHERE true
          ON CONFLICT(id) DO UPDATE SET titulo = excluded.titulo, titulo_original = excluded.titulo_original, resumen = excluded.resumen,
            resumen_generado = excluded.resumen_generado, traducida = excluded.traducida, url = excluded.url, enlace = excluded.enlace,
+           imagen = coalesce(excluded.imagen, articulo.imagen),
            temas = excluded.temas, relacionadas = excluded.relacionadas, region = excluded.region, pais = excluded.pais, ultima_edicion = excluded.ultima_edicion`,
       ).bind(bloque, edicion.id),
       env.DB.prepare(
@@ -235,6 +251,7 @@ interface FilaArticulo {
   traducida: number;
   url: string;
   enlace: string;
+  imagen: string | null;
   medio: string;
   fuente_id: string;
   fuente_nombre: string;
@@ -260,6 +277,8 @@ function tarjeta(f: FilaArticulo) {
     traducida: Boolean(f.traducida),
     url: f.url,
     enlace: f.enlace,
+    // La app recibe una ruta propia, nunca la URL del medio: el iPhone no contacta al medio para ver la imagen.
+    imagen: f.imagen ? `/api/public/imagen/${f.id}` : null,
     medio: f.medio,
     fuente: { id: f.fuente_id, nombre: f.fuente_nombre, categoria: f.categoria },
     publicado: f.publicado,
@@ -287,7 +306,7 @@ function metaEdicion(f: Record<string, any>) {
   };
 }
 
-const COLUMNAS = `a.id, a.titulo, a.titulo_original, a.resumen, a.resumen_generado, a.idioma, a.traducida, a.url, a.enlace, a.medio,
+const COLUMNAS = `a.id, a.titulo, a.titulo_original, a.resumen, a.resumen_generado, a.idioma, a.traducida, a.url, a.enlace, a.imagen, a.medio,
   a.fuente_id, a.fuente_nombre, a.categoria, a.publicado, a.region, a.pais, a.temas, a.relacionadas`;
 
 const SIN_EDICION = () =>
@@ -353,10 +372,59 @@ export async function rutasInteligencia(request: Request, env: Env, ctx: Executi
     return json({ ok: true, q, resultados: results.map(tarjeta) }, { surface: 'public' });
   }
 
+  const img = path.match(/^\/api\/public\/imagen\/([a-f0-9]{8,32})$/);
+  if (img) return servirImagen(request, env, ctx, img[1]);
+
   if (path === '/api/public/ediciones') {
     const { results } = await env.DB.prepare('SELECT * FROM edicion ORDER BY generado DESC LIMIT 30').all();
     return json({ ok: true, ediciones: results.map(metaEdicion) }, { surface: 'public' });
   }
 
   return null;
+}
+
+// ---------- Imágenes servidas por STARK OS ----------
+// Solo se piden URLs guardadas desde una edición validada (no es un proxy abierto), con tipo, tamaño y tiempo limitados.
+
+const TIPOS_IMAGEN = /^image\/(jpeg|png|webp|avif)$/;
+const MAX_IMAGEN = 4_000_000;
+
+const sinImagen = () =>
+  new Response(null, { status: 404, headers: { 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' } });
+
+async function servirImagen(request: Request, env: Env, ctx: ExecutionContext, id: string): Promise<Response> {
+  const cache = caches.default;
+  const clave = new Request(new URL(request.url).toString(), { method: 'GET' });
+  const enCache = await cache.match(clave);
+  if (enCache) return enCache;
+  const fila = await env.DB.prepare('SELECT imagen FROM articulo WHERE id = ?').bind(id).first<{ imagen: string | null }>();
+  if (!fila?.imagen) return sinImagen();
+  let res: Response;
+  try {
+    res = await fetch(fila.imagen, {
+      headers: { Accept: 'image/avif,image/webp,image/jpeg,image/png', 'User-Agent': 'STARK-OS-worker' },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(8000),
+      cf: { cacheTtl: 86400, cacheEverything: true },
+    } as RequestInit);
+  } catch {
+    return sinImagen();
+  }
+  const tipo = (res.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase();
+  const largo = Number(res.headers.get('Content-Length') ?? '0');
+  if (!res.ok || !TIPOS_IMAGEN.test(tipo) || largo > MAX_IMAGEN) return sinImagen();
+  const cuerpo = await res.arrayBuffer();
+  if (cuerpo.byteLength > MAX_IMAGEN || cuerpo.byteLength < 500) return sinImagen();
+  const salida = new Response(cuerpo, {
+    headers: {
+      'Content-Type': tipo,
+      'Cache-Control': 'public, max-age=604800',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'X-Robots-Tag': 'noindex',
+      'Cross-Origin-Resource-Policy': 'same-origin',
+    },
+  });
+  ctx.waitUntil(cache.put(clave, salida.clone()));
+  return salida;
 }

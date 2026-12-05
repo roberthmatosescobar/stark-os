@@ -8,6 +8,8 @@ import { fechaHora, haceCuanto, lugar, nombreCategoria, nombreIdioma, nombreTema
  */
 export function FlipCard({ articulo: a, grande = false }: { articulo: Articulo; grande?: boolean }) {
   const [volteada, setVolteada] = useState(false);
+  const [imagenRota, setImagenRota] = useState(false);
+  const imagen = a.imagen && !imagenRota ? a.imagen : null;
   const id = useId();
   const frenteRef = useRef<HTMLHeadingElement>(null);
   const reversoRef = useRef<HTMLHeadingElement>(null);
@@ -29,14 +31,39 @@ export function FlipCard({ articulo: a, grande = false }: { articulo: Articulo; 
       <div className={`relative transition-transform duration-500 [transform-style:preserve-3d] ${volteada ? '[transform:rotateY(180deg)]' : ''}`}>
         {/* Frente */}
         <div className={`${cara} ${volteada ? superpuesta : enFlujo} ${grande ? 'glow-border bg-card/70' : 'border border-white/10 bg-surface/90'}`} inert={volteada} aria-hidden={volteada}>
+          {imagen && grande && (
+            <figure className="-mx-5 -mt-5 mb-4">
+              <img
+                src={imagen}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                onError={() => setImagenRota(true)}
+                className="aspect-[16/9] w-full rounded-t-2xl bg-bg object-cover"
+              />
+              <figcaption className="px-5 pt-1.5 text-right text-[11px] text-muted">Imagen: {a.medio}</figcaption>
+            </figure>
+          )}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
             <span>{nombreCategoria(a.fuente.categoria)}</span>
             <span aria-hidden="true" className="text-muted">·</span>
             <span className="text-muted">{lugar(a)}</span>
           </div>
-          <h3 id={`${id}-t`} ref={frenteRef} tabIndex={-1} className={`mt-2 font-display font-semibold leading-snug ${grande ? 'text-[23px]' : 'text-[19px]'}`}>
-            {a.titulo}
-          </h3>
+          <div className="mt-2 flex items-start gap-3">
+            <h3 id={`${id}-t`} ref={frenteRef} tabIndex={-1} className={`min-w-0 flex-1 font-display font-semibold leading-snug ${grande ? 'text-[23px]' : 'text-[19px]'}`}>
+              {a.titulo}
+            </h3>
+            {imagen && !grande && (
+              <img
+                src={imagen}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                onError={() => setImagenRota(true)}
+                className="h-[84px] w-[84px] shrink-0 rounded-xl bg-bg object-cover"
+              />
+            )}
+          </div>
           <p className="mt-2 text-[14px] text-muted">
             {a.medio} · <time dateTime={a.publicado ?? undefined}>{haceCuanto(a.publicado)}</time>
             {enOtroIdioma && <span className="ml-2 rounded-full border border-white/15 px-2 py-0.5 text-[12px]">En {nombreIdioma(a.idioma)}</span>}

@@ -10,11 +10,23 @@ import { join } from 'node:path';
 export const TEST_ENROLL_CODE = 'fixture-alta-0001-prueba';
 
 // Edición de prueba (extracto real y público de una edición de STARK OS) servida como si fuera GitHub.
-const EDICION_FIXTURE = JSON.parse(readFileSync(new URL('./fixtures/edicion.json', import.meta.url), 'utf8'));
+const EDICION_TEXTO = readFileSync(new URL('./fixtures/edicion.json', import.meta.url), 'utf8');
+// Imagen de prueba (degradado generado para STARK OS) para el proxy de imágenes.
+export const IMAGEN_PRUEBA = readFileSync(new URL('./fixtures/imagen.jpg', import.meta.url));
 
 function servirEdiciones(port) {
-  const estado = { respuesta: EDICION_FIXTURE, consultas: 0 };
+  const fixture = JSON.parse(EDICION_TEXTO.replaceAll('PUERTO', String(port)));
+  const estado = { respuesta: fixture, consultas: 0, fixture, imagenes: 0 };
   const srv = createServer((req, res) => {
+    if (req.url === '/img.jpg') {
+      estado.imagenes++;
+      res.writeHead(200, { 'Content-Type': 'image/jpeg' }).end(IMAGEN_PRUEBA);
+      return;
+    }
+    if (req.url === '/falsa.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end('<script>alert(1)</script>'.repeat(50));
+      return;
+    }
     estado.consultas++;
     if (estado.respuesta === 'error') {
       res.writeHead(503).end('caído');
@@ -58,7 +70,7 @@ export async function startServer(port) {
   return {
     url,
     ediciones: ediciones.estado,
-    fixture: EDICION_FIXTURE,
+    fixture: ediciones.estado.fixture,
     stop() {
       ediciones.cerrar();
       try {

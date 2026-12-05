@@ -19,6 +19,21 @@ test('Inicio: edición real con portada, estado y fuentes caídas', async ({ pag
   if (shots) await page.screenshot({ path: `${shots}/02-inicio.png` });
 });
 
+test('imágenes: se cargan desde STARK OS y la rota se oculta', async ({ page }) => {
+  const externas: string[] = [];
+  page.on('request', (r) => {
+    if (r.resourceType() === 'image' && !r.url().startsWith('http://localhost:8792/')) externas.push(r.url());
+  });
+  await page.goto('/');
+  const portadaImg = page.locator('article').first().locator('img');
+  await expect(portadaImg).toHaveAttribute('src', `/api/public/imagen/${fixture.articulos[0].id}`);
+  await expect.poll(() => portadaImg.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByText(`Imagen: ${fixture.articulos[0].medio}`)).toBeVisible();
+  // La del artículo 1 apunta a algo que no es imagen: la tarjeta queda sin imagen.
+  await expect(page.locator('article').nth(1).locator('img')).toHaveCount(0);
+  expect(externas).toEqual([]);
+});
+
 test('flip card: solo la cara activa es navegable y el foco sigue a la cara', async ({ page }) => {
   await page.goto('/');
   const tarjeta = page.locator('article').first();

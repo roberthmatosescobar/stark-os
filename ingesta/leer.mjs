@@ -61,6 +61,35 @@ function enlaceAtom(enlaces) {
   return typeof primero === 'string' ? primero : primero?.['@href'] || texto(primero);
 }
 
+const lista = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+
+/** Imagen que el propio medio adjunta a la nota en el feed. Solo https. */
+export function imagenDeItem(it) {
+  const candidatos = [];
+  for (const m of [...lista(it['media:content']), ...lista(it['media:group']?.['media:content'])]) {
+    const tipo = String(m?.['@type'] || m?.['@medium'] || '');
+    if (m?.['@url'] && (!tipo || /image/i.test(tipo))) candidatos.push(m['@url']);
+  }
+  for (const t of [...lista(it['media:thumbnail']), ...lista(it['media:group']?.['media:thumbnail'])]) if (t?.['@url']) candidatos.push(t['@url']);
+  for (const e of lista(it.enclosure)) if (e?.['@url'] && /^image\//i.test(String(e['@type'] || ''))) candidatos.push(e['@url']);
+  for (const l of lista(it.link)) if (typeof l === 'object' && l['@rel'] === 'enclosure' && /^image\//i.test(String(l['@type'] || ''))) candidatos.push(l['@href']);
+  const html = decodificarEntidades(texto(it['content:encoded']) || texto(it.description) || texto(it.content));
+  const img = html.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1];
+  if (img) candidatos.push(img);
+  for (const c of candidatos) {
+    const u = imagenSegura(c);
+    if (u) return u;
+  }
+  return null;
+}
+
+export function imagenSegura(valor) {
+  const u = urlCanonica(decodificarEntidades(String(valor ?? '')));
+  if (!u || !u.startsWith('https://')) return null;
+  if (/\.(svg|gif)(\?|$)/i.test(u) || /(pixel|tracking|spacer|1x1|logo|avatar|gravatar)/i.test(u)) return null;
+  return u;
+}
+
 /** Convierte un feed RSS, Atom o RDF en notas crudas. Lanza error si el texto no es un feed. */
 export function parsearFeed(contenido, { esGoogleNews = false, ahora = Date.now() } = {}) {
   if (!/<(rss|feed|rdf:RDF)[\s>]/i.test(contenido)) throw new Error('la respuesta no es un feed');
@@ -84,7 +113,7 @@ export function parsearFeed(contenido, { esGoogleNews = false, ahora = Date.now(
     const url = urlCanonica(decodificarEntidades(enlace));
     if (!titulo || !url) continue;
     if (resumen && resumen.toLowerCase() === titulo.toLowerCase()) resumen = '';
-    notas.push({ titulo, url, publicado: fecha, resumen, medio, medioUrl: medioUrl ? urlCanonica(medioUrl) : null });
+    notas.push({ titulo, url, publicado: fecha, resumen, medio, medioUrl: medioUrl ? urlCanonica(medioUrl) : null, imagen: esGoogleNews ? null : imagenDeItem(it) });
   }
   return notas;
 }
@@ -185,7 +214,9 @@ export function metadatosDeNota(html, { ahora = Date.now() } = {}) {
   const titulo = limpiar(ld.headline || meta['og:title'] || '', 300);
   const publicado = fechaValida(ld.datePublished || meta['article:published_time'] || meta.datepublished || meta.date || '', ahora);
   const resumen = limpiar(meta['og:description'] || meta.description || ld.description || '', 320);
-  return { titulo, publicado, resumen };
+  const imagenLd = typeof ld.image === 'string' ? ld.image : Array.isArray(ld.image) ? (typeof ld.image[0] === 'string' ? ld.image[0] : ld.image[0]?.url) : ld.image?.url;
+  const imagen = imagenSegura(meta['og:image'] || meta['og:image:secure_url'] || meta['twitter:image'] || imagenLd || '');
+  return { titulo, publicado, resumen, imagen };
 }
 
 export function descubrirFeed(html, base) {
@@ -203,6 +234,28 @@ export function descubrirFeed(html, base) {
     }
   }
   return null;
+}
+
+/** Para notas destacadas sin imagen: la imagen de portada (og:image) de la propia página del medio. */
+export async function completarImagenes(notas, { fetchImpl = fetch, maximo = 45, concurrencia = 4 } = {}) {
+  const pendientes = notas.filter((n) => !n.imagen && (n.portada || n.destacada) && !/news\.google\.com/.test(n.url)).slice(0, maximo);
+  let i = 0;
+  let halladas = 0;
+  await Promise.all(
+    Array.from({ length: concurrencia }, async () => {
+      while (i < pendientes.length) {
+        const n = pendientes[i++];
+        const r = await traer(n.url, { fetchImpl, timeout: 10_000, intentos: 1 });
+        if (r?.status !== 200 || host(r.url) !== host(n.url)) continue;
+        const { imagen } = metadatosDeNota(r.texto.slice(0, 400_000));
+        if (imagen) {
+          n.imagen = imagen;
+          halladas++;
+        }
+      }
+    }),
+  );
+  return { buscadas: pendientes.length, halladas };
 }
 
 /** Lee una fuente y devuelve sus notas crudas, con el detalle de salud. */
@@ -245,7 +298,7 @@ export async function leerFuente(fuente, { fetchImpl = fetch, ahora = Date.now()
       const r = await traer(url, { fetchImpl, timeout: 12_000, intentos: 1 });
       if (!r || r.status !== 200 || host(r.url) !== host(url)) continue;
       const m = metadatosDeNota(r.texto, { ahora });
-      if (m.titulo && m.publicado) notas.push({ titulo: m.titulo, url, publicado: m.publicado, resumen: m.resumen, medio: null, medioUrl: null });
+      if (m.titulo && m.publicado) notas.push({ titulo: m.titulo, url, publicado: m.publicado, resumen: m.resumen, medio: null, medioUrl: null, imagen: m.imagen });
     }
     return { notas, error: enlaces.length ? null : 'el índice no mostró enlaces de notas' };
   }
