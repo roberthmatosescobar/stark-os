@@ -3,7 +3,6 @@ import { api, ApiError } from '../lib/api';
 import { Link } from '../lib/router';
 import { FlipCard } from '../components/FlipCard';
 import type { Articulo } from '../lib/noticias';
-import { borrarCopiasPrivadas, copiaGuardados, copiarGuardados } from '../lib/offline';
 
 interface Seguimiento {
   id: number;
@@ -16,9 +15,6 @@ interface Coincidencia {
   terminos: string[];
   nueva: boolean;
 }
-interface Guardados {
-  articulos: Articulo[];
-}
 interface Respuesta {
   seguimientos: Seguimiento[];
   coincidencias: Coincidencia[];
@@ -28,26 +24,19 @@ const SUGERENCIAS = ['Ley de IA Perú', 'OpenAI', 'Startups Perú', 'BCRP', 'Edu
 
 export function Seguimientos() {
   const [datos, setDatos] = useState<Respuesta | null>(null);
-  const [estado, setEstado] = useState<'cargando' | 'ok' | 'sin_sesion' | 'error' | 'sin_conexion'>('cargando');
-  const [copia] = useState(copiaGuardados);
+  const [estado, setEstado] = useState<'cargando' | 'ok' | 'sin_sesion' | 'error'>('cargando');
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [termino, setTermino] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const [guardados, setGuardados] = useState<Articulo[]>([]);
 
   const cargar = useCallback(async () => {
     try {
-      const [d, g] = await Promise.all([api.get<Respuesta>('/api/private/seguimientos'), api.get<Guardados>('/api/private/guardados')]);
+      const d = await api.get<Respuesta>('/api/private/seguimientos');
       setDatos(d);
-      setGuardados(g.articulos);
-      copiarGuardados(g.articulos);
       setEstado('ok');
       if (d.coincidencias.some((c) => c.nueva)) void api.post('/api/private/seguimientos/vistas').then(() => window.dispatchEvent(new Event('stark:alertas')));
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        borrarCopiasPrivadas();
-        setEstado('sin_sesion');
-      } else if (e instanceof ApiError && e.status === 0 && copiaGuardados()) setEstado('sin_conexion');
+      if (e instanceof ApiError && e.status === 401) setEstado('sin_sesion');
       else {
         setMensaje(e instanceof ApiError ? e.message : 'No se pudo cargar.');
         setEstado('error');
@@ -98,19 +87,6 @@ export function Seguimientos() {
       </header>
 
       {estado === 'cargando' && <p className="mt-4 text-muted">Cargando…</p>}
-      {estado === 'sin_conexion' && copia && (
-        <section aria-labelledby="guardados-offline" className="mt-4">
-          <h2 id="guardados-offline" className="font-display text-[22px] font-semibold">
-            Guardados
-          </h2>
-          <p className="mt-1 text-[14px] text-muted">Sin conexión: tu copia en este iPhone ({new Date(copia.copiado).toLocaleString('es-PE', { timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'short' })}).</p>
-          <div className="mt-3 space-y-3">
-            {copia.articulos.map((a) => (
-              <FlipCard key={a.id} articulo={a} />
-            ))}
-          </div>
-        </section>
-      )}
       {estado === 'error' && (
         <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
           {mensaje}
@@ -178,19 +154,6 @@ export function Seguimientos() {
                 </li>
               ))}
             </ul>
-          )}
-
-          {guardados.length > 0 && (
-            <section aria-labelledby="guardados" className="mt-6">
-              <h2 id="guardados" className="font-display text-[22px] font-semibold">
-                Guardados
-              </h2>
-              <div className="mt-3 space-y-3">
-                {guardados.map((a) => (
-                  <FlipCard key={a.id} articulo={a} />
-                ))}
-              </div>
-            </section>
           )}
 
           {datos.seguimientos.length > 0 && (

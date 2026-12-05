@@ -121,7 +121,7 @@ async function estadoPrivado(env: Env) {
   ).all<FilaArticulo & { vista: number; nombre: string; tipo: string }>();
   const porId = new Map<string, { articulo: ReturnType<typeof tarjeta>; nombres: string[]; nueva: boolean }>();
   for (const f of results) {
-    if (f.idioma !== 'es' && !f.traducida) continue; // solo en español
+    if (!enEspanol(f)) continue; // solo en español
     const previa = porId.get(f.id);
     if (previa) {
       if (!previa.nombres.includes(f.nombre)) previa.nombres.push(f.nombre);

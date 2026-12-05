@@ -6,6 +6,7 @@ import { Inicio } from './pages/Inicio';
 import { NoEncontrado } from './pages/Modules';
 import { Caene } from './pages/Caene';
 import { Compartir } from './pages/Compartir';
+import { Guardados } from './pages/Guardados';
 import { Jarvis } from './pages/Jarvis';
 import { Academia, Explorar } from './pages/Academia';
 import { Catalogo } from './pages/Catalogo';
@@ -25,6 +26,7 @@ const routes: Record<string, () => React.JSX.Element> = {
   '/jarvis': Jarvis,
   '/caene': Caene,
   '/compartir': Compartir,
+  '/guardados': Guardados,
   '/explorar': Explorar,
   '/explorar/academia': Academia,
   '/explorar/catalogo': Catalogo,

@@ -2,6 +2,7 @@
 // y sirve edición, radar, búsqueda y archivo. Todo es público: aquí no entra ningún dato privado
 // (la vigilancia CAENE solo se dispara desde aquí; sus datos viven en caene.ts).
 import type { Env } from './env';
+import { pareceEspanol } from './idioma';
 import { error, json } from './http/headers';
 import { avisarCoincidencias, buscarCoincidencias } from './seguimientos';
 import { avisarVigilancia, buscarVigilancia } from './caene';
@@ -429,7 +430,7 @@ export function tarjeta(f: FilaArticulo) {
     id: f.id,
     titulo: f.titulo,
     tituloOriginal: f.titulo_original,
-    resumen: f.resumen,
+    resumen: pareceEspanol(f.resumen) ? f.resumen : null, // un resumen que quedó en otro idioma no se muestra
     resumenGenerado: Boolean(f.resumen_generado),
     idioma: f.idioma,
     traducida: Boolean(f.traducida),
@@ -455,7 +456,7 @@ export function tarjeta(f: FilaArticulo) {
 }
 
 /** Nada en otro idioma sin traducir llega a la app. */
-export const enEspanol = (t: { idioma: string; traducida: boolean }) => t.idioma === 'es' || t.traducida;
+export const enEspanol = (t: { idioma: string; traducida: boolean | number; titulo: string }) => (t.idioma === 'es' || t.traducida) && pareceEspanol(t.titulo);
 
 function metaEdicion(f: Record<string, any>) {
   const enr = JSON.parse(f.enriquecimiento);
@@ -530,7 +531,7 @@ export async function rutasInteligencia(request: Request, env: Env, ctx: Executi
       .bind(id)
       .all<FilaArticulo>();
     const conteo = { PE: 0, LATAM: 0, INT: 0 } as Record<string, number>;
-    for (const r of results) if (r.idioma === 'es' || r.traducida) conteo[r.region] = (conteo[r.region] ?? 0) + 1;
+    for (const r of results) if ((r.idioma === 'es' || r.traducida) && pareceEspanol(r.titulo)) conteo[r.region] = (conteo[r.region] ?? 0) + 1;
     const lista = (filtroRegion ? results.filter((r) => r.region === filtroRegion) : results).map(tarjeta).filter(enEspanol);
     const meta = await env.DB.prepare('SELECT * FROM edicion WHERE id = ?').bind(id).first();
     return json(

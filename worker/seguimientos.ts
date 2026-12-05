@@ -3,7 +3,7 @@
 import type { Env } from './env';
 import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
-import { COLUMNAS, tarjeta, type FilaArticulo } from './inteligencia';
+import { COLUMNAS, enEspanol, tarjeta, type FilaArticulo } from './inteligencia';
 
 const MAX_SEGUIMIENTOS = 30;
 const VACIAS = new Set(['de', 'la', 'el', 'los', 'las', 'en', 'y', 'o', 'del', 'al', 'un', 'una', 'the', 'of', 'and', 'in', 'a', 'para', 'por', 'con']);
@@ -101,7 +101,7 @@ async function listar(env: Env) {
   // Una nota que coincide con varios seguimientos aparece una sola vez, con todos sus términos.
   const porId = new Map<string, { articulo: ReturnType<typeof tarjeta>; terminos: string[]; nueva: boolean }>();
   for (const f of results) {
-    if (f.idioma !== 'es' && !f.traducida) continue; // solo en español
+    if (!enEspanol(f)) continue; // solo en español
     const previa = porId.get(f.id);
     if (previa) {
       previa.terminos.push(f.termino);

@@ -1,5 +1,5 @@
 import { BrandLogo } from './Brand';
-import { IconBell, IconSearch, IconUser } from './Icons';
+import { IconBell, IconBookmark, IconSearch, IconUser } from './Icons';
 import { Link, useRouter } from '../lib/router';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
@@ -34,9 +34,12 @@ export function Header() {
   return (
     <header className="sticky top-0 z-20 glass border-b border-white/5 pt-[var(--safe-top)]">
       <div className="mx-auto grid max-w-xl grid-cols-[88px_1fr_88px] items-center px-3 py-2">
-        <div className="flex justify-start">
+        <div className="flex justify-start gap-0.5">
           <Link to="/buscar" className={btn} aria-label="Buscar noticias">
             <IconSearch />
+          </Link>
+          <Link to="/guardados" className={btn} aria-label="Mis guardados" aria-current={path === '/guardados' ? 'page' : undefined}>
+            <IconBookmark />
           </Link>
         </div>
         <Link to="/" className="flex flex-col items-center gap-1 py-1" aria-label="STARK OS, Tu sistema personal de inteligencia. Ir a Inicio">

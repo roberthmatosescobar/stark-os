@@ -164,12 +164,13 @@ test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ pa
   const primera = page.locator('article').first();
   await primera.getByRole('button', { name: /^Ampliar/ }).click();
   await primera.getByRole('button', { name: 'Guardar' }).click();
-  await expect(primera.getByText('Guardada. La encuentras en Seguimientos.')).toBeVisible();
-  await page.getByRole('link', { name: /^Seguimientos/ }).click();
-  await expect(page.getByRole('heading', { name: 'Guardados' })).toBeVisible();
+  await expect(primera.getByText('Guardada. Está en Mis guardados (el marcador de arriba).')).toBeVisible();
+  await page.getByRole('link', { name: 'Mis guardados' }).click();
+  await expect(page.getByRole('heading', { name: 'Mis guardados' })).toBeVisible();
+  await expect(page.locator('article')).toHaveCount(1);
   await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Inicio' }).click();
   await page.context().setOffline(true);
-  await page.getByRole('link', { name: /^Seguimientos/ }).click();
+  await page.getByRole('link', { name: 'Mis guardados' }).click();
   await expect(page.getByText('Sin conexión: ves lo último que se guardó en tu iPhone.')).toBeVisible();
   await expect(page.getByText(/Sin conexión: tu copia en este iPhone/)).toBeVisible();
   await expect(page.locator('article')).toHaveCount(1);

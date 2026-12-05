@@ -597,3 +597,21 @@ describe('Inicio solo IA y todo en español', () => {
     expect(ed.enriquecimiento.sinTraducirOcultas).toBeGreaterThan(0);
   });
 });
+
+describe('idioma: nada a medio traducir', () => {
+  it('detecta portugués, inglés y mezclas', async () => {
+    const { pareceEspanol } = await import('../../ingesta/idioma.mjs');
+    expect(pareceEspanol('Google y Mozilla vão trocar escudo que protege senhas na internet')).toBe(false);
+    expect(pareceEspanol('Closing the AI value gap')).toBe(false);
+    expect(pareceEspanol('Cómo la inteligencia artificial está redefinindo el escenario de la cibersegurança')).toBe(false);
+    expect(pareceEspanol('Bill Gates propone siete medidas al Congreso de EE.UU. para regular la IA')).toBe(true);
+    expect(pareceEspanol('Dólar cierra la semana en S/ 3.479')).toBe(true);
+  });
+  it('una traducción a medias se rechaza y la nota se vuelve a traducir', async () => {
+    const notas = [{ titulo: 'Google y Mozilla vão trocar escudo', resumen: '', idioma: 'pt', traducida: true }];
+    const fetchImpl = async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '[{"i":0,"titulo":"Google y Mozilla cambiarán el escudo que protege las contraseñas"}]' }] } }] }));
+    const r = await traducirPendientes(notas, { clave: 'k', fetchImpl, pausaMs: 0 });
+    expect(r.traducidas).toBe(1);
+    expect(notas[0].titulo).toBe('Google y Mozilla cambiarán el escudo que protege las contraseñas');
+  });
+});

@@ -19,6 +19,9 @@ export const IconSearch = (p: SVGProps<SVGSVGElement>) => (
 export const IconBell = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>
 );
+export const IconBookmark = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M6 3h12v18l-6-4-6 4z" /></svg>
+);
 export const IconUser = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
 );

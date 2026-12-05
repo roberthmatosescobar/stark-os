@@ -8,7 +8,8 @@ import { leerArticulos } from './articulo.mjs';
 import { clasificar, OFERTA_LABORAL } from './clasificar.mjs';
 import { agrupar, seleccionar } from './agrupar.mjs';
 import { resolverLote, esGoogleNews } from './gnews.mjs';
-import { enriquecer, traducirPendientes } from './enriquecer.mjs';
+import { enriquecer, traducirPendientes, enEspanolReal } from './enriquecer.mjs';
+import { pareceEspanol } from './idioma.mjs';
 import { enLima, urlCanonica, host } from './texto.mjs';
 
 // Medios que bloquean la descarga de imágenes desde Cloudflare Workers (comprobado el 4 de diciembre de 2026).
@@ -243,7 +244,9 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
   for (const n of caeneExtra) if (n.imagen && HOSTS_SIN_IMAGEN.some((h) => host(n.imagen).endsWith(h))) n.imagen = null;
   // Todo lo que ve el propietario va en español: se traduce lo pendiente y lo que no se pudo traducir no se publica.
   const traduccion = await traducirPendientes([...seleccion, ...caeneExtra], { fetchImpl });
-  const enEspanol = (n) => n.idioma === 'es' || n.traducida;
+  // Un resumen que no quedó en español se quita; si el titular no lo está, la nota no se publica.
+  for (const n of [...seleccion, ...caeneExtra]) if (n.resumen && !pareceEspanol(n.resumen) && pareceEspanol(n.titulo)) n.resumen = null;
+  const enEspanol = (n) => enEspanolReal(n);
   const sinTraducir = [...seleccion, ...caeneExtra].filter((n) => !enEspanol(n)).length;
   for (let i = seleccion.length - 1; i >= 0; i--) if (!enEspanol(seleccion[i])) seleccion.splice(i, 1);
   for (let i = caeneExtra.length - 1; i >= 0; i--) if (!enEspanol(caeneExtra[i])) caeneExtra.splice(i, 1);

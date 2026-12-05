@@ -13,7 +13,7 @@ const TEMAS = {
 };
 
 const DEPORTES = /\b(futbol|football|soccer|liga 1|champions|copa libertadores|mundial de futbol|goles?|tenis|nba|nfl|formula 1|olimpiad\w*|selecci[oó]n peruana)\b/;
-const ESPECTACULOS = /\b(horoscopo|farandula|reality|telenovela|chismes?|celebridad\w*|famosos?|peliculas?|estreno|marvel|avengers|netflix|eclipse|temblor|sismo|frases de navidad|recetas?|en vivo|bisontes?)\b/;
+const ESPECTACULOS = /\b(horoscopo|farandula|reality|telenovela|chismes?|celebridad\w*|famosos?|peliculas?|estreno|marvel|avengers|netflix|eclipse|temblor|sismo|frases de navidad|recetas?|en vivo|bisontes?|loterias?|sorteos?|sorteado|mega-sena|dia de sorte|lotofacil|quina|tinka|kabala)\b/;
 export const OFERTA_LABORAL = /\/\/(jobs|careers|empleos)\.|\/(jobs|careers|empleos|trabaja-con-nosotros)\//;
 
 const LATAM = {

@@ -2,6 +2,7 @@
 // Sin GEMINI_API_KEY la edición sale igual, con titulares y extractos en su idioma original y el reverso básico.
 // En el nivel gratuito Google puede usar entradas y respuestas para mejorar sus productos:
 // aquí solo se envían titulares y textos públicos de los medios, nunca datos personales ni de CAENE.
+import { pareceEspanol } from './idioma.mjs';
 
 const MODELO_POR_DEFECTO = 'gemini-flash-lite-latest';
 const LOTE = 3;
@@ -168,6 +169,9 @@ export async function enriquecer(notas, { clave = process.env.GEMINI_API_KEY, mo
 }
 
 /** Validación de la traducción de titulares: solo índices conocidos y texto plano con límites. */
+/** ¿Lo que mostrará la app (titular y resumen) está realmente en español? */
+export const enEspanolReal = (n) => (n.idioma === 'es' || n.traducida) && pareceEspanol(n.titulo) && pareceEspanol(n.resumen);
+
 export function validarTraduccion(contenido, lote) {
   let datos;
   try {
@@ -183,7 +187,8 @@ export function validarTraduccion(contenido, lote) {
     if (!Number.isInteger(i) || i < 0 || i >= lote.length || vistas.has(i)) continue;
     const titulo = typeof r.titulo === 'string' ? r.titulo.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
     const resumen = typeof r.resumen === 'string' ? r.resumen.replace(/\s+/g, ' ').trim().slice(0, 500) : '';
-    if (!titulo || titulo.toLowerCase() === lote[i].titulo.toLowerCase()) continue;
+    if (!titulo || titulo.toLowerCase() === lote[i].titulo.toLowerCase() || !pareceEspanol(titulo)) continue;
+    if (resumen && !pareceEspanol(resumen)) continue;
     vistas.add(i);
     salida.push({ i, titulo, resumen });
   }
@@ -195,7 +200,9 @@ export function validarTraduccion(contenido, lote) {
  * (no solo las destacadas). La app nunca muestra titulares ni resúmenes en otro idioma.
  */
 export async function traducirPendientes(notas, { clave = process.env.GEMINI_API_KEY, modelo = process.env.GEMINI_MODEL || MODELO_POR_DEFECTO, fetchImpl = fetch, pausaMs = 4500, lote: tamano = 20 } = {}) {
-  const pendientes = notas.filter((n) => n.idioma !== 'es' && !n.traducida);
+  // Incluye las «traducidas» que quedaron a medias (p. ej., en portugués) y notas de fuentes en español escritas en otro idioma.
+  const pendientes = notas.filter((n) => !enEspanolReal(n));
+  for (const n of pendientes) n.traducida = false;
   if (!clave || !pendientes.length) return { pendientes: pendientes.length, traducidas: 0 };
   let traducidas = 0;
   for (let k = 0; k < pendientes.length; k += tamano) {
