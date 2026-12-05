@@ -97,41 +97,50 @@ async function fichaOpenLibrary(libro) {
   return { portada: `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`, url: `https://openlibrary.org${doc.key}` };
 }
 
-/** Novedades editoriales sobre IA y negocios (Google Books, ordenadas por fecha). */
+/** Novedades editoriales sobre IA y negocios (Open Library, por fecha de publicación). */
 async function novedadesEditoriales(ahora, salud) {
-  const consultas = ['subject:"artificial intelligence" business', 'inteligencia artificial empresa', 'generative AI leadership', 'inteligencia artificial'];
+  const anio = new Date(ahora).getUTCFullYear();
+  const consultas = ['subject:"artificial intelligence" AND subject:business', 'subject:"artificial intelligence" AND subject:management', 'subject:"inteligencia artificial"', 'subject:"generative AI"'];
   const vistos = new Set();
-  const lista = [];
+  const candidatos = [];
   for (const q of consultas) {
     try {
-      const r = await traer(`https://www.googleapis.com/books/v1/volumes?${new URLSearchParams({ q, orderBy: 'newest', maxResults: '20', printType: 'books' })}`, { json: true });
-      for (const it of r.items ?? []) {
-        const v = it.volumeInfo ?? {};
-        const fecha = v.publishedDate ?? '';
-        const t = Date.parse(fecha.length === 4 ? `${fecha}-01-01` : fecha);
-        if (!Number.isFinite(t) || t > ahora + 86_400_000 * 31 || ahora - t > 200 * 86_400_000) continue;
-        if (!v.description || v.description.length < 120 || !v.imageLinks?.thumbnail || !v.authors?.length) continue;
-        const clave = normalizar(v.title);
+      const r = await traer(`https://openlibrary.org/search.json?${new URLSearchParams({ q, sort: 'new', limit: '30', fields: 'key,title,subtitle,author_name,first_publish_year,cover_i,language,publisher' })}`, { json: true });
+      for (const d of r.docs ?? []) {
+        if (!d.cover_i || !d.author_name?.length || (d.first_publish_year ?? 0) < anio - 1) continue;
+        const clave = normalizar(d.title);
         if (vistos.has(clave)) continue;
         vistos.add(clave);
-        lista.push({
-          id: id(`gb:${it.id}`),
-          titulo: limpiar(v.title + (v.subtitle ? `: ${v.subtitle}` : ''), 200),
-          autor: v.authors.slice(0, 3).join(', '),
-          publicado: fecha,
-          editorial: v.publisher ?? null,
-          resumen: limpiar(v.description, 420),
-          idioma: v.language === 'es' ? 'es' : v.language ?? 'en',
-          portada: v.imageLinks.thumbnail.replace(/^http:/, 'https:').replace('&edge=curl', ''),
-          url: v.canonicalVolumeLink ?? v.infoLink,
-        });
+        candidatos.push(d);
       }
     } catch (e) {
-      salud.push(`Google Books «${q}»: ${e.message}`);
+      salud.push(`Open Library «${q}»: ${e.message}`);
     }
   }
-  if (!lista.length) salud.push('Google Books: ningún libro reciente con descripción y portada');
-  return lista.slice(0, 8);
+  const lista = [];
+  for (const d of candidatos.slice(0, 30)) {
+    if (lista.length >= 8) break;
+    try {
+      const w = await traer(`https://openlibrary.org${d.key}.json`, { json: true });
+      const desc = typeof w.description === 'string' ? w.description : w.description?.value;
+      if (!desc || desc.length < 120) continue;
+      lista.push({
+        id: id(`ol:${d.key}`),
+        titulo: limpiar(d.title + (d.subtitle ? `: ${d.subtitle}` : ''), 200),
+        autor: d.author_name.slice(0, 3).join(', '),
+        publicado: String(d.first_publish_year),
+        editorial: d.publisher?.[0] ?? null,
+        resumen: limpiar(desc, 420),
+        idioma: d.language?.includes('spa') ? 'es' : 'en',
+        portada: `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`,
+        url: `https://openlibrary.org${d.key}`,
+      });
+    } catch {
+      /* sigue con el siguiente */
+    }
+  }
+  if (!lista.length) salud.push('Open Library: ningún libro reciente con descripción y portada');
+  return lista;
 }
 
 // ---------- Podcasts y canales ----------

@@ -561,7 +561,11 @@
       "emprendimiento Perú",
       "tecnología Perú",
       "finanzas Perú",
-      "economía Perú"
+      "economía Perú",
+      "IA Lima",
+      "startups Perú",
+      "marketing Perú",
+      "empresas peruanas"
     ],
     "LATAM": [
       "inteligencia artificial",
@@ -590,10 +594,6 @@
     },
     {
       "handle": "OpenAI",
-      "region": "INT"
-    },
-    {
-      "handle": "Google_DeepMind",
       "region": "INT"
     },
     {
@@ -629,10 +629,6 @@
       "region": "LATAM"
     },
     {
-      "handle": "BloombergLineaEspanol",
-      "region": "LATAM"
-    },
-    {
       "handle": "EDteam",
       "region": "PE"
     },
@@ -641,19 +637,15 @@
       "region": "PE"
     },
     {
-      "handle": "UTECPeru",
-      "region": "PE"
-    },
-    {
       "handle": "pucp",
       "region": "PE"
     },
     {
-      "handle": "camaradecomerciodelima",
-      "region": "PE"
+      "handle": "googledeepmind",
+      "region": "INT"
     },
     {
-      "handle": "diariogestion",
+      "handle": "diariogestionTV",
       "region": "PE"
     }
   ],
@@ -703,7 +695,7 @@
       "id": "ai-for-everyone",
       "titulo": "AI For Everyone",
       "proveedor": "DeepLearning.AI (Andrew Ng)",
-      "url": "https://www.deeplearning.ai/courses/ai-for-everyone/",
+      "url": "https://www.coursera.org/learn/ai-for-everyone",
       "idioma": "en",
       "temas": [
         "diagnostico",
@@ -719,7 +711,7 @@
       "id": "genai-for-everyone",
       "titulo": "Generative AI for Everyone",
       "proveedor": "DeepLearning.AI (Andrew Ng)",
-      "url": "https://www.deeplearning.ai/courses/generative-ai-for-everyone/",
+      "url": "https://www.coursera.org/learn/generative-ai-for-everyone",
       "idioma": "en",
       "temas": [
         "genai",
