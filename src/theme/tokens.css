@@ -31,6 +31,13 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Nada puede ensanchar la página: las filas de filtros se desplazan dentro de sí mismas.
+   (fieldset trae min-width: min-content por defecto y empujaba el ancho en Radar.) */
+fieldset {
+  min-width: 0;
+  min-inline-size: 0;
+}
+
 body {
   min-height: 100dvh;
   background-image:

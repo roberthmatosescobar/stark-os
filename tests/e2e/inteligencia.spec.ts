@@ -169,3 +169,18 @@ test('JARVIS sin sesión pide entrar con passkey', async ({ page }) => {
   await page.goto('/jarvis');
   await expect(page.getByText('JARVIS es privado: entra con tu passkey para usarlo.')).toBeVisible();
 });
+
+test('ninguna página se ensancha ni se corta a los lados (iPhone)', async ({ page }) => {
+  for (const ruta of ['/', '/radar', '/radar?tema=empleo', '/caene', '/caene?area=oportunidades', '/explorar', '/explorar/catalogo', '/explorar/biblioteca', '/explorar/academia', '/jarvis', '/seguimientos', '/compartir', '/perfil', '/buscar']) {
+    await page.goto(ruta);
+    await page.waitForLoadState('networkidle');
+    const { ancho, vista } = await page.evaluate(() => ({ ancho: document.documentElement.scrollWidth, vista: window.innerWidth }));
+    expect(ancho, `${ruta} se ensancha a ${ancho}px`).toBeLessThanOrEqual(vista);
+    // Las filas de filtros se desplazan dentro de sí mismas.
+    const filas = page.locator('[role="group"]');
+    for (let i = 0; i < (await filas.count()); i++) {
+      const caja = await filas.nth(i).boundingBox();
+      if (caja) expect(caja.x + caja.width, `${ruta}: fila ${i} se sale`).toBeLessThanOrEqual(vista + 1);
+    }
+  }
+});

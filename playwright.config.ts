@@ -17,7 +17,12 @@ export default defineConfig({
     locale: 'es-PE',
     timezoneId: 'America/Lima',
     colorScheme: 'dark',
-    launchOptions: process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : undefined,
-    channel: process.env.CHROME_PATH ? undefined : 'chromium',
+    // NAVEGADOR=webkit: el motor de Safari (iPhone), para las pruebas de diseño en la CI.
+    ...(process.env.NAVEGADOR === 'webkit'
+      ? { browserName: 'webkit' as const }
+      : {
+          launchOptions: process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : undefined,
+          channel: process.env.CHROME_PATH ? undefined : 'chromium',
+        }),
   },
 });
