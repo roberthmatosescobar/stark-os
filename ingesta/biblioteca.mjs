@@ -102,7 +102,8 @@ const EDITORIALES = /\b(penguin|random house|portfolio|harper|wiley|o'?reilly|ma
 /** Novedades editoriales sobre IA y negocios (Open Library, por fecha de publicación). */
 async function novedadesEditoriales(ahora, salud) {
   const anio = new Date(ahora).getUTCFullYear();
-  const consultas = ['subject:"artificial intelligence" AND subject:business', 'subject:"artificial intelligence" AND subject:management', 'subject:"inteligencia artificial"', 'subject:"generative AI"'];
+  const editoriales = 'publisher:("O\'Reilly" OR Wiley OR "MIT Press" OR "Harvard Business" OR Portfolio OR Penguin OR Manning OR "Simon & Schuster" OR Crown OR PublicAffairs OR "Basic Books" OR Norton OR Debate OR Deusto OR Conecta OR Planeta OR "Kogan Page" OR Bloomsbury)';
+  const consultas = [`subject:"artificial intelligence" AND ${editoriales}`, `subject:"generative AI" AND ${editoriales}`, `subject:"inteligencia artificial" AND ${editoriales}`, `subject:"machine learning" AND subject:business AND ${editoriales}`];
   const vistos = new Set();
   const candidatos = [];
   for (const q of consultas) {
