@@ -38,12 +38,12 @@ test('identidad: logo centrado, eslogan y barra inferior en el orden aprobado', 
   const jarvis = await nav.getByRole('link', { name: 'JARVIS, Mi asistente IA' }).boundingBox();
   expect(Math.abs(jarvis!.x + jarvis!.width / 2 - viewport.width / 2)).toBeLessThan(4);
 
-  await expect(page.getByText('Fixture de prueba').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Edición del día' })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/inicio.png` });
 });
 
 test('módulos futuros visibles como pendientes', async ({ page }) => {
-  for (const [path, version] of [['/radar', '0.2'], ['/jarvis', '0.5'], ['/caene', '0.6'], ['/explorar', '0.4']]) {
+  for (const [path, version] of [['/jarvis', '0.5'], ['/caene', '0.6'], ['/explorar', '0.4']]) {
     await page.goto(path);
     await expect(page.getByText(`Disponible en ${version}`).first()).toBeVisible();
     if (shots) await page.screenshot({ path: `${shots}${path}.png` });

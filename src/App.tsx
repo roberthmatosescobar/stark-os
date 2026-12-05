@@ -2,7 +2,9 @@ import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { useRouter } from './lib/router';
 import { Inicio } from './pages/Inicio';
-import { Caene, Explorar, Jarvis, NoEncontrado, Radar } from './pages/Modules';
+import { Caene, Explorar, Jarvis, NoEncontrado } from './pages/Modules';
+import { Radar } from './pages/Radar';
+import { Buscar } from './pages/Buscar';
 import { Perfil } from './pages/Perfil';
 import { Privado } from './pages/Privado';
 import { Diagnostico } from './pages/Diagnostico';
@@ -10,6 +12,7 @@ import { Diagnostico } from './pages/Diagnostico';
 const routes: Record<string, () => React.JSX.Element> = {
   '/': Inicio,
   '/radar': Radar,
+  '/buscar': Buscar,
   '/jarvis': Jarvis,
   '/caene': Caene,
   '/explorar': Explorar,

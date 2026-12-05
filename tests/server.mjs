@@ -1,14 +1,33 @@
 // Levanta `wrangler dev` con una base D1 local y temporal, solo para pruebas.
 // El código de alta es un FIXTURE de prueba; el real vive solo en los secretos del despliegue.
 import { spawn, execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 export const TEST_ENROLL_CODE = 'fixture-alta-0001-prueba';
 
+// Edición de prueba (extracto real y público de una edición de STARK OS) servida como si fuera GitHub.
+const EDICION_FIXTURE = JSON.parse(readFileSync(new URL('./fixtures/edicion.json', import.meta.url), 'utf8'));
+
+function servirEdiciones(port) {
+  const estado = { respuesta: EDICION_FIXTURE, consultas: 0 };
+  const srv = createServer((req, res) => {
+    estado.consultas++;
+    if (estado.respuesta === 'error') {
+      res.writeHead(503).end('caído');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(estado.respuesta));
+  });
+  return new Promise((resolve) => srv.listen(port, '127.0.0.1', () => resolve({ estado, cerrar: () => srv.close() })));
+}
+
 export async function startServer(port) {
   const url = `http://localhost:${port}`;
+  const ediciones = await servirEdiciones(port + 1000);
   // Un servidor anterior en el mismo puerto daría resultados falsos: se detiene la prueba.
   const busy = await fetch(`${url}/api/public/health`).then(() => true, () => false);
   if (busy) throw new Error(`El puerto ${port} ya está ocupado por otro servidor`);
@@ -21,7 +40,7 @@ export async function startServer(port) {
     env,
     stdio: 'ignore',
   });
-  const child = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', persist], {
+  const child = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', persist, '--test-scheduled', '--var', `EDICION_URL:http://127.0.0.1:${port + 1000}/ultima.json`], {
     cwd: root,
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -38,7 +57,10 @@ export async function startServer(port) {
   }
   return {
     url,
+    ediciones: ediciones.estado,
+    fixture: EDICION_FIXTURE,
     stop() {
+      ediciones.cerrar();
       try {
         process.kill(-child.pid, 'SIGTERM');
       } catch {

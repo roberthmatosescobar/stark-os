@@ -10,9 +10,9 @@ export function Router({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
   const go = useCallback((to: string) => {
-    if (to === window.location.pathname) return;
+    if (to === window.location.pathname + window.location.search) return;
     window.history.pushState(null, '', to);
-    setPath(to);
+    setPath(new URL(to, window.location.origin).pathname);
     window.scrollTo(0, 0);
   }, []);
   return <RouterContext.Provider value={{ path, go }}>{children}</RouterContext.Provider>;

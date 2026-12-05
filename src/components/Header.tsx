@@ -11,7 +11,7 @@ export function Header() {
     <header className="sticky top-0 z-20 glass border-b border-white/5 pt-[var(--safe-top)]">
       <div className="mx-auto grid max-w-xl grid-cols-[88px_1fr_88px] items-center px-3 py-2">
         <div className="flex justify-start">
-          <Link to="/explorar" className={btn} aria-label="Buscar (disponible en 0.2)">
+          <Link to="/buscar" className={btn} aria-label="Buscar noticias">
             <IconSearch />
           </Link>
         </div>

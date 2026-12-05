@@ -2,8 +2,9 @@ import type { Env } from './env';
 import { handleAuth } from './auth/routes';
 import { getSession } from './auth/session';
 import { error, json } from './http/headers';
+import { rutasInteligencia, sincronizar } from './inteligencia';
 
-async function handlePublic(request: Request, env: Env, path: string): Promise<Response> {
+async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'public', 'Método no permitido.');
   if (path === '/api/public/health') {
     return json({ ok: true, version: env.APP_VERSION, time: new Date().toISOString() }, { surface: 'public' });
@@ -13,6 +14,8 @@ async function handlePublic(request: Request, env: Env, path: string): Promise<R
     // Serializador explícito: solo campos públicos.
     return json({ ok: true, fixture: true, item: row }, { surface: 'public' });
   }
+  const inteligencia = await rutasInteligencia(request, env, ctx, path);
+  if (inteligencia) return inteligencia;
   return error(404, 'not_found', 'public', 'Ruta no encontrada.');
 }
 
@@ -42,10 +45,10 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const path = new URL(request.url).pathname;
     try {
-      if (path.startsWith('/api/public/')) return await handlePublic(request, env, path);
+      if (path.startsWith('/api/public/')) return await handlePublic(request, env, ctx, path);
       if (path.startsWith('/api/private/')) return await handlePrivate(request, env, path);
       if (path.startsWith('/api/auth/')) return await handleAuth(request, env, path);
       if (path.startsWith('/api/')) return error(404, 'not_found', 'public', 'Ruta no encontrada.');
@@ -54,5 +57,10 @@ export default {
       console.error(JSON.stringify({ level: 'error', path, message: err instanceof Error ? err.message : 'unknown' }));
       return error(500, 'internal_error', path.startsWith('/api/public/') ? 'public' : 'private', 'Error interno.');
     }
+  },
+
+  // Cada 30 minutos revisa si hay una edición nueva en el repositorio y la pasa a D1.
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(sincronizar(env).then(() => undefined));
   },
 } satisfies ExportedHandler<Env>;

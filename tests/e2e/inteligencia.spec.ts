@@ -1,0 +1,73 @@
+import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const shots = process.env.SHOTS_DIR;
+const fixture = JSON.parse(readFileSync(new URL('../fixtures/edicion.json', import.meta.url), 'utf8'));
+const portada = fixture.articulos.filter((a: any) => a.portada);
+
+test.describe.configure({ mode: 'serial' });
+
+test('Inicio: edición real con portada, estado y fuentes caídas', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: portada[0].titulo })).toBeVisible();
+  await expect(page.getByText(/actualizada hace/)).toBeVisible();
+  await expect(page.getByText('1 fuente no respondió; la edición se armó con las demás.')).toBeVisible();
+  await expect(page.locator('article')).toHaveCount(fixture.articulos.filter((a: any) => a.portada || a.destacada).length);
+  const enlace = page.getByRole('link', { name: new RegExp(`^Abrir en ${portada[0].medio.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first();
+  await expect(enlace).toHaveAttribute('href', portada[0].url);
+  await expect(enlace).toHaveAttribute('rel', 'noopener noreferrer');
+  if (shots) await page.screenshot({ path: `${shots}/02-inicio.png` });
+});
+
+test('flip card: solo la cara activa es navegable y el foco sigue a la cara', async ({ page }) => {
+  await page.goto('/');
+  const tarjeta = page.locator('article').first();
+  await expect(tarjeta.getByRole('button', { name: 'Volver' })).toHaveCount(0); // el reverso está inert: fuera del árbol accesible
+  await tarjeta.getByRole('button', { name: /^Ampliar/ }).click();
+  await expect(tarjeta.getByRole('button', { name: 'Volver' })).toBeVisible();
+  await expect(tarjeta.getByText('Verificación')).toBeVisible();
+  await expect(tarjeta.getByRole('button', { name: /^Ampliar/ })).toHaveCount(0);
+  await expect(page.locator(':focus')).toHaveText(portada[0].titulo);
+  if (shots) await page.screenshot({ path: `${shots}/02-reverso.png` });
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter'); // Volver con teclado
+  await expect(tarjeta.getByRole('button', { name: /^Ampliar/ })).toBeVisible();
+});
+
+test('con «Reducir movimiento» la tarjeta cambia de cara sin animación', async ({ browser }) => {
+  const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 428, height: 926 }, baseURL: 'http://localhost:8792' });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  const giro = page.locator('article').first().locator('> div');
+  expect(await giro.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s');
+  await ctx.close();
+});
+
+test('Radar: filtra por región y tema, y conserva el filtro en la dirección', async ({ page }) => {
+  await page.goto('/radar');
+  const n = (r: string) => fixture.articulos.filter((a: any) => a.region === r).length;
+  await expect(page.getByRole('button', { name: `Todo · ${fixture.articulos.length}` })).toBeVisible();
+  await page.getByRole('button', { name: `Perú · ${n('PE')}` }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'notas con estos filtros' })).toHaveText(`${n('PE')} notas con estos filtros`);
+  await expect(page).toHaveURL(/region=PE/);
+  await page.getByRole('button', { name: 'IA', exact: true }).click();
+  const conIa = fixture.articulos.filter((a: any) => a.region === 'PE' && a.temas.includes('ia')).length;
+  await expect(page.locator('article')).toHaveCount(conIa);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'IA', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  if (shots) await page.screenshot({ path: `${shots}/02-radar.png` });
+  await page.goto('/radar?tema=negocios');
+  await expect(page.getByRole('button', { name: 'Negocios', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Buscar: desde la cabecera, sin tildes', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Buscar noticias' }).click();
+  await page.getByRole('searchbox', { name: 'Texto a buscar' }).fill('recaudacion');
+  await expect(page.getByRole('heading', { name: /recaudación tributaria/i })).toBeVisible();
+  await expect(page).toHaveURL(/\/buscar\?q=recaudacion/);
+  await page.getByRole('searchbox', { name: 'Texto a buscar' }).fill('zzzzqqq');
+  await expect(page.getByText('Sin resultados.')).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/02-buscar.png` });
+});

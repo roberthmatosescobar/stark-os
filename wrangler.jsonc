@@ -23,9 +23,12 @@
     }
   ],
   "vars": {
-    "APP_VERSION": "0.1.0",
-    "RP_NAME": "STARK OS"
+    "APP_VERSION": "0.2.0",
+    "RP_NAME": "STARK OS",
+    "EDICION_URL": "https://raw.githubusercontent.com/roberthmatosescobar/stark-os/main/ediciones/ultima.json"
   },
+  // Revisa cada 30 minutos si hay edición nueva (1 de los 5 Cron Triggers gratuitos).
+  "triggers": { "crons": ["*/30 * * * *"] },
   "observability": {
     "enabled": true,
     "traces": { "enabled": true }

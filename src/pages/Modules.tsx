@@ -10,19 +10,6 @@ function PageTitle({ title, subtitle }: { title: string; subtitle: string }) {
   );
 }
 
-export function Radar() {
-  return (
-    <>
-      <PageTitle title="Radar global" subtitle="Tendencias, riesgos y movimientos clave." />
-      <div className="mt-4 space-y-3">
-        <PendingModule title="Radar mundial y filtros por región" version="0.2">
-          Perú, Latinoamérica y el mundo, con fuentes verificables y traducción al español.
-        </PendingModule>
-      </div>
-    </>
-  );
-}
-
 export function Jarvis() {
   return (
     <>
