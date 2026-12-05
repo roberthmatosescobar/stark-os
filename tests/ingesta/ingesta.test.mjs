@@ -101,6 +101,9 @@ describe('imágenes del medio', () => {
     expect(imagenSegura('https://a.pe/pixel.gif')).toBeNull();
     expect(imagenSegura('https://a.pe/x.svg')).toBeNull();
     expect(imagenSegura('https://a.pe/nota/foto.jpg?w=800')).toBe('https://a.pe/nota/foto.jpg?w=800');
+    // Se conserva tal cual (la barra final importa en algunos CDN).
+    const cdn = 'https://cdn.mx/dims4/resize/1280x/quality/90/?url=https%3A%2F%2Fcdn.mx%2Fa.jpeg';
+    expect(imagenSegura(cdn)).toBe(cdn);
   });
   it('lee og:image de la página de la nota', () => {
     expect(metadatosDeNota('<meta property="og:image" content="https://a.pe/og.jpg">').imagen).toBe('https://a.pe/og.jpg');

@@ -72,6 +72,10 @@ describe('imágenes', () => {
 
   it('no sirve lo que no es imagen, ni ids desconocidos, ni rutas raras', async () => {
     expect((await fetch(`${server.url}/api/public/imagen/${server.fixture.articulos[1].id}`)).status).toBe(404);
+    // El Worker olvida la imagen rechazada: la app ya no la pide.
+    await new Promise((r) => setTimeout(r, 300));
+    const { body } = await get('/api/public/radar');
+    expect(body.articulos.find((a: any) => a.id === server.fixture.articulos[1].id).imagen).toBeNull();
     expect((await fetch(`${server.url}/api/public/imagen/0000000000000000`)).status).toBe(404);
     expect((await fetch(`${server.url}/api/public/imagen/..%2F..%2Fetc`)).status).toBe(404);
   });

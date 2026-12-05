@@ -84,8 +84,16 @@ export function imagenDeItem(it) {
 }
 
 export function imagenSegura(valor) {
-  const u = urlCanonica(decodificarEntidades(String(valor ?? '')));
-  if (!u || !u.startsWith('https://')) return null;
+  // La URL de una imagen se conserva tal cual: algunos CDN dependen de detalles como la barra final.
+  const bruto = decodificarEntidades(String(valor ?? '')).trim();
+  let u;
+  try {
+    const p = new URL(bruto);
+    if (p.protocol !== 'https:' || p.username || p.password) return null;
+    u = bruto;
+  } catch {
+    return null;
+  }
   if (/\.(svg|gif)(\?|$)/i.test(u) || /(pixel|tracking|spacer|1x1|logo|avatar|gravatar)/i.test(u)) return null;
   return u;
 }

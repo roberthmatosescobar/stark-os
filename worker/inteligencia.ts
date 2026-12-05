@@ -410,11 +410,17 @@ async function servirImagen(request: Request, env: Env, ctx: ExecutionContext, i
   } catch {
     return sinImagen();
   }
-  const tipo = (res.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase();
+  const tipo = (res.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase().replace('image/jpg', 'image/jpeg');
   const largo = Number(res.headers.get('Content-Length') ?? '0');
-  if (!res.ok || !TIPOS_IMAGEN.test(tipo) || largo > MAX_IMAGEN) return sinImagen();
+  // Rechazo definitivo del medio (bloqueo, enlace roto o no es imagen): se olvida la imagen para no reintentar.
+  const olvidar = () => {
+    ctx.waitUntil(env.DB.prepare('UPDATE articulo SET imagen = NULL WHERE id = ?').bind(id).run().then(() => undefined));
+    return sinImagen();
+  };
+  if (res.status >= 500) return sinImagen();
+  if (!res.ok || !TIPOS_IMAGEN.test(tipo) || largo > MAX_IMAGEN) return olvidar();
   const cuerpo = await res.arrayBuffer();
-  if (cuerpo.byteLength > MAX_IMAGEN || cuerpo.byteLength < 500) return sinImagen();
+  if (cuerpo.byteLength > MAX_IMAGEN || cuerpo.byteLength < 500) return olvidar();
   const salida = new Response(cuerpo, {
     headers: {
       'Content-Type': tipo,
