@@ -55,6 +55,17 @@ function servirEdiciones(port) {
             cuerpo: JSON.parse(cuerpo || '{}'),
           });
           if (estado.geminiModo === 'cuota') return res.writeHead(429).end('{}');
+          // Borradores de LinkedIn: uno que respeta las cifras de la fuente y otro que inventa una.
+          if (estado.geminiModo === 'post' || estado.geminiModo === 'post_inventado') {
+            const texto =
+              'Un banco peruano redujo en 40% el tiempo de atención con inteligencia artificial, según Gestión.\n\n' +
+              'Lo interesante no es la herramienta, sino el rediseño del proceso que hubo detrás. Sin datos ordenados y sin un dueño del proceso, ningún asistente virtual mueve la aguja.\n\n' +
+              (estado.geminiModo === 'post_inventado' ? 'Además, el 87% de los clientes quedó satisfecho.\n\n' : '') +
+              '¿Qué proceso de tu organización medirías primero antes de automatizarlo?\n\n#IA #TransformacionDigital';
+            return res
+              .writeHead(200, { 'Content-Type': 'application/json' })
+              .end(JSON.stringify({ candidates: [{ content: { parts: [{ text: texto }] } }] }));
+          }
           if (estado.geminiModo === 'informe')
             return res.writeHead(200, { 'Content-Type': 'application/json' }).end(
               JSON.stringify({

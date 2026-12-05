@@ -182,13 +182,37 @@ test('tocar la tarjeta la voltea; tocar un enlace no', async ({ page }) => {
   await expect(t.getByRole('button', { name: /^Ampliar/ })).toBeVisible();
 });
 
+test('radar de casos: Perú primero, filtros y cifra tal como la publicó el medio', async ({ page }) => {
+  await page.goto('/explorar');
+  await page.getByRole('link', { name: /Casos reales de IA/ }).click();
+  await expect(page.getByRole('heading', { name: 'Casos reales de IA', level: 1 })).toBeVisible();
+  const casos = page.locator('article');
+  await expect(casos).toHaveCount(3);
+  await expect(casos.first()).toContainText('40%');
+  await expect(casos.first()).toContainText('Banca y finanzas · Atención al cliente');
+  await expect(casos.nth(1).getByText('«La empresa ahorró US$ 3 millones', { exact: false })).toBeVisible();
+  await expect(page.getByText('Caso inválido')).toHaveCount(0);
+  await page.getByRole('group', { name: 'Región' }).getByRole('button', { name: /Latinoamérica/ }).click();
+  await expect(casos).toHaveCount(1);
+  await expect(casos.first()).toContainText('Cadena chilena');
+  await page.getByRole('group', { name: 'Región' }).getByRole('button', { name: 'Todos' }).click();
+  await page.getByLabel('Sector').selectOption('finanzas');
+  await expect(casos).toHaveCount(2);
+  await expect(casos.first().getByRole('link', { name: /^Fuente/ })).toHaveAttribute('href', 'https://ejemplo.invalid/caso-banco');
+  await casos.first().getByRole('button', { name: 'Guardar como idea' }).click();
+  await expect(casos.first().getByText('Entra con tu passkey para guardar ideas.')).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/casos.png`, fullPage: true });
+  await page.goto('/explorar/ideas');
+  await expect(page.getByText('Tus ideas son privadas: entra con tu passkey para verlas.')).toBeVisible();
+});
+
 test('JARVIS sin sesión pide entrar con passkey', async ({ page }) => {
   await page.goto('/jarvis');
   await expect(page.getByText('JARVIS es privado: entra con tu passkey para usarlo.')).toBeVisible();
 });
 
 test('ninguna página se ensancha ni se corta a los lados (iPhone)', async ({ page }) => {
-  for (const ruta of ['/', '/radar', '/radar?tema=empleo', '/caene', '/caene?area=oportunidades', '/caene?area=normativa', '/explorar', '/explorar/catalogo', '/explorar/biblioteca', '/explorar/academia', '/explorar/biblioteca?ver=podcasts', '/jarvis', '/seguimientos', '/compartir', '/guardados', '/perfil', '/buscar']) {
+  for (const ruta of ['/', '/radar', '/radar?tema=empleo', '/caene', '/caene?area=oportunidades', '/caene?area=normativa', '/explorar', '/explorar/catalogo', '/explorar/biblioteca', '/explorar/academia', '/explorar/biblioteca?ver=podcasts', '/explorar/casos', '/explorar/ideas', '/jarvis', '/seguimientos', '/compartir', '/guardados', '/perfil', '/buscar']) {
     await page.goto(ruta);
     await page.waitForLoadState('networkidle');
     const { ancho, vista } = await page.evaluate(() => ({ ancho: document.documentElement.scrollWidth, vista: window.innerWidth }));

@@ -101,7 +101,26 @@ interface EdicionEntrada {
   };
   articulos: ArticuloEntrada[];
   caene: { indice: Record<string, string[]>; articulos: ArticuloEntrada[]; normativa: { titulo: string; url: string; medio: string; publicado: string | null; fuente: string }[] };
+  casos: CasoEntrada[];
 }
+
+export type CasoEntrada = {
+  id: string;
+  titulo: string;
+  url: string;
+  medio: string;
+  publicado: string | null;
+  region: string;
+  pais: string | null;
+  cifra: string;
+  resultado: string;
+  empresa: string | null;
+  sector: string;
+  uso: string;
+};
+
+export const SECTORES_CASO = ['finanzas', 'retail', 'mineria', 'salud', 'educacion', 'agro', 'logistica', 'industria', 'telecom', 'publico', 'servicios', 'otros'] as const;
+export const USOS_CASO = ['atencion', 'ventas', 'riesgo', 'talento', 'logistica', 'software', 'operaciones', 'otros'] as const;
 
 export const AREAS_CAENE = ['legal', 'administrativo', 'financiero', 'tecnologico'] as const;
 export const SECCIONES_CAENE = [...AREAS_CAENE, 'oportunidades'] as const;
@@ -226,6 +245,36 @@ export function validarEdicion(d: unknown): EdicionEntrada {
   } catch {
     caene = { indice: {}, articulos: [], normativa: [] };
   }
+  // Radar de casos: opcional; cada caso mal formado se descarta solo.
+  const casos = (Array.isArray(e.casos) ? e.casos : []).slice(0, 30).flatMap((c: any): CasoEntrada[] => {
+    try {
+      const cid = cadena(c.id, 32)!;
+      if (!/^[a-f0-9]{8,32}$/.test(cid) || !REGIONES.has(c.region)) return [];
+      const titulo = cadena(c.titulo, 300)!;
+      const cifra = cadena(c.cifra, 60)!;
+      const resultado = cadena(c.resultado, 300)!;
+      // La cifra tiene que estar dentro de la oración citada.
+      if (!resultado.includes(cifra) || !pareceEspanol(titulo)) return [];
+      return [
+        {
+          id: cid,
+          titulo,
+          url: urlSegura(c.url),
+          medio: cadena(c.medio, 120)!,
+          publicado: fecha(c.publicado, true),
+          region: c.region,
+          pais: cadena(c.pais, 2, true),
+          cifra,
+          resultado,
+          empresa: cadena(c.empresa, 80, true),
+          sector: (SECTORES_CASO as readonly string[]).includes(c.sector) ? c.sector : 'otros',
+          uso: (USOS_CASO as readonly string[]).includes(c.uso) ? c.uso : 'otros',
+        },
+      ];
+    } catch {
+      return [];
+    }
+  });
   return {
     id,
     fechaLima: id.slice(0, 10),
@@ -252,6 +301,7 @@ export function validarEdicion(d: unknown): EdicionEntrada {
     },
     articulos,
     caene,
+    casos,
   };
 }
 
@@ -364,6 +414,15 @@ export async function sincronizar(
         `INSERT OR IGNORE INTO normativa_novedad (url, titulo, medio, publicado, fuente, detectado)
          SELECT j->>'$.url', j->>'$.titulo', j->>'$.medio', j->>'$.publicado', j->>'$.fuente', ?2 FROM (SELECT value AS j FROM json_each(?1))`,
       ).bind(JSON.stringify(edicion.caene.normativa), ahora),
+    );
+  }
+  if (edicion.casos.length) {
+    sentencias.push(
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO caso (id, titulo, url, medio, publicado, region, pais, cifra, resultado, empresa, sector, uso, detectado)
+         SELECT j->>'$.id', j->>'$.titulo', j->>'$.url', j->>'$.medio', j->>'$.publicado', j->>'$.region', j->>'$.pais', j->>'$.cifra', j->>'$.resultado',
+                j->>'$.empresa', j->>'$.sector', j->>'$.uso', ?2 FROM (SELECT value AS j FROM json_each(?1))`,
+      ).bind(JSON.stringify(edicion.casos), ahora),
     );
   }
   const actual = await leerClave(env, 'actual');
@@ -513,6 +572,33 @@ const SIN_EDICION = () =>
 
 export async function rutasInteligencia(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response | null> {
   const url = new URL(request.url);
+
+  if (path === '/api/public/casos') {
+    const region = url.searchParams.get('region');
+    const sector = url.searchParams.get('sector');
+    const filtros: string[] = [];
+    const valores: string[] = [];
+    if (region && REGIONES.has(region)) {
+      filtros.push(`region = ?${valores.length + 1}`);
+      valores.push(region);
+    }
+    if (sector && (SECTORES_CASO as readonly string[]).includes(sector)) {
+      filtros.push(`sector = ?${valores.length + 1}`);
+      valores.push(sector);
+    }
+    const donde = filtros.length ? `WHERE ${filtros.join(' AND ')}` : '';
+    const { results } = await env.DB.prepare(
+      `SELECT id, titulo, url, medio, publicado, region, pais, cifra, resultado, empresa, sector, uso FROM caso ${donde}
+       ORDER BY CASE region WHEN 'PE' THEN 0 WHEN 'LATAM' THEN 1 ELSE 2 END, coalesce(publicado, detectado) DESC LIMIT 80`,
+    )
+      .bind(...valores)
+      .all();
+    const { results: conteo } = await env.DB.prepare('SELECT region, COUNT(*) AS n FROM caso GROUP BY region').all<{ region: string; n: number }>();
+    return json(
+      { ok: true, casos: results, porRegion: Object.fromEntries(conteo.map((c) => [c.region, c.n])) },
+      { surface: 'public' },
+    );
+  }
 
   if (path === '/api/public/edicion') {
     const id = await edicionActual(env, ctx, url.searchParams.get('esperar'));

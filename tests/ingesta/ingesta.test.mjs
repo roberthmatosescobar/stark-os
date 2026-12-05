@@ -629,3 +629,63 @@ describe('novedades normativas de IA', () => {
     expect(esNovedadNormativa({ titulo: 'La IA cambia el trabajo de los abogados' }, prensa, conocidas)).toBe(false);
   });
 });
+
+describe('radar de casos', async () => {
+  const { candidatoCaso, armarCasos, validarConfirmacion, resultadoDe } = await import('../../ingesta/casos.mjs');
+  const ahora = Date.parse('2026-12-05T15:00:00Z');
+  const nota = (titulo, resumen, extra = {}) => ({ titulo, resumen, url: `https://gestion.pe/${titulo.length}`, medio: 'Gestión', publicado: '2026-12-04T12:00:00Z', idioma: 'es', ...extra });
+
+  it('detecta un resultado medible con IA y conserva la cifra tal cual', () => {
+    const c = candidatoCaso(nota('BCP redujo en 40% el tiempo de atención con inteligencia artificial', 'El banco usa un asistente virtual.'), 'PE', ahora);
+    expect(c).toMatchObject({ cifra: '40%', region: 'PE', sector: 'finanzas', uso: 'atencion', empresa: null });
+    expect(c.resultado).toContain(c.cifra);
+    const r = resultadoDe('Lanzan app', 'La minera implementó IA. Con ello redujo sus costos de mantenimiento en US$ 2 millones al año.');
+    expect(r).toEqual({ cifra: 'US$ 2 millones', resultado: 'Con ello redujo sus costos de mantenimiento en US$ 2 millones al año.' });
+  });
+
+  it('descarta pronósticos, inversiones, notas sin cifra, sin IA, viejas o en otro idioma', () => {
+    const fuera = [
+      nota('El mercado de IA en Perú crecerá 30% para 2030', 'Un informe estima el crecimiento de la inteligencia artificial.'),
+      nota('Empresa invierte US$ 5 millones en inteligencia artificial y aumenta capacidad', ''),
+      nota('Banco lanza chatbot con inteligencia artificial', 'Mejora la atención.'),
+      nota('Minera redujo 20% sus costos con nuevos camiones', 'Sin tecnología de datos.'),
+      nota('BCP redujo en 40% el tiempo de atención con inteligencia artificial', '', { publicado: '2026-10-01T00:00:00Z' }),
+      nota('Bank cut service time by 40% with artificial intelligence', 'The bank uses AI.', { idioma: 'en' }),
+    ];
+    for (const n of fuera) expect(candidatoCaso(n, 'PE', ahora)).toBeNull();
+  });
+
+  it('una cifra que solo aparece en la traducción o en un resumen generado no cuenta', () => {
+    const traducida = nota('Banco redujo 40% el tiempo de atención con IA', 'Resumen generado.', { tituloOriginal: 'Bank cuts service time with AI', traducida: true, idioma: 'en' });
+    expect(candidatoCaso(traducida, 'INT', ahora)).toBeNull();
+    const ok = nota('Banco redujo 40% el tiempo de atención con IA', 'Resumen.', { tituloOriginal: 'Bank cuts service time by 40% with AI', traducida: true, idioma: 'en', region: 'INT' });
+    expect(candidatoCaso(ok, 'INT', ahora)).toMatchObject({ cifra: '40%', region: 'INT' });
+    const generado = nota('Una empresa adoptó IA', 'La empresa redujo 35% sus costos con inteligencia artificial.', { resumenGenerado: true, resumenOriginal: 'La empresa adoptó IA.' });
+    expect(candidatoCaso(generado, 'PE', ahora)).toBeNull();
+  });
+
+  it('la confirmación con Gemini solo acepta empresas escritas en la nota', () => {
+    const lote = [{ titulo: 'Alicorp ahorró US$ 3 millones con IA', resumen: '' }, { titulo: 'Otro', resumen: '' }];
+    const v = validarConfirmacion('[{"i":0,"es_caso":true,"empresa":"Alicorp"},{"i":1,"es_caso":true,"empresa":"Inventada SA"},{"i":7,"es_caso":true}]', lote);
+    expect(v.get(0)).toEqual({ esCaso: true, empresa: 'Alicorp' });
+    expect(v.get(1)).toEqual({ esCaso: true, empresa: null });
+    expect(v.has(7)).toBe(false);
+    expect(validarConfirmacion('no es json', lote)).toBeNull();
+  });
+
+  it('ordena Perú primero, quita duplicados y descarta lo que Gemini dice que no es caso', async () => {
+    const a = candidatoCaso(nota('Alicorp ahorró US$ 3 millones al automatizar su cadena de suministro con IA', ''), 'PE', ahora);
+    const b = candidatoCaso(nota('Banco chileno redujo 30% el fraude con inteligencia artificial', '', { url: 'https://df.cl/x', publicado: '2026-12-05T10:00:00Z' }), 'LATAM', ahora);
+    const c = candidatoCaso(nota('Una app redujo 50% el tiempo de compra con inteligencia artificial', '', { url: 'https://x.com/y' }), 'INT', ahora);
+    const sinClave = await armarCasos([c, b, a, { ...a }], { resolver: false, clave: '' });
+    expect(sinClave.casos.map((x) => x.region)).toEqual(['PE', 'LATAM', 'INT']);
+    const fetchImpl = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ candidates: [{ content: { parts: [{ text: '[{"i":0,"es_caso":true,"empresa":"Alicorp"},{"i":1,"es_caso":true,"empresa":null},{"i":2,"es_caso":false}]' }] } }] }),
+    });
+    const conClave = await armarCasos([c, b, a], { resolver: false, clave: 'x', fetchImpl });
+    expect(conClave.confirmacion).toBe('ok');
+    expect(conClave.casos.map((x) => x.empresa)).toEqual(['Alicorp', null]);
+  });
+});

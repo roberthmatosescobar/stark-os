@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { fechaHora, haceCuanto, lugar, nombreCategoria, nombreIdioma, textoEnlace, type Articulo, type Profundo } from '../lib/noticias';
 import { useGuardado } from '../lib/guardados';
 import { senal } from '../lib/intereses';
+import { guardarComoIdea } from '../lib/ideas';
 import { Link } from '../lib/router';
 import { detener, useVoz } from '../lib/voz';
 
@@ -250,7 +251,7 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
               Fuente original · {a.medio}
               <span className="sr-only"> (se abre en otra pestaña)</span>
             </a>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <button type="button" onClick={onGuardar} aria-pressed={guardado} className={accion}>
                 {guardado ? 'Guardada' : 'Guardar'}
               </button>
@@ -260,6 +261,9 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
               <Link to={`/jarvis?articulo=${a.id}`} onClick={() => senal(a.id, 'jarvis')} aria-label={`Profundizar con JARVIS: ${a.titulo}`} className={`${accion} inline-flex items-center justify-center`}>
                 JARVIS
               </Link>
+              <button type="button" onClick={async () => setAviso(await guardarComoIdea('articulo', a.id))} aria-label={`Llevar a Mis ideas: ${a.titulo}`} className={accion}>
+                Idea
+              </button>
             </div>
             <p role="status" aria-live="polite" className="min-h-4 text-center text-[13px] text-accent">
               {mensajeVoz || aviso}

@@ -190,6 +190,37 @@ test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ pa
   await expect(page.locator('article')).toHaveCount(1);
   if (shots) await page.screenshot({ path: `${shots}/11-sin-conexion.png` });
   await page.context().setOffline(false);
+
+  // Banco de ideas: desde el reverso de una nota y desde un caso real, con comentario y evidencia de publicación.
+  await page.goto('/');
+  const conIdea = page.locator('article').first();
+  const tituloIdea = (await conIdea.locator('h3').first().textContent())!.trim();
+  await conIdea.getByRole('button', { name: /^Ampliar/ }).click();
+  await conIdea.getByRole('button', { name: /^Llevar a Mis ideas/ }).click();
+  await expect(conIdea.getByText('Guardada en Mis ideas (Explorar).')).toBeVisible();
+  await page.goto('/explorar/casos');
+  await page.locator('article').first().getByRole('button', { name: 'Guardar como idea' }).click();
+  await expect(page.getByText('Guardada en Mis ideas (Explorar).')).toBeVisible();
+  await page.goto('/explorar');
+  await page.getByRole('link', { name: /Mis ideas/ }).click();
+  await expect(page.getByRole('heading', { name: 'Mis ideas', level: 1 })).toBeVisible();
+  await expect(page.locator('article')).toHaveCount(2);
+  const idea = page.locator('article', { hasText: tituloIdea });
+  await idea.getByLabel(/Tu comentario/).fill('La clave es medir antes de automatizar.');
+  await idea.getByRole('button', { name: 'Guardar comentario' }).click();
+  await expect(idea.getByText('Comentario guardado.')).toBeVisible();
+  await expect(idea.getByRole('button', { name: 'Redactar borrador con JARVIS' })).toBeVisible();
+  await idea.getByLabel(/Enlace del post publicado/).fill('https://www.linkedin.com/posts/ejemplo');
+  await idea.getByRole('button', { name: 'Marcar publicada' }).click();
+  await expect(idea.getByText('¡Publicada!')).toBeVisible();
+  await expect(page.getByText('2 ideas · 1 post publicado')).toBeVisible();
+  await page.getByLabel('Nueva idea desde cero').fill('Por qué los pilotos de IA no escalan');
+  await page.locator('#destino-nueva').selectOption('conferencia');
+  await page.getByRole('button', { name: 'Crear' }).click();
+  await page.getByRole('group', { name: 'Destino' }).getByRole('button', { name: /Conferencia/ }).click();
+  await expect(page.locator('article')).toHaveCount(1);
+  await expect(page.locator('article').getByRole('button', { name: /Redactar/ })).toHaveCount(0);
+  if (shots) await page.screenshot({ path: `${shots}/12-ideas.png`, fullPage: true });
 });
 
 test('el código de alta ya usado no reabre el alta', async ({ request }) => {

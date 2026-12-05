@@ -34,7 +34,7 @@ export function Explorar() {
     <>
       <header className="pb-2 pt-6">
         <h1 className="font-display text-[32px] font-bold leading-tight">Explorar</h1>
-        <p className="mt-1 text-muted">Tu Academia de IA: aprender, practicar y consultar.</p>
+        <p className="mt-1 text-muted">Aprender, practicar, reunir evidencia y convertirla en criterio propio.</p>
       </header>
       <Link to="/explorar/academia" className="glow-border mt-4 block rounded-2xl bg-card/70 p-5">
         <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">STARK Academy · Programa 2027</p>
@@ -49,6 +49,18 @@ export function Explorar() {
         )}
         <p className="mt-3 text-[15px] font-semibold text-accent">{hecho ? 'Continuar el programa →' : 'Empezar con el diagnóstico →'}</p>
       </Link>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <Link to="/explorar/casos" className="block rounded-2xl border border-white/10 bg-surface p-4 hover:border-accent/50">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Evidencia</p>
+          <h2 className="mt-1 font-display text-[18px] font-semibold leading-snug">Casos reales de IA</h2>
+          <p className="mt-1 text-[14px] text-muted">Resultados medibles, con la cifra del medio.</p>
+        </Link>
+        <Link to="/explorar/ideas" className="block rounded-2xl border border-white/10 bg-surface p-4 hover:border-accent/50">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Criterio propio</p>
+          <h2 className="mt-1 font-display text-[18px] font-semibold leading-snug">Mis ideas</h2>
+          <p className="mt-1 text-[14px] text-muted">Para LinkedIn, conferencias, talleres y libro.</p>
+        </Link>
+      </div>
       <Link to="/explorar/catalogo" className="mt-3 block rounded-2xl border border-white/10 bg-surface p-5 hover:border-accent/50">
         <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Catálogo verificado</p>
         <h2 className="mt-1 font-display text-[19px] font-semibold leading-snug">Qué incluye tu ChatGPT Plus y tu Claude Pro, y qué hay gratis</h2>

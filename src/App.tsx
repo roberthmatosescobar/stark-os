@@ -17,6 +17,8 @@ import { Seguimientos } from './pages/Seguimientos';
 import { Perfil } from './pages/Perfil';
 import { Privado } from './pages/Privado';
 import { Diagnostico } from './pages/Diagnostico';
+import { Casos } from './pages/Casos';
+import { Ideas } from './pages/Ideas';
 
 const routes: Record<string, () => React.JSX.Element> = {
   '/': Inicio,
@@ -31,6 +33,8 @@ const routes: Record<string, () => React.JSX.Element> = {
   '/explorar/academia': Academia,
   '/explorar/catalogo': Catalogo,
   '/explorar/biblioteca': Biblioteca,
+  '/explorar/casos': Casos,
+  '/explorar/ideas': Ideas,
   '/perfil': Perfil,
   '/privado': Privado,
   '/diagnostico': Diagnostico,

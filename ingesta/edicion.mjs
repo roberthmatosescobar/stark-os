@@ -1,6 +1,7 @@
 // Genera una edición pública de STARK OS a partir de las fuentes aprobadas.
 // Uso: node ingesta/edicion.mjs [--slot manual] [--fuentes fuentes/fuentes.json] [--salida ediciones]
 import { paraCaene, armarCaene, esNovedadNormativa, conocidasDe } from './caene.mjs';
+import { candidatoCaso, armarCasos } from './casos.mjs';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { leerFuente } from './leer.mjs';
@@ -162,6 +163,7 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
   const exclusiones = {};
   const candidatas = [];
   const pozoCaene = [];
+  const pozoCasos = [];
   const normativa = new Map();
   let conocidas = new Set();
   try {
@@ -189,6 +191,8 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
       if (n.publicado && t - Date.parse(n.publicado) < 14 * 86_400_000 && esNovedadNormativa(base, f, conocidas) && normativa.size < 30) {
         normativa.set(n.url, { titulo: n.titulo, url: n.url, medio: base.medio, publicado: n.publicado, fuente: f.id });
       }
+      const caso = candidatoCaso(base, f.region, t);
+      if (caso) pozoCasos.push(caso);
       const k = paraCaene(base, f, t);
       if (k) propiasCaene.push(k);
       const c = clasificar(base, f, t);
@@ -267,6 +271,9 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
     if (seleccion.filter((x) => x.portada).length >= 3) break;
     if (n.destacada && !n.portada) n.portada = true;
   }
+  // Radar de casos: primero las notas ya publicadas (traducidas y con enlace resuelto), luego las del resto de fuentes.
+  const publicadas = [...seleccion, ...caeneExtra].map((n) => candidatoCaso(n, n.fuente?.region, t)).filter(Boolean);
+  const casos = await armarCasos([...publicadas, ...pozoCasos], { fetchImpl, resolver });
   const lima = enLima(ahora);
   const fallidas = salud.filter((s) => !s.ok);
   return {
@@ -295,6 +302,7 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
       leidas: lectura.leidos,
       completas: lectura.completos,
     },
+    radarCasos: { candidatas: pozoCasos.length + publicadas.length, publicados: casos.casos.length, confirmacion: casos.confirmacion },
     enriquecimiento: { ...enriquecimiento, traducidas: (enriquecimiento.traducidas ?? 0) + traduccion.traducidas, sinTraducirOcultas: sinTraducir },
     exclusiones,
     conteo: {
@@ -310,6 +318,7 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
       // Posibles normas nuevas sobre IA (titular original del medio, solo para revisión).
       normativa: [...normativa.values()].filter((x) => pareceEspanol(x.titulo)).slice(0, 15),
     },
+    casos: casos.casos,
     _salud: salud,
   };
 }
@@ -374,6 +383,7 @@ async function principal() {
     `- Notas con imagen del medio: ${r.imagenes.con} de ${r.articulos.length} (${r.imagenes.desdePagina} tomadas de la página de la nota)`,
     `- Artículos leídos para el reverso: ${r.lectura.leidas} de ${r.lectura.destacadas} (completos: ${r.lectura.completas})`,
     `- Traducción y reverso: ${r.enriquecimiento.activo ? `${r.enriquecimiento.traducidas} notas traducidas, ${r.enriquecimiento.reversos} reversos completos, ${r.enriquecimiento.datosDescartados} datos descartados por no verificarse (${r.enriquecimiento.modelo}, ${r.enriquecimiento.motivo})` : 'desactivados (falta la clave de Gemini)'}`,
+    `- Radar de casos: ${r.radarCasos.publicados} casos con cifra verificada (de ${r.radarCasos.candidatas} candidatas; confirmación: ${r.radarCasos.confirmacion})`,
     `- Excluidas: ${
       Object.entries(r.exclusiones)
         .map(([k, v]) => `${k} ${v}`)

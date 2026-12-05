@@ -6,6 +6,7 @@ import { dispararEdicion, rutasInteligencia, sincronizar } from './inteligencia'
 import { rutasAcademia, rutasGuardados, rutasSeguimientos } from './seguimientos';
 import { rutasJarvis } from './jarvis';
 import { rutasConectado } from './conectado';
+import { rutasIdeas } from './ideas';
 import { rutasBiblioteca } from './biblioteca';
 import { informesDominicales, rutasCaene, rutasCaenePublicas } from './caene';
 
@@ -37,7 +38,8 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
     (await rutasAcademia(request, env, path)) ??
     (await rutasJarvis(request, env, path)) ??
     (await rutasCaene(request, env, path)) ??
-    (await rutasConectado(request, env, path));
+    (await rutasConectado(request, env, path)) ??
+    (await rutasIdeas(request, env, path));
   if (seguimientos) return seguimientos;
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
   if (path === '/api/private/whoami') {
