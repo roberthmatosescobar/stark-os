@@ -55,6 +55,32 @@ export function elegirLibros(libros, { tema, recientes = new Set(), semilla = 0 
   return { libros: elegidos, especial };
 }
 
+/** 5 cursos gratuitos: los del tema del mes primero y luego los centrales para tu perfil (estrategia y transformación). */
+export function elegirCursos(cursos, { tema, semilla = 0, cuantos = 5 }) {
+  const rotar = (l) => (l.length ? l.map((_, i) => l[(i + semilla) % l.length]) : l);
+  const PERFIL = ['estrategia', 'gestion', 'herramientas', 'genai', 'agentes', 'gobernanza'];
+  const elegidos = rotar(cursos.filter((c) => c.temas.includes(tema))).slice(0, 3);
+  // Uno por cada tema central del perfil, en orden de prioridad, para que la semana sea variada.
+  for (const t of PERFIL) {
+    const c = rotar(cursos.filter((x) => x.temas.includes(t) && x.nivel !== 'Avanzado' && !elegidos.includes(x)))[0];
+    if (c && elegidos.length < cuantos + 3) elegidos.push(c);
+  }
+  for (const c of rotar(cursos)) if (elegidos.length < cuantos + 3 && !elegidos.includes(c)) elegidos.push(c);
+  return elegidos; // incluye reservas por si algún enlace no responde
+}
+
+async function responde(url) {
+  for (const method of ['HEAD', 'GET']) {
+    try {
+      const res = await fetch(url, { method, headers: { 'User-Agent': UA, Accept: 'text/html,*/*' }, redirect: 'follow', signal: AbortSignal.timeout(15_000) });
+      if (res.ok) return true;
+    } catch {
+      /* se prueba con GET */
+    }
+  }
+  return false;
+}
+
 async function traer(url, { json = false, timeout = 20_000 } = {}) {
   const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: json ? 'application/json' : '*/*', 'Accept-Language': 'es-PE,es;q=0.9,en;q=0.5' }, redirect: 'follow', signal: AbortSignal.timeout(timeout) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -72,7 +98,7 @@ async function fichaOpenLibrary(libro) {
 }
 
 /** Novedades editoriales sobre IA y negocios (Google Books, ordenadas por fecha). */
-async function novedadesEditoriales(ahora) {
+async function novedadesEditoriales(ahora, salud) {
   const consultas = ['subject:"artificial intelligence" business', 'inteligencia artificial empresa', 'generative AI leadership', 'inteligencia artificial'];
   const vistos = new Set();
   const lista = [];
@@ -100,10 +126,11 @@ async function novedadesEditoriales(ahora) {
           url: v.canonicalVolumeLink ?? v.infoLink,
         });
       }
-    } catch {
-      /* una consulta fallida no detiene la biblioteca */
+    } catch (e) {
+      salud.push(`Google Books «${q}»: ${e.message}`);
     }
   }
+  if (!lista.length) salud.push('Google Books: ningún libro reciente con descripción y portada');
   return lista.slice(0, 8);
 }
 
@@ -129,9 +156,12 @@ async function buscarItunes(termino, pais) {
   return r.results ?? [];
 }
 
+const NO_TEMA = /\b(biblia|biblic\w*|proverbios|dios|iglesia|evangeli\w*|predica\w*|radio maria|futbol|deportes?|novela|horoscopo|esoteri\w*|cripto\w* trading)\b/;
+
 function regionDePodcast(p, idiomaFeed) {
   const t = normalizar(`${p.collectionName} ${p.artistName} ${p.descripcion ?? ''}`);
   if (/\b(peru|peruan\w*|lima)\b/.test(t) || /es-pe/i.test(idiomaFeed)) return 'PE';
+  if (/\b(latinoamerica\w*|latam|america latina|mexico|colombia|argentina|chile|ecuador|bolivia|uruguay)\b/.test(t)) return 'LATAM';
   if (/^es/i.test(idiomaFeed) && !/es-es/i.test(idiomaFeed) && !/\bespana\b/.test(t)) return 'LATAM';
   return 'INT';
 }
@@ -144,6 +174,9 @@ async function podcast(p, ahora, regionFija) {
   const [ultimo] = leerRss(xml);
   const t = Date.parse(ultimo?.fecha ?? '');
   if (!ultimo || !Number.isFinite(t) || ahora - t > 45 * 86_400_000) return null; // solo programas activos
+  // Solo español o inglés, y fuera temas ajenos (religión, deportes…).
+  if (!/^(es|en)/i.test(idiomaFeed || 'en')) return null;
+  if (!regionFija && NO_TEMA.test(normalizar(`${p.collectionName} ${descripcion} ${ultimo.titulo}`))) return null;
   const region = regionFija ?? regionDePodcast({ ...p, descripcion }, idiomaFeed);
   return {
     id: id(`pod:${p.collectionId}`),
@@ -154,7 +187,9 @@ async function podcast(p, ahora, regionFija) {
     imagen: p.artworkUrl600 ?? p.artworkUrl100 ?? null,
     url: p.collectionViewUrl,
     ultimo: { titulo: ultimo.titulo, fecha: new Date(t).toISOString(), url: ultimo.url || p.collectionViewUrl },
-    puntaje: relevancia(`${p.collectionName} ${descripcion} ${ultimo.titulo}`) + Math.max(0, 3 - (ahora - t) / (7 * 86_400_000)),
+    curado: Boolean(regionFija),
+    relevancia: relevancia(`${p.collectionName} ${descripcion} ${ultimo.titulo}`),
+    puntaje: relevancia(`${p.collectionName} ${descripcion} ${ultimo.titulo}`) + Math.max(0, 3 - (ahora - t) / (7 * 86_400_000)) + (regionFija ? 4 : 0),
   };
 }
 
@@ -244,12 +279,27 @@ export async function generarBiblioteca({ ahora = new Date(), catalogo, programa
     }
   }
 
-  const novedades = await novedadesEditoriales(t);
+  const novedades = await novedadesEditoriales(t, salud.libros);
+
+  // Cursos gratuitos de la semana: solo los que responden hoy.
+  const cursos = [];
+  for (const c of elegirCursos(catalogo.cursos ?? [], { tema, semilla: anio * 53 + semana })) {
+    if (cursos.length >= 5) break;
+    if (await responde(c.url)) cursos.push({ ...c, verificado: ahora.toISOString().slice(0, 10) });
+    else salud.libros.push(`curso ${c.id}: el enlace no responde`);
+  }
 
   // Podcasts: los curados y los encontrados en Apple Podcasts para Perú y Latinoamérica.
   const curados = await enParalelo(catalogo.podcasts, 4, async (p) => {
-    const [r] = (await buscarItunes(p.nombre, 'US')).filter((x) => normalizar(x.collectionName).startsWith(normalizar(p.nombre).slice(0, 12)));
-    return r ? podcast(r, t, p.region) : null;
+    const clave = normalizar(p.nombre).slice(0, 10);
+    const r = (await buscarItunes(p.nombre, p.pais ?? 'US')).find((x) => normalizar(x.collectionName).includes(clave));
+    if (!r) {
+      salud.podcasts.push(`${p.nombre}: no aparece en Apple Podcasts`);
+      return null;
+    }
+    const pod = await podcast(r, t, p.region);
+    if (!pod) salud.podcasts.push(`${p.nombre}: sin episodios recientes o idioma no admitido`);
+    return pod;
   });
   const busquedas = [];
   for (const [region, terminos] of Object.entries(catalogo.busquedasPodcasts)) {
@@ -257,8 +307,8 @@ export async function generarBiblioteca({ ahora = new Date(), catalogo, programa
       for (const pais of region === 'PE' ? ['PE'] : ['MX', 'CO', 'AR', 'CL']) {
         try {
           busquedas.push(...(await buscarItunes(termino, pais)));
-        } catch {
-          /* sigue */
+        } catch (e) {
+          salud.podcasts.push(`búsqueda «${termino}» (${pais}): ${e.message}`);
         }
       }
     }
@@ -271,12 +321,13 @@ export async function generarBiblioteca({ ahora = new Date(), catalogo, programa
   const canales = canalesTodos.filter((x) => !x.error);
   for (const e of canalesTodos.filter((x) => x.error)) salud.canales.push(`@${e.de.handle}: ${e.motivo}`);
 
-  const elegidosPod = porRegion([...new Map(podcasts.map((p) => [p.id, p])).values()].filter((p) => relevancia(`${p.nombre} ${p.ultimo.titulo}`) > 0 || p.region === 'INT'), 5);
+  // Los descubiertos deben tocar al menos dos de tus temas; los curados ya están elegidos por eso.
+  const elegidosPod = porRegion([...new Map(podcasts.map((p) => [p.id, p])).values()].filter((p) => p.curado || p.relevancia >= 2), 5);
   const elegidosCan = porRegion(canales, 5);
 
   // Todo lo que se muestra va en español; lo que no se logra traducir no se publica.
   await alEspanol([...novedades, ...Object.values(elegidosPod).flat().map((p) => p.ultimo), ...Object.values(elegidosCan).flat().map((c) => c.ultimo)]);
-  const filtrar = (grupo) => Object.fromEntries(Object.entries(grupo).map(([r, lista]) => [r, lista.filter((x) => x.ultimo.enEspanol).map(({ puntaje, ...x }) => ({ ...x, ultimo: { ...x.ultimo, enEspanol: undefined } }))]));
+  const filtrar = (grupo) => Object.fromEntries(Object.entries(grupo).map(([r, lista]) => [r, lista.filter((x) => x.ultimo.enEspanol).map(({ puntaje, relevancia: _r, curado: _c, ...x }) => ({ ...x, ultimo: { ...x.ultimo, enEspanol: undefined } }))]));
 
   return {
     formato: 1,
@@ -286,6 +337,7 @@ export async function generarBiblioteca({ ahora = new Date(), catalogo, programa
     libros: libros.map(({ temas, especial: _e, notaEspecial: _n, ...l }) => ({ ...l, temas })),
     especial: especialFicha ? (({ temas, especial: _e, ...l }) => ({ ...l, temas }))(especialFicha) : null,
     novedades: novedades.filter((n) => n.enEspanol).map(({ enEspanol, ...n }) => n),
+    cursos,
     podcasts: filtrar(elegidosPod),
     canales: filtrar(elegidosCan),
     _salud: salud,
@@ -318,6 +370,7 @@ async function principal() {
     `## Biblioteca ${b.semana} (tema: ${b.tema})`,
     `- Libros: ${b.libros.length} + especial: ${b.especial ? b.especial.titulo : 'ninguno'}`,
     `- Novedades editoriales: ${publica.novedades.length}`,
+    `- Cursos gratuitos: ${publica.cursos.length}`,
     `- Podcasts: ${cuenta(publica.podcasts)}`,
     `- Canales: ${cuenta(publica.canales)}`,
     _salud.libros.length || _salud.podcasts.length || _salud.canales.length ? `\n### Avisos\n${[..._salud.libros, ..._salud.podcasts, ..._salud.canales].map((x) => `- ${x}`).join('\n')}` : '',
