@@ -179,7 +179,7 @@ export function Jarvis() {
       {sesion === 'si' && (
         <>
           <p className="mt-3 rounded-xl border border-white/10 bg-surface px-3 py-2 text-[14px] text-muted">
-            Aquí respondo sobre tus ediciones con Gemini gratuito (Google puede usar lo que escribes). Para lo personal o de CAENE, «Continuar en Claude» o «en ChatGPT» abre tu Claude Pro o ChatGPT Plus con el contexto listo: esas cuentas no
+            Aquí respondo sobre tus ediciones con Gemini gratuito (Google puede usar lo que escribes). Para lo personal, lo de CAENE o lo profundo, «Continuar en Claude», «en ChatGPT» o «en Gemini» abre tu suscripción con el contexto listo: esas cuentas no
             permiten conectarse a otras apps.
           </p>
 
@@ -292,7 +292,7 @@ export function Jarvis() {
 
           <section aria-label="Continuar fuera de la app" className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
             <h2 className="font-display text-[18px] font-semibold">Profundizar en tu cuenta</h2>
-            <p className="mt-1 text-[14px] text-muted">Abro tu Claude Pro o ChatGPT Plus con el contexto listo. Lo privado solo viaja si lo marcas.</p>
+            <p className="mt-1 text-[14px] text-muted">Abro tu Claude Pro, ChatGPT Plus o Gemini (Google AI Plus) con el contexto listo. Lo privado solo viaja si lo marcas.</p>
             <label className="mt-2 flex min-h-11 items-center gap-2 text-[15px]">
               <input type="checkbox" checked={incluirPrivado} onChange={(e) => setIncluirPrivado(e.target.checked)} className="h-5 w-5" />
               Incluir mi perfil y mi memoria
@@ -303,6 +303,9 @@ export function Jarvis() {
               </button>
               <button type="button" onClick={() => void continuar('chatgpt')} className={boton}>
                 Continuar en ChatGPT
+              </button>
+              <button type="button" onClick={() => void continuar('gemini')} className={`${boton} col-span-2`}>
+                Continuar en Gemini
               </button>
             </div>
           </section>

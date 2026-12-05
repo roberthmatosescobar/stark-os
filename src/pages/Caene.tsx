@@ -231,6 +231,9 @@ function InformeArea({ area, informe, onGenerar, ocupado }: { area: Area; inform
             <button type="button" onClick={() => void profundizar('chatgpt')} className="min-h-11 rounded-full border border-white/15 px-4 font-medium">
               en ChatGPT
             </button>
+            <button type="button" onClick={() => void profundizar('gemini')} className="min-h-11 rounded-full border border-white/15 px-4 font-medium">
+              en Gemini
+            </button>
           </>
         )}
       </div>
