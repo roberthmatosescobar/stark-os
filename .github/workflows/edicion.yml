@@ -1,0 +1,61 @@
+name: Edición
+
+# 0.2: se lanza a mano. En 0.3 la lanzará el Cron Trigger de Cloudflare (reloj principal) en las seis horas de Lima.
+on:
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: Nombre de la edición (manual, 06:00, 09:00, 12:00, 15:00, 18:00, 21:00)
+        required: false
+        default: manual
+
+permissions:
+  contents: write
+
+concurrency:
+  group: edicion
+  cancel-in-progress: false
+
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Generar edición
+        id: edicion
+        env:
+          SLOT: ${{ inputs.slot || 'manual' }}
+          # Opcional. Sin clave, la edición sale con titulares y extractos en su idioma original.
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node ingesta/edicion.mjs --slot "$SLOT"
+      - name: Confirmar la instantánea pública en el repositorio
+        env:
+          ID: ${{ steps.edicion.outputs.id }}
+        run: |
+          git config user.name "STARK OS · edición"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ediciones
+          git commit -m "Edición $ID"
+          for intento in 1 2 3; do
+            if git push; then exit 0; fi
+            git pull --rebase
+          done
+          exit 1
+      - name: Avisar por ntfy si la edición falla
+        if: failure()
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+        run: >
+          node scripts/notify.mjs
+          --title "STARK OS · No salió la edición"
+          --message "Se conserva la edición anterior. Revisa el detalle del fallo."
+          --priority 4
+          --tags warning
+          --click "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"

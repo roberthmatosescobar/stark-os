@@ -1,0 +1,1282 @@
+{
+ "version": "0.2",
+ "aprobado": "2026-12-04",
+ "nota": "Lista aprobada por el propietario el 4 de diciembre de 2026 (127 fuentes). Historial y motivos en candidatas.json.",
+ "fuentes": [
+  {
+   "id": "elperuano-normas",
+   "name": "El Peruano · Normas legales",
+   "kind": "sitemap",
+   "feed": "https://busquedas.elperuano.pe/sitemap/sitemap-normas_legales.xml",
+   "homepage": "",
+   "region": "PE",
+   "lang": "es",
+   "category": "peru-oficial"
+  },
+  {
+   "id": "andina",
+   "name": "Andina",
+   "kind": "indice",
+   "feed": "https://andina.pe/agencia/seccion-cienciatecnologia-41.aspx",
+   "homepage": "https://andina.pe/agencia/seccion-cienciatecnologia-41.aspx",
+   "region": "PE",
+   "lang": "es",
+   "category": "peru-oficial",
+   "patron": "/agencia/noticia-[^/]+\\.aspx"
+  },
+  {
+   "id": "gobpe-ia",
+   "name": "gob.pe · búsqueda de IA",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=%22inteligencia+artificial%22+site%3Agob.pe&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "",
+   "region": "PE",
+   "lang": "es",
+   "category": "peru-oficial"
+  },
+  {
+   "id": "elperuano-ia",
+   "name": "El Peruano · búsqueda de IA",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=%22inteligencia+artificial%22+site%3Aelperuano.pe&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "",
+   "region": "PE",
+   "lang": "es",
+   "category": "regulacion"
+  },
+  {
+   "id": "elcomercio",
+   "name": "El Comercio",
+   "kind": "rss",
+   "feed": "https://elcomercio.pe/arc/outboundfeeds/rss/?outputType=xml",
+   "homepage": "",
+   "region": "PE",
+   "lang": "es",
+   "category": "peru-negocios"
+  },
+  {
+   "id": "elcomercio-tec",
+   "name": "El Comercio Tecnología",
+   "kind": "rss",
+   "feed": "https://elcomercio.pe/arc/outboundfeeds/rss/category/tecnologia/?outputType=xml",
+   "homepage": "",
+   "region": "PE",
+   "lang": "es",
+   "category": "peru-negocios"
+  },
+  {
+   "id": "gestion",
+   "name": "Gestión",
+   "kind": "rss",
+   "feed": "https://gestion.pe/arc/outboundfeeds/rss/?outputType=xml",
+   "homepage": "https://gestion.pe/rss/",
+   "region": "PE",
+   "lang": "es",
+   "category": "peru-negocios"
+  },
+  {
+   "id": "gestion-economia",
+   "name": "Gestión Economía",
+   "kind": "rss",
+   "feed": "https://gestion.pe/arc/outboundfeeds/rss/category/economia/?outputType=xml",
+   "homepage": "",
+   "region": "PE",
+   "lang": "es",
+   "category": "peru-negocios"
+  },
+  {
+   "id": "infobae-peru",
+   "name": "Infobae Perú",
+   "kind": "rss",
+   "feed": "https://www.infobae.com/arc/outboundfeeds/rss/category/peru/",
+   "homepage": "",
+   "region": "PE",
+   "lang": "es",
+   "category": "peru-negocios"
+  },
+  {
+   "id": "camara-lima",
+   "name": "Cámara de Comercio de Lima",
+   "kind": "rss",
+   "feed": "https://lacamara.pe/feed/",
+   "homepage": "",
+   "region": "PE",
+   "lang": "es",
+   "category": "peru-negocios"
+  },
+  {
+   "id": "enfoque-derecho",
+   "name": "Enfoque Derecho",
+   "kind": "rss",
+   "feed": "https://enfoquederecho.com/feed/",
+   "homepage": "",
+   "region": "PE",
+   "lang": "es",
+   "category": "regulacion"
+  },
+  {
+   "id": "elcomercio-ia",
+   "name": "El Comercio · búsqueda de IA",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=%22inteligencia+artificial%22+site%3Aelcomercio.pe&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "",
+   "region": "PE",
+   "lang": "es",
+   "category": "ia-negocios"
+  },
+  {
+   "id": "gestion-ia",
+   "name": "Gestión · búsqueda de IA",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=%22inteligencia+artificial%22+site%3Agestion.pe&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "",
+   "region": "PE",
+   "lang": "es",
+   "category": "ia-negocios"
+  },
+  {
+   "id": "larepublica-ia",
+   "name": "La República (portada)",
+   "kind": "rss",
+   "feed": "https://larepublica.pe/rss/home.xml",
+   "homepage": "",
+   "region": "PE",
+   "lang": "es",
+   "category": "ia-negocios"
+  },
+  {
+   "id": "rpp-ia",
+   "name": "RPP · búsqueda de IA",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=%22inteligencia+artificial%22+site%3Arpp.pe&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "",
+   "region": "PE",
+   "lang": "es",
+   "category": "ia-negocios"
+  },
+  {
+   "id": "peru-empresas-ia",
+   "name": "Empresas peruanas e IA",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=%22inteligencia+artificial%22+Per%C3%BA+banco+OR+minera+OR+retail+OR+gerente+OR+empresa&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "",
+   "region": "PE",
+   "lang": "es",
+   "category": "ia-negocios"
+  },
+  {
+   "id": "peru-ia-general",
+   "name": "Prensa peruana · búsqueda de IA",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=%22inteligencia+artificial%22+Per%C3%BA+empresas+OR+regulaci%C3%B3n+OR+ley&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "",
+   "region": "PE",
+   "lang": "es",
+   "category": "ia-negocios"
+  },
+  {
+   "id": "bloomberglinea",
+   "name": "Bloomberg Línea",
+   "kind": "rss",
+   "feed": "https://www.bloomberglinea.com/arc/outboundfeeds/rss/?outputType=xml",
+   "homepage": "",
+   "region": "LATAM",
+   "lang": "es",
+   "category": "latam-negocios"
+  },
+  {
+   "id": "elpais-america",
+   "name": "El País América",
+   "kind": "rss",
+   "feed": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/america/portada",
+   "homepage": "",
+   "region": "LATAM",
+   "lang": "es",
+   "category": "global"
+  },
+  {
+   "id": "dplnews",
+   "name": "DPL News",
+   "kind": "rss",
+   "feed": "https://dplnews.com/feed/",
+   "homepage": "",
+   "region": "LATAM",
+   "lang": "es",
+   "category": "latam-negocios"
+  },
+  {
+   "id": "infobae-tec",
+   "name": "Infobae Tecno",
+   "kind": "rss",
+   "feed": "https://www.infobae.com/arc/outboundfeeds/rss/category/tecno/",
+   "homepage": "",
+   "region": "LATAM",
+   "lang": "es",
+   "category": "herramientas"
+  },
+  {
+   "id": "iproup",
+   "name": "iProUP",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aiproup.com+%22inteligencia+artificial%22&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "https://www.iproup.com/",
+   "region": "LATAM",
+   "lang": "es",
+   "category": "latam-negocios"
+  },
+  {
+   "id": "impactotic",
+   "name": "Impacto TIC",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aimpactotic.co+%22inteligencia+artificial%22&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "https://impactotic.co/",
+   "region": "LATAM",
+   "lang": "es",
+   "category": "latam-negocios"
+  },
+  {
+   "id": "primicias",
+   "name": "Primicias",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aprimicias.ec+%22inteligencia+artificial%22&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "https://www.primicias.ec/",
+   "region": "LATAM",
+   "lang": "es",
+   "category": "latam-negocios"
+  },
+  {
+   "id": "revista-mercado",
+   "name": "Revista Mercado",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Arevistamercado.do+%22inteligencia+artificial%22&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "https://revistamercado.do/",
+   "region": "LATAM",
+   "lang": "es",
+   "category": "latam-negocios"
+  },
+  {
+   "id": "cepal-ia",
+   "name": "CEPAL",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=%22inteligencia+artificial%22+site%3Acepal.org&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "",
+   "region": "LATAM",
+   "lang": "es",
+   "category": "multilaterales"
+  },
+  {
+   "id": "bid-ia",
+   "name": "BID",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=%22inteligencia+artificial%22+site%3Aiadb.org&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "",
+   "region": "LATAM",
+   "lang": "es",
+   "category": "multilaterales"
+  },
+  {
+   "id": "latam-regulacion-ia",
+   "name": "Prensa latinoamericana · regulación de IA",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=ley+%22inteligencia+artificial%22+Chile+OR+Colombia+OR+Brasil+OR+M%C3%A9xico+OR+Argentina+regulaci%C3%B3n&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "",
+   "region": "LATAM",
+   "lang": "es",
+   "category": "regulacion"
+  },
+  {
+   "id": "reuters-ai",
+   "name": "Reuters",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=%22artificial+intelligence%22+regulation+OR+companies+site%3Areuters.com&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "",
+   "region": "INT",
+   "lang": "en",
+   "category": "global"
+  },
+  {
+   "id": "ft-ai",
+   "name": "Financial Times",
+   "kind": "rss",
+   "feed": "https://www.ft.com/artificial-intelligence?format=rss",
+   "homepage": "",
+   "region": "INT",
+   "lang": "en",
+   "category": "ia-negocios"
+  },
+  {
+   "id": "economist-tech",
+   "name": "The Economist",
+   "kind": "rss",
+   "feed": "https://www.economist.com/science-and-technology/rss.xml",
+   "homepage": "",
+   "region": "INT",
+   "lang": "en",
+   "category": "global"
+  },
+  {
+   "id": "mckinsey",
+   "name": "McKinsey",
+   "kind": "rss",
+   "feed": "https://www.mckinsey.com/insights/rss",
+   "homepage": "",
+   "region": "INT",
+   "lang": "en",
+   "category": "ia-negocios"
+  },
+  {
+   "id": "hbr-ai",
+   "name": "Harvard Business Review",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=%22AI%22+site%3Ahbr.org&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "",
+   "region": "INT",
+   "lang": "en",
+   "category": "ia-negocios"
+  },
+  {
+   "id": "mit-tr-ai",
+   "name": "MIT Technology Review",
+   "kind": "rss",
+   "feed": "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+   "homepage": "",
+   "region": "INT",
+   "lang": "en",
+   "category": "investigacion"
+  },
+  {
+   "id": "mit-tr-es",
+   "name": "MIT Technology Review en español",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Atechnologyreview.es+inteligencia+artificial&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "https://www.technologyreview.es/temas/inteligencia-artificial",
+   "region": "INT",
+   "lang": "es",
+   "category": "investigacion"
+  },
+  {
+   "id": "scmp-ai",
+   "name": "South China Morning Post",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Ascmp.com%2Ftech+%22artificial+intelligence%22&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "https://www.scmp.com/tech",
+   "region": "INT",
+   "lang": "en",
+   "category": "global"
+  },
+  {
+   "id": "nikkei-ai",
+   "name": "Nikkei Asia",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aasia.nikkei.com+AI&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "https://asia.nikkei.com/Business/Tech",
+   "region": "INT",
+   "lang": "en",
+   "category": "global"
+  },
+  {
+   "id": "venturebeat-ai",
+   "name": "VentureBeat",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aventurebeat.com+AI&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "https://venturebeat.com/category/ai",
+   "region": "INT",
+   "lang": "en",
+   "category": "ia-negocios"
+  },
+  {
+   "id": "techcrunch-ai",
+   "name": "TechCrunch",
+   "kind": "rss",
+   "feed": "https://techcrunch.com/category/artificial-intelligence/feed/",
+   "homepage": "",
+   "region": "INT",
+   "lang": "en",
+   "category": "capital"
+  },
+  {
+   "id": "sifted",
+   "name": "Sifted",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Asifted.eu+AI&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "https://sifted.eu/",
+   "region": "INT",
+   "lang": "en",
+   "category": "capital"
+  },
+  {
+   "id": "elpais-tec",
+   "name": "El País Tecnología",
+   "kind": "rss",
+   "feed": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/tecnologia/portada",
+   "homepage": "",
+   "region": "INT",
+   "lang": "es",
+   "category": "herramientas"
+  },
+  {
+   "id": "xataka-ia",
+   "name": "Xataka",
+   "kind": "rss",
+   "feed": "https://www.xataka.com/tag/inteligencia-artificial/rss2.xml",
+   "homepage": "",
+   "region": "INT",
+   "lang": "es",
+   "category": "herramientas"
+  },
+  {
+   "id": "wired-es",
+   "name": "Wired en español",
+   "kind": "rss",
+   "feed": "https://es.wired.com/feed/rss",
+   "homepage": "",
+   "region": "INT",
+   "lang": "es",
+   "category": "herramientas"
+  },
+  {
+   "id": "theverge-ai",
+   "name": "The Verge",
+   "kind": "rss",
+   "feed": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+   "homepage": "",
+   "region": "INT",
+   "lang": "en",
+   "category": "herramientas"
+  },
+  {
+   "id": "arstechnica-ai",
+   "name": "Ars Technica",
+   "kind": "rss",
+   "feed": "https://arstechnica.com/ai/feed/",
+   "homepage": "",
+   "region": "INT",
+   "lang": "en",
+   "category": "herramientas"
+  },
+  {
+   "id": "genbeta-ai",
+   "name": "Genbeta",
+   "kind": "rss",
+   "feed": "https://www.genbeta.com/index.xml",
+   "homepage": "https://www.genbeta.com/",
+   "region": "INT",
+   "lang": "es",
+   "category": "herramientas"
+  },
+  {
+   "id": "eu-ai-act",
+   "name": "Comisión Europea · AI Act",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=%22AI+Act%22+site%3Aeuropa.eu&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "",
+   "region": "INT",
+   "lang": "en",
+   "category": "regulacion"
+  },
+  {
+   "id": "eu-digital",
+   "name": "Comisión Europea, estrategia digital",
+   "kind": "rss",
+   "feed": "https://digital-strategy.ec.europa.eu/en/rss.xml",
+   "homepage": "",
+   "region": "INT",
+   "lang": "en",
+   "category": "regulacion"
+  },
+  {
+   "id": "nist",
+   "name": "NIST",
+   "kind": "rss",
+   "feed": "https://www.nist.gov/news-events/news/rss.xml",
+   "homepage": "",
+   "region": "INT",
+   "lang": "en",
+   "category": "regulacion"
+  },
+  {
+   "id": "oecd-ai",
+   "name": "OCDE",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=%22artificial+intelligence%22+site%3Aoecd.org+OR+site%3Aoecd.ai&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "",
+   "region": "INT",
+   "lang": "en",
+   "category": "regulacion"
+  },
+  {
+   "id": "unesco-ia",
+   "name": "UNESCO",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=%22inteligencia+artificial%22+site%3Aunesco.org&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "",
+   "region": "INT",
+   "lang": "en",
+   "category": "regulacion"
+  },
+  {
+   "id": "openai",
+   "name": "OpenAI",
+   "kind": "rss",
+   "feed": "https://openai.com/news/rss.xml",
+   "homepage": "",
+   "region": "INT",
+   "lang": "en",
+   "category": "herramientas"
+  },
+  {
+   "id": "anthropic",
+   "name": "Anthropic",
+   "kind": "indice",
+   "feed": "https://www.anthropic.com/news",
+   "homepage": "https://www.anthropic.com/news",
+   "region": "INT",
+   "lang": "en",
+   "category": "herramientas",
+   "patron": "/news/[^/]+/?"
+  },
+  {
+   "id": "google-ai",
+   "name": "Google AI",
+   "kind": "rss",
+   "feed": "https://blog.google/technology/ai/rss/",
+   "homepage": "",
+   "region": "INT",
+   "lang": "en",
+   "category": "herramientas"
+  },
+  {
+   "id": "deepmind",
+   "name": "Google DeepMind",
+   "kind": "rss",
+   "feed": "https://deepmind.google/blog/rss.xml",
+   "homepage": "https://deepmind.google/blog/",
+   "region": "INT",
+   "lang": "en",
+   "category": "investigacion"
+  },
+  {
+   "id": "meta-ai",
+   "name": "Meta AI",
+   "kind": "indice",
+   "feed": "https://about.fb.com/news/",
+   "homepage": "https://about.fb.com/news/",
+   "region": "INT",
+   "lang": "en",
+   "category": "herramientas",
+   "patron": "/news/20[0-9]{2}/[0-9]{2}/[^/]+/?"
+  },
+  {
+   "id": "microsoft-ai",
+   "name": "Microsoft AI",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Anews.microsoft.com%2Fsource+AI+OR+Copilot+OR+models&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "https://news.microsoft.com/source/topics/ai/",
+   "region": "INT",
+   "lang": "en",
+   "category": "herramientas"
+  },
+  {
+   "id": "nvidia-ai",
+   "name": "NVIDIA",
+   "kind": "rss",
+   "feed": "https://nvidianews.nvidia.com/releases.xml",
+   "homepage": "https://blogs.nvidia.com/",
+   "region": "INT",
+   "lang": "en",
+   "category": "herramientas"
+  },
+  {
+   "id": "mistral-ai",
+   "name": "Mistral AI",
+   "kind": "rss",
+   "feed": "https://mistral.ai/news/rss",
+   "homepage": "https://mistral.ai/news/",
+   "region": "INT",
+   "lang": "en",
+   "category": "herramientas"
+  },
+  {
+   "id": "deepseek",
+   "name": "DeepSeek",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Adeepseek.com+DeepSeek&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "https://www.deepseek.com/en/news/",
+   "region": "INT",
+   "lang": "en",
+   "category": "herramientas"
+  },
+  {
+   "id": "huggingface",
+   "name": "Hugging Face",
+   "kind": "rss",
+   "feed": "https://huggingface.co/blog/feed.xml",
+   "homepage": "https://huggingface.co/blog",
+   "region": "INT",
+   "lang": "en",
+   "category": "herramientas"
+  },
+  {
+   "id": "langchain-blog",
+   "name": "LangChain Blog",
+   "kind": "indice",
+   "feed": "https://www.langchain.com/blog",
+   "homepage": "https://www.langchain.com/blog",
+   "region": "INT",
+   "lang": "en",
+   "category": "herramientas",
+   "patron": "/blog/[^/]+/?"
+  },
+  {
+   "id": "n8n-blog",
+   "name": "n8n Blog",
+   "kind": "rss",
+   "feed": "https://blog.n8n.io/rss/",
+   "homepage": "https://blog.n8n.io/",
+   "region": "INT",
+   "lang": "en",
+   "category": "herramientas"
+  },
+  {
+   "id": "arxiv-ai",
+   "name": "arXiv · Artificial Intelligence",
+   "kind": "rss",
+   "feed": "https://rss.arxiv.org/rss/cs.AI",
+   "homepage": "https://arxiv.org/list/cs.AI/recent",
+   "region": "INT",
+   "lang": "en",
+   "category": "investigacion"
+  },
+  {
+   "id": "mit-news-ai",
+   "name": "MIT News · IA",
+   "kind": "rss",
+   "feed": "https://news.mit.edu/rss/topic/artificial-intelligence2",
+   "homepage": "https://news.mit.edu/topic/artificial-intelligence2",
+   "region": "INT",
+   "lang": "en",
+   "category": "investigacion"
+  },
+  {
+   "id": "stanford-hai",
+   "name": "Stanford HAI",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Ahai.stanford.edu&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "",
+   "region": "INT",
+   "lang": "en",
+   "category": "investigacion"
+  },
+  {
+   "id": "latent-space",
+   "name": "Latent Space",
+   "kind": "rss",
+   "feed": "https://www.latent.space/feed",
+   "homepage": "https://www.latent.space/",
+   "region": "INT",
+   "lang": "en",
+   "category": "newsletters"
+  },
+  {
+   "id": "simon-willison",
+   "name": "Simon Willison",
+   "kind": "rss",
+   "feed": "https://simonwillison.net/atom/everything/",
+   "homepage": "https://simonwillison.net/",
+   "region": "INT",
+   "lang": "en",
+   "category": "newsletters"
+  },
+  {
+   "id": "one-useful-thing",
+   "name": "One Useful Thing",
+   "kind": "rss",
+   "feed": "https://www.oneusefulthing.org/feed",
+   "homepage": "https://www.oneusefulthing.org/archive",
+   "region": "INT",
+   "lang": "en",
+   "category": "newsletters"
+  },
+  {
+   "id": "tldr-ai",
+   "name": "TLDR AI",
+   "kind": "rss",
+   "feed": "https://tldr.tech/api/rss/ai",
+   "homepage": "https://tldr.tech/ai",
+   "region": "INT",
+   "lang": "en",
+   "category": "newsletters"
+  },
+  {
+   "id": "rundown-ai",
+   "name": "The Rundown AI",
+   "kind": "rss",
+   "feed": "https://rss.beehiiv.com/feeds/2R3C6Bt5wj.xml",
+   "homepage": "https://www.therundown.ai/",
+   "region": "INT",
+   "lang": "en",
+   "category": "newsletters"
+  },
+  {
+   "id": "bens-bites",
+   "name": "Ben’s Bites",
+   "kind": "rss",
+   "feed": "https://www.bensbites.com/feed",
+   "homepage": "https://www.bensbites.com/",
+   "region": "INT",
+   "lang": "en",
+   "category": "newsletters"
+  },
+  {
+   "id": "the-batch",
+   "name": "The Batch",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Adeeplearning.ai%2Fthe-batch+AI&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "https://www.deeplearning.ai/the-batch/",
+   "region": "INT",
+   "lang": "en",
+   "category": "newsletters"
+  },
+  {
+   "id": "monos-estocasticos",
+   "name": "Monos Estocásticos",
+   "kind": "rss",
+   "feed": "https://www.monosestocasticos.com/feed",
+   "homepage": "https://www.monosestocasticos.com/",
+   "region": "INT",
+   "lang": "es",
+   "category": "newsletters"
+  },
+  {
+   "id": "ialtanto",
+   "name": "IAltanto",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aialtanto.com&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "https://www.ialtanto.com/",
+   "region": "INT",
+   "lang": "es",
+   "category": "newsletters"
+  },
+  {
+   "id": "bcrp",
+   "name": "Banco Central de Reserva del Perú",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Abcrp.gob.pe&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "https://www.bcrp.gob.pe/",
+   "region": "PE",
+   "lang": "es",
+   "category": "peru-oficial"
+  },
+  {
+   "id": "gobpe-economia",
+   "name": "gob.pe · MEF, PRODUCE, SUNAT, INEI",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Agob.pe+%28MEF+OR+PRODUCE+OR+SUNAT+OR+INEI%29+econom%C3%ADa+OR+empresas+OR+inversi%C3%B3n&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "https://www.gob.pe/",
+   "region": "PE",
+   "lang": "es",
+   "category": "peru-oficial"
+  },
+  {
+   "id": "indecopi",
+   "name": "Indecopi",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=Indecopi&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "https://www.gob.pe/indecopi",
+   "region": "PE",
+   "lang": "es",
+   "category": "peru-oficial"
+  },
+  {
+   "id": "sgtd-pcm",
+   "name": "Secretaría de Gobierno y Transformación Digital (PCM)",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=%22Secretar%C3%ADa+de+Gobierno+y+Transformaci%C3%B3n+Digital%22+OR+%22Ley+31814%22&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "https://www.gob.pe/pcm",
+   "region": "PE",
+   "lang": "es",
+   "category": "regulacion"
+  },
+  {
+   "id": "hiperderecho",
+   "name": "Hiperderecho",
+   "kind": "rss",
+   "feed": "https://hiperderecho.org/feed/",
+   "homepage": "https://hiperderecho.org/",
+   "region": "PE",
+   "lang": "es",
+   "category": "regulacion"
+  },
+  {
+   "id": "semanaeconomica",
+   "name": "Semana Económica",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Asemanaeconomica.com&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "https://semanaeconomica.com/",
+   "region": "PE",
+   "lang": "es",
+   "category": "peru-negocios"
+  },
+  {
+   "id": "larepublica-economia",
+   "name": "La República · Economía",
+   "kind": "rss",
+   "feed": "https://larepublica.pe/rss/economia.xml?outputType=rss",
+   "homepage": "https://larepublica.pe/economia",
+   "region": "PE",
+   "lang": "es",
+   "category": "peru-negocios"
+  },
+  {
+   "id": "andina-economia",
+   "name": "Andina · Economía",
+   "kind": "indice",
+   "feed": "https://andina.pe/agencia/seccion-economia-2.aspx",
+   "homepage": "https://andina.pe/agencia/seccion-economia-2.aspx",
+   "region": "PE",
+   "lang": "es",
+   "category": "peru-oficial",
+   "patron": "/agencia/noticia-[^/]+\\.aspx"
+  },
+  {
+   "id": "forbes-peru",
+   "name": "Forbes Perú",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aforbes.pe&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "https://forbes.pe/",
+   "region": "PE",
+   "lang": "es",
+   "category": "peru-negocios"
+  },
+  {
+   "id": "expansion-mx",
+   "name": "Expansión (México)",
+   "kind": "rss",
+   "feed": "https://expansion.mx/rss",
+   "homepage": "https://expansion.mx/",
+   "region": "LATAM",
+   "lang": "es",
+   "category": "latam-negocios"
+  },
+  {
+   "id": "larepublica-co",
+   "name": "La República (Colombia)",
+   "kind": "rss",
+   "feed": "https://www.larepublica.co/rss/",
+   "homepage": "https://www.larepublica.co/",
+   "region": "LATAM",
+   "lang": "es",
+   "category": "latam-negocios"
+  },
+  {
+   "id": "df-chile",
+   "name": "Diario Financiero (Chile)",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Adf.cl&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "https://www.df.cl/",
+   "region": "LATAM",
+   "lang": "es",
+   "category": "latam-negocios"
+  },
+  {
+   "id": "contxto",
+   "name": "Contxto",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Acontxto.com&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "https://contxto.com/",
+   "region": "LATAM",
+   "lang": "en",
+   "category": "capital"
+  },
+  {
+   "id": "latamlist",
+   "name": "LatamList",
+   "kind": "rss",
+   "feed": "https://latamlist.com/feed/",
+   "homepage": "https://latamlist.com/",
+   "region": "LATAM",
+   "lang": "en",
+   "category": "capital"
+  },
+  {
+   "id": "caf",
+   "name": "CAF · Banco de Desarrollo de América Latina",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Acaf.com&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "https://www.caf.com/",
+   "region": "LATAM",
+   "lang": "es",
+   "category": "multilaterales"
+  },
+  {
+   "id": "exame",
+   "name": "Exame",
+   "kind": "rss",
+   "feed": "https://exame.com/feed/",
+   "homepage": "https://exame.com/",
+   "region": "LATAM",
+   "lang": "pt",
+   "category": "latam-negocios"
+  },
+  {
+   "id": "infomoney",
+   "name": "InfoMoney",
+   "kind": "rss",
+   "feed": "https://www.infomoney.com.br/feed/",
+   "homepage": "https://www.infomoney.com.br/",
+   "region": "LATAM",
+   "lang": "pt",
+   "category": "latam-negocios"
+  },
+  {
+   "id": "startse",
+   "name": "StartSe",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Astartse.com&hl=pt-BR&gl=BR&ceid=BR%3Apt-419",
+   "homepage": "https://www.startse.com/",
+   "region": "LATAM",
+   "lang": "pt",
+   "category": "capital"
+  },
+  {
+   "id": "olhar-digital",
+   "name": "Olhar Digital",
+   "kind": "rss",
+   "feed": "https://olhardigital.com.br/feed/",
+   "homepage": "https://olhardigital.com.br/",
+   "region": "LATAM",
+   "lang": "pt",
+   "category": "herramientas"
+  },
+  {
+   "id": "bbc-mundo",
+   "name": "BBC Mundo",
+   "kind": "rss",
+   "feed": "https://feeds.bbci.co.uk/mundo/rss.xml",
+   "homepage": "https://www.bbc.com/mundo",
+   "region": "INT",
+   "lang": "es",
+   "category": "global"
+  },
+  {
+   "id": "dw-es",
+   "name": "DW en español",
+   "kind": "rss",
+   "feed": "https://rss.dw.com/xml/rss-sp-all",
+   "homepage": "https://www.dw.com/es/",
+   "region": "INT",
+   "lang": "es",
+   "category": "global"
+  },
+  {
+   "id": "france24-es",
+   "name": "France 24 en español",
+   "kind": "rss",
+   "feed": "https://www.france24.com/es/rss",
+   "homepage": "https://www.france24.com/es/",
+   "region": "INT",
+   "lang": "es",
+   "category": "global"
+  },
+  {
+   "id": "elpais-economia",
+   "name": "El País · Economía",
+   "kind": "rss",
+   "feed": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/economia/portada",
+   "homepage": "https://elpais.com/economia/",
+   "region": "INT",
+   "lang": "es",
+   "category": "global"
+  },
+  {
+   "id": "reuters-business",
+   "name": "Reuters · Negocios",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Areuters.com+business&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "https://www.reuters.com/business/",
+   "region": "INT",
+   "lang": "en",
+   "category": "global"
+  },
+  {
+   "id": "economist-business",
+   "name": "The Economist · Business",
+   "kind": "rss",
+   "feed": "https://www.economist.com/business/rss.xml",
+   "homepage": "https://www.economist.com/business",
+   "region": "INT",
+   "lang": "en",
+   "category": "global"
+  },
+  {
+   "id": "fortune",
+   "name": "Fortune",
+   "kind": "rss",
+   "feed": "https://fortune.com/feed/",
+   "homepage": "https://fortune.com/",
+   "region": "INT",
+   "lang": "en",
+   "category": "global"
+  },
+  {
+   "id": "cnbc-tech",
+   "name": "CNBC · Tecnología",
+   "kind": "rss",
+   "feed": "https://www.cnbc.com/id/19854910/device/rss/rss.html",
+   "homepage": "https://www.cnbc.com/technology/",
+   "region": "INT",
+   "lang": "en",
+   "category": "global"
+  },
+  {
+   "id": "imf-blog",
+   "name": "FMI · Blog",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aimf.org%2Fen%2FBlogs&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "https://www.imf.org/en/Blogs",
+   "region": "INT",
+   "lang": "en",
+   "category": "multilaterales"
+  },
+  {
+   "id": "worldbank-blogs",
+   "name": "Banco Mundial · Blogs",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Ablogs.worldbank.org%2Fes&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "https://blogs.worldbank.org/es",
+   "region": "INT",
+   "lang": "es",
+   "category": "multilaterales"
+  },
+  {
+   "id": "mit-smr",
+   "name": "MIT Sloan Management Review",
+   "kind": "rss",
+   "feed": "https://sloanreview.mit.edu/feed/",
+   "homepage": "https://sloanreview.mit.edu/",
+   "region": "INT",
+   "lang": "en",
+   "category": "ia-negocios"
+  },
+  {
+   "id": "a16z",
+   "name": "Andreessen Horowitz (a16z)",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aa16z.com+AI&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "https://a16z.com/",
+   "region": "INT",
+   "lang": "en",
+   "category": "ia-negocios"
+  },
+  {
+   "id": "wef-ai",
+   "name": "Foro Económico Mundial · IA",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aweforum.org+artificial+intelligence&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "https://www.weforum.org/",
+   "region": "INT",
+   "lang": "en",
+   "category": "ia-negocios"
+  },
+  {
+   "id": "gartner",
+   "name": "Gartner · Newsroom",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Agartner.com%2Fen%2Fnewsroom&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "https://www.gartner.com/en/newsroom",
+   "region": "INT",
+   "lang": "en",
+   "category": "ia-negocios"
+  },
+  {
+   "id": "stratechery",
+   "name": "Stratechery",
+   "kind": "rss",
+   "feed": "https://stratechery.com/feed/",
+   "homepage": "https://stratechery.com/",
+   "region": "INT",
+   "lang": "en",
+   "category": "newsletters"
+  },
+  {
+   "id": "exponential-view",
+   "name": "Exponential View",
+   "kind": "rss",
+   "feed": "https://www.exponentialview.co/feed",
+   "homepage": "https://www.exponentialview.co/",
+   "region": "INT",
+   "lang": "en",
+   "category": "newsletters"
+  },
+  {
+   "id": "import-ai",
+   "name": "Import AI (Jack Clark)",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aimportai.substack.com&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "https://importai.substack.com/",
+   "region": "INT",
+   "lang": "en",
+   "category": "newsletters"
+  },
+  {
+   "id": "ben-evans",
+   "name": "Benedict Evans",
+   "kind": "rss",
+   "feed": "https://www.ben-evans.com/benedictevans?format=rss",
+   "homepage": "https://www.ben-evans.com/",
+   "region": "INT",
+   "lang": "en",
+   "category": "newsletters"
+  },
+  {
+   "id": "gary-marcus",
+   "name": "Marcus on AI (Gary Marcus)",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Agarymarcus.substack.com&hl=en-US&gl=US&ceid=US%3Aen",
+   "homepage": "https://garymarcus.substack.com/",
+   "region": "INT",
+   "lang": "en",
+   "category": "newsletters"
+  },
+  {
+   "id": "platformer",
+   "name": "Platformer",
+   "kind": "rss",
+   "feed": "https://www.platformer.news/rss/",
+   "homepage": "https://www.platformer.news/",
+   "region": "INT",
+   "lang": "en",
+   "category": "newsletters"
+  },
+  {
+   "id": "the-decoder",
+   "name": "The Decoder",
+   "kind": "rss",
+   "feed": "https://the-decoder.com/feed/",
+   "homepage": "https://the-decoder.com/",
+   "region": "INT",
+   "lang": "en",
+   "category": "herramientas"
+  },
+  {
+   "id": "github-ai",
+   "name": "GitHub Blog · IA",
+   "kind": "rss",
+   "feed": "https://github.blog/ai-and-ml/feed/",
+   "homepage": "https://github.blog/ai-and-ml/",
+   "region": "INT",
+   "lang": "en",
+   "category": "herramientas"
+  },
+  {
+   "id": "aws-ml",
+   "name": "AWS Machine Learning Blog",
+   "kind": "rss",
+   "feed": "https://aws.amazon.com/blogs/machine-learning/feed/",
+   "homepage": "https://aws.amazon.com/blogs/machine-learning/",
+   "region": "INT",
+   "lang": "en",
+   "category": "herramientas"
+  },
+  {
+   "id": "hipertextual",
+   "name": "Hipertextual",
+   "kind": "rss",
+   "feed": "https://hipertextual.com/feed",
+   "homepage": "https://hipertextual.com/",
+   "region": "INT",
+   "lang": "es",
+   "category": "herramientas"
+  },
+  {
+   "id": "bair",
+   "name": "Berkeley AI Research",
+   "kind": "rss",
+   "feed": "https://bair.berkeley.edu/blog/feed.xml",
+   "homepage": "https://bair.berkeley.edu/blog/",
+   "region": "INT",
+   "lang": "en",
+   "category": "investigacion"
+  },
+  {
+   "id": "epoch-ai",
+   "name": "Epoch AI",
+   "kind": "rss",
+   "feed": "",
+   "homepage": "https://epoch.ai/blog",
+   "region": "INT",
+   "lang": "en",
+   "category": "investigacion"
+  },
+  {
+   "id": "ieee-ai",
+   "name": "IEEE Spectrum · IA",
+   "kind": "rss",
+   "feed": "https://spectrum.ieee.org/feeds/topic/artificial-intelligence.rss",
+   "homepage": "https://spectrum.ieee.org/topic/artificial-intelligence/",
+   "region": "INT",
+   "lang": "en",
+   "category": "investigacion"
+  },
+  {
+   "id": "ieee-robotics",
+   "name": "IEEE Spectrum · Robótica",
+   "kind": "rss",
+   "feed": "https://spectrum.ieee.org/feeds/topic/robotics.rss",
+   "homepage": "https://spectrum.ieee.org/topic/robotics/",
+   "region": "INT",
+   "lang": "en",
+   "category": "robotica"
+  },
+  {
+   "id": "robot-report",
+   "name": "The Robot Report",
+   "kind": "rss",
+   "feed": "https://www.therobotreport.com/feed/",
+   "homepage": "https://www.therobotreport.com/",
+   "region": "INT",
+   "lang": "en",
+   "category": "robotica"
+  },
+  {
+   "id": "oit-empleo",
+   "name": "OIT · IA y empleo",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=OIT+%22inteligencia+artificial%22+empleo&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "https://www.ilo.org/es",
+   "region": "INT",
+   "lang": "es",
+   "category": "empleo"
+  },
+  {
+   "id": "crunchbase-news",
+   "name": "Crunchbase News",
+   "kind": "rss",
+   "feed": "https://news.crunchbase.com/feed/",
+   "homepage": "https://news.crunchbase.com/",
+   "region": "INT",
+   "lang": "en",
+   "category": "capital"
+  },
+  {
+   "id": "derechos-digitales",
+   "name": "Derechos Digitales",
+   "kind": "gn",
+   "feed": "https://news.google.com/rss/search?q=site%3Aderechosdigitales.org&hl=es-419&gl=PE&ceid=PE%3Aes-419",
+   "homepage": "https://www.derechosdigitales.org/",
+   "region": "LATAM",
+   "lang": "es",
+   "category": "regulacion"
+  },
+  {
+   "id": "accessnow",
+   "name": "Access Now",
+   "kind": "rss",
+   "feed": "https://www.accessnow.org/feed/",
+   "homepage": "https://www.accessnow.org/",
+   "region": "INT",
+   "lang": "es",
+   "category": "regulacion"
+  }
+ ]
+}
