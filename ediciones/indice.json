@@ -1,6 +1,14 @@
 {
  "ediciones": [
   {
+   "id": "2026-12-04-1941",
+   "fechaLima": "2026-12-04",
+   "slot": "manual",
+   "generado": "2026-12-05T00:41:41.630Z",
+   "articulos": 150,
+   "ruta": "2026/12/04/1941.json"
+  },
+  {
    "id": "2026-12-04-1937",
    "fechaLima": "2026-12-04",
    "slot": "manual",
