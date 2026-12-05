@@ -236,7 +236,7 @@ ${faltan.map((n, i) => `[${i}] Titular: ${n.titulo}\nResumen: ${n.resumen || ''}
           const cuerpo = await res.json();
           const contenido = cuerpo?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') ?? '';
           const validas = validarTraduccion(contenido, faltan);
-          if (!validas.length) ultimoError = `respuesta sin traducciones válidas: ${contenido.slice(0, 160)}`;
+          if (!validas.length) ultimoError = `respuesta sin traducciones válidas: ${contenido.replace(/\s+/g, " ").slice(0, 700)}`;
           for (const r of validas) {
             const nota = faltan[r.i];
             nota.tituloOriginal = nota.titulo;
