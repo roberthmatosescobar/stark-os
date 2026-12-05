@@ -115,6 +115,12 @@ describe('clasificación', () => {
     expect(clasificar({ titulo: 'Gol de Perú en la Copa Libertadores', publicado: hace(1) }, fuente(), AHORA).fuera).toBe('deportes');
     expect(clasificar({ titulo: 'Clima templado este fin de semana', publicado: hace(1) }, fuente({ category: 'global' }), AHORA).fuera).toBe('sin_tema');
   });
+  it('aplica el filtro de IA por fuente y descarta ofertas de empleo y espectáculos', () => {
+    expect(clasificar({ titulo: 'Liberan bisontes en un parque', publicado: hace(1) }, fuente({ filtro: 'ia' }), AHORA).fuera).toBe('espectaculos');
+    expect(clasificar({ titulo: 'Congreso aprueba presupuesto', publicado: hace(1) }, fuente({ filtro: 'ia' }), AHORA).fuera).toBe('no_es_ia');
+    expect(clasificar({ titulo: 'Engineer at OpenAI', url: 'https://jobs.a16z.com/jobs/x', publicado: hace(1) }, fuente(), AHORA).fuera).toBe('oferta_laboral');
+    expect(clasificar({ titulo: 'Fiscal abre investigación a alcalde', publicado: hace(1) }, fuente({ category: 'peru-negocios' }), AHORA).fuera).toBe('sin_tema');
+  });
   it('prioriza Perú y lo reciente', () => {
     const pe = clasificar({ titulo: 'Empresas peruanas adoptan inteligencia artificial', publicado: hace(2) }, fuente(), AHORA);
     const viejo = clasificar({ titulo: 'Empresas adoptan inteligencia artificial', publicado: hace(60) }, fuente(), AHORA);
@@ -152,6 +158,19 @@ describe('agrupación y selección', () => {
     expect(sel.filter((a) => a.portada).map((a) => a.titulo)).toEqual(['Alfa uno dos tres', 'Delta diez once doce', 'Epsilon trece catorce']);
     expect(sel.filter((a) => a.destacada && a.fuente.id === 'a')).toHaveLength(2);
     expect(sel).toHaveLength(5);
+  });
+});
+
+describe('cupos por región', () => {
+  it('Perú no ocupa todas las destacadas aunque puntúe más', () => {
+    const ev = Array.from({ length: 40 }, (_, i) =>
+      ({ ...nota(i, `t${i}`, i < 25 ? 20 - i / 10 : 10 - i / 10, { region: i < 25 ? 'PE' : 'INT', fuente: { id: `f${i}`, name: `F${i}`, category: `c${i}` } }), id: `id${i}` }),
+    );
+    const sel = seleccionar(ev);
+    const destacadas = sel.filter((a) => a.destacada);
+    expect(destacadas.filter((a) => a.region === 'PE')).toHaveLength(20); // 12 de cupo + 8 que completan las 30
+    expect(destacadas.filter((a) => a.region === 'INT').length).toBeGreaterThanOrEqual(10);
+    expect(new Set(sel.filter((a) => a.portada).map((a) => a.region)).size).toBe(2);
   });
 });
 

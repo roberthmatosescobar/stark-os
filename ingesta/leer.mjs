@@ -188,10 +188,34 @@ export function metadatosDeNota(html, { ahora = Date.now() } = {}) {
   return { titulo, publicado, resumen };
 }
 
+export function descubrirFeed(html, base) {
+  for (const m of String(html).matchAll(/<link[^>]+>/gi)) {
+    const tag = m[0];
+    if (/rel=["']?alternate/i.test(tag) && /type=["']?application\/(rss|atom)\+xml/i.test(tag)) {
+      const href = tag.match(/href=["']([^"']+)["']/i)?.[1];
+      if (href) {
+        try {
+          return new URL(decodificarEntidades(href), base).toString();
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
 /** Lee una fuente y devuelve sus notas crudas, con el detalle de salud. */
 export async function leerFuente(fuente, { fetchImpl = fetch, ahora = Date.now() } = {}) {
   if (fuente.kind === 'rss' || fuente.kind === 'gn') {
-    const r = await traer(fuente.feed, { fetchImpl });
+    let feed = fuente.feed;
+    if (!feed && fuente.homepage) {
+      // Sin feed conocido: se busca el que anuncia la propia página (<link rel="alternate">).
+      const pagina = await traer(fuente.homepage, { fetchImpl });
+      feed = pagina?.status === 200 ? descubrirFeed(pagina.texto, pagina.url) : null;
+      if (!feed) return { notas: [], error: 'la página no anuncia un feed' };
+    }
+    const r = await traer(feed, { fetchImpl });
     if (!r || r.status !== 200) return { notas: [], error: r?.error || 'sin respuesta' };
     try {
       return { notas: parsearFeed(r.texto, { esGoogleNews: fuente.kind === 'gn', ahora }), error: null };

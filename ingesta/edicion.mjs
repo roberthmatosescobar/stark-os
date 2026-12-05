@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { leerFuente } from './leer.mjs';
-import { clasificar } from './clasificar.mjs';
+import { clasificar, OFERTA_LABORAL } from './clasificar.mjs';
 import { agrupar, seleccionar } from './agrupar.mjs';
 import { resolverLote, esGoogleNews } from './gnews.mjs';
 import { enriquecer } from './enriquecer.mjs';
@@ -88,9 +88,15 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
     candidatas.push(...propias.slice(0, 12));
     salud.push({ id: f.id, nombre: f.name, ok: !error, notas: notas.length, vigentes, error: error ?? null });
   }
-  const pozo = candidatas.sort((a, b) => b.puntaje - a.puntaje).slice(0, 220);
-  const enlaces = resolver ? await resolverLote(pozo, { fetchImpl }) : { intentadas: 0, resueltas: 0 };
-  for (const n of pozo) n.url = urlCanonica(n.url) ?? n.url;
+  const pozoInicial = candidatas.sort((a, b) => b.puntaje - a.puntaje).slice(0, 260);
+  const enlaces = resolver ? await resolverLote(pozoInicial, { fetchImpl }) : { intentadas: 0, resueltas: 0 };
+  const pozo = [];
+  for (const n of pozoInicial) {
+    n.url = urlCanonica(n.url) ?? n.url;
+    // Con el enlace original ya resuelto se descartan las ofertas de empleo que llegan por Google News.
+    if (OFERTA_LABORAL.test(n.url)) exclusiones.oferta_laboral = (exclusiones.oferta_laboral ?? 0) + 1;
+    else pozo.push(n);
+  }
   const seleccion = seleccionar(agrupar(pozo));
   const enriquecimiento = await enriquecer(seleccion, { fetchImpl });
   const lima = enLima(ahora);

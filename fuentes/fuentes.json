@@ -1,7 +1,7 @@
 {
  "version": "0.2",
  "aprobado": "2026-12-04",
- "nota": "Lista aprobada por el propietario el 4 de diciembre de 2026 (127 fuentes). Historial y motivos en candidatas.json.",
+ "nota": "Lista aprobada por el propietario el 4 de diciembre de 2026 (127 fuentes). Historial y motivos en candidatas.json. «filtro: ia» deja pasar solo notas sobre inteligencia artificial (fuentes generalistas o búsquedas de IA, como en Pulso IA).",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -32,7 +32,8 @@
    "homepage": "",
    "region": "PE",
    "lang": "es",
-   "category": "peru-oficial"
+   "category": "peru-oficial",
+   "filtro": "ia"
   },
   {
    "id": "elperuano-ia",
@@ -42,7 +43,8 @@
    "homepage": "",
    "region": "PE",
    "lang": "es",
-   "category": "regulacion"
+   "category": "regulacion",
+   "filtro": "ia"
   },
   {
    "id": "elcomercio",
@@ -122,7 +124,8 @@
    "homepage": "",
    "region": "PE",
    "lang": "es",
-   "category": "ia-negocios"
+   "category": "ia-negocios",
+   "filtro": "ia"
   },
   {
    "id": "gestion-ia",
@@ -132,7 +135,8 @@
    "homepage": "",
    "region": "PE",
    "lang": "es",
-   "category": "ia-negocios"
+   "category": "ia-negocios",
+   "filtro": "ia"
   },
   {
    "id": "larepublica-ia",
@@ -142,7 +146,8 @@
    "homepage": "",
    "region": "PE",
    "lang": "es",
-   "category": "ia-negocios"
+   "category": "ia-negocios",
+   "filtro": "ia"
   },
   {
    "id": "rpp-ia",
@@ -152,7 +157,8 @@
    "homepage": "",
    "region": "PE",
    "lang": "es",
-   "category": "ia-negocios"
+   "category": "ia-negocios",
+   "filtro": "ia"
   },
   {
    "id": "peru-empresas-ia",
@@ -162,7 +168,8 @@
    "homepage": "",
    "region": "PE",
    "lang": "es",
-   "category": "ia-negocios"
+   "category": "ia-negocios",
+   "filtro": "ia"
   },
   {
    "id": "peru-ia-general",
@@ -172,7 +179,8 @@
    "homepage": "",
    "region": "PE",
    "lang": "es",
-   "category": "ia-negocios"
+   "category": "ia-negocios",
+   "filtro": "ia"
   },
   {
    "id": "bloomberglinea",
@@ -262,7 +270,8 @@
    "homepage": "",
    "region": "LATAM",
    "lang": "es",
-   "category": "multilaterales"
+   "category": "multilaterales",
+   "filtro": "ia"
   },
   {
    "id": "bid-ia",
@@ -272,7 +281,8 @@
    "homepage": "",
    "region": "LATAM",
    "lang": "es",
-   "category": "multilaterales"
+   "category": "multilaterales",
+   "filtro": "ia"
   },
   {
    "id": "latam-regulacion-ia",
@@ -282,7 +292,8 @@
    "homepage": "",
    "region": "LATAM",
    "lang": "es",
-   "category": "regulacion"
+   "category": "regulacion",
+   "filtro": "ia"
   },
   {
    "id": "reuters-ai",
@@ -292,7 +303,8 @@
    "homepage": "",
    "region": "INT",
    "lang": "en",
-   "category": "global"
+   "category": "global",
+   "filtro": "ia"
   },
   {
    "id": "ft-ai",
@@ -302,7 +314,8 @@
    "homepage": "",
    "region": "INT",
    "lang": "en",
-   "category": "ia-negocios"
+   "category": "ia-negocios",
+   "filtro": "ia"
   },
   {
    "id": "economist-tech",
@@ -332,7 +345,8 @@
    "homepage": "",
    "region": "INT",
    "lang": "en",
-   "category": "ia-negocios"
+   "category": "ia-negocios",
+   "filtro": "ia"
   },
   {
    "id": "mit-tr-ai",
@@ -342,7 +356,8 @@
    "homepage": "",
    "region": "INT",
    "lang": "en",
-   "category": "investigacion"
+   "category": "investigacion",
+   "filtro": "ia"
   },
   {
    "id": "mit-tr-es",
@@ -392,7 +407,8 @@
    "homepage": "",
    "region": "INT",
    "lang": "en",
-   "category": "capital"
+   "category": "capital",
+   "filtro": "ia"
   },
   {
    "id": "sifted",
@@ -422,7 +438,8 @@
    "homepage": "",
    "region": "INT",
    "lang": "es",
-   "category": "herramientas"
+   "category": "herramientas",
+   "filtro": "ia"
   },
   {
    "id": "wired-es",
@@ -442,7 +459,8 @@
    "homepage": "",
    "region": "INT",
    "lang": "en",
-   "category": "herramientas"
+   "category": "herramientas",
+   "filtro": "ia"
   },
   {
    "id": "arstechnica-ai",
@@ -452,7 +470,8 @@
    "homepage": "",
    "region": "INT",
    "lang": "en",
-   "category": "herramientas"
+   "category": "herramientas",
+   "filtro": "ia"
   },
   {
    "id": "genbeta-ai",
@@ -472,7 +491,8 @@
    "homepage": "",
    "region": "INT",
    "lang": "en",
-   "category": "regulacion"
+   "category": "regulacion",
+   "filtro": "ia"
   },
   {
    "id": "eu-digital",
@@ -502,7 +522,8 @@
    "homepage": "",
    "region": "INT",
    "lang": "en",
-   "category": "regulacion"
+   "category": "regulacion",
+   "filtro": "ia"
   },
   {
    "id": "unesco-ia",
@@ -512,7 +533,8 @@
    "homepage": "",
    "region": "INT",
    "lang": "en",
-   "category": "regulacion"
+   "category": "regulacion",
+   "filtro": "ia"
   },
   {
    "id": "openai",
@@ -522,7 +544,8 @@
    "homepage": "",
    "region": "INT",
    "lang": "en",
-   "category": "herramientas"
+   "category": "herramientas",
+   "filtro": "ia"
   },
   {
    "id": "anthropic",
@@ -533,7 +556,8 @@
    "region": "INT",
    "lang": "en",
    "category": "herramientas",
-   "patron": "/news/[^/]+/?"
+   "patron": "/news/[^/]+/?",
+   "filtro": "ia"
   },
   {
    "id": "google-ai",
@@ -543,7 +567,8 @@
    "homepage": "",
    "region": "INT",
    "lang": "en",
-   "category": "herramientas"
+   "category": "herramientas",
+   "filtro": "ia"
   },
   {
    "id": "deepmind",
@@ -553,7 +578,8 @@
    "homepage": "https://deepmind.google/blog/",
    "region": "INT",
    "lang": "en",
-   "category": "investigacion"
+   "category": "investigacion",
+   "filtro": "ia"
   },
   {
    "id": "meta-ai",
@@ -594,7 +620,8 @@
    "homepage": "https://mistral.ai/news/",
    "region": "INT",
    "lang": "en",
-   "category": "herramientas"
+   "category": "herramientas",
+   "filtro": "ia"
   },
   {
    "id": "deepseek",
@@ -614,7 +641,8 @@
    "homepage": "https://huggingface.co/blog",
    "region": "INT",
    "lang": "en",
-   "category": "herramientas"
+   "category": "herramientas",
+   "filtro": "ia"
   },
   {
    "id": "langchain-blog",
@@ -625,7 +653,8 @@
    "region": "INT",
    "lang": "en",
    "category": "herramientas",
-   "patron": "/blog/[^/]+/?"
+   "patron": "/blog/[^/]+/?",
+   "filtro": "ia"
   },
   {
    "id": "n8n-blog",
@@ -645,7 +674,8 @@
    "homepage": "https://arxiv.org/list/cs.AI/recent",
    "region": "INT",
    "lang": "en",
-   "category": "investigacion"
+   "category": "investigacion",
+   "filtro": "ia"
   },
   {
    "id": "mit-news-ai",
@@ -665,7 +695,8 @@
    "homepage": "",
    "region": "INT",
    "lang": "en",
-   "category": "investigacion"
+   "category": "investigacion",
+   "filtro": "ia"
   },
   {
    "id": "latent-space",
@@ -675,7 +706,8 @@
    "homepage": "https://www.latent.space/",
    "region": "INT",
    "lang": "en",
-   "category": "newsletters"
+   "category": "newsletters",
+   "filtro": "ia"
   },
   {
    "id": "simon-willison",
@@ -695,7 +727,8 @@
    "homepage": "https://www.oneusefulthing.org/archive",
    "region": "INT",
    "lang": "en",
-   "category": "newsletters"
+   "category": "newsletters",
+   "filtro": "ia"
   },
   {
    "id": "tldr-ai",
@@ -705,7 +738,8 @@
    "homepage": "https://tldr.tech/ai",
    "region": "INT",
    "lang": "en",
-   "category": "newsletters"
+   "category": "newsletters",
+   "filtro": "ia"
   },
   {
    "id": "rundown-ai",
@@ -715,7 +749,8 @@
    "homepage": "https://www.therundown.ai/",
    "region": "INT",
    "lang": "en",
-   "category": "newsletters"
+   "category": "newsletters",
+   "filtro": "ia"
   },
   {
    "id": "bens-bites",
@@ -725,7 +760,8 @@
    "homepage": "https://www.bensbites.com/",
    "region": "INT",
    "lang": "en",
-   "category": "newsletters"
+   "category": "newsletters",
+   "filtro": "ia"
   },
   {
    "id": "the-batch",

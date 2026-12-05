@@ -32,37 +32,66 @@ export function agrupar(notas) {
 }
 
 /** Elige las notas de la edición, las destacadas y la portada, con topes por fuente y categoría. */
+// Cupos por región para que Perú no tape lo internacional (y al revés). Lo que una región no use lo toman las demás.
+const CUPO_EDICION = { PE: 60, LATAM: 45, INT: 45 };
+const CUPO_DESTACADAS = { PE: 12, LATAM: 8, INT: 10 };
+
 export function seleccionar(eventos, { total = 150, destacadas = 30, porFuente = 8, destacadasPorFuente = 2, destacadasPorCategoria = 7 } = {}) {
   const orden = [...eventos].sort((a, b) => b.puntaje - a.puntaje);
   const cuenta = new Map();
+  const porRegion = new Map();
   const edicion = [];
+  const sobrantes = [];
   for (const e of orden) {
+    const n = cuenta.get(e.fuente.id) ?? 0;
+    if (n >= porFuente) continue;
+    const r = porRegion.get(e.region) ?? 0;
+    if (r >= (CUPO_EDICION[e.region] ?? total)) {
+      sobrantes.push(e);
+      continue;
+    }
+    cuenta.set(e.fuente.id, n + 1);
+    porRegion.set(e.region, r + 1);
+    edicion.push(e);
+    if (edicion.length >= total) break;
+  }
+  for (const e of sobrantes) {
+    if (edicion.length >= total) break;
     const n = cuenta.get(e.fuente.id) ?? 0;
     if (n >= porFuente) continue;
     cuenta.set(e.fuente.id, n + 1);
     edicion.push(e);
-    if (edicion.length >= total) break;
   }
+  edicion.sort((a, b) => b.puntaje - a.puntaje);
   const porF = new Map();
   const porC = new Map();
+  const porR = new Map();
   const elegidas = [];
-  for (const e of edicion) {
-    if (elegidas.length >= destacadas) break;
-    if (e.edadH == null || e.edadH > 72) continue;
+  const intentar = (e, conCupoRegional) => {
+    if (elegidas.length >= destacadas || elegidas.includes(e)) return;
+    if (e.edadH == null || e.edadH > 72) return;
     const f = porF.get(e.fuente.id) ?? 0;
     const c = porC.get(e.fuente.category) ?? 0;
-    if (f >= destacadasPorFuente || c >= destacadasPorCategoria) continue;
+    const r = porR.get(e.region) ?? 0;
+    if (f >= destacadasPorFuente || c >= destacadasPorCategoria) return;
+    if (conCupoRegional && r >= (CUPO_DESTACADAS[e.region] ?? destacadas)) return;
     porF.set(e.fuente.id, f + 1);
     porC.set(e.fuente.category, c + 1);
+    porR.set(e.region, r + 1);
     elegidas.push(e);
-  }
+  };
+  for (const e of edicion) intentar(e, true);
+  for (const e of edicion) intentar(e, false);
+  elegidas.sort((a, b) => b.puntaje - a.puntaje);
+  // Portada: tres notas de categorías distintas y, si se puede, de regiones distintas.
   const portada = [];
-  const categoriasPortada = new Set();
-  for (const e of elegidas) {
-    if (portada.length >= 3) break;
-    if (categoriasPortada.has(e.fuente.category)) continue;
-    categoriasPortada.add(e.fuente.category);
-    portada.push(e);
+  for (const distintaRegion of [true, false]) {
+    for (const e of elegidas) {
+      if (portada.length >= 3 || portada.includes(e)) continue;
+      if (portada.some((p) => p.fuente.category === e.fuente.category)) continue;
+      if (distintaRegion && portada.some((p) => p.region === e.region)) continue;
+      portada.push(e);
+    }
   }
   const idsDestacadas = new Set(elegidas.map((e) => e.id));
   const idsPortada = new Set(portada.map((e) => e.id));
