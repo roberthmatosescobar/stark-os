@@ -249,18 +249,19 @@ async function enParalelo(lista, n, fn) {
 
 const porRegion = (lista, max) => Object.fromEntries(['PE', 'LATAM', 'INT'].map((r) => [r, lista.filter((x) => x.region === r).sort((a, b) => b.puntaje - a.puntaje).slice(0, max)]));
 
-/** Traduce al español lo que verá el propietario (títulos de episodios y videos, y novedades). */
-async function alEspanol(cosas, salud) {
-  const notas = cosas.map((c) => ({ titulo: c.titulo, resumen: c.resumen ?? '', idioma: pareceEspanol(c.titulo) && pareceEspanol(c.resumen) ? 'es' : 'en', traducida: false, ref: c }));
-  const r = await traducirPendientes(notas);
-  salud.push(`Traducción: ${r.traducidas} de ${r.pendientes} textos${r.motivo ? ` (${r.motivo})` : ''}${process.env.GEMINI_API_KEY ? '' : ' (sin clave de Gemini)'}`);
-  for (const n of notas) {
-    if (n.idioma === 'es' || n.traducida) {
-      n.ref.titulo = n.titulo;
-      if (n.ref.resumen !== undefined) n.ref.resumen = n.resumen || n.ref.resumen;
-      n.ref.enEspanol = true;
-    } else n.ref.enEspanol = false;
-  }
+/**
+ * Pasa al español lo que verá el propietario. Los nombres propios (títulos de libros, de podcasts y de canales)
+ * se mantienen; los títulos de episodios y videos se traducen y, si no se logra, no se muestran.
+ */
+async function alEspanol({ episodios, novedades }, salud) {
+  const eps = episodios.map((e) => ({ titulo: e.titulo, resumen: '', idioma: pareceEspanol(e.titulo) ? 'es' : 'en', traducida: false, ref: e }));
+  // En las novedades se traduce la descripción (el título de un libro es su nombre y no se inventa).
+  const libs = novedades.map((n) => ({ titulo: n.resumen, resumen: '', idioma: pareceEspanol(n.resumen) ? 'es' : 'en', traducida: false, ref: n }));
+  const r = await traducirPendientes([...eps, ...libs]);
+  salud.push(`Traducción: ${r.traducidas} de ${r.pendientes} textos${r.motivo ? ` (${r.motivo.slice(0, 200)})` : ''}`);
+  for (const e of eps) e.ref.titulo = e.idioma === 'es' || e.traducida ? e.titulo : null;
+  for (const n of libs) n.ref.enEspanol = n.idioma === 'es' || n.traducida;
+  for (const n of libs) if (n.ref.enEspanol) n.ref.resumen = n.titulo;
 }
 
 export async function generarBiblioteca({ ahora = new Date(), catalogo, programa, recientes = new Set() }) {
@@ -340,8 +341,8 @@ export async function generarBiblioteca({ ahora = new Date(), catalogo, programa
   const elegidosCan = porRegion(canales, 5);
 
   // Todo lo que se muestra va en español; lo que no se logra traducir no se publica.
-  await alEspanol([...novedades, ...Object.values(elegidosPod).flat().map((p) => p.ultimo), ...Object.values(elegidosCan).flat().map((c) => c.ultimo)], salud.libros);
-  const filtrar = (grupo) => Object.fromEntries(Object.entries(grupo).map(([r, lista]) => [r, lista.filter((x) => x.ultimo.enEspanol).map(({ puntaje, relevancia: _r, curado: _c, ...x }) => ({ ...x, ultimo: { ...x.ultimo, enEspanol: undefined } }))]));
+  await alEspanol({ episodios: [...Object.values(elegidosPod).flat().map((p) => p.ultimo), ...Object.values(elegidosCan).flat().map((c) => c.ultimo)], novedades }, salud.libros);
+  const filtrar = (grupo) => Object.fromEntries(Object.entries(grupo).map(([r, lista]) => [r, lista.map(({ puntaje, relevancia: _r, curado: _c, ...x }) => x)]));
 
   return {
     formato: 1,
