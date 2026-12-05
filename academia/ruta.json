@@ -73,7 +73,7 @@
      "id": "s2-anthropic-prompt",
      "titulo": "Guía de prompt engineering de Anthropic",
      "tipo": "guia",
-     "url": "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/overview",
+     "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview",
      "fuente": "Anthropic",
      "idioma": "en",
      "porque": "Técnicas oficiales: claridad, ejemplos, etiquetas XML, cadenas de razonamiento y roles.",
@@ -83,7 +83,7 @@
      "id": "s2-openai-prompt",
      "titulo": "Guía de prompt engineering de OpenAI",
      "tipo": "guia",
-     "url": "https://platform.openai.com/docs/guides/prompt-engineering",
+     "url": "https://developers.openai.com/api/docs/guides/prompt-engineering",
      "fuente": "OpenAI",
      "idioma": "en",
      "porque": "La visión de OpenAI sobre instrucciones, mensajes y formatos de salida.",
@@ -141,7 +141,7 @@
      "id": "s3-gpts",
      "titulo": "Cómo crear un GPT",
      "tipo": "guia",
-     "url": "https://help.openai.com/en/articles/8554397-creating-a-gpt",
+     "url": "https://help.openai.com/en/articles/8554397-creating-and-editing-gpts",
      "fuente": "OpenAI",
      "idioma": "en",
      "porque": "Paso a paso oficial para crear un GPT con instrucciones, conocimiento y acciones.",
@@ -188,20 +188,20 @@
      "id": "s4-n8n-ai",
      "titulo": "IA avanzada en n8n",
      "tipo": "guia",
-     "url": "https://docs.n8n.io/advanced-ai/",
+     "url": "https://docs.n8n.io/build/integrate-ai",
      "fuente": "n8n",
      "idioma": "en",
      "porque": "Cómo n8n integra modelos, agentes y memoria en flujos; tiene versión que se instala gratis.",
      "verificado": "2026-12-05"
     },
     {
-     "id": "s4-make",
-     "titulo": "Make Academy",
+     "id": "s4-n8n-cursos",
+     "titulo": "Cursos de n8n",
      "tipo": "curso",
-     "url": "https://academy.make.com/",
-     "fuente": "Make",
+     "url": "https://docs.n8n.io/courses/",
+     "fuente": "n8n",
      "idioma": "en",
-     "porque": "Cursos gratuitos para aprender a armar escenarios de automatización paso a paso."
+     "porque": "Cursos oficiales y gratuitos, de nivel 1 y 2, para armar flujos de automatización paso a paso."
     },
     {
      "id": "s4-ms-genai",
@@ -222,7 +222,7 @@
      "Elige un proceso repetitivo (por ejemplo: llega un formulario, se clasifica y se avisa a alguien).",
      "Dibuja el flujo: disparador, pasos, decisión con IA y salida.",
      "Pide a Claude que identifique riesgos (datos personales, errores, costos) y propón cómo mitigarlos.",
-     "Si quieres, constrúyelo en el plan gratuito de Make o n8n con datos de prueba."
+     "Si quieres, constrúyelo en n8n (tiene versión gratuita para instalar) con datos de prueba."
     ],
     "entregable": "Un diagrama del flujo con sus riesgos y mitigaciones.",
     "criterios": [
@@ -255,7 +255,7 @@
      "id": "s5-anthropic-academy",
      "titulo": "Cursos de Anthropic Academy",
      "tipo": "curso",
-     "url": "https://www.anthropic.com/learn",
+     "url": "https://academy.claude.com/",
      "fuente": "Anthropic",
      "idioma": "en",
      "porque": "Cursos oficiales y gratuitos, entre ellos uno introductorio a MCP.",
@@ -293,7 +293,7 @@
      "id": "s6-effective-agents",
      "titulo": "Building effective agents",
      "tipo": "articulo",
-     "url": "https://www.anthropic.com/engineering/building-effective-agents",
+     "url": "https://www.anthropic.com/research/building-effective-agents",
      "fuente": "Anthropic",
      "idioma": "en",
      "porque": "Los patrones de agentes que funcionan en producción y cuándo no conviene usar uno.",
@@ -339,7 +339,7 @@
      "id": "s7-gemini-quickstart",
      "titulo": "Inicio rápido de la API de Gemini",
      "tipo": "guia",
-     "url": "https://ai.google.dev/gemini-api/docs/quickstart",
+     "url": "https://aistudio.google.com/docs/get-started",
      "fuente": "Google",
      "idioma": "en",
      "porque": "La API con nivel gratuito sin tarjeta: la misma que usa STARK OS para traducir.",
@@ -407,7 +407,7 @@
      "id": "s8-contextual",
      "titulo": "Contextual retrieval",
      "tipo": "articulo",
-     "url": "https://www.anthropic.com/news/contextual-retrieval",
+     "url": "https://www.anthropic.com/research/contextual-retrieval",
      "fuente": "Anthropic",
      "idioma": "en",
      "porque": "Cómo mejorar la búsqueda en documentos propios y medir cuánto mejora.",
@@ -452,9 +452,9 @@
     },
     {
      "id": "s9-success",
-     "titulo": "Definir criterios de éxito",
+     "titulo": "Definir criterios de éxito y pruebas",
      "tipo": "guia",
-     "url": "https://docs.claude.com/en/docs/test-and-evaluate/define-success",
+     "url": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests",
      "fuente": "Anthropic",
      "idioma": "en",
      "porque": "Cómo definir qué es una buena respuesta antes de construir.",
@@ -492,20 +492,20 @@
      "id": "s10-openai-evals",
      "titulo": "Guía de evaluaciones de OpenAI",
      "tipo": "guia",
-     "url": "https://platform.openai.com/docs/guides/evals",
+     "url": "https://developers.openai.com/api/docs/guides/evals",
      "fuente": "OpenAI",
      "idioma": "en",
      "porque": "Cómo armar conjuntos de prueba y medir la calidad de un modelo en tu caso de uso.",
      "verificado": "2026-12-05"
     },
     {
-     "id": "s10-dlai-evals",
-     "titulo": "Cursos cortos de DeepLearning.AI",
-     "tipo": "curso",
-     "url": "https://www.deeplearning.ai/short-courses/",
-     "fuente": "DeepLearning.AI",
+     "id": "s10-anthropic-courses",
+     "titulo": "Cursos de Anthropic (incluye evaluación de prompts)",
+     "tipo": "repositorio",
+     "url": "https://github.com/anthropics/courses",
+     "fuente": "Anthropic",
      "idioma": "en",
-     "porque": "Catálogo de cursos gratuitos de una a dos horas; busca los de evaluación y agentes."
+     "porque": "Cursos gratuitos oficiales; uno está dedicado a evaluar prompts con casos de prueba."
     }
    ],
    "ejercicio": {
@@ -545,13 +545,13 @@
      "verificado": "2026-12-05"
     },
     {
-     "id": "s11-mckinsey",
-     "titulo": "The state of AI",
+     "id": "s11-oecd",
+     "titulo": "Observatorio de políticas de IA de la OCDE",
      "tipo": "informe",
-     "url": "https://www.mckinsey.com/capabilities/quantumblack/our-insights/the-state-of-ai",
-     "fuente": "McKinsey",
+     "url": "https://oecd.ai/",
+     "fuente": "OCDE",
      "idioma": "en",
-     "porque": "Encuesta anual sobre cómo las empresas adoptan IA y dónde ven resultados."
+     "porque": "Datos comparables por país sobre inversión, talento y políticas de IA, incluido Perú."
     },
     {
      "id": "s11-mollick",
@@ -615,7 +615,7 @@
      "id": "s12-ai-fluency",
      "titulo": "AI Fluency: marco y fundamentos",
      "tipo": "curso",
-     "url": "https://www.anthropic.com/ai-fluency",
+     "url": "https://academy.claude.com/courses/ai-fluency-framework-foundations",
      "fuente": "Anthropic",
      "idioma": "en",
      "porque": "Marco para colaborar con IA de forma eficaz, ética y segura.",
