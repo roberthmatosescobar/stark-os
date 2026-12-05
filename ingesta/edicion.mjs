@@ -8,7 +8,7 @@ import { leerArticulos } from './articulo.mjs';
 import { clasificar, OFERTA_LABORAL } from './clasificar.mjs';
 import { agrupar, seleccionar } from './agrupar.mjs';
 import { resolverLote, esGoogleNews } from './gnews.mjs';
-import { enriquecer } from './enriquecer.mjs';
+import { enriquecer, traducirPendientes } from './enriquecer.mjs';
 import { enLima, urlCanonica, host } from './texto.mjs';
 
 // Medios que bloquean la descarga de imágenes desde Cloudflare Workers (comprobado el 4 de diciembre de 2026).
@@ -241,6 +241,19 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
   }
   const caeneExtra = caene.articulos.filter((n) => !porId.has(n.id));
   for (const n of caeneExtra) if (n.imagen && HOSTS_SIN_IMAGEN.some((h) => host(n.imagen).endsWith(h))) n.imagen = null;
+  // Todo lo que ve el propietario va en español: se traduce lo pendiente y lo que no se pudo traducir no se publica.
+  const traduccion = await traducirPendientes([...seleccion, ...caeneExtra], { fetchImpl });
+  const enEspanol = (n) => n.idioma === 'es' || n.traducida;
+  const sinTraducir = [...seleccion, ...caeneExtra].filter((n) => !enEspanol(n)).length;
+  for (let i = seleccion.length - 1; i >= 0; i--) if (!enEspanol(seleccion[i])) seleccion.splice(i, 1);
+  for (let i = caeneExtra.length - 1; i >= 0; i--) if (!enEspanol(caeneExtra[i])) caeneExtra.splice(i, 1);
+  const publicables = new Set([...seleccion, ...caeneExtra].map((n) => n.id));
+  for (const k of Object.keys(caene.indice)) caene.indice[k] = caene.indice[k].filter((id) => publicables.has(id));
+  // Si se cayó alguna nota de la portada, la completan las destacadas siguientes.
+  for (const n of seleccion) {
+    if (seleccion.filter((x) => x.portada).length >= 3) break;
+    if (n.destacada && !n.portada) n.portada = true;
+  }
   const lima = enLima(ahora);
   const fallidas = salud.filter((s) => !s.ok);
   return {
@@ -269,7 +282,7 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
       leidas: lectura.leidos,
       completas: lectura.completos,
     },
-    enriquecimiento,
+    enriquecimiento: { ...enriquecimiento, traducidas: (enriquecimiento.traducidas ?? 0) + traduccion.traducidas, sinTraducirOcultas: sinTraducir },
     exclusiones,
     conteo: {
       articulos: seleccion.length,

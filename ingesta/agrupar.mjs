@@ -70,6 +70,8 @@ export function seleccionar(eventos, { total = 150, destacadas = 30, porFuente =
   const intentar = (e, conCupoRegional) => {
     if (elegidas.length >= destacadas || elegidas.includes(e)) return;
     if (e.edadH == null || e.edadH > horasDestacadas) return;
+    // Inicio es solo inteligencia artificial: el resto vive en Radar y en las áreas de CAENE.
+    if (!e.temas?.includes('ia')) return;
     const f = porF.get(e.fuente.id) ?? 0;
     const c = porC.get(e.fuente.category) ?? 0;
     const r = porR.get(e.region) ?? 0;

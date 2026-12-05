@@ -166,3 +166,75 @@ export async function enriquecer(notas, { clave = process.env.GEMINI_API_KEY, mo
   }
   return { activo: true, motivo: cuota ? 'cuota' : errores ? 'parcial' : 'ok', modelo, traducidas, reversos, datosDescartados: descartados, errores };
 }
+
+/** Validación de la traducción de titulares: solo índices conocidos y texto plano con límites. */
+export function validarTraduccion(contenido, lote) {
+  let datos;
+  try {
+    datos = JSON.parse(contenido);
+  } catch {
+    return [];
+  }
+  const lista = Array.isArray(datos) ? datos : Array.isArray(datos?.notas) ? datos.notas : [];
+  const vistas = new Set();
+  const salida = [];
+  for (const r of lista) {
+    const i = Number(r?.i);
+    if (!Number.isInteger(i) || i < 0 || i >= lote.length || vistas.has(i)) continue;
+    const titulo = typeof r.titulo === 'string' ? r.titulo.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+    const resumen = typeof r.resumen === 'string' ? r.resumen.replace(/\s+/g, ' ').trim().slice(0, 500) : '';
+    if (!titulo || titulo.toLowerCase() === lote[i].titulo.toLowerCase()) continue;
+    vistas.add(i);
+    salida.push({ i, titulo, resumen });
+  }
+  return salida;
+}
+
+/**
+ * Traduce al español titular y resumen de TODAS las notas en otro idioma que aún no lo estén
+ * (no solo las destacadas). La app nunca muestra titulares ni resúmenes en otro idioma.
+ */
+export async function traducirPendientes(notas, { clave = process.env.GEMINI_API_KEY, modelo = process.env.GEMINI_MODEL || MODELO_POR_DEFECTO, fetchImpl = fetch, pausaMs = 4500, lote: tamano = 20 } = {}) {
+  const pendientes = notas.filter((n) => n.idioma !== 'es' && !n.traducida);
+  if (!clave || !pendientes.length) return { pendientes: pendientes.length, traducidas: 0 };
+  let traducidas = 0;
+  for (let k = 0; k < pendientes.length; k += tamano) {
+    const lote = pendientes.slice(k, k + tamano);
+    for (let intento = 1; intento <= 2; intento++) {
+      const faltan = lote.filter((n) => !n.traducida);
+      if (!faltan.length) break;
+      const texto = `Traduce al español neutro (para lectores de Perú) cada titular y su resumen. Fidelidad total: no agregues ni quites información, conserva nombres propios, cifras y monedas. El titular traducido debe estar en español aunque tenga términos técnicos.
+Responde solo un arreglo JSON: [{"i": 0, "titulo": "…", "resumen": "…"}]. Si no hay resumen, devuelve "resumen": "".
+
+${faltan.map((n, i) => `[${i}] Titular: ${n.titulo}\nResumen: ${n.resumen || ''}`).join('\n\n')}`;
+      try {
+        const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave },
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: texto }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } }),
+          signal: AbortSignal.timeout(60_000),
+        });
+        if (res.status === 429) return { pendientes: pendientes.length, traducidas, motivo: 'cuota' };
+        if (res.ok) {
+          const cuerpo = await res.json();
+          const contenido = cuerpo?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') ?? '';
+          for (const r of validarTraduccion(contenido, faltan)) {
+            const nota = faltan[r.i];
+            nota.tituloOriginal = nota.titulo;
+            nota.titulo = r.titulo;
+            if (r.resumen) {
+              nota.resumenOriginal = nota.resumen || null;
+              nota.resumen = r.resumen;
+            }
+            nota.traducida = true;
+            traducidas++;
+          }
+        }
+      } catch {
+        /* se reintenta una vez */
+      }
+      if (pausaMs) await new Promise((r) => setTimeout(r, pausaMs));
+    }
+  }
+  return { pendientes: pendientes.length, traducidas };
+}

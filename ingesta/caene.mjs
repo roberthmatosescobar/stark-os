@@ -13,7 +13,7 @@ const PATRONES = {
   administrativo:
     /\b(gestion|management|liderazgo|lideres|recursos humanos|talento|capacitacion|formacion ejecutiva|educacion ejecutiva|productividad|procesos|operaciones|cultura organizacional|teletrabajo|trabajo remoto|planillas?|clima laboral|estrategia empresarial|gerencia|gerentes?|directorio|gobierno corporativo|formalizacion|mypes?|pymes?|emprendimiento|emprendedor\w*|universidad\w*|eventos?|ferias?|alianzas? estrategicas?|reclutamiento|habilidades|empleabilidad)\b/,
   financiero:
-    /\b(tributar\w*|impuestos?|igv|impuesto a la renta|sunat|detracciones|percepciones|uit|tipo de cambio|dolar|tasa de (interes|referencia)|bcrp|sbs|smv|creditos?|financiamiento|prestamos?|banca|bancos?|fintech|inversion\w*|presupuesto|costos?|rentabilidad|flujo de caja|bolsa de valores|bonos?|cofide|inflacion|pbi|recaudacion|utilidades|ingresos|ventas|morosidad|factoring|capital)\b/,
+    /\b(tributar\w*|impuestos?|igv|impuesto a la renta|sunat|detracciones|percepciones|uit|tipo de cambio|dolar|tasa de (interes|referencia)|bcrp|sbs|smv|creditos?|financiamiento|prestamos?|banca|bancos?|fintech|inversion\w*|presupuesto|costos?|rentabilidad|flujo de caja|bolsa de valores|bonos?|cofide|inflacion|pbi|recaudacion|utilidades|ingresos|ventas|morosidad|factoring|capital|exportacion\w*|importacion\w*|comercio exterior|aranceles?)\b/,
   tecnologico:
     /\b(inteligencia artificial|ia generativa|ia|chatgpt|claude|gemini|copilot|agentes?|software|ciberseguridad|nube|cloud|transformacion digital|gobierno digital|automatizacion|datos|analitica|firma digital|facturacion electronica|plataformas? digitales?|digitalizacion|tecnologia\w*|startups?|innovacion)\b/,
 };

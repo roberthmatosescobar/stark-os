@@ -5,7 +5,7 @@ import { imagenSegura, parsearFeed, parsearSitemap, reglasRobots, permitido, enl
 import { decodificarAntiguo, leerRespuestaBatch, extraerFirma } from '../../ingesta/gnews.mjs';
 import { clasificar, regionDe, temasDe } from '../../ingesta/clasificar.mjs';
 import { agrupar, seleccionar } from '../../ingesta/agrupar.mjs';
-import { validarRespuesta, enriquecer, numeros, datoVerificado } from '../../ingesta/enriquecer.mjs';
+import { validarRespuesta, traducirPendientes, validarTraduccion, enriquecer, numeros, datoVerificado } from '../../ingesta/enriquecer.mjs';
 import { extraerTexto } from '../../ingesta/articulo.mjs';
 import { generarEdicion, articuloPublico, resolverSlot, fechaDeEdicion, aplicarEnfoque } from '../../ingesta/edicion.mjs';
 
@@ -562,5 +562,38 @@ describe('CAENE (0.6)', () => {
     expect(indice.financiero.length).toBeGreaterThan(0);
     expect(new Set(articulos.map((a) => a.id)).size).toBe(articulos.length);
     for (const a of Object.keys(indice)) for (const id of indice[a]) expect(articulos.some((x) => x.id === id)).toBe(true);
+  });
+});
+
+describe('Inicio solo IA y todo en español', () => {
+  it('las destacadas (Inicio) son solo de inteligencia artificial', () => {
+    const ev = (id, temas, puntaje) => ({ id, url: `https://x.test/${id}`, titulo: id, temas, puntaje, region: 'PE', edadH: 2, fuente: { id: `f${id}`, category: `c${id}` } });
+    const r = seleccionar([ev('a', ['negocios'], 9), ev('b', ['ia', 'negocios'], 5), ev('c', ['economia'], 8)]);
+    expect(r.filter((x) => x.destacada).map((x) => x.id)).toEqual(['b']);
+    expect(r.filter((x) => x.portada).map((x) => x.id)).toEqual(['b']);
+    expect(r.map((x) => x.id).sort()).toEqual(['a', 'b', 'c']); // el resto sigue en Radar
+  });
+  it('traduce todo lo pendiente y valida la respuesta', async () => {
+    const notas = [
+      { titulo: 'AI is coming for jobs', resumen: 'Economists worry.', idioma: 'en' },
+      { titulo: 'Ya en español', idioma: 'es' },
+    ];
+    const fetchImpl = async () =>
+      new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify([{ i: 0, titulo: 'La IA va por los empleos', resumen: 'Los economistas se preocupan.' }, { i: 7, titulo: 'x' }]) }] } }] }));
+    const r = await traducirPendientes(notas, { clave: 'k', fetchImpl, pausaMs: 0 });
+    expect(r).toMatchObject({ pendientes: 1, traducidas: 1 });
+    expect(notas[0]).toMatchObject({ titulo: 'La IA va por los empleos', tituloOriginal: 'AI is coming for jobs', traducida: true });
+    expect(validarTraduccion('[{"i":0,"titulo":"AI is coming for jobs"}]', [{ titulo: 'AI is coming for jobs' }])).toEqual([]);
+  });
+  it('sin traducción, la nota en otro idioma no se publica', async () => {
+    const fuentes = [{ id: 'en', name: 'EN', kind: 'rss', feed: 'https://en.test/feed', region: 'INT', lang: 'en', category: 'ia-negocios' }];
+    const items = Array.from({ length: 3 }, (_, i) => `<item><title>Company ${'xyz'[i]} launches artificial intelligence agents</title><link>https://en.test/n${i}</link><pubDate>${new Date(AHORA - i * 3_600_000).toUTCString()}</pubDate></item>`).join('');
+    const fetchImpl = async () => new Response(`<rss><channel>${items}</channel></rss>`);
+    const previa = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    const ed = await generarEdicion({ fuentes, ahora: new Date(AHORA), fetchImpl, resolver: false });
+    if (previa) process.env.GEMINI_API_KEY = previa;
+    expect(ed.articulos).toEqual([]);
+    expect(ed.enriquecimiento.sinTraducirOcultas).toBeGreaterThan(0);
   });
 });

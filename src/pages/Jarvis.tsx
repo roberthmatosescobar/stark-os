@@ -178,8 +178,9 @@ export function Jarvis() {
 
       {sesion === 'si' && (
         <>
-          <p className="mt-3 rounded-xl border border-amber-300/40 bg-amber-300/10 px-3 py-2 text-[14px] text-amber-100">
-            Aquí respondo con el nivel gratuito de Gemini, donde Google puede usar lo que escribes. No escribas datos personales ni de CAENE: para eso usa «Continuar en Claude» o «en ChatGPT».
+          <p className="mt-3 rounded-xl border border-white/10 bg-surface px-3 py-2 text-[14px] text-muted">
+            Aquí respondo sobre tus ediciones con Gemini gratuito (Google puede usar lo que escribes). Para lo personal o de CAENE, «Continuar en Claude» o «en ChatGPT» abre tu Claude Pro o ChatGPT Plus con el contexto listo: esas cuentas no
+            permiten conectarse a otras apps.
           </p>
 
           {articulo && (
