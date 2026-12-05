@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-05T09:53:12.584Z",
+ "generado": "2026-12-05T13:22:32.665Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -38,7 +38,7 @@
    "nombre": "El Comercio",
    "ok": true,
    "notas": 100,
-   "vigentes": 1,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -54,15 +54,15 @@
    "nombre": "Gestión",
    "ok": true,
    "notas": 100,
-   "vigentes": 43,
+   "vigentes": 48,
    "error": null
   },
   {
    "id": "gestion-economia",
    "nombre": "Gestión Economía",
    "ok": true,
-   "notas": 64,
-   "vigentes": 40,
+   "notas": 67,
+   "vigentes": 42,
    "error": null
   },
   {
@@ -70,7 +70,7 @@
    "nombre": "Infobae Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 10,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -78,7 +78,7 @@
    "nombre": "Cámara de Comercio de Lima",
    "ok": true,
    "notas": 10,
-   "vigentes": 7,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -94,7 +94,7 @@
    "nombre": "El Comercio · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 26,
+   "vigentes": 29,
    "error": null
   },
   {
@@ -102,7 +102,7 @@
    "nombre": "Gestión · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 13,
+   "vigentes": 14,
    "error": null
   },
   {
@@ -134,7 +134,7 @@
    "nombre": "Prensa peruana · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 5,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -142,7 +142,7 @@
    "nombre": "Bloomberg Línea",
    "ok": true,
    "notas": 100,
-   "vigentes": 38,
+   "vigentes": 39,
    "error": null
   },
   {
@@ -174,7 +174,7 @@
    "nombre": "iProUP",
    "ok": true,
    "notas": 100,
-   "vigentes": 10,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -198,7 +198,7 @@
    "nombre": "Revista Mercado",
    "ok": true,
    "notas": 100,
-   "vigentes": 7,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -230,7 +230,7 @@
    "nombre": "Reuters",
    "ok": true,
    "notas": 100,
-   "vigentes": 35,
+   "vigentes": 36,
    "error": null
   },
   {
@@ -238,7 +238,7 @@
    "nombre": "Financial Times",
    "ok": true,
    "notas": 25,
-   "vigentes": 16,
+   "vigentes": 17,
    "error": null
   },
   {
@@ -262,7 +262,7 @@
    "nombre": "Harvard Business Review",
    "ok": true,
    "notas": 100,
-   "vigentes": 9,
+   "vigentes": 10,
    "error": null
   },
   {
@@ -294,7 +294,7 @@
    "nombre": "Nikkei Asia",
    "ok": true,
    "notas": 100,
-   "vigentes": 23,
+   "vigentes": 21,
    "error": null
   },
   {
@@ -454,7 +454,7 @@
    "nombre": "Microsoft AI",
    "ok": true,
    "notas": 100,
-   "vigentes": 8,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -597,8 +597,8 @@
    "id": "ialtanto",
    "nombre": "IAltanto",
    "ok": true,
-   "notas": 20,
-   "vigentes": 5,
+   "notas": 21,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -614,7 +614,7 @@
    "nombre": "gob.pe · MEF, PRODUCE, SUNAT, INEI",
    "ok": true,
    "notas": 100,
-   "vigentes": 11,
+   "vigentes": 10,
    "error": null
   },
   {
@@ -662,7 +662,7 @@
    "nombre": "Andina · Economía",
    "ok": true,
    "notas": 8,
-   "vigentes": 6,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -694,7 +694,7 @@
    "nombre": "Diario Financiero (Chile)",
    "ok": true,
    "notas": 100,
-   "vigentes": 28,
+   "vigentes": 30,
    "error": null
   },
   {
@@ -726,7 +726,7 @@
    "nombre": "Exame",
    "ok": true,
    "notas": 25,
-   "vigentes": 7,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -734,7 +734,7 @@
    "nombre": "InfoMoney",
    "ok": true,
    "notas": 10,
-   "vigentes": 4,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -774,7 +774,7 @@
    "nombre": "France 24 en español",
    "ok": true,
    "notas": 24,
-   "vigentes": 2,
+   "vigentes": 3,
    "error": null
   },
   {
@@ -790,7 +790,7 @@
    "nombre": "Reuters · Negocios",
    "ok": true,
    "notas": 100,
-   "vigentes": 32,
+   "vigentes": 33,
    "error": null
   },
   {
@@ -846,7 +846,7 @@
    "nombre": "Andreessen Horowitz (a16z)",
    "ok": true,
    "notas": 100,
-   "vigentes": 46,
+   "vigentes": 37,
    "error": null
   },
   {
@@ -854,7 +854,7 @@
    "nombre": "Foro Económico Mundial · IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 7,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -885,7 +885,7 @@
    "id": "import-ai",
    "nombre": "Import AI (Jack Clark)",
    "ok": true,
-   "notas": 41,
+   "notas": 40,
    "vigentes": 0,
    "error": null
   },
@@ -942,7 +942,7 @@
    "nombre": "Hipertextual",
    "ok": true,
    "notas": 15,
-   "vigentes": 12,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -990,7 +990,7 @@
    "nombre": "OIT · IA y empleo",
    "ok": true,
    "notas": 100,
-   "vigentes": 0,
+   "vigentes": 1,
    "error": null
   },
   {
