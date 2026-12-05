@@ -36,6 +36,12 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: npm run test:e2e
+      - name: Diseño en el motor de Safari (WebKit, como el iPhone)
+        env:
+          NAVEGADOR: webkit
+        run: |
+          npx playwright install --with-deps webkit
+          npx playwright test -g "ensancha"
       - name: Avisar por ntfy si la CI falla en main
         if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
