@@ -11,6 +11,7 @@ test('Inicio: edición real con portada, estado y fuentes caídas', async ({ pag
   await page.goto('/');
   await expect(page.getByRole('heading', { name: portada[0].titulo })).toBeVisible();
   await expect(page.getByText(/actualizada hace/)).toBeVisible();
+  await expect(page.getByText('Edición extraordinaria').or(page.getByText(/Panorama|Inteligencia|Radar tecnológico|Cierre/)).first()).toBeVisible();
   await expect(page.getByText('1 fuente no respondió; la edición se armó con las demás.')).toBeVisible();
   await expect(page.locator('article')).toHaveCount(fixture.articulos.filter((a: any) => a.portada || a.destacada).length);
   const enlace = page.getByRole('link', { name: new RegExp(`^Abrir en ${portada[0].medio.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first();
@@ -85,4 +86,10 @@ test('Buscar: desde la cabecera, sin tildes', async ({ page }) => {
   await page.getByRole('searchbox', { name: 'Texto a buscar' }).fill('zzzzqqq');
   await expect(page.getByText('Sin resultados.')).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/02-buscar.png` });
+});
+
+test('el enlace del aviso (/?edicion=ID) abre Inicio con esa edición y limpia la dirección', async ({ page }) => {
+  await page.goto(`/?edicion=${fixture.id}`);
+  await expect(page.getByRole('heading', { name: portada[0].titulo })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
 });

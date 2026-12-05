@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from '../lib/router';
 import { SectionTitle } from '../components/PendingModule';
 import { IconBriefcase, IconChart, IconChip, IconLayers } from '../components/Icons';
@@ -13,7 +14,13 @@ const categorias = [
 ];
 
 export function Inicio() {
-  const { datos, estado, error, reintentar } = usePublico<RespuestaEdicion>('/api/public/edicion');
+  // Al tocar el aviso de ntfy se abre /?edicion=ID: se pide esa edición aunque acabe de publicarse.
+  const [ruta] = useState(() => {
+    const id = new URLSearchParams(window.location.search).get('edicion');
+    if (id) window.history.replaceState(null, '', '/');
+    return id && /^\d{4}-\d{2}-\d{2}-\d{4}$/.test(id) ? `/api/public/edicion?esperar=${id}` : '/api/public/edicion';
+  });
+  const { datos, estado, error, reintentar } = usePublico<RespuestaEdicion>(ruta);
   const edicion = datos?.edicion ?? null;
 
   return (

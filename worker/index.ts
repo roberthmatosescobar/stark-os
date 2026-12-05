@@ -2,7 +2,7 @@ import type { Env } from './env';
 import { handleAuth } from './auth/routes';
 import { getSession } from './auth/session';
 import { error, json } from './http/headers';
-import { rutasInteligencia, sincronizar } from './inteligencia';
+import { dispararEdicion, rutasInteligencia, sincronizar } from './inteligencia';
 
 async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'public', 'Método no permitido.');
@@ -44,6 +44,8 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
   return error(404, 'not_found', 'private', 'Ruta no encontrada.');
 }
 
+const CRON_SINCRONIZAR = '*/30 * * * *';
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const path = new URL(request.url).pathname;
@@ -59,8 +61,9 @@ export default {
     }
   },
 
-  // Cada 30 minutos revisa si hay una edición nueva en el repositorio y la pasa a D1.
-  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(sincronizar(env).then(() => undefined));
+  // «*/30»: revisa si hay edición nueva y la pasa a D1. Los otros dos lanzan las seis ediciones (ver wrangler.jsonc).
+  async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    if (controller.cron === CRON_SINCRONIZAR) ctx.waitUntil(sincronizar(env).then(() => undefined));
+    else ctx.waitUntil(dispararEdicion(env).then(() => undefined));
   },
 } satisfies ExportedHandler<Env>;

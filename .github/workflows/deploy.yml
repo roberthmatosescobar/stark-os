@@ -87,6 +87,15 @@ jobs:
           else
             echo "Sin código de alta: el alta queda cerrada."
           fi
+      - name: Token del reloj de ediciones (solo si está definido)
+        env:
+          GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}
+        run: |
+          if [ -n "$GH_DISPATCH_TOKEN" ]; then
+            printf '%s' "$GH_DISPATCH_TOKEN" | npx wrangler secret put GH_DISPATCH_TOKEN
+          else
+            echo "Sin token: las ediciones salen solo con el reloj de respaldo de GitHub."
+          fi
       - name: Avisar por ntfy que la nueva versión está publicada
         if: success()
         env:

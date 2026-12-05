@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../lib/api';
-import { haceCuanto, fechaLarga, type MetaEdicion } from '../lib/noticias';
+import { haceCuanto, fechaLarga, nombreEdicion, type MetaEdicion } from '../lib/noticias';
 
 /** Carga una ruta pública y expone estado de carga, error y reintento. */
 export function usePublico<T>(ruta: string) {
@@ -38,6 +38,7 @@ export function EstadoEdicion({ edicion }: { edicion: MetaEdicion }) {
   const atrasada = edicion.antiguedadMin > ATRASADA_MIN;
   return (
     <div className="space-y-2">
+      <p className="font-display text-[17px] font-semibold text-accent">{nombreEdicion(edicion.slot)}</p>
       <p className="text-[14px] text-muted">
         {fechaLarga(edicion.generado)} · actualizada <time dateTime={edicion.generado}>{haceCuanto(edicion.generado)}</time> · {edicion.articulos} notas de{' '}
         {edicion.fuentes.ok} fuentes

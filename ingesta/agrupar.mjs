@@ -36,7 +36,7 @@ export function agrupar(notas) {
 const CUPO_EDICION = { PE: 60, LATAM: 45, INT: 45 };
 const CUPO_DESTACADAS = { PE: 12, LATAM: 8, INT: 10 };
 
-export function seleccionar(eventos, { total = 150, destacadas = 30, porFuente = 8, destacadasPorFuente = 2, destacadasPorCategoria = 7 } = {}) {
+export function seleccionar(eventos, { total = 150, destacadas = 30, porFuente = 8, destacadasPorFuente = 2, destacadasPorCategoria = 7, horasDestacadas = 72 } = {}) {
   const orden = [...eventos].sort((a, b) => b.puntaje - a.puntaje);
   const cuenta = new Map();
   const porRegion = new Map();
@@ -69,7 +69,7 @@ export function seleccionar(eventos, { total = 150, destacadas = 30, porFuente =
   const elegidas = [];
   const intentar = (e, conCupoRegional) => {
     if (elegidas.length >= destacadas || elegidas.includes(e)) return;
-    if (e.edadH == null || e.edadH > 72) return;
+    if (e.edadH == null || e.edadH > horasDestacadas) return;
     const f = porF.get(e.fuente.id) ?? 0;
     const c = porC.get(e.fuente.category) ?? 0;
     const r = porR.get(e.region) ?? 0;

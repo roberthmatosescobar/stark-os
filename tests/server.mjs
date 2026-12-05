@@ -16,7 +16,7 @@ export const IMAGEN_PRUEBA = readFileSync(new URL('./fixtures/imagen.jpg', impor
 
 function servirEdiciones(port) {
   const fixture = JSON.parse(EDICION_TEXTO.replaceAll('PUERTO', String(port)));
-  const estado = { respuesta: fixture, consultas: 0, fixture, imagenes: 0 };
+  const estado = { respuesta: fixture, consultas: 0, fixture, imagenes: 0, disparos: [] };
   const srv = createServer((req, res) => {
     if (req.url === '/img.jpg') {
       estado.imagenes++;
@@ -25,6 +25,14 @@ function servirEdiciones(port) {
     }
     if (req.url === '/falsa.html') {
       res.writeHead(200, { 'Content-Type': 'text/html' }).end('<script>alert(1)</script>'.repeat(50));
+      return;
+    }
+    if (req.method === 'POST' && req.url?.startsWith('/repos/')) {
+      let cuerpo = '';
+      req.on('data', (d) => (cuerpo += d)).on('end', () => {
+        estado.disparos.push({ url: req.url, auth: req.headers.authorization, cuerpo: JSON.parse(cuerpo || '{}') });
+        res.writeHead(204).end();
+      });
       return;
     }
     estado.consultas++;
@@ -45,14 +53,14 @@ export async function startServer(port) {
   if (busy) throw new Error(`El puerto ${port} ya está ocupado por otro servidor`);
   const persist = mkdtempSync(join(tmpdir(), 'stark-d1-'));
   const root = new URL('..', import.meta.url).pathname;
-  writeFileSync(join(root, '.dev.vars'), `ENROLL_CODE=${TEST_ENROLL_CODE}\n`);
+  writeFileSync(join(root, '.dev.vars'), `ENROLL_CODE=${TEST_ENROLL_CODE}\nGH_DISPATCH_TOKEN=token-de-prueba\n`);
   const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' };
   execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'stark-os-db', '--local', '--persist-to', persist], {
     cwd: root,
     env,
     stdio: 'ignore',
   });
-  const child = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', persist, '--test-scheduled', '--var', `EDICION_URL:http://127.0.0.1:${port + 1000}/ultima.json`], {
+  const child = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', persist, '--test-scheduled', '--var', `EDICION_URL:http://127.0.0.1:${port + 1000}/ultima.json`, '--var', `GITHUB_API:http://127.0.0.1:${port + 1000}`], {
     cwd: root,
     env,
     stdio: ['ignore', 'pipe', 'pipe'],

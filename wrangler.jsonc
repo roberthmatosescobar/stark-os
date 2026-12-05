@@ -23,15 +23,18 @@
     }
   ],
   "vars": {
-    "APP_VERSION": "0.2.0",
+    "APP_VERSION": "0.3.0",
     "RP_NAME": "STARK OS",
-    "EDICION_URL": "https://raw.githubusercontent.com/roberthmatosescobar/stark-os/main/ediciones/ultima.json"
+    "EDICION_URL": "https://raw.githubusercontent.com/roberthmatosescobar/stark-os/main/ediciones/ultima.json",
+    "GITHUB_REPO": "roberthmatosescobar/stark-os"
   },
-  // Revisa cada 30 minutos si hay edición nueva (1 de los 5 Cron Triggers gratuitos).
-  "triggers": { "crons": ["*/30 * * * *"] },
+  // Cron Triggers (3 de los 5 gratuitos), en UTC. Lima es UTC−5 todo el año.
+  // «*/30»: pasa a D1 la edición nueva. Los otros dos lanzan las seis ediciones 8 minutos antes de su hora en Lima:
+  // 04:52, 11:52, 18:52 (→ 05:00, 12:00, 19:00) y 08:22, 15:22, 23:22 (→ 08:30, 15:30, 23:30).
+  "triggers": { "crons": ["*/30 * * * *", "52 9,16,23 * * *", "22 4,13,20 * * *"] },
   "observability": {
     "enabled": true,
     "traces": { "enabled": true }
   }
-  // Secretos (nunca en este archivo): ENROLL_CODE.
+  // Secretos (nunca en este archivo): ENROLL_CODE, GH_DISPATCH_TOKEN.
 }

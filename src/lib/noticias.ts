@@ -139,3 +139,16 @@ export function textoEnlace(a: Pick<Articulo, 'enlace'>): string {
   if (a.enlace === 'resuelto') return 'Enlace original verificado (llegó por Google News)';
   return 'Enlace a través de Google News';
 }
+
+export const EDICIONES: Record<string, { nombre: string; hora: string }> = {
+  '0500': { nombre: 'Panorama ejecutivo', hora: '05:00' },
+  '0830': { nombre: 'Inteligencia empresarial', hora: '08:30' },
+  '1200': { nombre: 'Radar tecnológico', hora: '12:00' },
+  '1530': { nombre: 'Inteligencia CAENE', hora: '15:30' },
+  '1900': { nombre: 'Panorama mundial', hora: '19:00' },
+  '2330': { nombre: 'Cierre y aprendizaje', hora: '23:30' },
+};
+
+export function nombreEdicion(slot: string): string {
+  return EDICIONES[slot]?.nombre ?? 'Edición extraordinaria';
+}

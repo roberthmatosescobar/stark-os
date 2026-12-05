@@ -5,7 +5,7 @@ import { decodificarAntiguo, leerRespuestaBatch, extraerFirma } from '../../inge
 import { clasificar, regionDe, temasDe } from '../../ingesta/clasificar.mjs';
 import { agrupar, seleccionar } from '../../ingesta/agrupar.mjs';
 import { validarRespuesta, enriquecer } from '../../ingesta/enriquecer.mjs';
-import { generarEdicion, articuloPublico } from '../../ingesta/edicion.mjs';
+import { generarEdicion, articuloPublico, resolverSlot, fechaDeEdicion, aplicarEnfoque } from '../../ingesta/edicion.mjs';
 
 const AHORA = Date.parse('2026-12-04T20:00:00Z');
 const hace = (h) => new Date(AHORA - h * 3_600_000).toISOString();
@@ -236,5 +236,31 @@ describe('edición completa sin red', () => {
     expect(ed.articulos.length).toBeGreaterThan(0);
     expect(Object.keys(ed.articulos[0]).sort()).toEqual(Object.keys(articuloPublico(ed.articulos[0])).sort());
     expect(ed.articulos[0].region).toBe('PE');
+  });
+});
+
+describe('seis ediciones', () => {
+  const lima = (fechaHora) => new Date(`${fechaHora}-05:00`);
+  it('identifica la edición por la hora de Lima, también si sale antes o tarde', () => {
+    expect(resolverSlot('auto', lima('2026-12-05T04:52'))?.codigo).toBe('0500');
+    expect(resolverSlot('auto', lima('2026-12-05T08:22'))?.codigo).toBe('0830');
+    expect(resolverSlot('auto', lima('2026-12-05T11:52'))?.codigo).toBe('1200');
+    expect(resolverSlot('auto', lima('2026-12-05T15:22'))?.codigo).toBe('1530');
+    expect(resolverSlot('auto', lima('2026-12-05T19:40'))?.codigo).toBe('1900'); // tarde
+    expect(resolverSlot('auto', lima('2026-12-05T23:22'))?.codigo).toBe('2330');
+    expect(resolverSlot('auto', lima('2026-12-06T00:40'))?.codigo).toBe('2330'); // tarde, tras medianoche
+    expect(resolverSlot('auto', lima('2026-12-05T03:30'))).toBeNull();
+    expect(resolverSlot('12:00')?.nombre).toBe('Radar tecnológico');
+  });
+  it('la de las 23:30 publicada de madrugada pertenece al día anterior', () => {
+    const t = resolverSlot('2330');
+    expect(fechaDeEdicion(t, lima('2026-12-06T00:40'))).toBe('2026-12-05');
+    expect(fechaDeEdicion(t, lima('2026-12-05T23:22'))).toBe('2026-12-05');
+  });
+  it('el enfoque reordena sin excluir', () => {
+    const n = { temas: ['ia'], region: 'INT', puntaje: 5 };
+    expect(aplicarEnfoque(n, resolverSlot('1200').enfoque).puntaje).toBe(6);
+    expect(aplicarEnfoque(n, resolverSlot('1900').enfoque).puntaje).toBe(6);
+    expect(aplicarEnfoque(n, undefined).puntaje).toBe(5);
   });
 });

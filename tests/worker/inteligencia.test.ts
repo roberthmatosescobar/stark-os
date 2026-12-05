@@ -3,12 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS de pruebas
 import { startServer } from '../server.mjs';
 
-type Estado = { respuesta: unknown; consultas: number; imagenes: number };
+type Estado = { respuesta: unknown; consultas: number; imagenes: number; disparos: { url: string; auth: string; cuerpo: any }[] };
 let server: { url: string; stop: () => void; ediciones: Estado; fixture: any };
 // Dispara el Cron Trigger como lo haría Cloudflare (wrangler dev --test-scheduled).
-const cron = async () => {
+const cron = async (expresion = '*/30 * * * *') => {
   const antes = server.ediciones.consultas;
-  await fetch(`${server.url}/cdn-cgi/handler/scheduled?cron=${encodeURIComponent("*/30 * * * *")}`);
+  await fetch(`${server.url}/cdn-cgi/handler/scheduled?cron=${encodeURIComponent(expresion)}`);
   for (let i = 0; i < 40 && server.ediciones.consultas === antes; i++) await new Promise((r) => setTimeout(r, 100));
   await new Promise((r) => setTimeout(r, 300));
   return server.ediciones.consultas - antes;
@@ -149,4 +149,35 @@ describe('archivo y validación', () => {
     expect(body.ediciones.map((e: any) => e.id)).not.toContain('2026-12-31-2359');
     server.ediciones.respuesta = server.fixture;
   });
+});
+
+describe('seis ediciones (0.3)', () => {
+  it('el Cron Trigger lanza el workflow de la edición con el token del Worker', async () => {
+    for (const expresion of ['52 9,16,23 * * *', '22 4,13,20 * * *']) {
+      const antes = server.ediciones.disparos.length;
+      await fetch(`${server.url}/cdn-cgi/handler/scheduled?cron=${encodeURIComponent(expresion)}`);
+      for (let i = 0; i < 40 && server.ediciones.disparos.length === antes; i++) await new Promise((r) => setTimeout(r, 100));
+      const d = server.ediciones.disparos.at(-1)!;
+      expect(d.url).toBe('/repos/roberthmatosescobar/stark-os/actions/workflows/edicion.yml/dispatches');
+      expect(d.auth).toBe('Bearer token-de-prueba');
+      expect(d.cuerpo).toEqual({ ref: 'main', inputs: { slot: 'auto' } });
+    }
+    await new Promise((r) => setTimeout(r, 300));
+    const { body } = await get('/api/public/ediciones');
+    expect(body.reloj.ultimoDisparo).toMatch(/ok \(intento 1\)$/);
+    expect(JSON.stringify(body)).not.toContain('token-de-prueba');
+  });
+
+  it('«esperar» trae al instante la edición recién publicada', async () => {
+    const nueva = structuredClone(server.fixture);
+    nueva.id = '2026-12-06-0830';
+    nueva.slot = '0830';
+    nueva.generado = new Date(Date.now() + 1000).toISOString();
+    server.ediciones.respuesta = nueva;
+    await new Promise((r) => setTimeout(r, 21_000)); // respeta la pausa mínima de 20 s entre consultas
+    const { body } = await get('/api/public/edicion?esperar=2026-12-06-0830');
+    expect(body.edicion.id).toBe('2026-12-06-0830');
+    expect(body.edicion.slot).toBe('0830');
+    server.ediciones.respuesta = server.fixture;
+  }, 40_000);
 });

@@ -158,12 +158,14 @@ async function leerClave(env: Env, clave: string): Promise<string | null> {
 
 const GUARDAR_CLAVE = 'INSERT INTO sincronizacion (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor';
 
-export async function sincronizar(env: Env): Promise<{ estado: 'nueva' | 'sin_cambios' | 'error'; id?: string; detalle?: string }> {
+export async function sincronizar(env: Env, { fresco = false }: { fresco?: boolean } = {}): Promise<{ estado: 'nueva' | 'sin_cambios' | 'error'; id?: string; detalle?: string }> {
   const ahora = new Date().toISOString();
   await env.DB.prepare(GUARDAR_CLAVE).bind('ultima_consulta', ahora).run();
   let edicion: EdicionEntrada;
   try {
-    const res = await fetch(env.EDICION_URL, { headers: { Accept: 'application/json', 'User-Agent': 'STARK-OS-worker' }, cf: { cacheTtl: 60 } } as RequestInit);
+    // «fresco»: se salta las cachés (de Cloudflare y de GitHub) cuando el workflow avisa de una edición recién publicada.
+    const url = fresco ? `${env.EDICION_URL}${env.EDICION_URL.includes('?') ? '&' : '?'}t=${Date.now()}` : env.EDICION_URL;
+    const res = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'STARK-OS-worker' }, cf: fresco ? { cacheTtl: 0 } : { cacheTtl: 60 } } as RequestInit);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     edicion = validarEdicion(await res.json());
   } catch (err) {
@@ -228,8 +230,16 @@ export async function sincronizar(env: Env): Promise<{ estado: 'nueva' | 'sin_ca
   return { estado: 'nueva', id: edicion.id };
 }
 
-async function edicionActual(env: Env, ctx: ExecutionContext): Promise<string | null> {
+async function edicionActual(env: Env, ctx: ExecutionContext, esperar: string | null = null): Promise<string | null> {
   let actual = await leerClave(env, 'actual');
+  // El workflow (o el aviso de ntfy) pide una edición concreta que aún no está: se sincroniza ya, como mucho cada 20 s.
+  if (esperar && /^\d{4}-\d{2}-\d{2}-\d{4}$/.test(esperar) && esperar !== actual) {
+    const ultima = await leerClave(env, 'ultima_consulta');
+    if (!ultima || Date.now() - Date.parse(ultima) > 20_000) {
+      await sincronizar(env, { fresco: true });
+      return leerClave(env, 'actual');
+    }
+  }
   if (!actual) {
     await sincronizar(env);
     return leerClave(env, 'actual');
@@ -316,7 +326,7 @@ export async function rutasInteligencia(request: Request, env: Env, ctx: Executi
   const url = new URL(request.url);
 
   if (path === '/api/public/edicion') {
-    const id = await edicionActual(env, ctx);
+    const id = await edicionActual(env, ctx, url.searchParams.get('esperar'));
     if (!id) return SIN_EDICION();
     const meta = await env.DB.prepare('SELECT * FROM edicion WHERE id = ?').bind(id).first();
     const { results } = await env.DB.prepare(
@@ -377,7 +387,9 @@ export async function rutasInteligencia(request: Request, env: Env, ctx: Executi
 
   if (path === '/api/public/ediciones') {
     const { results } = await env.DB.prepare('SELECT * FROM edicion ORDER BY generado DESC LIMIT 30').all();
-    return json({ ok: true, ediciones: results.map(metaEdicion) }, { surface: 'public' });
+    // Estado público del reloj (sin datos sensibles): cuándo se lanzó la última edición y cuándo se revisó GitHub.
+    const reloj = { ultimoDisparo: await leerClave(env, 'ultimo_disparo'), ultimaConsulta: await leerClave(env, 'ultima_consulta') };
+    return json({ ok: true, reloj, ediciones: results.map(metaEdicion) }, { surface: 'public' });
   }
 
   return null;
@@ -433,4 +445,43 @@ async function servirImagen(request: Request, env: Env, ctx: ExecutionContext, i
   });
   ctx.waitUntil(cache.put(clave, salida.clone()));
   return salida;
+}
+
+// ---------- Reloj principal de las seis ediciones ----------
+// El Cron Trigger lanza el workflow «Edición» con slot «auto». El token (permiso solo de Actions sobre stark-os) es un secreto del Worker.
+
+export async function dispararEdicion(env: Env): Promise<{ ok: boolean; detalle: string }> {
+  const ahora = new Date().toISOString();
+  if (!env.GH_DISPATCH_TOKEN) {
+    await env.DB.prepare(GUARDAR_CLAVE).bind('ultimo_disparo', `${ahora} · sin token: queda el reloj de respaldo de GitHub`).run();
+    return { ok: false, detalle: 'sin_token' };
+  }
+  let detalle = '';
+  for (let intento = 1; intento <= 3; intento++) {
+    try {
+      const res = await fetch(`${env.GITHUB_API ?? 'https://api.github.com'}/repos/${env.GITHUB_REPO}/actions/workflows/edicion.yml/dispatches`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          'User-Agent': 'STARK-OS-worker',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+        body: JSON.stringify({ ref: 'main', inputs: { slot: 'auto' } }),
+      });
+      if (res.status === 204 || res.ok) {
+        await env.DB.prepare(GUARDAR_CLAVE).bind('ultimo_disparo', `${ahora} · ok (intento ${intento})`).run();
+        return { ok: true, detalle: 'ok' };
+      }
+      detalle = `HTTP ${res.status}`;
+      if (res.status === 401 || res.status === 403 || res.status === 404) break; // token inválido o sin permiso: no insistir
+    } catch (err) {
+      detalle = err instanceof Error ? err.message : 'error de red';
+    }
+    await new Promise((r) => setTimeout(r, 4000 * intento));
+  }
+  await env.DB.prepare(GUARDAR_CLAVE).bind('ultimo_disparo', `${ahora} · falló: ${detalle}`).run();
+  console.error(JSON.stringify({ level: 'error', evento: 'disparo_edicion', detalle }));
+  return { ok: false, detalle };
 }

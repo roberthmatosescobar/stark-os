@@ -11,6 +11,45 @@ import { enLima, urlCanonica } from './texto.mjs';
 
 export const VERSION_FORMATO = 1;
 
+// Las seis ediciones del día (hora de Lima) y su enfoque editorial.
+export const SLOTS = [
+  { codigo: '0500', minutos: 5 * 60, nombre: 'Panorama ejecutivo', enfoque: { temas: { negocios: 0.6, economia: 0.6, ia: 0.3 } } },
+  { codigo: '0830', minutos: 8 * 60 + 30, nombre: 'Inteligencia empresarial', enfoque: { temas: { negocios: 1, startups: 0.8, economia: 0.4 } } },
+  { codigo: '1200', minutos: 12 * 60, nombre: 'Radar tecnológico', enfoque: { temas: { ia: 1, tecnologia: 0.8, startups: 0.3 } } },
+  { codigo: '1530', minutos: 15 * 60 + 30, nombre: 'Inteligencia CAENE', enfoque: { temas: { negocios: 0.7, empleo: 0.8, regulacion: 0.5 }, regiones: { PE: 0.8 } } },
+  { codigo: '1900', minutos: 19 * 60, nombre: 'Panorama mundial', enfoque: { regiones: { INT: 1, LATAM: 0.6 } } },
+  { codigo: '2330', minutos: 23 * 60 + 30, nombre: 'Cierre y aprendizaje', enfoque: { temas: { ia: 0.4, negocios: 0.4 } }, horasDestacadas: 24 },
+];
+
+/** «auto»: la edición cuya hora objetivo está entre 40 minutos después y 3 horas antes de ahora (hora de Lima). */
+export function resolverSlot(valor, ahora = new Date()) {
+  const directo = SLOTS.find((s) => s.codigo === String(valor).replace(':', ''));
+  if (directo) return directo;
+  if (valor !== 'auto') return null;
+  const { hora } = enLima(ahora);
+  const min = Number(hora.slice(0, 2)) * 60 + Number(hora.slice(2));
+  // Después de medianoche, la de las 23:30 que salió tarde sigue siendo del día anterior.
+  const ajustado = min < 3 * 60 ? min + 24 * 60 : min;
+  const candidatas = SLOTS.filter((s) => ajustado >= s.minutos - 40 && ajustado <= s.minutos + 180);
+  return candidatas.at(-1) ?? SLOTS.find((s) => min >= s.minutos - 40 && min <= s.minutos + 180) ?? null;
+}
+
+/** Fecha de Lima a la que pertenece la edición (la de las 23:30 publicada de madrugada es del día anterior). */
+export function fechaDeEdicion(turno, ahora = new Date()) {
+  const { fecha, hora } = enLima(ahora);
+  if (turno?.codigo === '2330' && Number(hora.slice(0, 2)) < 3) return enLima(new Date(ahora.getTime() - 86_400_000)).fecha;
+  return fecha;
+}
+
+/** Suma el enfoque de la edición al puntaje (no saca a nadie: solo reordena). */
+export function aplicarEnfoque(nota, enfoque) {
+  if (!enfoque) return nota;
+  let extra = 0;
+  for (const t of nota.temas) extra += enfoque.temas?.[t] ?? 0;
+  extra += enfoque.regiones?.[nota.region] ?? 0;
+  return { ...nota, puntaje: Math.round((nota.puntaje + Math.min(1.5, extra)) * 100) / 100 };
+}
+
 function argumento(nombre, porDefecto) {
   const i = process.argv.indexOf(`--${nombre}`);
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : porDefecto;
@@ -57,6 +96,7 @@ export function articuloPublico(n) {
 }
 
 export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Date(), fetchImpl = fetch, resolver = true }) {
+  const turno = resolverSlot(slot, ahora);
   const t = ahora.getTime();
   const lecturas = await enParalelo(fuentes, 8, async (f) => ({ f, ...(await leerFuente(f, { fetchImpl, ahora: t })) }));
   const salud = [];
@@ -83,7 +123,7 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
         continue;
       }
       vigentes++;
-      propias.push(c);
+      propias.push(aplicarEnfoque(c, turno?.enfoque));
     }
     propias.sort((a, b) => b.puntaje - a.puntaje);
     candidatas.push(...propias.slice(0, 12));
@@ -98,16 +138,17 @@ export async function generarEdicion({ fuentes, slot = 'manual', ahora = new Dat
     if (OFERTA_LABORAL.test(n.url)) exclusiones.oferta_laboral = (exclusiones.oferta_laboral ?? 0) + 1;
     else pozo.push(n);
   }
-  const seleccion = seleccionar(agrupar(pozo));
+  const seleccion = seleccionar(agrupar(pozo), { horasDestacadas: turno?.horasDestacadas ?? 72 });
   const imagenes = resolver ? await completarImagenes(seleccion, { fetchImpl }) : { buscadas: 0, halladas: 0 };
   const enriquecimiento = await enriquecer(seleccion, { fetchImpl });
   const lima = enLima(ahora);
   const fallidas = salud.filter((s) => !s.ok);
   return {
     formato: VERSION_FORMATO,
-    id: `${lima.fecha}-${lima.hora}`,
-    fechaLima: lima.fecha,
-    slot,
+    id: `${turno ? fechaDeEdicion(turno, ahora) : lima.fecha}-${turno ? turno.codigo : lima.hora}`,
+    fechaLima: turno ? fechaDeEdicion(turno, ahora) : lima.fecha,
+    slot: turno ? turno.codigo : 'manual',
+    nombre: turno ? turno.nombre : 'Edición extraordinaria',
     generado: ahora.toISOString(),
     fuentes: {
       total: fuentes.length,
@@ -133,6 +174,23 @@ async function principal() {
   const salida = argumento('salida', 'ediciones');
   const slot = argumento('slot', 'manual');
   const { fuentes } = JSON.parse(readFileSync(archivoFuentes, 'utf8'));
+  const rutaIndice = join(salida, 'indice.json');
+  const indice = existsSync(rutaIndice) ? JSON.parse(readFileSync(rutaIndice, 'utf8')) : { ediciones: [] };
+  const turno = resolverSlot(slot);
+  if (slot === 'auto' && !turno) {
+    console.log('Fuera del horario de las seis ediciones: no se genera nada.');
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'omitida=1\n');
+    return;
+  }
+  if (turno) {
+    const id = `${fechaDeEdicion(turno)}-${turno.codigo}`;
+    // Unicidad por edición: el reloj de Cloudflare y el de respaldo de GitHub pueden coincidir.
+    if (indice.ediciones.some((e) => e.id === id)) {
+      console.log(`La edición ${id} (${turno.nombre}) ya está publicada: no se repite.`);
+      if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'omitida=1\n');
+      return;
+    }
+  }
   const edicion = await generarEdicion({ fuentes, slot });
   const { _salud: salud, ...publica } = edicion;
   if (publica.articulos.length < 10) {
@@ -146,10 +204,8 @@ async function principal() {
   const texto = JSON.stringify(publica) + '\n';
   writeFileSync(join(carpeta, `${publica.id.slice(11)}.json`), texto);
   writeFileSync(join(salida, 'ultima.json'), texto);
-  const rutaIndice = join(salida, 'indice.json');
-  const indice = existsSync(rutaIndice) ? JSON.parse(readFileSync(rutaIndice, 'utf8')) : { ediciones: [] };
   indice.ediciones = [
-    { id: publica.id, fechaLima: publica.fechaLima, slot, generado: publica.generado, articulos: publica.articulos.length, ruta: `${anio}/${mes}/${dia}/${publica.id.slice(11)}.json` },
+    { id: publica.id, fechaLima: publica.fechaLima, slot: publica.slot, nombre: publica.nombre, generado: publica.generado, articulos: publica.articulos.length, ruta: `${anio}/${mes}/${dia}/${publica.id.slice(11)}.json` },
     ...indice.ediciones.filter((e) => e.id !== publica.id),
   ].slice(0, 400);
   writeFileSync(rutaIndice, JSON.stringify(indice, null, 1) + '\n');
@@ -157,7 +213,7 @@ async function principal() {
 
   const r = publica;
   const lineas = [
-    `## Edición ${r.id} (${r.slot})`,
+    `## ${r.nombre} · ${r.id}`,
     '',
     `- Fuentes que respondieron: ${r.fuentes.ok} de ${r.fuentes.total}`,
     `- Artículos: ${r.conteo.articulos} · destacadas: ${r.conteo.destacadas} · Perú ${r.conteo.porRegion.PE} · Latinoamérica ${r.conteo.porRegion.LATAM} · Internacional ${r.conteo.porRegion.INT}`,
@@ -174,7 +230,14 @@ async function principal() {
   ];
   console.log(lineas.join('\n'));
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, lineas.join('\n') + '\n');
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `id=${r.id}\narticulos=${r.articulos.length}\nfallidas=${r.fuentes.fallidas.length}\n`);
+  if (process.env.GITHUB_OUTPUT) {
+    const portada = r.articulos.find((a) => a.portada);
+    const aviso = r.articulos.filter((a) => a.portada).map((a) => `• ${a.titulo}`).join('\n').replace(/[\r]/g, '').slice(0, 900);
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `id=${r.id}\nnombre=${r.nombre}\narticulos=${r.articulos.length}\nfallidas=${r.fuentes.fallidas.length}\nomitida=0\nportada=${(portada?.titulo ?? '').replace(/\n/g, ' ')}\naviso<<FIN_AVISO\n${aviso}\nFIN_AVISO\n`,
+    );
+  }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

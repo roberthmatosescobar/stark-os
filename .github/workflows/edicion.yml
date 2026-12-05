@@ -1,13 +1,20 @@
 name: Edición
 
-# 0.2: se lanza a mano. En 0.3 la lanzará el Cron Trigger de Cloudflare (reloj principal) en las seis horas de Lima.
+# Seis ediciones al día (hora de Lima): 05:00, 08:30, 12:00, 15:30, 19:00 y 23:30.
+# Reloj principal: Cron Trigger del Worker de Cloudflare, que lanza este workflow unos minutos antes (slot «auto»).
+# Reloj de respaldo: este horario de GitHub, 8 minutos después de cada hora objetivo. Si la edición ya salió, no se repite.
 on:
+  schedule:
+    - cron: '8 5,12,19 * * *'
+      timezone: 'America/Lima'
+    - cron: '38 8,15,23 * * *'
+      timezone: 'America/Lima'
   workflow_dispatch:
     inputs:
       slot:
-        description: Nombre de la edición (manual, 06:00, 09:00, 12:00, 15:00, 18:00, 21:00)
+        description: "auto (según la hora), 0500, 0830, 1200, 1530, 1900, 2330 o manual (edición extraordinaria)"
         required: false
-        default: manual
+        default: auto
 
 permissions:
   contents: write
@@ -15,6 +22,9 @@ permissions:
 concurrency:
   group: edicion
   cancel-in-progress: false
+
+env:
+  APP_URL: https://stark-os.roberth-matos-1990.workers.dev
 
 jobs:
   generar:
@@ -30,23 +40,49 @@ jobs:
       - name: Generar edición
         id: edicion
         env:
-          SLOT: ${{ inputs.slot || 'manual' }}
+          SLOT: ${{ inputs.slot || 'auto' }}
           # Opcional. Sin clave, la edición sale con titulares y extractos en su idioma original.
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: node ingesta/edicion.mjs --slot "$SLOT"
       - name: Confirmar la instantánea pública en el repositorio
+        if: steps.edicion.outputs.omitida != '1'
         env:
           ID: ${{ steps.edicion.outputs.id }}
+          NOMBRE: ${{ steps.edicion.outputs.nombre }}
         run: |
           git config user.name "STARK OS · edición"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add ediciones
-          git commit -m "Edición $ID"
+          git commit -m "Edición $ID · $NOMBRE"
           for intento in 1 2 3; do
             if git push; then exit 0; fi
             git pull --rebase
           done
           exit 1
+      - name: Pasarla a la app de inmediato
+        if: steps.edicion.outputs.omitida != '1'
+        env:
+          ID: ${{ steps.edicion.outputs.id }}
+        run: |
+          # raw.githubusercontent.com tarda hasta unos minutos en mostrar el archivo nuevo: se insiste un rato.
+          for intento in $(seq 1 12); do
+            actual=$(curl -fsS "$APP_URL/api/public/edicion?esperar=$ID" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).edicion?.id??"")}catch{console.log("")}})')
+            if [ "$actual" = "$ID" ]; then echo "La app ya muestra $ID"; exit 0; fi
+            sleep 30
+          done
+          echo "::warning::La app todavía no muestra $ID; la recogerá el reloj de 30 minutos del Worker."
+      - name: Avisar la edición por ntfy
+        if: steps.edicion.outputs.omitida != '1'
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          ID: ${{ steps.edicion.outputs.id }}
+          NOMBRE: ${{ steps.edicion.outputs.nombre }}
+          AVISO: ${{ steps.edicion.outputs.aviso }}
+        run: |
+          # Silencio de madrugada y de noche: las de 05:00 y 23:30 llegan sin sonido (prioridad baja).
+          case "$ID" in *-0500|*-2330) prioridad=2 ;; *) prioridad=3 ;; esac
+          node scripts/notify.mjs --title "STARK OS · $NOMBRE" --message "$AVISO" --priority "$prioridad" --tags newspaper --click "$APP_URL/?edicion=$ID"
       - name: Avisar por ntfy si la edición falla
         if: failure()
         env:
