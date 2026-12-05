@@ -147,6 +147,34 @@ test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ pa
       path: `${shots}/08-caene-privado.png`,
       fullPage: true,
     });
+
+  // 0.7: compartir a STARK OS, intereses y guardados sin conexión.
+  await page.goto('/compartir?url=https%3A%2F%2Fejemplo.invalid%2Findecopi-multas&title=Indecopi%20cambia%20sus%20multas');
+  await expect(page.getByText('Guardado en tu bandeja.')).toBeVisible();
+  await expect(page).toHaveURL(/\/compartir$/);
+  await expect(page.getByRole('link', { name: 'Indecopi cambia sus multas' })).toBeVisible();
+  await expect(page.getByText(/Notas relacionadas en STARK OS/)).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/09-compartir.png`, fullPage: true });
+
+  await page.goto('/perfil');
+  await expect(page.getByRole('heading', { name: 'Tus intereses' })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Copiar mis guardados a este iPhone' }).check();
+  if (shots) await page.screenshot({ path: `${shots}/10-perfil-conectado.png`, fullPage: true });
+  await page.goto('/');
+  const primera = page.locator('article').first();
+  await primera.getByRole('button', { name: /^Ampliar/ }).click();
+  await primera.getByRole('button', { name: 'Guardar' }).click();
+  await expect(primera.getByText('Guardada. La encuentras en Seguimientos.')).toBeVisible();
+  await page.getByRole('link', { name: /^Seguimientos/ }).click();
+  await expect(page.getByRole('heading', { name: 'Guardados' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Inicio' }).click();
+  await page.context().setOffline(true);
+  await page.getByRole('link', { name: /^Seguimientos/ }).click();
+  await expect(page.getByText('Sin conexión: ves lo último que se guardó en tu iPhone.')).toBeVisible();
+  await expect(page.getByText(/Sin conexión: tu copia en este iPhone/)).toBeVisible();
+  await expect(page.locator('article')).toHaveCount(1);
+  if (shots) await page.screenshot({ path: `${shots}/11-sin-conexion.png` });
+  await page.context().setOffline(false);
 });
 
 test('el código de alta ya usado no reabre el alta', async ({ request }) => {

@@ -101,6 +101,7 @@ async function listar(env: Env) {
   // Una nota que coincide con varios seguimientos aparece una sola vez, con todos sus términos.
   const porId = new Map<string, { articulo: ReturnType<typeof tarjeta>; terminos: string[]; nueva: boolean }>();
   for (const f of results) {
+    if (f.idioma !== 'es' && !f.traducida) continue; // solo en español
     const previa = porId.get(f.id);
     if (previa) {
       previa.terminos.push(f.termino);

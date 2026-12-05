@@ -5,6 +5,7 @@ import { error, json } from './http/headers';
 import { dispararEdicion, rutasInteligencia, sincronizar } from './inteligencia';
 import { rutasAcademia, rutasGuardados, rutasSeguimientos } from './seguimientos';
 import { rutasJarvis } from './jarvis';
+import { rutasConectado } from './conectado';
 import { informesDominicales, rutasCaene, rutasCaenePublicas } from './caene';
 
 async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
@@ -32,7 +33,8 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
     (await rutasGuardados(request, env, path)) ??
     (await rutasAcademia(request, env, path)) ??
     (await rutasJarvis(request, env, path)) ??
-    (await rutasCaene(request, env, path));
+    (await rutasCaene(request, env, path)) ??
+    (await rutasConectado(request, env, path));
   if (seguimientos) return seguimientos;
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
   if (path === '/api/private/whoami') {

@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { fechaHora, haceCuanto, lugar, nombreCategoria, nombreIdioma, textoEnlace, type Articulo, type Profundo } from '../lib/noticias';
 import { useGuardado } from '../lib/guardados';
+import { senal } from '../lib/intereses';
 import { Link } from '../lib/router';
 import { detener, useVoz } from '../lib/voz';
 
@@ -62,8 +63,14 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
   const { guardado, alternar: alternarGuardado, precargar } = useGuardado(a.id);
   const { hablando, alternar: alternarVoz, disponible: vozOk, mensaje: mensajeVoz } = useVoz(a.id);
   const p = a.profundo;
-  const onGuardar = async () => setAviso(await alternarGuardado());
-  const onEscuchar = () => alternarVoz(textoParaVoz(a));
+  const onGuardar = async () => {
+    if (!guardado) senal(a.id, 'guardar');
+    setAviso(await alternarGuardado());
+  };
+  const onEscuchar = () => {
+    if (!hablando) senal(a.id, 'escuchar');
+    alternarVoz(textoParaVoz(a));
+  };
   const imagen = a.imagen && !imagenRota ? a.imagen : null;
   const id = useId();
   const frenteRef = useRef<HTMLHeadingElement>(null);
@@ -72,7 +79,10 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
   const voltear = (v: boolean) => {
     setVolteada(v);
     setAviso('');
-    if (v) void precargar();
+    if (v) {
+      void precargar();
+      senal(a.id, 'ampliar');
+    }
     else if (hablando) detener();
     // El foco pasa al titular de la cara que queda visible.
     requestAnimationFrame(() => (v ? reversoRef : frenteRef).current?.focus());
@@ -231,7 +241,12 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
           </p>
 
           <div className="mt-4 space-y-2">
-            <a href={a.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center rounded-full bg-accent px-4 text-[15px] font-semibold text-bg">
+            <a
+              href={a.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => senal(a.id, 'fuente')}
+              className="flex min-h-11 items-center justify-center rounded-full bg-accent px-4 text-[15px] font-semibold text-bg">
               Fuente original · {a.medio}
               <span className="sr-only"> (se abre en otra pestaña)</span>
             </a>
@@ -242,7 +257,7 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
               <button type="button" onClick={onEscuchar} disabled={!vozOk} aria-pressed={hablando} className={accion}>
                 {hablando ? 'Detener' : 'Escuchar'}
               </button>
-              <Link to={`/jarvis?articulo=${a.id}`} aria-label={`Profundizar con JARVIS: ${a.titulo}`} className={`${accion} inline-flex items-center justify-center`}>
+              <Link to={`/jarvis?articulo=${a.id}`} onClick={() => senal(a.id, 'jarvis')} aria-label={`Profundizar con JARVIS: ${a.titulo}`} className={`${accion} inline-flex items-center justify-center`}>
                 JARVIS
               </Link>
             </div>

@@ -5,6 +5,7 @@ import { IconBriefcase, IconChart, IconChip, IconLayers } from '../components/Ic
 import { FlipCard } from '../components/FlipCard';
 import { Cargando, ErrorCarga, EstadoEdicion, usePublico } from '../components/EstadoEdicion';
 import type { RespuestaEdicion } from '../lib/noticias';
+import { ordenarPorInteres, usePesos } from '../lib/intereses';
 
 const categorias = [
   { label: 'Negocios', Icon: IconBriefcase, to: '/radar?tema=negocios' },
@@ -22,16 +23,18 @@ export function Inicio() {
   });
   const { datos, estado, error, reintentar } = usePublico<RespuestaEdicion>(ruta);
   const edicion = datos?.edicion ?? null;
+  const pesos = usePesos();
+  const destacadas = ordenarPorInteres(datos?.destacadas ?? [], pesos);
 
   return (
     <>
       <section className="pt-6">
         <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.24em] text-muted">
           <span className="h-4 w-1 rounded-full bg-accent" aria-hidden="true" />
-          Inteligencia global
+          Inteligencia artificial
         </p>
         <h1 className="mt-3 font-display text-[40px] font-bold leading-[1.05] tracking-tight">Panorama estratégico</h1>
-        <p className="mt-3 max-w-[30ch] text-[17px] leading-snug text-muted">Noticias, análisis y oportunidades que importan.</p>
+        <p className="mt-3 max-w-[30ch] text-[17px] leading-snug text-muted">Lo que importa de la IA para los negocios. Lo demás está en Radar y en CAENE.</p>
       </section>
 
       <nav aria-label="Categorías" className="mt-6 grid grid-cols-4 gap-2.5">
@@ -62,8 +65,18 @@ export function Inicio() {
             {datos?.portada?.map((a, i) => <FlipCard key={a.id} articulo={a} grande={i === 0} imagenGrande />)}
           </div>
           <SectionTitle>Más destacadas</SectionTitle>
+          {destacadas.personalizado && (
+            <p className="-mt-1 mb-3 text-[13px] text-muted">
+              Ordenadas según lo que más lees.{' '}
+              <Link to="/perfil#intereses" className="text-accent underline-offset-2 hover:underline">
+                Ajustar
+              </Link>
+            </p>
+          )}
           <div className="space-y-3">
-            {datos?.destacadas?.map((a) => <FlipCard key={a.id} articulo={a} />)}
+            {destacadas.lista.map((a) => (
+              <FlipCard key={a.id} articulo={a} />
+            ))}
           </div>
         </>
       )}

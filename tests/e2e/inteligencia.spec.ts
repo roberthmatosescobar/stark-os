@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 
 const shots = process.env.SHOTS_DIR;
 const fixture = JSON.parse(readFileSync(new URL('../fixtures/edicion.json', import.meta.url), 'utf8'));
-const portada = fixture.articulos.filter((a: any) => a.portada);
+// Inicio muestra solo notas de IA y en español.
+const enInicio = (a: any) => a.temas.includes('ia') && (a.idioma === 'es' || a.traducida);
+const portada = fixture.articulos.filter((a: any) => a.portada && enInicio(a));
 
 test.describe.configure({ mode: 'serial' });
 
@@ -13,7 +15,7 @@ test('Inicio: edición real con portada, estado y fuentes caídas', async ({ pag
   await expect(page.getByText(/actualizada hace/)).toBeVisible();
   await expect(page.getByText('Edición extraordinaria').or(page.getByText(/Panorama|Inteligencia|Radar tecnológico|Cierre/)).first()).toBeVisible();
   await expect(page.getByText('1 fuente no respondió; la edición se armó con las demás.')).toBeVisible();
-  await expect(page.locator('article')).toHaveCount(fixture.articulos.filter((a: any) => a.portada || a.destacada).length);
+  await expect(page.locator('article')).toHaveCount(fixture.articulos.filter((a: any) => (a.portada || a.destacada) && enInicio(a)).length);
   const enlace = page.getByRole('link', { name: new RegExp(`^Abrir en ${portada[0].medio.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first();
   await expect(enlace).toHaveAttribute('href', portada[0].url);
   await expect(enlace).toHaveAttribute('rel', 'noopener noreferrer');
@@ -76,13 +78,14 @@ test('con «Reducir movimiento» la tarjeta cambia de cara sin animación', asyn
 
 test('Radar: filtra por región y tema, y conserva el filtro en la dirección', async ({ page }) => {
   await page.goto('/radar');
-  const n = (r: string) => fixture.articulos.filter((a: any) => a.region === r).length;
-  await expect(page.getByRole('button', { name: `Todo · ${fixture.articulos.length}` })).toBeVisible();
+  const visibles = fixture.articulos.filter((a: any) => a.idioma === 'es' || a.traducida);
+  const n = (r: string) => visibles.filter((a: any) => a.region === r).length;
+  await expect(page.getByRole('button', { name: `Todo · ${visibles.length}` })).toBeVisible();
   await page.getByRole('button', { name: `Perú · ${n('PE')}` }).click();
   await expect(page.getByRole('status').filter({ hasText: 'notas con estos filtros' })).toHaveText(`${n('PE')} notas con estos filtros`);
   await expect(page).toHaveURL(/region=PE/);
   await page.getByRole('button', { name: 'IA', exact: true }).click();
-  const conIa = fixture.articulos.filter((a: any) => a.region === 'PE' && a.temas.includes('ia')).length;
+  const conIa = visibles.filter((a: any) => a.region === 'PE' && a.temas.includes('ia')).length;
   await expect(page.locator('article')).toHaveCount(conIa);
   await page.reload();
   await expect(page.getByRole('button', { name: 'IA', exact: true })).toHaveAttribute('aria-pressed', 'true');

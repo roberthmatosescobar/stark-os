@@ -5,7 +5,7 @@
 import type { Env } from './env';
 import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
-import { AREAS_CAENE, COLUMNAS, tarjeta, type FilaArticulo } from './inteligencia';
+import { AREAS_CAENE, COLUMNAS, enEspanol, tarjeta, type FilaArticulo } from './inteligencia';
 import { consultaDe, ntfy } from './seguimientos';
 import { bloqueNota, gemini, LIMITE_DIARIO, sumarUso, usoDelDia } from './jarvis';
 
@@ -78,7 +78,7 @@ export async function rutasCaenePublicas(env: Env, path: string): Promise<Respon
     tecnologico: [],
     oportunidades: [],
   };
-  for (const f of results) secciones[f.seccion]?.push(tarjeta(f));
+  for (const f of results) if (enEspanol(tarjeta(f))) secciones[f.seccion]?.push(tarjeta(f));
   return json({ ok: true, edicion: ed, secciones }, { surface: 'public' });
 }
 
@@ -121,6 +121,7 @@ async function estadoPrivado(env: Env) {
   ).all<FilaArticulo & { vista: number; nombre: string; tipo: string }>();
   const porId = new Map<string, { articulo: ReturnType<typeof tarjeta>; nombres: string[]; nueva: boolean }>();
   for (const f of results) {
+    if (f.idioma !== 'es' && !f.traducida) continue; // solo en español
     const previa = porId.get(f.id);
     if (previa) {
       if (!previa.nombres.includes(f.nombre)) previa.nombres.push(f.nombre);

@@ -1,9 +1,11 @@
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
+import { useEnLinea } from './lib/offline';
 import { useRouter } from './lib/router';
 import { Inicio } from './pages/Inicio';
 import { NoEncontrado } from './pages/Modules';
 import { Caene } from './pages/Caene';
+import { Compartir } from './pages/Compartir';
 import { Jarvis } from './pages/Jarvis';
 import { Academia, Explorar } from './pages/Academia';
 import { Catalogo } from './pages/Catalogo';
@@ -22,6 +24,7 @@ const routes: Record<string, () => React.JSX.Element> = {
   '/seguimientos': Seguimientos,
   '/jarvis': Jarvis,
   '/caene': Caene,
+  '/compartir': Compartir,
   '/explorar': Explorar,
   '/explorar/academia': Academia,
   '/explorar/catalogo': Catalogo,
@@ -40,10 +43,21 @@ export function App() {
         Saltar al contenido
       </a>
       <Header />
+      <AvisoSinConexion />
       <main id="contenido" className="mx-auto max-w-xl px-4 pb-[calc(var(--nav-height)+var(--safe-bottom)+40px)]">
         <Page key={ubicacion} />
       </main>
       <BottomNav />
     </>
+  );
+}
+
+function AvisoSinConexion() {
+  const enLinea = useEnLinea();
+  if (enLinea) return null;
+  return (
+    <p role="status" className="mx-auto mt-2 max-w-xl rounded-xl border border-white/10 bg-surface px-4 py-2 text-center text-[14px] text-muted">
+      Sin conexión: ves lo último que se guardó en tu iPhone.
+    </p>
   );
 }

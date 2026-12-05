@@ -29,12 +29,13 @@ export function useRouter() {
   return useContext(RouterContext);
 }
 
-export function Link({ to, children, ...rest }: { to: string; children: ReactNode } & AnchorHTMLAttributes<HTMLAnchorElement>) {
+export function Link({ to, children, onClick, ...rest }: { to: string; children: ReactNode } & AnchorHTMLAttributes<HTMLAnchorElement>) {
   const { go } = useRouter();
   return (
     <a
       href={to}
       onClick={(e) => {
+        onClick?.(e);
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();
         go(to);

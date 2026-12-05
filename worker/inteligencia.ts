@@ -454,6 +454,9 @@ export function tarjeta(f: FilaArticulo) {
   };
 }
 
+/** Nada en otro idioma sin traducir llega a la app. */
+export const enEspanol = (t: { idioma: string; traducida: boolean }) => t.idioma === 'es' || t.traducida;
+
 function metaEdicion(f: Record<string, any>) {
   const enr = JSON.parse(f.enriquecimiento);
   return {
@@ -502,7 +505,8 @@ export async function rutasInteligencia(request: Request, env: Env, ctx: Executi
     )
       .bind(id)
       .all<FilaArticulo>();
-    const tarjetas = results.map(tarjeta);
+    // Inicio: solo IA y solo en español (las ediciones nuevas ya vienen así; esto cubre las anteriores).
+    const tarjetas = results.map(tarjeta).filter((t) => t.temas.includes('ia') && enEspanol(t));
     return json(
       {
         ok: true,
@@ -526,8 +530,8 @@ export async function rutasInteligencia(request: Request, env: Env, ctx: Executi
       .bind(id)
       .all<FilaArticulo>();
     const conteo = { PE: 0, LATAM: 0, INT: 0 } as Record<string, number>;
-    for (const r of results) conteo[r.region] = (conteo[r.region] ?? 0) + 1;
-    const lista = (filtroRegion ? results.filter((r) => r.region === filtroRegion) : results).map(tarjeta);
+    for (const r of results) if (r.idioma === 'es' || r.traducida) conteo[r.region] = (conteo[r.region] ?? 0) + 1;
+    const lista = (filtroRegion ? results.filter((r) => r.region === filtroRegion) : results).map(tarjeta).filter(enEspanol);
     const meta = await env.DB.prepare('SELECT * FROM edicion WHERE id = ?').bind(id).first();
     return json(
       {
@@ -560,7 +564,7 @@ export async function rutasInteligencia(request: Request, env: Env, ctx: Executi
     )
       .bind(consulta, filtroRegion)
       .all<FilaArticulo>();
-    return json({ ok: true, q, resultados: results.map(tarjeta) }, { surface: 'public' });
+    return json({ ok: true, q, resultados: results.map(tarjeta).filter(enEspanol) }, { surface: 'public' });
   }
 
   const img = path.match(/^\/api\/public\/imagen\/([a-f0-9]{8,32})$/);

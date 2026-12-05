@@ -2,12 +2,13 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, type AuthState, type Whoami } from '../lib/api';
 import { addPasskey, enroll, login, logout, passkeyErrorMessage, passkeysSupported, recover } from '../lib/passkey';
 import { Link } from '../lib/router';
-import { PendingModule } from '../components/PendingModule';
 import { reiniciarGuardados } from '../lib/guardados';
+import { reiniciarSenales } from '../lib/intereses';
+import { borrarCopiasPrivadas } from '../lib/offline';
+import { CompartirInfo, Intereses, SinConexion } from '../components/Conectado';
 import { IconChevron, IconLock } from '../components/Icons';
 
-const primary =
-  'min-h-12 w-full rounded-xl bg-accent px-4 font-semibold text-bg hover:brightness-110 disabled:opacity-50';
+const primary = 'min-h-12 w-full rounded-xl bg-accent px-4 font-semibold text-bg hover:brightness-110 disabled:opacity-50';
 const secondary = 'min-h-11 w-full rounded-xl border border-white/15 px-4 font-medium hover:border-accent/60 disabled:opacity-50';
 const input = 'min-h-12 w-full rounded-xl border border-white/15 bg-bg px-4 text-[16px] placeholder:text-muted/70';
 
@@ -39,6 +40,7 @@ export function Perfil() {
     try {
       await action();
       reiniciarGuardados(); // la sesión cambió: las tarjetas vuelven a consultar qué notas están guardadas
+      reiniciarSenales();
       if (ok) setMessage(ok);
       await refresh();
     } catch (e) {
@@ -76,14 +78,13 @@ export function Perfil() {
 
         {!auth && <p className="mt-3 text-muted">Consultando tu sesión…</p>}
 
-        {auth && !supported && (
-          <p className="mt-3 text-muted">Este navegador no admite passkeys. Usa Safari o la app instalada en tu iPhone.</p>
-        )}
+        {auth && !supported && <p className="mt-3 text-muted">Este navegador no admite passkeys. Usa Safari o la app instalada en tu iPhone.</p>}
 
         {auth && supported && auth.authenticated && me && (
           <div className="mt-3 space-y-3">
             <p>
-              Sesión iniciada con {me.session.method === 'passkey' ? 'passkey' : 'código de recuperación'}. Passkeys registradas: {me.passkeys}. Códigos de recuperación disponibles: {me.recoveryCodesLeft}.
+              Sesión iniciada con {me.session.method === 'passkey' ? 'passkey' : 'código de recuperación'}. Passkeys registradas: {me.passkeys}. Códigos de recuperación
+              disponibles: {me.recoveryCodesLeft}.
             </p>
             <Link to="/privado" className="flex min-h-12 items-center justify-between rounded-xl border border-accent/40 px-4 font-medium">
               Ver datos privados de prueba <IconChevron />
@@ -91,7 +92,16 @@ export function Perfil() {
             <button className={secondary} disabled={busy} onClick={() => run(addPasskey, 'Passkey adicional registrada.')}>
               Agregar otra passkey
             </button>
-            <button className={secondary} disabled={busy} onClick={() => run(logout, 'Sesión cerrada.')}>
+            <button
+              className={secondary}
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  borrarCopiasPrivadas();
+                  await logout();
+                }, 'Sesión cerrada.')
+              }
+            >
               Cerrar sesión
             </button>
           </div>
@@ -104,7 +114,9 @@ export function Perfil() {
               <span className="mb-1 block text-[14px]">Código de alta</span>
               <input name="code" className={input} autoComplete="off" autoCapitalize="off" spellCheck={false} required minLength={12} />
             </label>
-            <button className={primary} disabled={busy}>Crear passkey</button>
+            <button className={primary} disabled={busy}>
+              Crear passkey
+            </button>
           </form>
         )}
 
@@ -119,7 +131,9 @@ export function Perfil() {
             {showRecovery && (
               <form className="space-y-3" onSubmit={onRecover}>
                 <input name="recovery" className={input} placeholder="XXXX-XXXX-XXXX-XXXX" autoComplete="off" autoCapitalize="characters" required />
-                <button className={secondary} disabled={busy}>Entrar con el código</button>
+                <button className={secondary} disabled={busy}>
+                  Entrar con el código
+                </button>
               </form>
             )}
           </div>
@@ -152,8 +166,13 @@ export function Perfil() {
       </section>
 
       <div className="mt-4 space-y-3">
-        <PendingModule title="Favoritos, historial y progreso" version="0.7" />
-        <PendingModule title="Preferencias de alertas" version="0.3" />
+        {auth?.authenticated && me && (
+          <>
+            <Intereses />
+            <SinConexion />
+            <CompartirInfo />
+          </>
+        )}
         <Link to="/diagnostico" className="flex min-h-12 items-center justify-between rounded-2xl border border-white/10 bg-surface px-5 font-medium">
           Diagnóstico de la app <IconChevron />
         </Link>

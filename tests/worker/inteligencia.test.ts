@@ -27,9 +27,11 @@ describe('edición', () => {
     expect(headers.get('cache-control')).toContain('public');
     expect(body.edicion.id).toBe(server.fixture.id);
     expect(body.edicion.fuentes.fallidas).toEqual([{ id: 'epoch-ai', nombre: 'Epoch AI', motivo: 'HTTP 503' }]);
-    expect(body.portada).toHaveLength(3);
-    expect(body.destacadas.length).toBe(server.fixture.articulos.filter((a: any) => a.destacada && !a.portada).length);
-    const primera = server.fixture.articulos.find((a: any) => a.portada);
+    // Inicio: solo IA y en español.
+    const enInicio = (a: any) => a.temas.includes('ia') && (a.idioma === 'es' || a.traducida);
+    expect(body.portada).toHaveLength(server.fixture.articulos.filter((a: any) => a.portada && enInicio(a)).length);
+    expect(body.destacadas.length).toBe(server.fixture.articulos.filter((a: any) => a.destacada && !a.portada && enInicio(a)).length);
+    const primera = server.fixture.articulos.find((a: any) => a.portada && enInicio(a));
     expect(body.portada[0]).toMatchObject({ id: primera.id, titulo: primera.titulo, url: primera.url, medio: primera.medio, region: primera.region });
     expect(body.edicion.antiguedadMin).toBeGreaterThanOrEqual(0);
   });
@@ -64,7 +66,8 @@ describe('imágenes', () => {
     const conImagen = body.articulos.find((a: any) => a.id === server.fixture.articulos[0].id);
     expect(conImagen.imagen).toBe(`/api/public/imagen/${conImagen.id}`);
     expect(JSON.stringify(body)).not.toContain('/img.jpg');
-    const sinImagen = body.articulos.find((a: any) => a.id === server.fixture.articulos[2].id);
+    const visible = server.fixture.articulos.find((a: any) => !a.imagen && (a.idioma === 'es' || a.traducida));
+    const sinImagen = body.articulos.find((a: any) => a.id === visible.id);
     expect(sinImagen.imagen).toBeNull();
   });
 
@@ -91,8 +94,10 @@ describe('imágenes', () => {
 describe('radar', () => {
   it('cuenta por región y filtra', async () => {
     const todo = await get('/api/public/radar');
-    expect(todo.body.articulos).toHaveLength(server.fixture.articulos.length);
-    const esperado = (r: string) => server.fixture.articulos.filter((a: any) => a.region === r).length;
+    // Radar muestra todo lo que está en español (lo no traducido nunca se ve).
+    const visibles = server.fixture.articulos.filter((a: any) => a.idioma === 'es' || a.traducida);
+    expect(todo.body.articulos).toHaveLength(visibles.length);
+    const esperado = (r: string) => visibles.filter((a: any) => a.region === r).length;
     expect(todo.body.conteo).toEqual({ PE: esperado('PE'), LATAM: esperado('LATAM'), INT: esperado('INT') });
     const pe = await get('/api/public/radar?region=PE');
     expect(pe.body.articulos.every((a: any) => a.region === 'PE')).toBe(true);
