@@ -6,12 +6,42 @@
   {
    "n": 1,
    "titulo": "Cómo funciona un modelo de lenguaje",
-   "rutas": ["tecnico", "negocios"],
+   "rutas": [
+    "tecnico",
+    "negocios"
+   ],
    "objetivo": "Entender tokens, entrenamiento, ventana de contexto y por qué un modelo puede equivocarse, para usarlo con criterio.",
    "lecciones": [
-    { "id": "s1-karpathy", "titulo": "Intro to Large Language Models (Andrej Karpathy)", "tipo": "video", "url": "https://www.youtube.com/watch?v=zjkBMFhNj_g", "fuente": "Andrej Karpathy", "idioma": "en", "porque": "La mejor explicación general de qué es un LLM, cómo se entrena y sus riesgos, de uno de los fundadores de OpenAI." },
-    { "id": "s1-3b1b", "titulo": "¿Qué es un GPT? Explicación visual de los transformers", "tipo": "video", "url": "https://www.youtube.com/watch?v=wjZofJX0v4M", "fuente": "3Blue1Brown", "idioma": "en", "porque": "Muestra con animaciones qué pasa dentro del modelo cuando predice la siguiente palabra." },
-    { "id": "s1-elementsofai", "titulo": "Elements of AI (curso en español)", "tipo": "curso", "url": "https://www.elementsofai.com/es/", "fuente": "Universidad de Helsinki y MinnaLearn", "idioma": "es", "porque": "Base conceptual de IA sin matemáticas, gratuito y con certificado." }
+    {
+     "id": "s1-karpathy",
+     "titulo": "Intro to Large Language Models (Andrej Karpathy)",
+     "tipo": "video",
+     "url": "https://www.youtube.com/watch?v=zjkBMFhNj_g",
+     "fuente": "Andrej Karpathy",
+     "idioma": "en",
+     "porque": "La mejor explicación general de qué es un LLM, cómo se entrena y sus riesgos, de uno de los fundadores de OpenAI.",
+     "verificado": "2026-12-05"
+    },
+    {
+     "id": "s1-3b1b",
+     "titulo": "¿Qué es un GPT? Explicación visual de los transformers",
+     "tipo": "video",
+     "url": "https://www.youtube.com/watch?v=wjZofJX0v4M",
+     "fuente": "3Blue1Brown",
+     "idioma": "en",
+     "porque": "Muestra con animaciones qué pasa dentro del modelo cuando predice la siguiente palabra.",
+     "verificado": "2026-12-05"
+    },
+    {
+     "id": "s1-elementsofai",
+     "titulo": "Elements of AI (curso en español)",
+     "tipo": "curso",
+     "url": "https://www.elementsofai.com/es/",
+     "fuente": "Universidad de Helsinki y MinnaLearn",
+     "idioma": "es",
+     "porque": "Base conceptual de IA sin matemáticas, gratuito y con certificado.",
+     "verificado": "2026-12-05"
+    }
    ],
    "ejercicio": {
     "id": "e1",
@@ -23,18 +53,52 @@
      "Corrige tu texto y conserva la versión final en tus notas."
     ],
     "entregable": "Una explicación de 150 palabras, corregida, que podrías usar en una presentación.",
-    "criterios": ["Usa un ejemplo propio de negocios", "Distingue entrenamiento de uso", "Explica por qué un modelo puede inventar datos"]
+    "criterios": [
+     "Usa un ejemplo propio de negocios",
+     "Distingue entrenamiento de uso",
+     "Explica por qué un modelo puede inventar datos"
+    ]
    }
   },
   {
    "n": 2,
    "titulo": "Prompting profesional",
-   "rutas": ["negocios", "tecnico"],
+   "rutas": [
+    "negocios",
+    "tecnico"
+   ],
    "objetivo": "Escribir instrucciones claras, con contexto, ejemplos y formato, y saber iterarlas.",
    "lecciones": [
-    { "id": "s2-anthropic-prompt", "titulo": "Guía de prompt engineering de Anthropic", "tipo": "guia", "url": "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/overview", "fuente": "Anthropic", "idioma": "en", "porque": "Técnicas oficiales: claridad, ejemplos, etiquetas XML, cadenas de razonamiento y roles." },
-    { "id": "s2-openai-prompt", "titulo": "Guía de prompt engineering de OpenAI", "tipo": "guia", "url": "https://platform.openai.com/docs/guides/prompt-engineering", "fuente": "OpenAI", "idioma": "en", "porque": "La visión de OpenAI sobre instrucciones, mensajes y formatos de salida." },
-    { "id": "s2-tutorial", "titulo": "Tutorial interactivo de prompting de Anthropic", "tipo": "repositorio", "url": "https://github.com/anthropics/prompt-eng-interactive-tutorial", "fuente": "Anthropic", "idioma": "en", "porque": "Nueve capítulos con ejercicios graduados; puedes seguirlo leyendo los cuadernos sin ejecutar código." }
+    {
+     "id": "s2-anthropic-prompt",
+     "titulo": "Guía de prompt engineering de Anthropic",
+     "tipo": "guia",
+     "url": "https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/overview",
+     "fuente": "Anthropic",
+     "idioma": "en",
+     "porque": "Técnicas oficiales: claridad, ejemplos, etiquetas XML, cadenas de razonamiento y roles.",
+     "verificado": "2026-12-05"
+    },
+    {
+     "id": "s2-openai-prompt",
+     "titulo": "Guía de prompt engineering de OpenAI",
+     "tipo": "guia",
+     "url": "https://platform.openai.com/docs/guides/prompt-engineering",
+     "fuente": "OpenAI",
+     "idioma": "en",
+     "porque": "La visión de OpenAI sobre instrucciones, mensajes y formatos de salida.",
+     "verificado": "2026-12-05"
+    },
+    {
+     "id": "s2-tutorial",
+     "titulo": "Tutorial interactivo de prompting de Anthropic",
+     "tipo": "repositorio",
+     "url": "https://github.com/anthropics/prompt-eng-interactive-tutorial",
+     "fuente": "Anthropic",
+     "idioma": "en",
+     "porque": "Nueve capítulos con ejercicios graduados; puedes seguirlo leyendo los cuadernos sin ejecutar código.",
+     "verificado": "2026-12-05"
+    }
    ],
    "ejercicio": {
     "id": "e2",
@@ -47,18 +111,52 @@
      "Mejóralo hasta que funcione bien a la primera en ambos."
     ],
     "entregable": "Un prompt plantilla probado en dos modelos, con nota de qué cambió en cada versión.",
-    "criterios": ["Tiene formato de salida explícito", "Incluye al menos un ejemplo", "Funciona con dos casos distintos"]
+    "criterios": [
+     "Tiene formato de salida explícito",
+     "Incluye al menos un ejemplo",
+     "Funciona con dos casos distintos"
+    ]
    }
   },
   {
    "n": 3,
    "titulo": "Tu asistente personalizado: Proyectos y GPTs",
-   "rutas": ["automatizacion", "negocios"],
+   "rutas": [
+    "automatizacion",
+    "negocios"
+   ],
    "objetivo": "Convertir instrucciones y documentos en asistentes reutilizables dentro de tus suscripciones.",
    "lecciones": [
-    { "id": "s3-claude-projects", "titulo": "Qué son los Proyectos en Claude", "tipo": "guia", "url": "https://support.claude.com/en/articles/9517075-what-are-projects", "fuente": "Anthropic", "idioma": "en", "porque": "Cómo darle a Claude instrucciones y documentos permanentes para un tema." },
-    { "id": "s3-gpts", "titulo": "Cómo crear un GPT", "tipo": "guia", "url": "https://help.openai.com/en/articles/8554397-creating-a-gpt", "fuente": "OpenAI", "idioma": "en", "porque": "Paso a paso oficial para crear un GPT con instrucciones, conocimiento y acciones." },
-    { "id": "s3-openai-academy", "titulo": "OpenAI Academy", "tipo": "curso", "url": "https://academy.openai.com/", "fuente": "OpenAI", "idioma": "en", "porque": "Cursos y sesiones gratuitas de OpenAI sobre uso práctico de ChatGPT en el trabajo." }
+    {
+     "id": "s3-claude-projects",
+     "titulo": "Qué son los Proyectos en Claude",
+     "tipo": "guia",
+     "url": "https://support.claude.com/en/articles/9517075-what-are-projects",
+     "fuente": "Anthropic",
+     "idioma": "en",
+     "porque": "Cómo darle a Claude instrucciones y documentos permanentes para un tema.",
+     "verificado": "2026-12-05"
+    },
+    {
+     "id": "s3-gpts",
+     "titulo": "Cómo crear un GPT",
+     "tipo": "guia",
+     "url": "https://help.openai.com/en/articles/8554397-creating-a-gpt",
+     "fuente": "OpenAI",
+     "idioma": "en",
+     "porque": "Paso a paso oficial para crear un GPT con instrucciones, conocimiento y acciones.",
+     "verificado": "2026-12-05"
+    },
+    {
+     "id": "s3-openai-academy",
+     "titulo": "OpenAI Academy",
+     "tipo": "curso",
+     "url": "https://academy.openai.com/",
+     "fuente": "OpenAI",
+     "idioma": "en",
+     "porque": "Cursos y sesiones gratuitas de OpenAI sobre uso práctico de ChatGPT en el trabajo.",
+     "verificado": "2026-12-05"
+    }
    ],
    "ejercicio": {
     "id": "e3",
@@ -71,18 +169,50 @@
      "Pruébalo con tres casos y ajusta las instrucciones."
     ],
     "entregable": "Un asistente funcionando, con sus instrucciones copiadas en tus notas.",
-    "criterios": ["Responde con el formato que definiste", "No usa información confidencial", "Probado con tres casos"]
+    "criterios": [
+     "Responde con el formato que definiste",
+     "No usa información confidencial",
+     "Probado con tres casos"
+    ]
    }
   },
   {
    "n": 4,
    "titulo": "Automatización sin código",
-   "rutas": ["automatizacion"],
+   "rutas": [
+    "automatizacion"
+   ],
    "objetivo": "Diseñar flujos que conecten aplicaciones y usen IA en un paso, sin programar.",
    "lecciones": [
-    { "id": "s4-n8n-ai", "titulo": "IA avanzada en n8n", "tipo": "guia", "url": "https://docs.n8n.io/advanced-ai/", "fuente": "n8n", "idioma": "en", "porque": "Cómo n8n integra modelos, agentes y memoria en flujos; tiene versión que se instala gratis." },
-    { "id": "s4-make", "titulo": "Make Academy", "tipo": "curso", "url": "https://academy.make.com/", "fuente": "Make", "idioma": "en", "porque": "Cursos gratuitos para aprender a armar escenarios de automatización paso a paso." },
-    { "id": "s4-ms-genai", "titulo": "Generative AI for Beginners (Microsoft)", "tipo": "repositorio", "url": "https://github.com/microsoft/generative-ai-for-beginners", "fuente": "Microsoft", "idioma": "en", "porque": "21 lecciones gratuitas; las primeras cubren casos de uso y diseño de aplicaciones con IA." }
+    {
+     "id": "s4-n8n-ai",
+     "titulo": "IA avanzada en n8n",
+     "tipo": "guia",
+     "url": "https://docs.n8n.io/advanced-ai/",
+     "fuente": "n8n",
+     "idioma": "en",
+     "porque": "Cómo n8n integra modelos, agentes y memoria en flujos; tiene versión que se instala gratis.",
+     "verificado": "2026-12-05"
+    },
+    {
+     "id": "s4-make",
+     "titulo": "Make Academy",
+     "tipo": "curso",
+     "url": "https://academy.make.com/",
+     "fuente": "Make",
+     "idioma": "en",
+     "porque": "Cursos gratuitos para aprender a armar escenarios de automatización paso a paso."
+    },
+    {
+     "id": "s4-ms-genai",
+     "titulo": "Generative AI for Beginners (Microsoft)",
+     "tipo": "repositorio",
+     "url": "https://github.com/microsoft/generative-ai-for-beginners",
+     "fuente": "Microsoft",
+     "idioma": "en",
+     "porque": "21 lecciones gratuitas; las primeras cubren casos de uso y diseño de aplicaciones con IA.",
+     "verificado": "2026-12-05"
+    }
    ],
    "ejercicio": {
     "id": "e4",
@@ -95,17 +225,42 @@
      "Si quieres, constrúyelo en el plan gratuito de Make o n8n con datos de prueba."
     ],
     "entregable": "Un diagrama del flujo con sus riesgos y mitigaciones.",
-    "criterios": ["Tiene un disparador claro", "El paso de IA tiene instrucciones y salida definidas", "Considera qué pasa si la IA se equivoca"]
+    "criterios": [
+     "Tiene un disparador claro",
+     "El paso de IA tiene instrucciones y salida definidas",
+     "Considera qué pasa si la IA se equivoca"
+    ]
    }
   },
   {
    "n": 5,
    "titulo": "Conectar la IA con tus herramientas: MCP",
-   "rutas": ["automatizacion", "tecnico"],
+   "rutas": [
+    "automatizacion",
+    "tecnico"
+   ],
    "objetivo": "Entender cómo los asistentes se conectan a datos y aplicaciones mediante el Model Context Protocol.",
    "lecciones": [
-    { "id": "s5-mcp", "titulo": "Introducción al Model Context Protocol", "tipo": "guia", "url": "https://modelcontextprotocol.io/docs/getting-started/intro", "fuente": "Model Context Protocol", "idioma": "en", "porque": "El estándar abierto con el que Claude y otros asistentes se conectan a herramientas externas." },
-    { "id": "s5-anthropic-academy", "titulo": "Cursos de Anthropic Academy", "tipo": "curso", "url": "https://www.anthropic.com/learn", "fuente": "Anthropic", "idioma": "en", "porque": "Cursos oficiales y gratuitos, entre ellos uno introductorio a MCP." }
+    {
+     "id": "s5-mcp",
+     "titulo": "Introducción al Model Context Protocol",
+     "tipo": "guia",
+     "url": "https://modelcontextprotocol.io/docs/getting-started/intro",
+     "fuente": "Model Context Protocol",
+     "idioma": "en",
+     "porque": "El estándar abierto con el que Claude y otros asistentes se conectan a herramientas externas.",
+     "verificado": "2026-12-05"
+    },
+    {
+     "id": "s5-anthropic-academy",
+     "titulo": "Cursos de Anthropic Academy",
+     "tipo": "curso",
+     "url": "https://www.anthropic.com/learn",
+     "fuente": "Anthropic",
+     "idioma": "en",
+     "porque": "Cursos oficiales y gratuitos, entre ellos uno introductorio a MCP.",
+     "verificado": "2026-12-05"
+    }
    ],
    "ejercicio": {
     "id": "e5",
@@ -118,17 +273,42 @@
      "Pide a Claude que ordene las conexiones por valor y riesgo."
     ],
     "entregable": "Una tabla de conexiones priorizadas con sus límites de privacidad.",
-    "criterios": ["Distingue lectura de escritura", "Define datos prohibidos", "Prioriza por valor y riesgo"]
+    "criterios": [
+     "Distingue lectura de escritura",
+     "Define datos prohibidos",
+     "Prioriza por valor y riesgo"
+    ]
    }
   },
   {
    "n": 6,
    "titulo": "Agentes: qué son y cuándo usarlos",
-   "rutas": ["tecnico", "producto"],
+   "rutas": [
+    "tecnico",
+    "producto"
+   ],
    "objetivo": "Distinguir flujos fijos de agentes autónomos y elegir el patrón adecuado para cada problema.",
    "lecciones": [
-    { "id": "s6-effective-agents", "titulo": "Building effective agents", "tipo": "articulo", "url": "https://www.anthropic.com/engineering/building-effective-agents", "fuente": "Anthropic", "idioma": "en", "porque": "Los patrones de agentes que funcionan en producción y cuándo no conviene usar uno." },
-    { "id": "s6-hf-agents", "titulo": "Curso de agentes de Hugging Face", "tipo": "curso", "url": "https://huggingface.co/learn/agents-course/unit0/introduction", "fuente": "Hugging Face", "idioma": "en", "porque": "Curso gratuito y práctico sobre cómo se construyen los agentes." }
+    {
+     "id": "s6-effective-agents",
+     "titulo": "Building effective agents",
+     "tipo": "articulo",
+     "url": "https://www.anthropic.com/engineering/building-effective-agents",
+     "fuente": "Anthropic",
+     "idioma": "en",
+     "porque": "Los patrones de agentes que funcionan en producción y cuándo no conviene usar uno.",
+     "verificado": "2026-12-05"
+    },
+    {
+     "id": "s6-hf-agents",
+     "titulo": "Curso de agentes de Hugging Face",
+     "tipo": "curso",
+     "url": "https://huggingface.co/learn/agents-course/unit0/introduction",
+     "fuente": "Hugging Face",
+     "idioma": "en",
+     "porque": "Curso gratuito y práctico sobre cómo se construyen los agentes.",
+     "verificado": "2026-12-05"
+    }
    ],
    "ejercicio": {
     "id": "e6",
@@ -140,18 +320,51 @@
      "Decide qué parte necesitaría un agente y cuál basta con un flujo fijo, y justifícalo."
     ],
     "entregable": "Tu flujo anotado con el patrón de cada paso y la justificación.",
-    "criterios": ["Usa los nombres de los patrones", "Justifica cada decisión", "Identifica dónde un agente sería un riesgo innecesario"]
+    "criterios": [
+     "Usa los nombres de los patrones",
+     "Justifica cada decisión",
+     "Identifica dónde un agente sería un riesgo innecesario"
+    ]
    }
   },
   {
    "n": 7,
    "titulo": "Tu primera API: Gemini gratis",
-   "rutas": ["tecnico"],
+   "rutas": [
+    "tecnico"
+   ],
    "objetivo": "Hacer tu primera llamada a un modelo por API sin pagar, entendiendo claves, peticiones y respuestas.",
    "lecciones": [
-    { "id": "s7-gemini-quickstart", "titulo": "Inicio rápido de la API de Gemini", "tipo": "guia", "url": "https://ai.google.dev/gemini-api/docs/quickstart", "fuente": "Google", "idioma": "en", "porque": "La API con nivel gratuito sin tarjeta: la misma que usa STARK OS para traducir." },
-    { "id": "s7-aistudio", "titulo": "Google AI Studio", "tipo": "herramienta", "url": "https://aistudio.google.com/", "fuente": "Google", "idioma": "en", "porque": "Permite probar prompts y ver el código de la llamada equivalente sin instalar nada." },
-    { "id": "s7-py4e", "titulo": "Python for Everybody", "tipo": "curso", "url": "https://www.py4e.com/", "fuente": "Universidad de Míchigan (Charles Severance)", "idioma": "en", "porque": "El curso gratuito de referencia para aprender Python desde cero." }
+    {
+     "id": "s7-gemini-quickstart",
+     "titulo": "Inicio rápido de la API de Gemini",
+     "tipo": "guia",
+     "url": "https://ai.google.dev/gemini-api/docs/quickstart",
+     "fuente": "Google",
+     "idioma": "en",
+     "porque": "La API con nivel gratuito sin tarjeta: la misma que usa STARK OS para traducir.",
+     "verificado": "2026-12-05"
+    },
+    {
+     "id": "s7-aistudio",
+     "titulo": "Google AI Studio",
+     "tipo": "herramienta",
+     "url": "https://aistudio.google.com/",
+     "fuente": "Google",
+     "idioma": "en",
+     "porque": "Permite probar prompts y ver el código de la llamada equivalente sin instalar nada.",
+     "verificado": "2026-12-05"
+    },
+    {
+     "id": "s7-py4e",
+     "titulo": "Python for Everybody",
+     "tipo": "curso",
+     "url": "https://www.py4e.com/",
+     "fuente": "Universidad de Míchigan (Charles Severance)",
+     "idioma": "en",
+     "porque": "El curso gratuito de referencia para aprender Python desde cero.",
+     "verificado": "2026-12-05"
+    }
    ],
    "ejercicio": {
     "id": "e7",
@@ -164,17 +377,42 @@
      "Anota qué cambia en la respuesta con temperatura 0 y con temperatura 1."
     ],
     "entregable": "Tus notas sobre la estructura de una llamada y el efecto de la temperatura.",
-    "criterios": ["Identifica modelo, contenido y configuración", "Compara dos temperaturas", "No pegaste tu clave en ningún chat"]
+    "criterios": [
+     "Identifica modelo, contenido y configuración",
+     "Compara dos temperaturas",
+     "No pegaste tu clave en ningún chat"
+    ]
    }
   },
   {
    "n": 8,
    "titulo": "Conocimiento propio: RAG y búsqueda",
-   "rutas": ["tecnico", "producto"],
+   "rutas": [
+    "tecnico",
+    "producto"
+   ],
    "objetivo": "Entender cómo un asistente responde con tus documentos y por qué a veces falla.",
    "lecciones": [
-    { "id": "s8-hf-llm", "titulo": "Curso de LLM de Hugging Face", "tipo": "curso", "url": "https://huggingface.co/learn/llm-course/chapter1/1", "fuente": "Hugging Face", "idioma": "en", "porque": "Explica embeddings, modelos y tareas con ejemplos; sirve como base técnica para RAG." },
-    { "id": "s8-contextual", "titulo": "Contextual retrieval", "tipo": "articulo", "url": "https://www.anthropic.com/news/contextual-retrieval", "fuente": "Anthropic", "idioma": "en", "porque": "Cómo mejorar la búsqueda en documentos propios y medir cuánto mejora." }
+    {
+     "id": "s8-hf-llm",
+     "titulo": "Curso de LLM de Hugging Face",
+     "tipo": "curso",
+     "url": "https://huggingface.co/learn/llm-course/chapter1/1",
+     "fuente": "Hugging Face",
+     "idioma": "en",
+     "porque": "Explica embeddings, modelos y tareas con ejemplos; sirve como base técnica para RAG.",
+     "verificado": "2026-12-05"
+    },
+    {
+     "id": "s8-contextual",
+     "titulo": "Contextual retrieval",
+     "tipo": "articulo",
+     "url": "https://www.anthropic.com/news/contextual-retrieval",
+     "fuente": "Anthropic",
+     "idioma": "en",
+     "porque": "Cómo mejorar la búsqueda en documentos propios y medir cuánto mejora.",
+     "verificado": "2026-12-05"
+    }
    ],
    "ejercicio": {
     "id": "e8",
@@ -187,17 +425,41 @@
      "Mejora las instrucciones del Proyecto para que cite el documento y repite la prueba."
     ],
     "entregable": "Una tabla con diez preguntas, el resultado antes y después, y tu conclusión.",
-    "criterios": ["Mide antes y después", "Exige citas del documento", "Registra las respuestas inventadas"]
+    "criterios": [
+     "Mide antes y después",
+     "Exige citas del documento",
+     "Registra las respuestas inventadas"
+    ]
    }
   },
   {
    "n": 9,
    "titulo": "Producto con IA: diseño centrado en las personas",
-   "rutas": ["producto"],
+   "rutas": [
+    "producto"
+   ],
    "objetivo": "Diseñar funciones con IA que generen confianza: expectativas, errores y control del usuario.",
    "lecciones": [
-    { "id": "s9-pair", "titulo": "People + AI Guidebook", "tipo": "guia", "url": "https://pair.withgoogle.com/guidebook/", "fuente": "Google PAIR", "idioma": "en", "porque": "Guía práctica para diseñar productos con IA: modelos mentales, explicabilidad y manejo de errores." },
-    { "id": "s9-success", "titulo": "Definir criterios de éxito", "tipo": "guia", "url": "https://docs.claude.com/en/docs/test-and-evaluate/define-success", "fuente": "Anthropic", "idioma": "en", "porque": "Cómo definir qué es una buena respuesta antes de construir." }
+    {
+     "id": "s9-pair",
+     "titulo": "People + AI Guidebook",
+     "tipo": "guia",
+     "url": "https://pair.withgoogle.com/guidebook/",
+     "fuente": "Google PAIR",
+     "idioma": "en",
+     "porque": "Guía práctica para diseñar productos con IA: modelos mentales, explicabilidad y manejo de errores.",
+     "verificado": "2026-12-05"
+    },
+    {
+     "id": "s9-success",
+     "titulo": "Definir criterios de éxito",
+     "tipo": "guia",
+     "url": "https://docs.claude.com/en/docs/test-and-evaluate/define-success",
+     "fuente": "Anthropic",
+     "idioma": "en",
+     "porque": "Cómo definir qué es una buena respuesta antes de construir.",
+     "verificado": "2026-12-05"
+    }
    ],
    "ejercicio": {
     "id": "e9",
@@ -210,17 +472,41 @@
      "Pide a Claude que actúe como usuario escéptico y ajusta la ficha."
     ],
     "entregable": "Una ficha de producto de una página con criterios de éxito medibles.",
-    "criterios": ["Criterios medibles", "Plan para errores", "El usuario mantiene el control"]
+    "criterios": [
+     "Criterios medibles",
+     "Plan para errores",
+     "El usuario mantiene el control"
+    ]
    }
   },
   {
    "n": 10,
    "titulo": "Evaluar antes de lanzar",
-   "rutas": ["producto", "tecnico"],
+   "rutas": [
+    "producto",
+    "tecnico"
+   ],
    "objetivo": "Probar sistemáticamente un sistema con IA con casos de prueba, en lugar de confiar en impresiones.",
    "lecciones": [
-    { "id": "s10-openai-evals", "titulo": "Guía de evaluaciones de OpenAI", "tipo": "guia", "url": "https://platform.openai.com/docs/guides/evals", "fuente": "OpenAI", "idioma": "en", "porque": "Cómo armar conjuntos de prueba y medir la calidad de un modelo en tu caso de uso." },
-    { "id": "s10-dlai-evals", "titulo": "Cursos cortos de DeepLearning.AI", "tipo": "curso", "url": "https://www.deeplearning.ai/short-courses/", "fuente": "DeepLearning.AI", "idioma": "en", "porque": "Catálogo de cursos gratuitos de una a dos horas; busca los de evaluación y agentes." }
+    {
+     "id": "s10-openai-evals",
+     "titulo": "Guía de evaluaciones de OpenAI",
+     "tipo": "guia",
+     "url": "https://platform.openai.com/docs/guides/evals",
+     "fuente": "OpenAI",
+     "idioma": "en",
+     "porque": "Cómo armar conjuntos de prueba y medir la calidad de un modelo en tu caso de uso.",
+     "verificado": "2026-12-05"
+    },
+    {
+     "id": "s10-dlai-evals",
+     "titulo": "Cursos cortos de DeepLearning.AI",
+     "tipo": "curso",
+     "url": "https://www.deeplearning.ai/short-courses/",
+     "fuente": "DeepLearning.AI",
+     "idioma": "en",
+     "porque": "Catálogo de cursos gratuitos de una a dos horas; busca los de evaluación y agentes."
+    }
    ],
    "ejercicio": {
     "id": "e10",
@@ -233,19 +519,60 @@
      "Cambia una sola cosa del prompt y vuelve a medir."
     ],
     "entregable": "Una hoja con 15 casos, calificaciones antes y después del cambio.",
-    "criterios": ["Incluye casos límite", "Usa criterios definidos antes de probar", "Cambia una sola variable por vez"]
+    "criterios": [
+     "Incluye casos límite",
+     "Usa criterios definidos antes de probar",
+     "Cambia una sola variable por vez"
+    ]
    }
   },
   {
    "n": 11,
    "titulo": "Estrategia: dónde crea valor la IA",
-   "rutas": ["negocios"],
+   "rutas": [
+    "negocios"
+   ],
    "objetivo": "Leer el estado de la adopción de IA con datos y priorizar casos de uso por valor y factibilidad.",
    "lecciones": [
-    { "id": "s11-ai-index", "titulo": "AI Index Report", "tipo": "informe", "url": "https://hai.stanford.edu/ai-index", "fuente": "Stanford HAI", "idioma": "en", "porque": "El informe anual de referencia con datos sobre inversión, adopción y capacidades." },
-    { "id": "s11-mckinsey", "titulo": "The state of AI", "tipo": "informe", "url": "https://www.mckinsey.com/capabilities/quantumblack/our-insights/the-state-of-ai", "fuente": "McKinsey", "idioma": "en", "porque": "Encuesta anual sobre cómo las empresas adoptan IA y dónde ven resultados." },
-    { "id": "s11-mollick", "titulo": "One Useful Thing (Ethan Mollick)", "tipo": "articulo", "url": "https://www.oneusefulthing.org/", "fuente": "Ethan Mollick, Wharton", "idioma": "en", "porque": "Análisis práctico sobre el uso de IA en el trabajo y la educación." },
-    { "id": "s11-ai-for-everyone", "titulo": "AI For Everyone (Andrew Ng)", "tipo": "curso", "url": "https://www.coursera.org/learn/ai-for-everyone", "fuente": "DeepLearning.AI en Coursera", "idioma": "en", "porque": "Cómo pensar proyectos de IA en una organización; se puede cursar gratis en modo oyente." }
+    {
+     "id": "s11-ai-index",
+     "titulo": "AI Index Report",
+     "tipo": "informe",
+     "url": "https://hai.stanford.edu/ai-index",
+     "fuente": "Stanford HAI",
+     "idioma": "en",
+     "porque": "El informe anual de referencia con datos sobre inversión, adopción y capacidades.",
+     "verificado": "2026-12-05"
+    },
+    {
+     "id": "s11-mckinsey",
+     "titulo": "The state of AI",
+     "tipo": "informe",
+     "url": "https://www.mckinsey.com/capabilities/quantumblack/our-insights/the-state-of-ai",
+     "fuente": "McKinsey",
+     "idioma": "en",
+     "porque": "Encuesta anual sobre cómo las empresas adoptan IA y dónde ven resultados."
+    },
+    {
+     "id": "s11-mollick",
+     "titulo": "One Useful Thing (Ethan Mollick)",
+     "tipo": "articulo",
+     "url": "https://www.oneusefulthing.org/",
+     "fuente": "Ethan Mollick, Wharton",
+     "idioma": "en",
+     "porque": "Análisis práctico sobre el uso de IA en el trabajo y la educación.",
+     "verificado": "2026-12-05"
+    },
+    {
+     "id": "s11-ai-for-everyone",
+     "titulo": "AI For Everyone (Andrew Ng)",
+     "tipo": "curso",
+     "url": "https://www.coursera.org/learn/ai-for-everyone",
+     "fuente": "DeepLearning.AI en Coursera",
+     "idioma": "en",
+     "porque": "Cómo pensar proyectos de IA en una organización; se puede cursar gratis en modo oyente.",
+     "verificado": "2026-12-05"
+    }
    ],
    "ejercicio": {
     "id": "e11",
@@ -258,17 +585,42 @@
      "Elige los dos mejores y describe un piloto de 30 días para cada uno."
     ],
     "entregable": "Una matriz de valor y factibilidad con dos pilotos definidos.",
-    "criterios": ["Justifica cada calificación", "Los pilotos tienen métrica de éxito", "Cita al menos un dato de los informes"]
+    "criterios": [
+     "Justifica cada calificación",
+     "Los pilotos tienen métrica de éxito",
+     "Cita al menos un dato de los informes"
+    ]
    }
   },
   {
    "n": 12,
    "titulo": "Gobernanza y regulación",
-   "rutas": ["negocios", "producto"],
+   "rutas": [
+    "negocios",
+    "producto"
+   ],
    "objetivo": "Conocer las reglas que aplican a la IA en Perú y en Europa, y cómo gestionar riesgos.",
    "lecciones": [
-    { "id": "s12-eu-ai-act", "titulo": "EU AI Act: explorador y resumen", "tipo": "guia", "url": "https://artificialintelligenceact.eu/", "fuente": "Future of Life Institute", "idioma": "en", "porque": "La ley europea de IA explicada artículo por artículo; es la referencia mundial." },
-    { "id": "s12-ai-fluency", "titulo": "AI Fluency: marco y fundamentos", "tipo": "curso", "url": "https://www.anthropic.com/ai-fluency", "fuente": "Anthropic", "idioma": "en", "porque": "Marco para colaborar con IA de forma eficaz, ética y segura." }
+    {
+     "id": "s12-eu-ai-act",
+     "titulo": "EU AI Act: explorador y resumen",
+     "tipo": "guia",
+     "url": "https://artificialintelligenceact.eu/",
+     "fuente": "Future of Life Institute",
+     "idioma": "en",
+     "porque": "La ley europea de IA explicada artículo por artículo; es la referencia mundial.",
+     "verificado": "2026-12-05"
+    },
+    {
+     "id": "s12-ai-fluency",
+     "titulo": "AI Fluency: marco y fundamentos",
+     "tipo": "curso",
+     "url": "https://www.anthropic.com/ai-fluency",
+     "fuente": "Anthropic",
+     "idioma": "en",
+     "porque": "Marco para colaborar con IA de forma eficaz, ética y segura.",
+     "verificado": "2026-12-05"
+    }
    ],
    "ejercicio": {
     "id": "e12",
@@ -280,7 +632,11 @@
      "Ajusta la política y compárala con lo que aplicas hoy."
     ],
     "entregable": "Una política de una página lista para discutir con un equipo.",
-    "criterios": ["Define datos prohibidos", "Exige revisión humana donde corresponde", "Cada referencia legal fue verificada en la fuente"]
+    "criterios": [
+     "Define datos prohibidos",
+     "Exige revisión humana donde corresponde",
+     "Cada referencia legal fue verificada en la fuente"
+    ]
    }
   }
  ]
