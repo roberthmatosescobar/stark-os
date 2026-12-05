@@ -11,6 +11,10 @@ export interface Env {
   GH_DISPATCH_TOKEN?: string;
   /** Solo para pruebas locales; en producción es https://api.github.com. */
   GITHUB_API?: string;
+  /** Dirección pública de la app (enlaces de los avisos). */
+  APP_URL: string;
+  /** Tema privado de ntfy. Secreto del Worker; el aviso nunca lleva datos privados. */
+  NTFY_TOPIC?: string;
   /** Código de alta de un solo uso. Secreto del Worker; nunca en el repositorio. */
   ENROLL_CODE?: string;
 }

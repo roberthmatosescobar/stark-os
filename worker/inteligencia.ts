@@ -2,6 +2,7 @@
 // y sirve edición, radar, búsqueda y archivo. Todo es público: aquí no entra ningún dato privado.
 import type { Env } from './env';
 import { error, json } from './http/headers';
+import { avisarCoincidencias, buscarCoincidencias } from './seguimientos';
 
 const CONSULTA_MIN = 10; // como máximo una consulta a GitHub cada 10 minutos por petición de la app
 const MAX_ARTICULOS = 300;
@@ -226,6 +227,12 @@ export async function sincronizar(env: Env, { fresco = false }: { fresco?: boole
   const actualGenerado = actual ? (await env.DB.prepare('SELECT generado FROM edicion WHERE id = ?').bind(actual).first<{ generado: string }>())?.generado : null;
   if (!actualGenerado || actualGenerado < edicion.generado) sentencias.push(env.DB.prepare(GUARDAR_CLAVE).bind('actual', edicion.id));
   await env.DB.batch(sentencias); // un lote de D1 es una transacción: o entra todo o nada
+  try {
+    const nuevas = await buscarCoincidencias(env, edicion.id);
+    await avisarCoincidencias(env, nuevas);
+  } catch (err) {
+    console.error(JSON.stringify({ level: 'warn', evento: 'seguimientos', detalle: err instanceof Error ? err.message : 'error' }));
+  }
   console.log(JSON.stringify({ level: 'info', evento: 'sincronizacion', id: edicion.id, articulos: edicion.articulos.length }));
   return { estado: 'nueva', id: edicion.id };
 }
@@ -251,7 +258,7 @@ async function edicionActual(env: Env, ctx: ExecutionContext, esperar: string | 
 
 // ---------- Serialización pública ----------
 
-interface FilaArticulo {
+export interface FilaArticulo {
   id: string;
   titulo: string;
   titulo_original: string | null;
@@ -276,7 +283,7 @@ interface FilaArticulo {
   puntaje?: number;
 }
 
-function tarjeta(f: FilaArticulo) {
+export function tarjeta(f: FilaArticulo) {
   return {
     id: f.id,
     titulo: f.titulo,
@@ -316,7 +323,7 @@ function metaEdicion(f: Record<string, any>) {
   };
 }
 
-const COLUMNAS = `a.id, a.titulo, a.titulo_original, a.resumen, a.resumen_generado, a.idioma, a.traducida, a.url, a.enlace, a.imagen, a.medio,
+export const COLUMNAS = `a.id, a.titulo, a.titulo_original, a.resumen, a.resumen_generado, a.idioma, a.traducida, a.url, a.enlace, a.imagen, a.medio,
   a.fuente_id, a.fuente_nombre, a.categoria, a.publicado, a.region, a.pais, a.temas, a.relacionadas`;
 
 const SIN_EDICION = () =>

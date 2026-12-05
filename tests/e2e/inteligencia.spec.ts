@@ -93,3 +93,9 @@ test('el enlace del aviso (/?edicion=ID) abre Inicio con esa edición y limpia l
   await expect(page.getByRole('heading', { name: portada[0].titulo })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 });
+
+test('Seguimientos sin sesión pide entrar con passkey', async ({ page }) => {
+  await page.goto('/seguimientos');
+  await expect(page.getByText('Tus seguimientos son privados: entra con tu passkey para verlos.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ir a Perfil' })).toBeVisible();
+});

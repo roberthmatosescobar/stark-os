@@ -26,7 +26,8 @@
     "APP_VERSION": "0.3.0",
     "RP_NAME": "STARK OS",
     "EDICION_URL": "https://raw.githubusercontent.com/roberthmatosescobar/stark-os/main/ediciones/ultima.json",
-    "GITHUB_REPO": "roberthmatosescobar/stark-os"
+    "GITHUB_REPO": "roberthmatosescobar/stark-os",
+    "APP_URL": "https://stark-os.roberth-matos-1990.workers.dev"
   },
   // Cron Triggers (3 de los 5 gratuitos), en UTC. Lima es UTC−5 todo el año.
   // «*/30»: pasa a D1 la edición nueva. Los otros dos lanzan las seis ediciones 8 minutos antes de su hora en Lima:
@@ -36,5 +37,5 @@
     "enabled": true,
     "traces": { "enabled": true }
   }
-  // Secretos (nunca en este archivo): ENROLL_CODE, GH_DISPATCH_TOKEN.
+  // Secretos (nunca en este archivo): ENROLL_CODE, GH_DISPATCH_TOKEN, NTFY_TOPIC.
 }

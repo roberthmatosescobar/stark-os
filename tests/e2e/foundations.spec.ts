@@ -83,6 +83,17 @@ test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ pa
   await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
   await page.goto('/privado');
   await expect(page.getByTestId('private-note')).toContainText('FIXTURE-PRIVADO-0.1');
+
+  // Seguimientos (0.3): privados, desde la campana de la cabecera.
+  await page.goto('/');
+  await page.getByRole('link', { name: /^Seguimientos/ }).click();
+  await page.getByRole('button', { name: '+ OpenAI' }).click();
+  await expect(page.getByText('Ahora sigues «OpenAI».')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Temas que sigues' })).toContainText('OpenAI');
+  await expect(page.getByText(/^(Nueva)?Por: OpenAI/).first()).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/03-seguimientos.png` });
+  await page.getByRole('button', { name: 'Dejar de seguir OpenAI' }).click();
+  await expect(page.getByText('Dejaste de seguir «OpenAI».')).toBeVisible();
 });
 
 test('el código de alta ya usado no reabre el alta', async ({ request }) => {

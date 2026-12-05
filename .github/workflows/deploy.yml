@@ -96,6 +96,15 @@ jobs:
           else
             echo "Sin token: las ediciones salen solo con el reloj de respaldo de GitHub."
           fi
+      - name: Tema de ntfy para los avisos de seguimientos (solo si está definido)
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          if [ -n "$NTFY_TOPIC" ]; then
+            printf '%s' "$NTFY_TOPIC" | npx wrangler secret put NTFY_TOPIC
+          else
+            echo "Sin tema de ntfy: los seguimientos funcionan sin aviso."
+          fi
       - name: Avisar por ntfy que la nueva versión está publicada
         if: success()
         env:

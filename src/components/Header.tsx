@@ -1,12 +1,36 @@
 import { BrandLogo } from './Brand';
 import { IconBell, IconSearch, IconUser } from './Icons';
-import { Link } from '../lib/router';
+import { Link, useRouter } from '../lib/router';
+import { useEffect, useState } from 'react';
+import { api } from '../lib/api';
+
+/** Notas nuevas de los seguimientos (0 sin sesión). Se actualiza al navegar y al marcarlas como vistas. */
+function useAlertasNuevas(path: string) {
+  const [nuevas, setNuevas] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    const leer = () =>
+      api
+        .get<{ nuevas: number }>('/api/private/seguimientos/resumen')
+        .then((d) => vivo && setNuevas(d.nuevas))
+        .catch(() => vivo && setNuevas(0));
+    void leer();
+    window.addEventListener('stark:alertas', leer);
+    return () => {
+      vivo = false;
+      window.removeEventListener('stark:alertas', leer);
+    };
+  }, [path]);
+  return nuevas;
+}
 
 const btn =
   'relative grid h-11 w-11 place-items-center rounded-full text-ink/90 hover:bg-white/5 active:bg-white/10';
 
 /** Cabecera: logotipo y eslogan centrados; laterales simétricos para no desplazar el eje. */
 export function Header() {
+  const { path } = useRouter();
+  const nuevas = useAlertasNuevas(path);
   return (
     <header className="sticky top-0 z-20 glass border-b border-white/5 pt-[var(--safe-top)]">
       <div className="mx-auto grid max-w-xl grid-cols-[88px_1fr_88px] items-center px-3 py-2">
@@ -20,9 +44,9 @@ export function Header() {
           <span className="text-[13px] text-muted">Tu sistema personal de inteligencia</span>
         </Link>
         <div className="flex justify-end gap-0.5">
-          <Link to="/perfil" className={btn} aria-label="Alertas (disponibles en 0.3)">
+          <Link to="/seguimientos" className={btn} aria-label={nuevas ? `Seguimientos: ${nuevas} ${nuevas === 1 ? 'nota nueva' : 'notas nuevas'}` : 'Seguimientos'}>
             <IconBell />
-            <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
+            {nuevas > 0 && <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-accent" aria-hidden="true" />}
           </Link>
           <Link to="/perfil" className={btn} aria-label="Perfil y configuración">
             <IconUser />

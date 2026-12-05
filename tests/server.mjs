@@ -3,6 +3,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -75,8 +76,24 @@ export async function startServer(port) {
     }
     await new Promise((r) => setTimeout(r, 500));
   }
+  /** Crea una sesión del propietario directamente en el D1 local (las pruebas de API no tienen autenticador). */
+  function crearSesion() {
+    const token = randomBytes(32).toString('base64url');
+    const hash = createHash('sha256').update(token).digest('base64url');
+    const ahora = new Date();
+    const vence = new Date(ahora.getTime() + 86_400_000).toISOString();
+    execFileSync(
+      'npx',
+      ['wrangler', 'd1', 'execute', 'stark-os-db', '--local', '--persist-to', persist, '--command',
+        `INSERT INTO session (id_hash, created_at, expires_at, last_seen_at, method) VALUES ('${hash}', '${ahora.toISOString()}', '${vence}', '${ahora.toISOString()}', 'passkey')`],
+      { cwd: root, stdio: 'ignore' },
+    );
+    return `__Host-stark_sid=${token}`;
+  }
+
   return {
     url,
+    crearSesion,
     ediciones: ediciones.estado,
     fixture: ediciones.estado.fixture,
     stop() {
