@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-06T20:22:35.325Z",
+ "generado": "2026-12-06T23:53:15.205Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -38,14 +38,14 @@
    "nombre": "El Comercio",
    "ok": true,
    "notas": 100,
-   "vigentes": 7,
+   "vigentes": 8,
    "error": null
   },
   {
    "id": "elcomercio-tec",
    "nombre": "El Comercio Tecnología",
    "ok": true,
-   "notas": 8,
+   "notas": 9,
    "vigentes": 3,
    "error": null
   },
@@ -53,16 +53,16 @@
    "id": "gestion",
    "nombre": "Gestión",
    "ok": true,
-   "notas": 100,
-   "vigentes": 39,
+   "notas": 96,
+   "vigentes": 34,
    "error": null
   },
   {
    "id": "gestion-economia",
    "nombre": "Gestión Economía",
    "ok": true,
-   "notas": 30,
-   "vigentes": 20,
+   "notas": 25,
+   "vigentes": 16,
    "error": null
   },
   {
@@ -70,7 +70,7 @@
    "nombre": "Infobae Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 8,
+   "vigentes": 9,
    "error": null
   },
   {
@@ -110,7 +110,7 @@
    "nombre": "La República (portada)",
    "ok": true,
    "notas": 200,
-   "vigentes": 3,
+   "vigentes": 2,
    "error": null
   },
   {
@@ -149,7 +149,7 @@
    "id": "elpais-america",
    "nombre": "El País América",
    "ok": true,
-   "notas": 102,
+   "notas": 103,
    "vigentes": 14,
    "error": null
   },
@@ -174,7 +174,7 @@
    "nombre": "iProUP",
    "ok": true,
    "notas": 100,
-   "vigentes": 12,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -222,7 +222,7 @@
    "nombre": "Prensa latinoamericana · regulación de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 2,
+   "vigentes": 3,
    "error": null
   },
   {
@@ -230,7 +230,7 @@
    "nombre": "Reuters",
    "ok": true,
    "notas": 100,
-   "vigentes": 30,
+   "vigentes": 29,
    "error": null
   },
   {
@@ -302,7 +302,7 @@
    "nombre": "VentureBeat",
    "ok": true,
    "notas": 100,
-   "vigentes": 23,
+   "vigentes": 22,
    "error": null
   },
   {
@@ -318,7 +318,7 @@
    "nombre": "Sifted",
    "ok": true,
    "notas": 100,
-   "vigentes": 8,
+   "vigentes": 9,
    "error": null
   },
   {
@@ -398,7 +398,7 @@
    "nombre": "OCDE",
    "ok": true,
    "notas": 100,
-   "vigentes": 4,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -534,7 +534,7 @@
    "nombre": "Latent Space",
    "ok": true,
    "notas": 20,
-   "vigentes": 8,
+   "vigentes": 9,
    "error": null
   },
   {
@@ -582,7 +582,7 @@
    "nombre": "The Batch",
    "ok": true,
    "notas": 100,
-   "vigentes": 0,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -597,8 +597,8 @@
    "id": "ialtanto",
    "nombre": "IAltanto",
    "ok": true,
-   "notas": 20,
-   "vigentes": 3,
+   "notas": 19,
+   "vigentes": 2,
    "error": null
   },
   {
@@ -614,7 +614,7 @@
    "nombre": "gob.pe · MEF, PRODUCE, SUNAT, INEI",
    "ok": true,
    "notas": 100,
-   "vigentes": 10,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -653,8 +653,8 @@
    "id": "larepublica-economia",
    "nombre": "La República · Economía",
    "ok": true,
-   "notas": 9,
-   "vigentes": 5,
+   "notas": 11,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -670,7 +670,7 @@
    "nombre": "Forbes Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 5,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -686,7 +686,7 @@
    "nombre": "La República (Colombia)",
    "ok": true,
    "notas": 60,
-   "vigentes": 15,
+   "vigentes": 16,
    "error": null
   },
   {
@@ -694,7 +694,7 @@
    "nombre": "Diario Financiero (Chile)",
    "ok": true,
    "notas": 100,
-   "vigentes": 30,
+   "vigentes": 29,
    "error": null
   },
   {
@@ -726,7 +726,7 @@
    "nombre": "Exame",
    "ok": true,
    "notas": 25,
-   "vigentes": 5,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -734,7 +734,7 @@
    "nombre": "InfoMoney",
    "ok": true,
    "notas": 10,
-   "vigentes": 4,
+   "vigentes": 3,
    "error": null
   },
   {
@@ -742,7 +742,7 @@
    "nombre": "StartSe",
    "ok": true,
    "notas": 100,
-   "vigentes": 29,
+   "vigentes": 28,
    "error": null
   },
   {
@@ -790,7 +790,7 @@
    "nombre": "Reuters · Negocios",
    "ok": true,
    "notas": 100,
-   "vigentes": 30,
+   "vigentes": 27,
    "error": null
   },
   {
@@ -806,7 +806,7 @@
    "nombre": "Fortune",
    "ok": true,
    "notas": 10,
-   "vigentes": 6,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -846,7 +846,7 @@
    "nombre": "Andreessen Horowitz (a16z)",
    "ok": true,
    "notas": 100,
-   "vigentes": 33,
+   "vigentes": 31,
    "error": null
   },
   {
@@ -854,7 +854,7 @@
    "nombre": "Foro Económico Mundial · IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 8,
+   "vigentes": 7,
    "error": null
   },
   {
