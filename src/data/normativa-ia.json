@@ -1,5 +1,5 @@
 {
-  "actualizado": "2026-12-05",
+  "actualizado": "2026-12-07",
   "nota": "Solo normas publicadas en El Peruano o en el portal del Congreso y de la PCM. Cada entrada enlaza a su fuente oficial. Resumen informativo: no es asesoría legal.",
   "fases": [
     {
@@ -84,6 +84,22 @@
       ]
     },
     {
+      "id": "sectorial",
+      "nombre": "Aplicación sectorial",
+      "periodo": "2026",
+      "estado": "vigente",
+      "items": [
+        {
+          "norma": "Decreto Legislativo N.° 1749",
+          "titulo": "Modifica el Decreto Legislativo N.° 1130, que crea la Superintendencia Nacional de Migraciones, para fortalecer el marco normativo en materia migratoria",
+          "fecha": "2026-12-06",
+          "estado": "vigente",
+          "resumen": "Crea la Red de Análisis de Riesgos Migratorios y permite usar IA y análisis predictivo para detectar riesgos. Sus resultados son complementarios: no pueden sustentar por sí solos decisiones con efectos jurídicos sobre las personas, que requieren evaluación humana previa, y deben respetar la Ley de Protección de Datos Personales.",
+          "fuente": { "nombre": "El Peruano", "url": "https://busquedas.elperuano.pe/dispositivo/NL/2582038-1" }
+        }
+      ]
+    },
+    {
       "id": "congreso",
       "nombre": "En debate en el Congreso",
       "periodo": "2025–2026",
@@ -102,6 +118,13 @@
           "estado": "en_tramite",
           "resumen": "Propone el derecho a saber cuándo se usa IA y reglas de responsabilidad por daños, con criterios especiales para los sistemas de alto riesgo. Aún no es ley.",
           "fuente": { "nombre": "Congreso de la República", "url": "https://api.congreso.gob.pe/spley-portal-service/archivo/MzkxMDI4/pdf" }
+        },
+        {
+          "norma": "Proposiciones legislativas N.° 6-2026-2031-CD y 447-2026-2031-CD",
+          "titulo": "Sanciona la violencia digital con contenido generado o alterado con IA",
+          "estado": "en_tramite",
+          "resumen": "Modifica los artículos 132, 151-A y 200 del Código Penal, incorpora el artículo 176-E y modifica el artículo 9 de la Ley de Delitos Informáticos para sancionar la difamación, el acoso, la extorsión y la suplantación de identidad con contenido alterado con IA. La Comisión de Justicia y Derechos Humanos de la Cámara de Diputados aprobó el dictamen por unanimidad el 1 de diciembre de 2026. Aún no es ley.",
+          "fuente": { "nombre": "Congreso de la República", "url": "https://comunicaciones.congreso.gob.pe/noticias/aprueban-dictamen-para-sancionar-la-difusion-de-contenido-alterado-con-inteligencia-artificial/" }
         }
       ]
     }
