@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-08T23:53:12.028Z",
+ "generado": "2026-12-09T04:22:40.724Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -22,7 +22,7 @@
    "nombre": "gob.pe · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 8,
+   "vigentes": 9,
    "error": null
   },
   {
@@ -38,14 +38,14 @@
    "nombre": "El Comercio",
    "ok": true,
    "notas": 100,
-   "vigentes": 20,
+   "vigentes": 11,
    "error": null
   },
   {
    "id": "elcomercio-tec",
    "nombre": "El Comercio Tecnología",
    "ok": true,
-   "notas": 23,
+   "notas": 24,
    "vigentes": 9,
    "error": null
   },
@@ -54,15 +54,15 @@
    "nombre": "Gestión",
    "ok": true,
    "notas": 100,
-   "vigentes": 36,
+   "vigentes": 33,
    "error": null
   },
   {
    "id": "gestion-economia",
    "nombre": "Gestión Economía",
    "ok": true,
-   "notas": 46,
-   "vigentes": 24,
+   "notas": 47,
+   "vigentes": 25,
    "error": null
   },
   {
@@ -70,7 +70,7 @@
    "nombre": "Infobae Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 15,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -94,7 +94,7 @@
    "nombre": "El Comercio · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 16,
+   "vigentes": 15,
    "error": null
   },
   {
@@ -102,7 +102,7 @@
    "nombre": "Gestión · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 12,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -126,7 +126,7 @@
    "nombre": "Empresas peruanas e IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -142,7 +142,7 @@
    "nombre": "Bloomberg Línea",
    "ok": true,
    "notas": 100,
-   "vigentes": 38,
+   "vigentes": 39,
    "error": null
   },
   {
@@ -158,7 +158,7 @@
    "nombre": "DPL News",
    "ok": true,
    "notas": 10,
-   "vigentes": 6,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -174,7 +174,7 @@
    "nombre": "iProUP",
    "ok": true,
    "notas": 100,
-   "vigentes": 13,
+   "vigentes": 12,
    "error": null
   },
   {
@@ -254,7 +254,7 @@
    "nombre": "McKinsey",
    "ok": true,
    "notas": 50,
-   "vigentes": 22,
+   "vigentes": 20,
    "error": null
   },
   {
@@ -262,7 +262,7 @@
    "nombre": "Harvard Business Review",
    "ok": true,
    "notas": 100,
-   "vigentes": 8,
+   "vigentes": 10,
    "error": null
   },
   {
@@ -278,7 +278,7 @@
    "nombre": "MIT Technology Review en español",
    "ok": true,
    "notas": 100,
-   "vigentes": 6,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -286,7 +286,7 @@
    "nombre": "South China Morning Post",
    "ok": true,
    "notas": 100,
-   "vigentes": 15,
+   "vigentes": 14,
    "error": null
   },
   {
@@ -302,7 +302,7 @@
    "nombre": "VentureBeat",
    "ok": true,
    "notas": 100,
-   "vigentes": 19,
+   "vigentes": 20,
    "error": null
   },
   {
@@ -318,7 +318,7 @@
    "nombre": "Sifted",
    "ok": true,
    "notas": 100,
-   "vigentes": 9,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -382,7 +382,7 @@
    "nombre": "Comisión Europea, estrategia digital",
    "ok": true,
    "notas": 10,
-   "vigentes": 4,
+   "vigentes": 3,
    "error": null
   },
   {
@@ -414,7 +414,7 @@
    "nombre": "OpenAI",
    "ok": true,
    "notas": 1450,
-   "vigentes": 14,
+   "vigentes": 10,
    "error": null
   },
   {
@@ -422,7 +422,7 @@
    "nombre": "Anthropic",
    "ok": true,
    "notas": 5,
-   "vigentes": 2,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -454,7 +454,7 @@
    "nombre": "Microsoft AI",
    "ok": true,
    "notas": 100,
-   "vigentes": 8,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -462,7 +462,7 @@
    "nombre": "NVIDIA",
    "ok": true,
    "notas": 20,
-   "vigentes": 10,
+   "vigentes": 9,
    "error": null
   },
   {
@@ -542,7 +542,7 @@
    "nombre": "Simon Willison",
    "ok": true,
    "notas": 30,
-   "vigentes": 19,
+   "vigentes": 20,
    "error": null
   },
   {
@@ -614,7 +614,7 @@
    "nombre": "gob.pe · MEF, PRODUCE, SUNAT, INEI",
    "ok": true,
    "notas": 100,
-   "vigentes": 17,
+   "vigentes": 16,
    "error": null
   },
   {
@@ -622,7 +622,7 @@
    "nombre": "Indecopi",
    "ok": true,
    "notas": 100,
-   "vigentes": 3,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -638,7 +638,7 @@
    "nombre": "Hiperderecho",
    "ok": true,
    "notas": 100,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -662,7 +662,7 @@
    "nombre": "Andina · Economía",
    "ok": true,
    "notas": 8,
-   "vigentes": 7,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -670,14 +670,14 @@
    "nombre": "Forbes Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 9,
+   "vigentes": 13,
    "error": null
   },
   {
    "id": "expansion-mx",
    "nombre": "Expansión (México)",
    "ok": true,
-   "notas": 36,
+   "notas": 38,
    "vigentes": 24,
    "error": null
   },
@@ -694,7 +694,7 @@
    "nombre": "Diario Financiero (Chile)",
    "ok": true,
    "notas": 100,
-   "vigentes": 27,
+   "vigentes": 25,
    "error": null
   },
   {
@@ -702,7 +702,7 @@
    "nombre": "Contxto",
    "ok": true,
    "notas": 100,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -765,7 +765,7 @@
    "id": "dw-es",
    "nombre": "DW en español",
    "ok": true,
-   "notas": 28,
+   "notas": 27,
    "vigentes": 4,
    "error": null
   },
@@ -782,7 +782,7 @@
    "nombre": "El País · Economía",
    "ok": true,
    "notas": 40,
-   "vigentes": 17,
+   "vigentes": 18,
    "error": null
   },
   {
@@ -806,7 +806,7 @@
    "nombre": "Fortune",
    "ok": true,
    "notas": 10,
-   "vigentes": 9,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -854,7 +854,7 @@
    "nombre": "Foro Económico Mundial · IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 9,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -982,7 +982,7 @@
    "nombre": "The Robot Report",
    "ok": true,
    "notas": 15,
-   "vigentes": 11,
+   "vigentes": 12,
    "error": null
   },
   {
@@ -1014,7 +1014,7 @@
    "nombre": "Access Now",
    "ok": true,
    "notas": 15,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   }
  ]
