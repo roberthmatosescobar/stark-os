@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-09T16:53:12.684Z",
+ "generado": "2026-12-09T20:22:35.797Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -22,7 +22,7 @@
    "nombre": "gob.pe · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 6,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -30,7 +30,7 @@
    "nombre": "El Peruano · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 4,
+   "vigentes": 3,
    "error": null
   },
   {
@@ -38,15 +38,15 @@
    "nombre": "El Comercio",
    "ok": true,
    "notas": 100,
-   "vigentes": 14,
+   "vigentes": 17,
    "error": null
   },
   {
    "id": "elcomercio-tec",
    "nombre": "El Comercio Tecnología",
    "ok": true,
-   "notas": 23,
-   "vigentes": 9,
+   "notas": 20,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -54,15 +54,15 @@
    "nombre": "Gestión",
    "ok": true,
    "notas": 100,
-   "vigentes": 37,
+   "vigentes": 35,
    "error": null
   },
   {
    "id": "gestion-economia",
    "nombre": "Gestión Economía",
    "ok": true,
-   "notas": 53,
-   "vigentes": 29,
+   "notas": 50,
+   "vigentes": 27,
    "error": null
   },
   {
@@ -70,7 +70,7 @@
    "nombre": "Infobae Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 5,
+   "vigentes": 9,
    "error": null
   },
   {
@@ -94,7 +94,7 @@
    "nombre": "El Comercio · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 18,
+   "vigentes": 17,
    "error": null
   },
   {
@@ -110,7 +110,7 @@
    "nombre": "La República (portada)",
    "ok": true,
    "notas": 200,
-   "vigentes": 0,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -142,14 +142,14 @@
    "nombre": "Bloomberg Línea",
    "ok": true,
    "notas": 100,
-   "vigentes": 42,
+   "vigentes": 44,
    "error": null
   },
   {
    "id": "elpais-america",
    "nombre": "El País América",
    "ok": true,
-   "notas": 117,
+   "notas": 116,
    "vigentes": 18,
    "error": null
   },
@@ -158,7 +158,7 @@
    "nombre": "DPL News",
    "ok": true,
    "notas": 10,
-   "vigentes": 6,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -174,7 +174,7 @@
    "nombre": "iProUP",
    "ok": true,
    "notas": 100,
-   "vigentes": 13,
+   "vigentes": 14,
    "error": null
   },
   {
@@ -222,7 +222,7 @@
    "nombre": "Prensa latinoamericana · regulación de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 2,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -230,7 +230,7 @@
    "nombre": "Reuters",
    "ok": true,
    "notas": 100,
-   "vigentes": 27,
+   "vigentes": 29,
    "error": null
   },
   {
@@ -246,7 +246,7 @@
    "nombre": "The Economist",
    "ok": true,
    "notas": 300,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -254,7 +254,7 @@
    "nombre": "McKinsey",
    "ok": true,
    "notas": 50,
-   "vigentes": 22,
+   "vigentes": 23,
    "error": null
   },
   {
@@ -262,7 +262,7 @@
    "nombre": "Harvard Business Review",
    "ok": true,
    "notas": 100,
-   "vigentes": 11,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -278,7 +278,7 @@
    "nombre": "MIT Technology Review en español",
    "ok": true,
    "notas": 100,
-   "vigentes": 9,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -286,7 +286,7 @@
    "nombre": "South China Morning Post",
    "ok": true,
    "notas": 100,
-   "vigentes": 15,
+   "vigentes": 16,
    "error": null
   },
   {
@@ -302,7 +302,7 @@
    "nombre": "VentureBeat",
    "ok": true,
    "notas": 100,
-   "vigentes": 24,
+   "vigentes": 23,
    "error": null
   },
   {
@@ -310,7 +310,7 @@
    "nombre": "TechCrunch",
    "ok": true,
    "notas": 20,
-   "vigentes": 14,
+   "vigentes": 15,
    "error": null
   },
   {
@@ -318,7 +318,7 @@
    "nombre": "Sifted",
    "ok": true,
    "notas": 100,
-   "vigentes": 10,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -350,7 +350,7 @@
    "nombre": "The Verge",
    "ok": true,
    "notas": 10,
-   "vigentes": 10,
+   "vigentes": 9,
    "error": null
   },
   {
@@ -358,7 +358,7 @@
    "nombre": "Ars Technica",
    "ok": true,
    "notas": 20,
-   "vigentes": 8,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -414,7 +414,7 @@
    "nombre": "OpenAI",
    "ok": true,
    "notas": 1451,
-   "vigentes": 10,
+   "vigentes": 9,
    "error": null
   },
   {
@@ -462,7 +462,7 @@
    "nombre": "NVIDIA",
    "ok": true,
    "notas": 20,
-   "vigentes": 9,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -485,15 +485,15 @@
    "id": "huggingface",
    "nombre": "Hugging Face",
    "ok": true,
-   "notas": 931,
-   "vigentes": 1,
+   "notas": 932,
+   "vigentes": 2,
    "error": null
   },
   {
    "id": "langchain-blog",
    "nombre": "LangChain Blog",
    "ok": true,
-   "notas": 8,
+   "notas": 7,
    "vigentes": 1,
    "error": null
   },
@@ -502,7 +502,7 @@
    "nombre": "n8n Blog",
    "ok": true,
    "notas": 15,
-   "vigentes": 6,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -542,7 +542,7 @@
    "nombre": "Simon Willison",
    "ok": true,
    "notas": 30,
-   "vigentes": 23,
+   "vigentes": 22,
    "error": null
   },
   {
@@ -653,8 +653,8 @@
    "id": "larepublica-economia",
    "nombre": "La República · Economía",
    "ok": true,
-   "notas": 15,
-   "vigentes": 9,
+   "notas": 11,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -662,7 +662,7 @@
    "nombre": "Andina · Economía",
    "ok": true,
    "notas": 8,
-   "vigentes": 6,
+   "vigentes": 3,
    "error": null
   },
   {
@@ -670,15 +670,15 @@
    "nombre": "Forbes Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 8,
+   "vigentes": 6,
    "error": null
   },
   {
    "id": "expansion-mx",
    "nombre": "Expansión (México)",
    "ok": true,
-   "notas": 34,
-   "vigentes": 22,
+   "notas": 33,
+   "vigentes": 24,
    "error": null
   },
   {
@@ -686,7 +686,7 @@
    "nombre": "La República (Colombia)",
    "ok": true,
    "notas": 60,
-   "vigentes": 32,
+   "vigentes": 30,
    "error": null
   },
   {
@@ -718,7 +718,7 @@
    "nombre": "CAF · Banco de Desarrollo de América Latina",
    "ok": true,
    "notas": 100,
-   "vigentes": 3,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -726,7 +726,7 @@
    "nombre": "Exame",
    "ok": true,
    "notas": 25,
-   "vigentes": 2,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -734,7 +734,7 @@
    "nombre": "InfoMoney",
    "ok": true,
    "notas": 10,
-   "vigentes": 4,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -742,7 +742,7 @@
    "nombre": "StartSe",
    "ok": true,
    "notas": 100,
-   "vigentes": 28,
+   "vigentes": 29,
    "error": null
   },
   {
@@ -758,14 +758,14 @@
    "nombre": "BBC Mundo",
    "ok": true,
    "notas": 34,
-   "vigentes": 5,
+   "vigentes": 4,
    "error": null
   },
   {
    "id": "dw-es",
    "nombre": "DW en español",
    "ok": true,
-   "notas": 30,
+   "notas": 32,
    "vigentes": 5,
    "error": null
   },
@@ -774,7 +774,7 @@
    "nombre": "France 24 en español",
    "ok": true,
    "notas": 24,
-   "vigentes": 2,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -790,7 +790,7 @@
    "nombre": "Reuters · Negocios",
    "ok": true,
    "notas": 100,
-   "vigentes": 34,
+   "vigentes": 32,
    "error": null
   },
   {
@@ -798,7 +798,7 @@
    "nombre": "The Economist · Business",
    "ok": true,
    "notas": 300,
-   "vigentes": 7,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -806,7 +806,7 @@
    "nombre": "Fortune",
    "ok": true,
    "notas": 10,
-   "vigentes": 8,
+   "vigentes": 9,
    "error": null
   },
   {
@@ -846,7 +846,7 @@
    "nombre": "Andreessen Horowitz (a16z)",
    "ok": true,
    "notas": 100,
-   "vigentes": 50,
+   "vigentes": 57,
    "error": null
   },
   {
@@ -862,7 +862,7 @@
    "nombre": "Gartner · Newsroom",
    "ok": true,
    "notas": 100,
-   "vigentes": 5,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -878,7 +878,7 @@
    "nombre": "Exponential View",
    "ok": true,
    "notas": 20,
-   "vigentes": 2,
+   "vigentes": 3,
    "error": null
   },
   {
@@ -926,7 +926,7 @@
    "nombre": "GitHub Blog · IA",
    "ok": true,
    "notas": 10,
-   "vigentes": 3,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -942,7 +942,7 @@
    "nombre": "Hipertextual",
    "ok": true,
    "notas": 15,
-   "vigentes": 10,
+   "vigentes": 11,
    "error": null
   },
   {
