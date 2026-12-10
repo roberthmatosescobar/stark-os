@@ -1,6 +1,15 @@
 {
  "ediciones": [
   {
+   "id": "2026-12-10-1530",
+   "fechaLima": "2026-12-10",
+   "slot": "1530",
+   "nombre": "Inteligencia CAENE",
+   "generado": "2026-12-10T20:22:35.257Z",
+   "articulos": 145,
+   "ruta": "2026/12/10/1530.json"
+  },
+  {
    "id": "2026-12-10-1200",
    "fechaLima": "2026-12-10",
    "slot": "1200",
