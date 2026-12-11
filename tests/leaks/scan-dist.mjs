@@ -10,6 +10,7 @@ const forbidden = [
   { name: 'token de GitHub', re: /\b(ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{20,}/ },
   { name: 'clave privada', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
   { name: 'clave de Google', re: /AIza[0-9A-Za-z_-]{30,}/ },
+  { name: 'token de bot de Telegram', re: /\b\d{8,10}:[A-Za-z0-9_-]{35}\b/ },
 ];
 
 function walk(dir) {

@@ -1,0 +1,46 @@
+name: Vigía del motor de avisos
+
+# Cada hora comprueba que el motor de avisos (ARC y Academia) siguió corriendo.
+# Si no corrió en los últimos minutos, avisa por ntfy. El aviso no lleva datos personales.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  vigilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Consultar el latido
+        id: latido
+        run: |
+          app=$(node -e 'const t=require("fs").readFileSync("wrangler.jsonc","utf8");process.stdout.write(t.match(/"APP_URL":\s*"([^"]+)"/)[1])')
+          codigo=$(curl -s -o latido.json -w '%{http_code}' -m 20 "$app/api/public/motor" || echo 000)
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+          if [ "$codigo" = "404" ]; then echo "El motor aún no está desplegado."; echo "estado=sin_desplegar" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$codigo" != "200" ]; then echo "La app no respondió ($codigo)."; echo "estado=caido" >> "$GITHUB_OUTPUT"; exit 0; fi
+          atrasado=$(node -e 'process.stdout.write(String(JSON.parse(require("fs").readFileSync("latido.json","utf8")).atrasado))')
+          cat latido.json; echo
+          echo "estado=$([ "$atrasado" = "false" ] && echo ok || echo atrasado)" >> "$GITHUB_OUTPUT"
+      - name: Avisar por ntfy si el motor no corre
+        if: steps.latido.outputs.estado == 'atrasado' || steps.latido.outputs.estado == 'caido'
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+        run: >
+          node scripts/notify.mjs
+          --title "STARK OS · El motor de avisos no está corriendo"
+          --message "Tus recordatorios podrían retrasarse. Toca para ver el detalle."
+          --priority 4
+          --tags warning
+          --click "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"

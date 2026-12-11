@@ -114,6 +114,38 @@ jobs:
           else
             echo "Sin tema de ntfy: los seguimientos funcionan sin aviso."
           fi
+      - name: Telegram de ARC (solo si está definido)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          APP: ${{ steps.deploy.outputs.url }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TELEGRAM_BOT_TOKEN" ]; then
+            echo "Sin bot de Telegram: los pendientes de ARC avisan solo por ntfy, sin detalles."
+            exit 0
+          fi
+          printf '%s' "$TELEGRAM_BOT_TOKEN" | npx wrangler secret put TELEGRAM_BOT_TOKEN
+          if [ -n "$TELEGRAM_CHAT_ID" ]; then
+            printf '%s' "$TELEGRAM_CHAT_ID" | npx wrangler secret put TELEGRAM_CHAT_ID
+          else
+            echo "Falta TELEGRAM_CHAT_ID: escribe /start a tu bot y te dirá el número de tu chat."
+          fi
+          # La clave del webhook se deriva del token (igual que en worker/telegram.ts): no hay otro secreto que guardar.
+          CLAVE=$(node -e 'process.stdout.write(require("crypto").createHash("sha256").update("stark-os:telegram:"+process.env.TELEGRAM_BOT_TOKEN).digest("base64url"))')
+          echo "::add-mask::$CLAVE"
+          CLAVE="$CLAVE" node -e '
+            fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/setWebhook`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ url: process.env.APP + "/api/telegram", secret_token: process.env.CLAVE, allowed_updates: ["message", "callback_query"] }),
+            })
+              .then((r) => r.json())
+              .then((d) => {
+                if (!d.ok) { console.error("Telegram no aceptó el webhook."); process.exit(1); }
+                console.log("Webhook de Telegram listo.");
+              });
+          '
       - name: Avisar por ntfy que la nueva versión está publicada
         if: success()
         env:

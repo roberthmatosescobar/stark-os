@@ -55,7 +55,7 @@ export async function ntfy(
   };
   for (let intento = 1; intento <= 3; intento++) {
     try {
-      const res = await fetch('https://ntfy.sh', {
+      const res = await fetch(env.NTFY_URL ?? 'https://ntfy.sh', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(cuerpo),

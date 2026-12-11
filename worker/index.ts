@@ -9,12 +9,15 @@ import { rutasConectado } from './conectado';
 import { rutasIdeas } from './ideas';
 import { rutasBiblioteca } from './biblioteca';
 import { informesDominicales, rutasCaene, rutasCaenePublicas } from './caene';
+import { ejecutarMotor, estadoMotor, rutasAvisos } from './avisos';
+import { rutaTelegram } from './telegram';
 
 async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'public', 'Método no permitido.');
   if (path === '/api/public/health') {
     return json({ ok: true, version: env.APP_VERSION, time: new Date().toISOString() }, { surface: 'public' });
   }
+  if (path === '/api/public/motor') return estadoMotor(env);
   if (path === '/api/public/fixture') {
     const row = await env.DB.prepare('SELECT id, title, summary, category FROM fixture_public LIMIT 1').first();
     // Serializador explícito: solo campos públicos.
@@ -39,7 +42,8 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
     (await rutasJarvis(request, env, path)) ??
     (await rutasCaene(request, env, path)) ??
     (await rutasConectado(request, env, path)) ??
-    (await rutasIdeas(request, env, path));
+    (await rutasIdeas(request, env, path)) ??
+    (await rutasAvisos(request, env, path));
   if (seguimientos) return seguimientos;
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
   if (path === '/api/private/whoami') {
@@ -68,6 +72,7 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
 }
 
 const CRON_SINCRONIZAR = '*/30 * * * *';
+const CRON_MOTOR = '* * * * *';
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -76,6 +81,7 @@ export default {
       if (path.startsWith('/api/public/')) return await handlePublic(request, env, ctx, path);
       if (path.startsWith('/api/private/')) return await handlePrivate(request, env, path);
       if (path.startsWith('/api/auth/')) return await handleAuth(request, env, path);
+      if (path === '/api/telegram') return await rutaTelegram(request, env);
       if (path.startsWith('/api/')) return error(404, 'not_found', 'public', 'Ruta no encontrada.');
       return env.ASSETS.fetch(request);
     } catch (err) {
@@ -90,9 +96,18 @@ export default {
     }
   },
 
-  // «*/30»: revisa si hay edición nueva y la pasa a D1 (y el domingo prepara los informes CAENE). Los otros dos lanzan las seis ediciones (ver wrangler.jsonc).
+  // «* * * * *»: motor de avisos (ARC y Academia). «*/30»: revisa si hay edición nueva y la pasa a D1 (y el domingo
+  // prepara los informes CAENE). Los otros dos lanzan las seis ediciones (ver wrangler.jsonc).
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    if (controller.cron === CRON_SINCRONIZAR) {
+    if (controller.cron === CRON_MOTOR) {
+      ctx.waitUntil(
+        ejecutarMotor(env)
+          .then(() => undefined)
+          .catch((err) =>
+            console.error(JSON.stringify({ level: 'error', evento: 'motor_avisos', detalle: err instanceof Error ? err.message : 'error' })),
+          ),
+      );
+    } else if (controller.cron === CRON_SINCRONIZAR) {
       ctx.waitUntil(
         sincronizar(env)
           .then(() => informesDominicales(env))
