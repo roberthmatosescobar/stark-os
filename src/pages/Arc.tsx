@@ -213,7 +213,7 @@ export function Arc() {
             </>
           )}
 
-          {vista === 'proximo' && <Proximo abiertos={abiertos} ahora={ahora} fila={fila} nuevo={(dia) => setNuevo({ dia })} />}
+          {vista === 'proximo' && <Proximo todos={filtrada} ahora={ahora} fila={fila} nuevo={(dia) => setNuevo({ dia })} />}
 
           {vista === 'hechos' && (
             <Seccion titulo="Completados" nota="Los últimos 100. Toca el círculo para devolver uno a tu lista.">
@@ -370,47 +370,191 @@ function Reprogramar({ al }: { al: (n: number) => void }) {
   );
 }
 
-function Proximo({ abiertos, ahora, fila, nuevo }: { abiertos: Pendiente[]; ahora: number; fila: (p: Pendiente) => ReactNode; nuevo: (dia: string) => void }) {
-  const hoy = diaLima(ahora);
-  const dias = Array.from({ length: 7 }, (_, i) => sumarDias(hoy, i));
-  const futuros = abiertos.filter((p) => p.evento && !vencido(p, ahora));
-  const delDia = (d: string) => futuros.filter((p) => diaLima(p.evento!) === d).sort(porHora);
-  const despues = futuros.filter((p) => diaLima(p.evento!) > dias[6]).sort(porHora);
-  const refs = useRef<Record<string, HTMLElement | null>>({});
+// ── Calendario (mes) ──────────────────────────────────────────────────────────
+const DIAS_CORTOS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+const fmtMes = new Intl.DateTimeFormat('es-PE', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+const nombreMes = (mes: string) => {
+  const t = fmtMes.format(new Date(`${mes}-15T12:00:00Z`)).replace(' de ', ' ');
+  return t[0].toUpperCase() + t.slice(1);
+};
+const diaSemana = (dia: string) => new Date(`${dia}T12:00:00Z`).getUTCDay();
+const sumarMeses = (mes: string, n: number) => {
+  const [y, m] = mes.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
+};
+const diasDelMes = (mes: string) => {
+  const [y, m] = mes.split('-').map(Number);
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+};
+
+/** Mes completo, de domingo a sábado, con un punto en los días que tienen pendientes. */
+function Calendario({
+  mes,
+  seleccionado,
+  marcas = {},
+  minimo,
+  elegir,
+  cambiarMes,
+}: {
+  mes: string;
+  seleccionado: string | null;
+  marcas?: Record<string, number>;
+  minimo?: string;
+  elegir: (dia: string) => void;
+  cambiarMes: (mes: string) => void;
+}) {
+  const hoy = diaLima(Date.now());
+  const primero = `${mes}-01`;
+  const celdas: (string | null)[] = [...Array(diaSemana(primero)).fill(null)];
+  for (let d = 1; d <= diasDelMes(mes); d++) celdas.push(`${mes}-${String(d).padStart(2, '0')}`);
   return (
-    <>
-      <div className="mt-3 grid grid-cols-7 gap-1 rounded-2xl border border-white/10 bg-surface p-2" role="group" aria-label="Esta semana">
-        {dias.map((d, i) => {
-          const n = delDia(d).length;
-          return (
+    <div className="rounded-2xl border border-white/10 bg-bg/60 p-2">
+      <div className="flex items-center justify-between px-1">
+        <button type="button" onClick={() => cambiarMes(sumarMeses(mes, -1))} aria-label="Mes anterior" className="grid h-11 w-11 place-items-center rounded-full text-[20px] text-accent hover:bg-white/5">
+          ‹
+        </button>
+        <p className="font-display text-[17px] font-semibold" aria-live="polite">
+          {nombreMes(mes)}
+        </p>
+        <button type="button" onClick={() => cambiarMes(sumarMeses(mes, 1))} aria-label="Mes siguiente" className="grid h-11 w-11 place-items-center rounded-full text-[20px] text-accent hover:bg-white/5">
+          ›
+        </button>
+      </div>
+      <div className="grid grid-cols-7 text-center text-[12px] font-semibold text-muted" aria-hidden="true">
+        {DIAS_CORTOS.map((d, i) => (
+          <span key={i} className="py-1">
+            {d}
+          </span>
+        ))}
+      </div>
+      <div className="grid grid-cols-7" role="grid" aria-label={nombreMes(mes)}>
+        {celdas.map((d, i) =>
+          d ? (
             <button
               key={d}
               type="button"
-              onClick={() => refs.current[d]?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              aria-label={`${etiquetaLarga(d)}: ${n} ${n === 1 ? 'pendiente' : 'pendientes'}`}
-              className="flex min-h-14 flex-col items-center justify-center rounded-xl hover:bg-white/5"
+              disabled={!!minimo && d < minimo}
+              onClick={() => elegir(d)}
+              aria-pressed={seleccionado === d}
+              aria-label={`${etiquetaLarga(d)}${marcas[d] ? `, ${marcas[d]} ${marcas[d] === 1 ? 'pendiente' : 'pendientes'}` : ''}`}
+              className="flex h-12 flex-col items-center justify-center disabled:opacity-30"
             >
-              <span className="text-[11px] uppercase text-muted">{etiquetaDia(d).split(',')[0]}</span>
-              <span className={`mt-0.5 grid h-8 w-8 place-items-center rounded-full text-[16px] font-semibold ${i === 0 ? 'bg-accent text-bg' : ''}`}>{Number(d.slice(8))}</span>
-              <span className={`mt-0.5 h-1.5 w-1.5 rounded-full ${n ? 'bg-accent' : 'bg-transparent'}`} aria-hidden="true" />
+              <span
+                className={`grid h-9 w-9 place-items-center rounded-full text-[16px] ${
+                  seleccionado === d ? 'bg-accent font-semibold text-bg' : d === hoy ? 'font-semibold text-accent ring-1 ring-accent' : ''
+                }`}
+              >
+                {Number(d.slice(8))}
+              </span>
+              <span className={`h-1 w-1 rounded-full ${marcas[d] && seleccionado !== d ? 'bg-accent' : 'bg-transparent'}`} aria-hidden="true" />
             </button>
-          );
-        })}
+          ) : (
+            <span key={`v${i}`} />
+          ),
+        )}
       </div>
-      {dias.map((d, i) => {
-        const items = delDia(d);
-        return (
-          <div key={d} ref={(el) => void (refs.current[d] = el)} className="scroll-mt-40">
-            <Seccion titulo={`${etiquetaDia(d)}${i === 0 ? ' · Hoy' : i === 1 ? ' · Mañana' : ''}`} mas={() => nuevo(d)}>
-              {items.length ? <ul>{items.map(fila)}</ul> : null}
-            </Seccion>
+    </div>
+  );
+}
+
+/** Próximo: semana o mes desplegable, con todo lo de cada día (abiertos, vencidos y hechos). */
+function Proximo({ todos, ahora, fila, nuevo }: { todos: Pendiente[]; ahora: number; fila: (p: Pendiente) => ReactNode; nuevo: (dia: string) => void }) {
+  const hoy = diaLima(ahora);
+  const [modo, setModo] = useState<'semana' | 'mes'>('semana');
+  const [sel, setSel] = useState(hoy);
+  const [mes, setMes] = useState(hoy.slice(0, 7));
+  const porDia = useMemo(() => {
+    const m: Record<string, Pendiente[]> = {};
+    for (const p of todos) if (p.evento && p.estado !== 'cancelado') (m[diaLima(p.evento)] ??= []).push(p);
+    for (const k in m) m[k].sort((a, b) => Number(!abierto(a)) - Number(!abierto(b)) || porHora(a, b));
+    return m;
+  }, [todos]);
+  const marcas = useMemo(() => Object.fromEntries(Object.entries(porDia).map(([d, l]) => [d, l.filter(abierto).length]).filter(([, n]) => n)), [porDia]);
+  const inicioSemana = sumarDias(sel, -diaSemana(sel));
+  const semana = Array.from({ length: 7 }, (_, i) => sumarDias(inicioSemana, i));
+  const elegir = (d: string) => {
+    setSel(d);
+    setMes(d.slice(0, 7));
+  };
+  const titulo = (d: string) => `${etiquetaDia(d)}${d === hoy ? ' · Hoy' : d === sumarDias(hoy, 1) ? ' · Mañana' : ''}`;
+  const dia = (d: string) => (
+    <Seccion key={d} titulo={titulo(d)} mas={d >= hoy ? () => nuevo(d) : undefined}>
+      {porDia[d]?.length ? <ul>{porDia[d].map(fila)}</ul> : null}
+    </Seccion>
+  );
+  // En el mes: el día elegido y, debajo, los demás días del mes que tienen algo.
+  const restoMes = Object.keys(porDia)
+    .filter((d) => d.startsWith(mes) && d !== sel && d >= hoy)
+    .sort();
+
+  return (
+    <>
+      <div className="mt-3 flex items-center gap-2">
+        <div role="tablist" aria-label="Calendario" className="grid flex-1 grid-cols-2 gap-1 rounded-2xl border border-white/10 bg-surface p-1">
+          {(['semana', 'mes'] as const).map((m) => (
+            <button key={m} role="tab" type="button" aria-selected={modo === m} onClick={() => setModo(m)} className={`min-h-10 rounded-xl text-[14px] font-semibold ${modo === m ? 'bg-card text-accent' : 'text-ink/80'}`}>
+              {m === 'semana' ? 'Semana' : 'Mes'}
+            </button>
+          ))}
+        </div>
+        <button type="button" onClick={() => elegir(hoy)} className="min-h-11 rounded-2xl border border-white/15 px-4 text-[14px] font-semibold">
+          Hoy
+        </button>
+      </div>
+
+      {modo === 'semana' ? (
+        <>
+          <div className="mt-2 rounded-2xl border border-white/10 bg-surface p-2">
+            <div className="flex items-center justify-between px-1">
+              <button type="button" onClick={() => elegir(sumarDias(sel, -7))} aria-label="Semana anterior" className="grid h-10 w-10 place-items-center rounded-full text-[20px] text-accent hover:bg-white/5">
+                ‹
+              </button>
+              <button type="button" onClick={() => setModo('mes')} className="min-h-10 px-2 font-display text-[16px] font-semibold">
+                {nombreMes(sel.slice(0, 7))} ▾
+              </button>
+              <button type="button" onClick={() => elegir(sumarDias(sel, 7))} aria-label="Semana siguiente" className="grid h-10 w-10 place-items-center rounded-full text-[20px] text-accent hover:bg-white/5">
+                ›
+              </button>
+            </div>
+            <div className="grid grid-cols-7 gap-1" role="group" aria-label="Semana">
+              {semana.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => elegir(d)}
+                  aria-pressed={sel === d}
+                  aria-label={`${etiquetaLarga(d)}: ${marcas[d] ?? 0} ${marcas[d] === 1 ? 'pendiente' : 'pendientes'}`}
+                  className="flex min-h-14 flex-col items-center justify-center rounded-xl hover:bg-white/5"
+                >
+                  <span className="text-[11px] uppercase text-muted">{etiquetaDia(d).split(',')[0]}</span>
+                  <span
+                    className={`mt-0.5 grid h-8 w-8 place-items-center rounded-full text-[16px] font-semibold ${
+                      sel === d ? 'bg-accent text-bg' : d === hoy ? 'text-accent ring-1 ring-accent' : ''
+                    }`}
+                  >
+                    {Number(d.slice(8))}
+                  </span>
+                  <span className={`mt-0.5 h-1.5 w-1.5 rounded-full ${marcas[d] ? 'bg-accent' : 'bg-transparent'}`} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
           </div>
-        );
-      })}
-      {despues.length > 0 && (
-        <Seccion titulo="Más adelante">
-          <ul>{despues.map(fila)}</ul>
-        </Seccion>
+          {/* Los días ya pasados de la semana actual no ocupan espacio; una semana pasada se ve completa. */}
+          {(semana[6] < hoy ? semana : semana.filter((d) => d >= hoy || d === sel)).map(dia)}
+        </>
+      ) : (
+        <>
+          <div className="mt-2">
+            <Calendario mes={mes} seleccionado={sel} marcas={marcas} elegir={elegir} cambiarMes={(m) => (setMes(m), setSel(m === hoy.slice(0, 7) ? hoy : `${m}-01`))} />
+          </div>
+          {dia(sel)}
+          {restoMes.length > 0 && (
+            <>
+              <p className="mt-6 text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Resto de {nombreMes(mes).toLowerCase()}</p>
+              {restoMes.map(dia)}
+            </>
+          )}
+        </>
       )}
     </>
   );
@@ -496,34 +640,61 @@ function ElegirPrioridad({ valor, cambiar }: { valor: Prioridad; cambiar: (p: Pr
   );
 }
 
-/** Fecha y hora: accesos rápidos (Hoy, Mañana, En 7 días, Sin fecha) y selector propio. */
+/** Fecha y hora: accesos rápidos, calendario desplegable para cualquier día, y hora. */
 function ElegirFecha({ dia, hora, cambiar }: { dia: string | null; hora: string; cambiar: (dia: string | null, hora: string) => void }) {
   const hoy = diaLima(Date.now());
-  const rapidos: { txt: string; dia: string | null }[] = [
+  const ahoraHora = horaLima(new Date().toISOString());
+  const [calendario, setCalendario] = useState(false);
+  const [mes, setMes] = useState((dia ?? hoy).slice(0, 7));
+  // Para hoy, una hora que ya pasó se cambia por la próxima hora en punto.
+  const conHora = (d: string | null) => cambiar(d, d === hoy && hora <= ahoraHora ? proximaHora() : hora);
+  const rapidos: { txt: string; dia: string }[] = [
     { txt: 'Hoy', dia: hoy },
     { txt: 'Mañana', dia: sumarDias(hoy, 1) },
     { txt: 'En 7 días', dia: sumarDias(hoy, 7) },
-    { txt: '📥 Sin fecha', dia: null },
   ];
+  const otroDia = dia !== null && !rapidos.some((r) => r.dia === dia);
   return (
     <>
       <div className="flex flex-wrap gap-2">
         {rapidos.map((r) => (
-          <button key={r.txt} type="button" aria-pressed={dia === r.dia} onClick={() => cambiar(r.dia, r.dia === hoy && hora <= horaLima(new Date().toISOString()) ? proximaHora() : hora)} className={chip(dia === r.dia)}>
+          <button key={r.txt} type="button" aria-pressed={dia === r.dia} onClick={() => (conHora(r.dia), setCalendario(false))} className={chip(dia === r.dia)}>
             {r.txt}
           </button>
         ))}
+        <button type="button" aria-expanded={calendario} aria-pressed={otroDia} onClick={() => setCalendario(!calendario)} className={chip(otroDia || calendario)}>
+          📅 {otroDia ? etiquetaDia(dia!) : 'Elegir fecha'}
+        </button>
+        <button type="button" aria-pressed={dia === null && !calendario} onClick={() => (cambiar(null, hora), setCalendario(false))} className={chip(dia === null && !calendario)}>
+          📥 Sin fecha
+        </button>
       </div>
+      {calendario && (
+        <div className="mt-2">
+          <Calendario
+            mes={mes}
+            seleccionado={dia}
+            minimo={hoy}
+            cambiarMes={setMes}
+            elegir={(d) => {
+              conHora(d);
+              setCalendario(false);
+            }}
+          />
+        </div>
+      )}
       {dia && (
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <label className="block">
-            <span className="sr-only">Día</span>
-            <input type="date" value={dia} min={sumarDias(hoy, -1)} onChange={(e) => e.target.value && cambiar(e.target.value, hora)} className="min-h-11 w-full rounded-xl border border-white/15 bg-bg px-3 text-[16px]" />
-          </label>
-          <label className="block">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="text-[14px] text-muted">{etiquetaLarga(dia)} · a las</span>
+          <label>
             <span className="sr-only">Hora</span>
-            <input type="time" value={hora} onChange={(e) => e.target.value && cambiar(dia, e.target.value)} className="min-h-11 w-full rounded-xl border border-white/15 bg-bg px-3 text-[16px]" />
+            <input type="time" value={hora} onChange={(e) => e.target.value && cambiar(dia, e.target.value)} className="min-h-11 rounded-xl border border-white/15 bg-bg px-3 text-[16px]" />
           </label>
+          {['09:00', '12:00', '15:00', '18:00'].map((h) => (
+            <button key={h} type="button" aria-pressed={hora === h} disabled={dia === hoy && h <= ahoraHora} onClick={() => cambiar(dia, h)} className={`${chip(hora === h)} disabled:opacity-35`}>
+              {h}
+            </button>
+          ))}
         </div>
       )}
     </>
