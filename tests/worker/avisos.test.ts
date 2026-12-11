@@ -522,7 +522,9 @@ describe('Pomodoro y Reportes (0.12)', () => {
     await callback(`p:e:${id}`);
     await esperar(async () => (await pom()).body.activo?.aviso_id === id);
     expect((await pom()).body.activo).toMatchObject({ tipo: 'enfoque', aviso_id: id, titulo: 'Pendiente con c' });
+    // Se descarta y se espera a que quede cerrado, para no dejar un bloque abierto a las pruebas siguientes.
     await callback('p:x:-');
+    await esperar(async () => (await pom()).body.activo === null);
   });
 
   it('un Pomodoro sobre un pendiente: corre en el servidor, avisa por Telegram al terminar y cuenta en el pendiente', async () => {
