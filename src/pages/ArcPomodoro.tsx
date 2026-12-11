@@ -1,7 +1,7 @@
 // Pomodoro y Reportes de ARC (0.12): la pantalla del temporizador, la barra del bloque en curso y los reportes.
 // El reloj vive en el servidor: aquí solo se dibuja la cuenta regresiva a partir de la hora de fin.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ApiError } from '../lib/api';
+import { ApiError, api } from '../lib/api';
 import {
   LISTA_TEMAS,
   TEMAS,
@@ -166,7 +166,9 @@ export function PantallaPomodoro({
   const elegidoP = pendientes.find((x) => x.id === elegido);
   const color = p?.tipo === 'descanso' ? 'var(--arc-p1)' : '#ff5a3c';
   const total = (activo?.minutos ?? duracion) * 60_000;
-  const avance = activo ? Math.min(1, Math.max(0, 1 - restante / total)) : terminado ? 1 : 0;
+  // El arco da una vuelta completa por minuto (como un segundero); en pausa queda quieto.
+  const transcurrido = activo ? Math.max(0, total - restante) : 0;
+  const avance = activo ? (transcurrido % 60_000) / 60_000 : terminado ? 1 : 0;
   const pendienteDe = (id: string | null) => (id ? pendientes.find((x) => x.id === id) : undefined);
   const hoy = estado?.hoy;
   const largo = !!aj && !!hoy && hoy.pomodoros > 0 && hoy.pomodoros % aj.cada === 0;
@@ -356,7 +358,7 @@ function finSerie(n: number, min: number, aj?: AjustesPomodoro) {
 }
 
 /** Anillo de marcas con el arco de avance (rojo en enfoque, verde en descanso), como en Focus To-Do. */
-function ArcoReloj({ avance, color, activo, children }: { avance: number; color: string; activo: boolean; children: ReactNode }) {
+function ArcoReloj({ avance, color, children }: { avance: number; color: string; activo?: boolean; children: ReactNode }) {
   const grados = avance * 360;
   const mascara = 'radial-gradient(circle, transparent 61%, #000 61.5%, #000 70%, transparent 70.5%)';
   return (
@@ -387,7 +389,6 @@ function ArcoReloj({ avance, color, activo, children }: { avance: number; color:
             background: `conic-gradient(from 0deg, transparent 0deg, color-mix(in srgb, ${color} 18%, transparent) ${Math.max(0, grados - 200)}deg, ${color} ${grados}deg, transparent ${grados}deg)`,
             WebkitMaskImage: mascara,
             maskImage: mascara,
-            transition: activo ? 'background 0.3s linear' : undefined,
           }}
         />
       )}
@@ -715,13 +716,96 @@ function Variacion({ actual, anterior }: { actual: number; anterior: number }) {
   );
 }
 
-function Tarjeta({ titulo, valor, pie }: { titulo: string; valor: string; pie?: ReactNode }) {
+function Tarjeta({ titulo, valor, pie, abrir, abierta }: { titulo: string; valor: string; pie?: ReactNode; abrir?: () => void; abierta?: boolean }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-surface p-3">
-      <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">{titulo}</p>
-      <p className="mt-1 font-display text-[24px] font-bold leading-tight">{valor}</p>
-      {pie && <div className="mt-1">{pie}</div>}
-    </div>
+    <button
+      type="button"
+      onClick={abrir}
+      aria-expanded={abierta}
+      className={`block h-full w-full rounded-2xl border p-3 text-left ${abierta ? 'border-accent bg-accent/10' : 'border-white/10 bg-surface hover:border-white/25'}`}
+    >
+      <span className="flex items-start justify-between gap-2">
+        <span className="min-w-0 text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">{titulo}</span>
+        <span className="shrink-0 text-[13px] text-accent" aria-hidden="true">
+          {abierta ? '▴' : '▾'}
+        </span>
+      </span>
+      <span className="mt-1 block font-display text-[24px] font-bold leading-tight">{valor}</span>
+      {pie && <span className="mt-1 block">{pie}</span>}
+    </button>
+  );
+}
+
+const fmtHoraCorta = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit', hour12: false });
+const hhmm = (iso: string) => fmtHoraCorta.format(new Date(iso));
+
+/** Detalle de lo que suma en el reporte, agrupado por día, con opción de borrar (los gráficos se recalculan). */
+function DetalleReporte({ datos, tipo, cambiado }: { datos: Reporte; tipo: 'enfoque' | 'completados'; cambiado: () => void }) {
+  const [ocupado, setOcupado] = useState('');
+  const [error, setError] = useState('');
+  const items =
+    tipo === 'enfoque'
+      ? datos.bloques.map((b) => ({ id: b.id, dia: diaLima(Date.parse(b.inicio)), hora: `${hhmm(b.inicio)}–${hhmm(b.fin)}`, titulo: b.titulo, tema: b.tema, extra: horasMin(b.minutos) }))
+      : datos.completados_lista.map((c) => ({ id: c.id, dia: diaLima(Date.parse(c.completado)), hora: hhmm(c.completado), titulo: c.titulo, tema: c.tema, extra: '✓' }));
+  const dias = [...new Set(items.map((i) => i.dia))];
+  async function borrar(id: string, titulo: string) {
+    const aviso =
+      tipo === 'enfoque'
+        ? `¿Borrar este bloque de enfoque («${titulo}»)? Dejará de contar en tus reportes y en tus horas de estudio.`
+        : `¿Eliminar «${titulo}»? Se borra de tus completados y deja de contar en tus reportes.`;
+    if (!window.confirm(aviso)) return;
+    setOcupado(id);
+    setError('');
+    try {
+      if (tipo === 'enfoque') await pomodoroApi.borrarBloque(id);
+      else await api.del(`/api/private/avisos/${id}`);
+      cambiado();
+    } catch (e) {
+      setError(mensajeDe(e));
+    } finally {
+      setOcupado('');
+    }
+  }
+  return (
+    <section className="mt-3 rounded-2xl border border-accent/40 bg-surface p-3" aria-label={tipo === 'enfoque' ? 'Bloques de enfoque' : 'Pendientes completados'}>
+      <h3 className="text-[15px] font-semibold">{tipo === 'enfoque' ? `Bloques de enfoque · ${items.length}` : `Pendientes completados · ${items.length}`}</h3>
+      {!items.length && <p className="mt-2 text-[14px] text-muted">Nada en este período.</p>}
+      {dias.map((d) => (
+        <div key={d} className="mt-3">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">{etiquetaLarga(d)}</p>
+          <ul className="mt-1">
+            {items
+              .filter((i) => i.dia === d)
+              .map((i) => (
+                <li key={i.id} className="flex items-center gap-2 border-t border-white/5 py-2 first:border-t-0" style={{ boxShadow: i.tema ? `inset 3px 0 0 ${TEMAS[i.tema].color}` : undefined }}>
+                  <span className="w-[5.5rem] shrink-0 pl-2 text-[13px] tabular-nums text-muted">{i.hora}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px]">{i.titulo}</span>
+                    <span className="block text-[12px] text-muted">
+                      {i.tema ? `${TEMAS[i.tema].icono} ${TEMAS[i.tema].corto}` : 'Sin área'}
+                      {tipo === 'enfoque' && ` · ${i.extra}`}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!!ocupado}
+                    onClick={() => void borrar(i.id, i.titulo)}
+                    aria-label={`Borrar «${i.titulo}»`}
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[17px] text-muted hover:bg-white/5 hover:text-[var(--arc-p3)] disabled:opacity-40"
+                  >
+                    {ocupado === i.id ? '…' : '🗑'}
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </div>
+      ))}
+      {error && (
+        <p role="alert" className="mt-2 text-[13px] text-[var(--arc-p3)]">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -732,6 +816,8 @@ export function Reportes({ volver }: { volver: () => void }) {
   const [datos, setDatos] = useState<Reporte | null>(null);
   const [error, setError] = useState('');
   const [sel, setSel] = useState<string | null>(null);
+  const [detalle, setDetalle] = useState<'enfoque' | 'completados' | null>(null);
+  const [version, setVersion] = useState(0);
   const [desde, hasta] = rango(periodo, ancla);
 
   useEffect(() => {
@@ -744,7 +830,8 @@ export function Reportes({ volver }: { volver: () => void }) {
     return () => {
       vivo = false;
     };
-  }, [desde, hasta]);
+  }, [desde, hasta, version]);
+  const alternar = (t: 'enfoque' | 'completados') => setDetalle(detalle === t ? null : t);
 
   const titulo =
     periodo === 'dia'
@@ -801,11 +888,12 @@ export function Reportes({ volver }: { volver: () => void }) {
         <>
           <div className="mt-2 grid grid-cols-2 gap-2">
             <div className="col-span-2">
-              <Tarjeta titulo="Tiempo de enfoque" valor={horasMin(datos.total.minutos)} pie={<Variacion actual={datos.total.minutos} anterior={datos.anterior.minutos} />} />
+              <Tarjeta titulo="Tiempo de enfoque" valor={horasMin(datos.total.minutos)} pie={<Variacion actual={datos.total.minutos} anterior={datos.anterior.minutos} />} abrir={() => alternar('enfoque')} abierta={detalle === 'enfoque'} />
             </div>
-            <Tarjeta titulo="⏱️ Pomodoros" valor={String(datos.total.pomodoros)} pie={<Variacion actual={datos.total.pomodoros} anterior={datos.anterior.pomodoros} />} />
-            <Tarjeta titulo="✓ Completados" valor={String(datos.total.completados)} pie={<Variacion actual={datos.total.completados} anterior={datos.anterior.completados} />} />
+            <Tarjeta titulo="⏱️ Pomodoros" valor={String(datos.total.pomodoros)} pie={<Variacion actual={datos.total.pomodoros} anterior={datos.anterior.pomodoros} />} abrir={() => alternar('enfoque')} abierta={detalle === 'enfoque'} />
+            <Tarjeta titulo="✓ Completados" valor={String(datos.total.completados)} pie={<Variacion actual={datos.total.completados} anterior={datos.anterior.completados} />} abrir={() => alternar('completados')} abierta={detalle === 'completados'} />
           </div>
+          {detalle && <DetalleReporte datos={datos} tipo={detalle} cambiado={() => setVersion((v) => v + 1)} />}
 
           {periodo === 'semana' && datos.meta_semanal > 0 && (
             <div className="mt-3 rounded-2xl border border-white/10 bg-surface p-3">

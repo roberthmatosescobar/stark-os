@@ -667,7 +667,8 @@ export async function rutasAvisos(request: Request, env: Env, path: string): Pro
   if (path === '/api/private/avisos/limpiar-completados') {
     if (request.method !== 'POST') return METODO();
     const ids = await env.DB.prepare("SELECT id FROM aviso WHERE origen = 'arc' AND estado = 'confirmado'").all<{ id: string }>();
-    await env.DB.prepare("UPDATE aviso SET estado = 'cancelado', actualizado = ?1 WHERE origen = 'arc' AND estado = 'confirmado'")
+    // Eliminar un completado también lo quita de los reportes.
+    await env.DB.prepare("UPDATE aviso SET estado = 'cancelado', completado = NULL, actualizado = ?1 WHERE origen = 'arc' AND estado = 'confirmado'")
       .bind(new Date().toISOString())
       .run();
     await env.DB.prepare('DELETE FROM aviso_subtarea WHERE aviso_id IN (SELECT value FROM json_each(?1))')
@@ -746,7 +747,10 @@ export async function rutasAvisos(request: Request, env: Env, path: string): Pro
     .run();
   if (!r.meta.changes) {
     // Un completado también se puede borrar de la lista.
-    const c = await env.DB.prepare("UPDATE aviso SET estado = 'cancelado', actualizado = ?2 WHERE id = ?1 AND estado = 'confirmado'")
+    // (incluye los que se borraron antes pero aún figuraban en los reportes).
+    const c = await env.DB.prepare(
+      "UPDATE aviso SET estado = 'cancelado', completado = NULL, actualizado = ?2 WHERE id = ?1 AND (estado = 'confirmado' OR completado IS NOT NULL)",
+    )
       .bind(id, new Date().toISOString())
       .run();
     if (!c.meta.changes) return NO_EXISTE();

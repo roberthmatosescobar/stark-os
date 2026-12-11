@@ -164,6 +164,8 @@ export interface Reporte {
   temas: { tema: Tema | null; minutos: number; pomodoros: number }[];
   pendientes: { aviso_id: string | null; titulo: string; tema: Tema | null; minutos: number; pomodoros: number }[];
   meta_semanal: number;
+  bloques: { id: string; titulo: string; tema: Tema | null; clase_id: string | null; inicio: string; fin: string; minutos: number }[];
+  completados_lista: { id: string; titulo: string; tema: Tema | null; prioridad: number; completado: string }[];
 }
 const pbase = '/api/private/pomodoro';
 export const pomodoroApi = {
@@ -173,6 +175,7 @@ export const pomodoroApi = {
   reanudar: () => api.post<EstadoPomodoro>(`${pbase}/reanudar`, {}),
   terminar: (modo: 'registrar' | 'descartar') => api.post<EstadoPomodoro>(`${pbase}/terminar`, { modo }),
   ajustes: (datos: Partial<AjustesPomodoro>) => api.request<EstadoPomodoro>(`${pbase}/ajustes`, 'PUT', datos),
+  borrarBloque: (id: string) => api.del<{ ok: true }>(`${pbase}/bloque/${id}`),
   reporte: (desde: string, hasta: string) => api.get<Reporte>(`${pbase}/reporte?desde=${desde}&hasta=${hasta}`),
 };
 

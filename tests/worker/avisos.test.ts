@@ -533,7 +533,12 @@ describe('Pomodoro y Reportes (0.12)', () => {
     expect((await leer(id)).pomodoros_hechos).toBe(1);
     // Desde Telegram: descanso y luego descartarlo.
     await callback(`p:d:${id}`);
-    expect(ultimoBot().cuerpo.text).toContain('☕ Descanso en marcha');
+    // Otro mensaje del motor puede llegar después del callback: se busca el del descanso, no el último.
+    await esperar(() =>
+      server.ediciones.telegram.some(
+        (t: any) => (t.metodo === 'sendMessage' || t.metodo === 'editMessageText') && String(t.cuerpo.text).includes('☕ Descanso en marcha'),
+      ),
+    );
     expect((await pom()).body.activo).toMatchObject({ tipo: 'descanso', aviso_id: id });
     await callback('p:x:-');
     expect((await pom()).body.activo).toBeNull();
@@ -633,6 +638,29 @@ describe('Pomodoro y Reportes (0.12)', () => {
     expect(ultimoBot().cuerpo.text).toContain('☕ Descanso en marcha');
     await callback('p:t:-');
     expect((await pom()).body.activo).toBeNull();
+  });
+
+  it('el reporte trae el detalle de bloques y completados; borrar uno actualiza los totales', async () => {
+    const hoy = hoyLima();
+    let rep = (await llamar(`/api/private/pomodoro/reporte?desde=${hoy}&hasta=${hoy}`)).body;
+    expect(rep.bloques.length).toBe(rep.total.pomodoros);
+    expect(rep.completados_lista.length).toBe(rep.total.completados);
+    const b0 = rep.bloques[0];
+    expect(b0).toMatchObject({ id: expect.any(String), minutos: expect.any(Number), inicio: expect.any(String) });
+    expect((await llamar(`/api/private/pomodoro/bloque/${b0.id}`, { method: 'DELETE' })).status).toBe(200);
+    expect((await llamar(`/api/private/pomodoro/bloque/${b0.id}`, { method: 'DELETE' })).status).toBe(404);
+    let otro = (await llamar(`/api/private/pomodoro/reporte?desde=${hoy}&hasta=${hoy}`)).body;
+    expect(otro.total.pomodoros).toBe(rep.total.pomodoros - 1);
+    expect(otro.total.minutos).toBe(rep.total.minutos - b0.minutos);
+    // Un pendiente completado que se elimina deja de contar.
+    const { body } = await crear({ origen: 'arc', titulo: 'Contar U', evento: null });
+    await llamar(`/api/private/avisos/${body.aviso.id}/accion`, { method: 'POST', body: JSON.stringify({ accion: 'hecho' }) });
+    rep = (await llamar(`/api/private/pomodoro/reporte?desde=${hoy}&hasta=${hoy}`)).body;
+    expect(rep.completados_lista.some((c: any) => c.titulo === 'Contar U')).toBe(true);
+    await llamar(`/api/private/avisos/${body.aviso.id}`, { method: 'DELETE' });
+    otro = (await llamar(`/api/private/pomodoro/reporte?desde=${hoy}&hasta=${hoy}`)).body;
+    expect(otro.total.completados).toBe(rep.total.completados - 1);
+    expect(otro.completados_lista.some((c: any) => c.titulo === 'Contar U')).toBe(false);
   });
 
   it('pomodoros estimados en el pendiente', async () => {
