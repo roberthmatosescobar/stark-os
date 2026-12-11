@@ -5,6 +5,7 @@
 import type { Env } from './env';
 import { ETIQUETA_REPETIR, LATIDO_MAX_MIN, REPETICIONES, crearAviso, horaLima, previosDe, ultimoLatido, type Repetir } from './avisos';
 import {
+  PRIORIDADES,
   TEMAS,
   TEMAS_TRABAJO,
   esTema,
@@ -21,6 +22,7 @@ import {
   textoPrevios,
   type Fecha,
   type Hora,
+  type Prioridad,
   type Tema,
 } from './arc-texto';
 import { llamar } from './telegram';
@@ -34,6 +36,8 @@ export interface Borrador {
   previos?: number[];
   repetir?: Repetir | null;
   observacion?: string | null;
+  sinFecha?: boolean; // va a la bandeja de entrada, sin aviso
+  prioridad?: Prioridad;
 }
 type Paso =
   | 'titulo'
@@ -48,7 +52,8 @@ type Paso =
   | 'repetir'
   | 'obs'
   | 'resumen'
-  | 'cambiar';
+  | 'cambiar'
+  | 'prioridad';
 
 const CADUCA_MS = 24 * 3_600_000;
 const MARGEN_MS = 60_000;
@@ -73,6 +78,7 @@ const borrar = (env: Env) => env.DB.prepare('DELETE FROM arc_borrador WHERE id =
 function siguientePaso(b: Borrador): Paso {
   if (!b.titulo) return 'titulo';
   if (!b.tema) return b.trabajo ? 'empresa' : 'tema';
+  if (b.sinFecha) return b.observacion === undefined ? 'obs' : 'resumen';
   if (!b.fecha) return 'fecha';
   if (!b.hora) return 'hora';
   if (b.previos === undefined) return 'previo';
@@ -103,14 +109,20 @@ const etiquetaDia = (f: Fecha) => {
 };
 const claveFecha = (f: Fecha) => `${f.y}-${String(f.m).padStart(2, '0')}-${String(f.d).padStart(2, '0')}`;
 const eventoMs = (b: Borrador) => limaAMs(b.fecha!, b.hora!);
+const BANDEJA = '📥 Sin fecha · queda en tu bandeja de entrada';
 
 const boton = (text: string, data: string) => ({ text, callback_data: `w:${data}` });
 const temaBoton = (t: Tema) => boton(`${TEMAS[t].icono} ${t === 'ele' ? 'Encuentro de Líderes' : TEMAS[t].nombre.replace(' S.A.C.', '')}`, `tema:${t}`);
 
 function resumen(b: Borrador): string {
   const t = TEMAS[b.tema!];
-  const lineas = ['📋 Revisa tu pendiente', '', `${t.icono} ${t.nombre}`, b.titulo!, `🗓 ${horaLima(new Date(eventoMs(b)).toISOString())}`];
-  lineas.push(`⏳ Aviso: ${b.previos!.length ? `${textoPrevios(b.previos!)} y a la hora` : 'a la hora'}`);
+  const lineas = ['📋 Revisa tu pendiente', '', `${t.icono} ${t.nombre}`, b.titulo!];
+  if (b.prioridad) lineas.push(`${PRIORIDADES[b.prioridad].icono} ${PRIORIDADES[b.prioridad].nombre}`);
+  if (b.sinFecha) lineas.push(BANDEJA);
+  else {
+    lineas.push(`🗓 ${horaLima(new Date(eventoMs(b)).toISOString())}`);
+    lineas.push(`⏳ Aviso: ${b.previos!.length ? `${textoPrevios(b.previos!)} y a la hora` : 'a la hora'}`);
+  }
   if (b.repetir) lineas.push(`↻ ${ETIQUETA_REPETIR[b.repetir][0].toUpperCase()}${ETIQUETA_REPETIR[b.repetir].slice(1)}, hasta que lo cierres`);
   if (b.observacion) lineas.push(`📝 ${b.observacion}`);
   return lineas.join('\n');
@@ -137,6 +149,7 @@ function pantalla(b: Borrador, paso: Paso, ahora: number): { text: string; reply
             [boton('Hoy', `fecha:${claveFecha(hoy)}`), boton('Mañana', `fecha:${claveFecha(sumarDias(hoy, 1))}`)],
             dias.slice(0, 3).map((f) => boton(etiquetaDia(f), `fecha:${claveFecha(f)}`)),
             [...dias.slice(3).map((f) => boton(etiquetaDia(f), `fecha:${claveFecha(f)}`)), boton('Otra fecha', 'fecha:otra')],
+            [boton('📥 Sin fecha (bandeja)', 'fecha:sin')],
           ],
         },
       };
@@ -192,7 +205,18 @@ function pantalla(b: Borrador, paso: Paso, ahora: number): { text: string; reply
             [boton('Qué', 'edit:titulo'), boton('Tema', 'edit:tema')],
             [boton('Día', 'edit:fecha'), boton('Hora', 'edit:hora')],
             [boton('Aviso previo', 'edit:prev'), boton('Repetición', 'edit:rep')],
-            [boton('Observaciones', 'edit:obs'), boton('← Volver', 'volver')],
+            [boton('Observaciones', 'edit:obs'), boton('Prioridad', 'edit:pri')],
+            [boton('← Volver', 'volver')],
+          ],
+        },
+      };
+    case 'prioridad':
+      return {
+        text: `${b.titulo}\n\n¿Qué prioridad tiene?`,
+        reply_markup: {
+          inline_keyboard: [
+            [boton('🔴 Alta', 'pri:3'), boton('🟡 Media', 'pri:2')],
+            [boton('🟢 Baja', 'pri:1'), boton('Sin prioridad', 'pri:0')],
           ],
         },
       };
@@ -215,21 +239,25 @@ async function avanzar(env: Env, chatId: number, b: Borrador, ahora: number, avi
 }
 
 async function confirmarGuardado(env: Env, chatId: number, b: Borrador, ahora: number, mensajeId?: number) {
-  const evento = new Date(eventoMs(b)).toISOString();
+  const evento = b.sinFecha ? null : new Date(eventoMs(b)).toISOString();
   const f = await crearAviso(env, {
     origen: 'arc',
     tema: b.tema!,
     titulo: b.titulo!,
     detalle: b.observacion ?? null,
     evento,
-    previos: b.previos ?? [],
-    repetir: b.repetir ?? null,
+    previos: b.sinFecha ? [] : (b.previos ?? []),
+    repetir: b.sinFecha ? null : (b.repetir ?? null),
+    prioridad: b.prioridad ?? 0,
   });
   await borrar(env);
-  const entregas = horarios(Date.parse(evento), previosDe(f))
-    .filter((t) => t >= ahora)
-    .map((t) => horaLima(new Date(t).toISOString()));
-  const text = `${resumen(b).replace('📋 Revisa tu pendiente', '✓ Guardado')}\n\nTe avisaré: ${entregas.join(' · ')}`;
+  const entregas = evento
+    ? horarios(Date.parse(evento), previosDe(f))
+        .filter((t) => t >= ahora)
+        .map((t) => horaLima(new Date(t).toISOString()))
+    : [];
+  const cierre = evento ? `Te avisaré: ${entregas.join(' · ')}` : 'Sin aviso. Ponle fecha cuando quieras desde STARK OS.';
+  const text = `${resumen(b).replace('📋 Revisa tu pendiente', '✓ Guardado')}\n\n${cierre}`;
   if (mensajeId && (await llamar(env, 'editMessageText', { chat_id: chatId, message_id: mensajeId, text }))) return;
   await llamar(env, 'sendMessage', { chat_id: chatId, text });
 }
@@ -256,6 +284,14 @@ export async function atenderCallbackBorrador(env: Env, cq: any, ahora = Date.no
       return avanzar(env, chatId, b, ahora, null, mensajeId);
     case 'fecha': {
       if (valor === 'otra') return avanzar(env, chatId, b, ahora, null, mensajeId, 'fecha_otra');
+      if (valor === 'sin') {
+        b.sinFecha = true;
+        delete b.fecha;
+        delete b.hora;
+        b.previos = [];
+        b.repetir = null;
+        return avanzar(env, chatId, b, ahora, null, mensajeId);
+      }
       const [y, m, d] = valor.split('-').map(Number);
       b.fecha = { y, m, d };
       return avanzar(env, chatId, b, ahora, null, mensajeId);
@@ -273,6 +309,11 @@ export async function atenderCallbackBorrador(env: Env, cq: any, ahora = Date.no
     case 'obs':
       b.observacion = null;
       return avanzar(env, chatId, b, ahora, null, mensajeId);
+    case 'pri': {
+      const n = Number(valor);
+      b.prioridad = (n >= 0 && n <= 3 ? n : 0) as Prioridad;
+      return avanzar(env, chatId, b, ahora, null, mensajeId);
+    }
     case 'ok': {
       const motivo = validarMomento(b, ahora);
       if (motivo || siguientePaso(b) !== 'resumen') return avanzar(env, chatId, b, ahora, motivo, mensajeId);
@@ -284,9 +325,16 @@ export async function atenderCallbackBorrador(env: Env, cq: any, ahora = Date.no
       return avanzar(env, chatId, b, ahora, null, mensajeId);
     case 'edit': {
       const campos: Record<string, keyof Borrador> = { titulo: 'titulo', tema: 'tema', fecha: 'fecha', hora: 'hora', prev: 'previos', rep: 'repetir', obs: 'observacion' };
+      if (valor === 'pri') return avanzar(env, chatId, b, ahora, null, mensajeId, 'prioridad');
       const c = campos[valor];
       if (c) delete b[c];
-      if (c === 'fecha') delete b.hora; // al cambiar el día, la hora se vuelve a elegir
+      if (c === 'fecha') {
+        // al cambiar el día, la hora, el aviso previo y la repetición se vuelven a elegir
+        delete b.hora;
+        delete b.sinFecha;
+        delete b.previos;
+        delete b.repetir;
+      }
       return avanzar(env, chatId, b, ahora, null, mensajeId);
     }
     case 'cancel':
@@ -312,6 +360,9 @@ Atajo rápido, en una línea:
 mañana 9:00 Reunión de socios #ELE | llevar el presupuesto
 
 Etiquetas: #Personal · #Estudios · #CorpCAENE · #CaeneEducacion · #ELE · #Trabajo (te pregunto la empresa). Da igual si van en mayúsculas o minúsculas.
+Prioridad: !alta · !media · !baja
+
+¿Sin fecha todavía? Elige «Sin fecha» y queda en tu bandeja de entrada de STARK OS.
 
 Comandos:
 /nuevo · crear un pendiente
@@ -342,7 +393,7 @@ export async function atenderMensaje(env: Env, chatId: number, texto: string, ah
         detalle: 'Si ves este mensaje, el motor de avisos funciona.',
         evento: new Date(ahora + 60_000).toISOString(),
       });
-      return void (await enviar(`Listo. Te envío un aviso de prueba a las ${horaLima(f.programado)}. Responde con los botones para probarlos.`));
+      return void (await enviar(`Listo. Te envío un aviso de prueba a las ${horaLima(f.programado!)}. Responde con los botones para probarlos.`));
     }
     if (comando === '/estado') {
       const ultimo = await ultimoLatido(env);
@@ -363,16 +414,22 @@ export async function atenderMensaje(env: Env, chatId: number, texto: string, ah
       ));
     }
     if (comando === '/pendientes') {
-      const { results } = await env.DB.prepare(
-        "SELECT titulo, evento, tema, repetir FROM aviso WHERE origen = 'arc' AND estado IN ('pendiente', 'enviando') ORDER BY evento LIMIT 15",
-      ).all<{ titulo: string; evento: string; tema: Tema | null; repetir: Repetir | null }>();
-      return void (await enviar(
-        results.length
-          ? `Tus próximos pendientes:\n\n${results
-              .map((r) => `${r.tema ? TEMAS[r.tema].icono : '•'} ${horaLima(r.evento)} · ${r.titulo}${r.repetir ? ' ↻' : ''}`)
-              .join('\n')}`
-          : 'No tienes pendientes programados.',
-      ));
+      type Fila = { titulo: string; evento: string | null; tema: Tema | null; repetir: Repetir | null; prioridad: Prioridad };
+      const abiertos = "origen = 'arc' AND estado IN ('pendiente', 'enviando', 'enviado', 'fallido')";
+      const proximos = await env.DB.prepare(
+        `SELECT titulo, evento, tema, repetir, prioridad FROM aviso WHERE ${abiertos} AND evento IS NOT NULL ORDER BY evento LIMIT 15`,
+      ).all<Fila>();
+      const bandeja = await env.DB.prepare(
+        `SELECT titulo, evento, tema, repetir, prioridad FROM aviso WHERE ${abiertos} AND evento IS NULL ORDER BY prioridad DESC, creado DESC LIMIT 10`,
+      ).all<Fila>();
+      const linea = (r: Fila) =>
+        `${r.tema ? TEMAS[r.tema].icono : '•'} ${r.evento ? `${Date.parse(r.evento) < ahora ? '⚠️ ' : ''}${horaLima(r.evento)} · ` : ''}${r.titulo}${
+          r.prioridad ? ` ${PRIORIDADES[r.prioridad].icono}` : ''
+        }${r.repetir ? ' ↻' : ''}`;
+      const partes: string[] = [];
+      if (proximos.results.length) partes.push(`Tus próximos pendientes:\n\n${proximos.results.map(linea).join('\n')}`);
+      if (bandeja.results.length) partes.push(`📥 Bandeja de entrada (sin fecha):\n\n${bandeja.results.map(linea).join('\n')}`);
+      return void (await enviar(partes.length ? partes.join('\n\n') : 'No tienes pendientes abiertos.'));
     }
     return void (await enviar(AYUDA));
   }
@@ -381,7 +438,7 @@ export async function atenderMensaje(env: Env, chatId: number, texto: string, ah
   if (!actual) {
     // Nuevo pendiente desde texto libre o atajo rápido.
     const l = parseLinea(texto, ahora);
-    const b: Borrador = { titulo: l.titulo || undefined, tema: l.tema, trabajo: l.trabajo, fecha: l.fecha, hora: l.hora };
+    const b: Borrador = { titulo: l.titulo || undefined, tema: l.tema, trabajo: l.trabajo, fecha: l.fecha, hora: l.hora, prioridad: l.prioridad };
     if (l.observacion) b.observacion = l.observacion;
     if (b.titulo && b.tema && b.fecha && b.hora) {
       // Atajo completo: solo falta confirmar (aviso a la hora, sin repetir; todo se puede cambiar).
@@ -399,7 +456,7 @@ export async function atenderMensaje(env: Env, chatId: number, texto: string, ah
     case 'titulo': {
       const l = parseLinea(texto, ahora);
       if (!l.titulo) return avanzar(env, chatId, b, ahora, 'Escribe qué quieres recordar.');
-      Object.assign(b, { titulo: l.titulo.slice(0, 200) }, l.tema && { tema: l.tema }, l.trabajo && { trabajo: true }, l.fecha && { fecha: l.fecha }, l.hora && { hora: l.hora });
+      Object.assign(b, { titulo: l.titulo.slice(0, 200) }, l.tema && { tema: l.tema }, l.trabajo && { trabajo: true }, l.fecha && { fecha: l.fecha }, l.hora && { hora: l.hora }, l.prioridad && { prioridad: l.prioridad });
       if (l.observacion) b.observacion = l.observacion;
       return avanzar(env, chatId, b, ahora, null);
     }
@@ -453,6 +510,12 @@ export async function atenderMensaje(env: Env, chatId: number, texto: string, ah
     case 'obs':
       b.observacion = SIN.has(t) ? null : texto.trim().slice(0, 1000);
       return avanzar(env, chatId, b, ahora, null);
+    case 'prioridad': {
+      const n = ({ alta: 3, media: 2, baja: 1, sin: 0, ninguna: 0 } as Record<string, Prioridad>)[t.replace(/^!/, '')];
+      if (n === undefined) return avanzar(env, chatId, b, ahora, 'Elige la prioridad con los botones.', undefined, 'prioridad');
+      b.prioridad = n;
+      return avanzar(env, chatId, b, ahora, null);
+    }
     case 'resumen':
     case 'cambiar':
       return avanzar(env, chatId, b, ahora, 'Tienes este pendiente por confirmar. Guárdalo, cámbialo o cancélalo (o escribe /cancelar para empezar otro).', undefined, paso);

@@ -37,6 +37,18 @@ npm run test:e2e       # iPhone 13 Pro Max con passkey virtual (requiere Chrome)
 
 Los datos de prueba están marcados como **Fixture de prueba**.
 
+## ARC en STARK OS (0.11): lo mejor de Focus To-Do y Todoist
+
+Pantalla `/arc` (entrada desde JARVIS), privada con passkey:
+
+- **Bandeja · Hoy · Próximo · Hechos.** La bandeja guarda lo anotado sin fecha (sin avisos). Hoy muestra arriba las **Vencidas** con **Reprogramar** (a hoy o a mañana, a la misma hora). Próximo tiene la franja de la semana y un + en cada día. Hechos lista los últimos 100 completados; tocar el círculo los devuelve a la lista.
+- **Botón +** en lenguaje natural, con vista previa de lo que ARC entendió: `mañana 10:00 Llamar a BCP #CorpCAENE !alta | llevar la factura`. La fecha escrita manda sobre la fecha de la vista desde la que se abrió.
+- **Prioridad** alta, media, baja o sin prioridad (`!alta`, `!media`, `!baja`, también en Telegram): colorea el círculo. **Temas** con su color, **subtareas**, **nota**, aviso previo y repetición, todo editable.
+- **Buscar y filtrar por tema.**
+- Telegram: botón «📥 Sin fecha (bandeja)», prioridad en «Cambiar», y `/pendientes` muestra también la bandeja.
+
+API nueva (privada): `PATCH /api/private/avisos/:id`, `POST /api/private/avisos/interpretar`, `POST /api/private/avisos/reprogramar`, `/api/private/avisos/:id/subtareas[/:sid]` y la acción `reabrir`. Migración `0014_arc_tareas.sql` (reconstruye `aviso` sin perder filas: fecha opcional, prioridad, completado; tabla `aviso_subtarea`).
+
 ## Motor de avisos y ARC (0.10)
 
 - **ARC** (Asistente de Recordatorios y Compromisos de JARVIS) vive en **Telegram**, que es de ida y vuelta. Le escribes qué quieres recordar y te guía con botones: tema, día, hora, aviso previo, repetición y observaciones; al final muestra un resumen con «Guardar», «Cambiar» o «Cancelar». Nada se guarda sin tu confirmación.

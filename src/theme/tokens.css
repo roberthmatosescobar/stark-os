@@ -19,6 +19,15 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --nav-height: 76px;
+  /* ARC: colores de tema y de prioridad (modo oscuro). */
+  --arc-personal: #7fc8a9;
+  --arc-estudios: #8fb4f0;
+  --arc-corpcaene: #d9a37a;
+  --arc-caeneeducacion: #b9a2f0;
+  --arc-ele: #e3c98a;
+  --arc-p3: #f28b82;
+  --arc-p2: #f2c26b;
+  --arc-p1: #81c995;
 }
 
 html,
@@ -113,6 +122,15 @@ body {
     --color-amber-200: #6b4300;
     --acento-rgb: 10 107 104;
     --vidrio: rgb(255 255 255 / 0.86);
+    /* ARC en modo claro: los mismos tonos, más profundos para leerse sobre blanco (contraste ≥ 4,5:1). */
+    --arc-personal: #1d6f52;
+    --arc-estudios: #2b5aa0;
+    --arc-corpcaene: #8e5124;
+    --arc-caeneeducacion: #6446a8;
+    --arc-ele: #7a5c0c;
+    --arc-p3: #b8322a;
+    --arc-p2: #8f5a00;
+    --arc-p1: #2a7341;
   }
   body {
     background-image: none;

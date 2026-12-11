@@ -6,7 +6,7 @@
 import type { Env } from './env';
 import { error, json } from './http/headers';
 import { ACCIONES, ETIQUETA_REPETIR, horaLima, responder, type Accion, type FilaAviso } from './avisos';
-import { TEMAS, falta } from './arc-texto';
+import { PRIORIDADES, TEMAS, falta } from './arc-texto';
 import { atenderCallbackBorrador, atenderMensaje } from './arc-chat';
 
 export const telegramListo = (env: Env) => Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID);
@@ -43,15 +43,17 @@ function igualSeguro(a: string, b: string): boolean {
 
 /** Texto del aviso: previo («⏳ En 15 min») o a la hora («🔔 Ahora»), con tema, observaciones y repetición. */
 export function textoAviso(
-  f: Pick<FilaAviso, 'titulo' | 'detalle' | 'evento' | 'repetir' | 'tema'>,
+  f: Pick<FilaAviso, 'titulo' | 'detalle' | 'evento' | 'repetir' | 'tema'> & { prioridad?: FilaAviso['prioridad'] },
   tipo: 'previo' | 'evento',
   ahora = Date.now(),
 ): string {
-  const lineas = [tipo === 'previo' ? `⏳ En ${falta(ahora, Date.parse(f.evento))} · ARC` : '🔔 ARC · Es la hora'];
+  const evento = f.evento ?? new Date(ahora).toISOString();
+  const lineas = [tipo === 'previo' ? `⏳ En ${falta(ahora, Date.parse(evento))} · ARC` : '🔔 ARC · Es la hora'];
   if (f.tema) lineas.push(`${TEMAS[f.tema].icono} ${TEMAS[f.tema].nombre}`);
   lineas.push(f.titulo);
+  if (f.prioridad) lineas.push(`${PRIORIDADES[f.prioridad].icono} ${PRIORIDADES[f.prioridad].nombre}`);
   if (f.detalle) lineas.push(`📝 ${f.detalle}`);
-  lineas.push(`🗓 ${horaLima(f.evento)}`);
+  lineas.push(`🗓 ${horaLima(evento)}`);
   if (f.repetir) lineas.push(`↻ ${ETIQUETA_REPETIR[f.repetir][0].toUpperCase()}${ETIQUETA_REPETIR[f.repetir].slice(1)}, hasta que lo cierres`);
   return lineas.join('\n');
 }
@@ -85,6 +87,7 @@ const RESPUESTA: Record<Accion, string> = {
   cerrar: '✓ Seguimiento cerrado',
   posponer1h: '⏰ Pospuesto 1 hora',
   manana: '⏰ Pospuesto para mañana a las 9:00',
+  reabrir: '↺ Reabierto',
 };
 
 const esPropietario = (env: Env, chat: any) => chat?.type === 'private' && String(chat.id) === String(env.TELEGRAM_CHAT_ID);
@@ -110,7 +113,7 @@ async function procesar(env: Env, update: any): Promise<void> {
       await llamar(env, 'editMessageText', {
         chat_id: chat.id,
         message_id: cq.message.message_id,
-        text: `${cq.message.text ?? ''}\n\n${RESPUESTA[accion]}${pospuesto ? ` · te aviso ${horaLima(f.programado)}` : ''}`,
+        text: `${cq.message.text ?? ''}\n\n${RESPUESTA[accion]}${pospuesto ? ` · te aviso ${f.programado ? horaLima(f.programado) : ''}` : ''}`,
         reply_markup: sigueAbierto ? botones(f) : undefined,
       });
     }

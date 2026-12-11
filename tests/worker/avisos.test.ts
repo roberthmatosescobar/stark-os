@@ -218,7 +218,8 @@ describe('motor de avisos', () => {
     expect((await llamar(`/api/private/avisos/${body.aviso.id}`, { method: 'DELETE' })).status).toBe(200);
     await motor();
     expect(enviosCon('Cancelado H')).toHaveLength(0);
-    expect((await leer(body.aviso.id)).estado).toBe('cancelado');
+    // Borrado: ya no aparece en tu lista.
+    expect(await leer(body.aviso.id)).toBeUndefined();
   });
 
   it('el latido público muestra solo la hora de la última vuelta', async () => {
@@ -344,5 +345,128 @@ describe('crear pendientes desde Telegram', () => {
     expect(ultimoBot().cuerpo.text).toContain('descarté');
     await callback('w:ok');
     expect(server.ediciones.telegram.some((t: any) => t.metodo === 'answerCallbackQuery' && t.cuerpo.text === 'Este borrador ya no está activo.')).toBe(true);
+  });
+  // ── 0.11: ARC al estilo Focus To-Do y Todoist ────────────────────────────────
+  const editar = (id: string, datos: Record<string, unknown>) => llamar(`/api/private/avisos/${id}`, { method: 'PATCH', body: JSON.stringify(datos) });
+  const accion = (id: string, a: string) => llamar(`/api/private/avisos/${id}/accion`, { method: 'POST', body: JSON.stringify({ accion: a }) });
+
+  it('sin fecha queda en la bandeja de entrada y nunca sale por Telegram', async () => {
+    const r = await crear({ origen: 'arc', titulo: 'Idea bandeja I', evento: null, prioridad: 2 });
+    expect(r.status).toBe(201);
+    expect(r.body.aviso).toMatchObject({ evento: null, programado: null, estado: 'pendiente', prioridad: 2, subtareas: [], completado: null });
+    expect((await crear({ origen: 'arc', titulo: 'x', evento: null, repetir: 'diario' })).status).toBe(400);
+    expect((await crear({ origen: 'arc', titulo: 'x', evento: null, previos: [15] })).status).toBe(400);
+    expect((await crear({ origen: 'arc', titulo: 'x', evento: null, prioridad: 5 })).status).toBe(400);
+    await motor();
+    expect(enviosCon('Idea bandeja I')).toHaveLength(0);
+    expect(await accion(r.body.aviso.id, 'posponer1h')).toMatchObject({ status: 404 });
+  });
+
+  it('alta en lenguaje natural: fecha, hora, tema, prioridad y nota en una línea', async () => {
+    const f = fechaLima(1);
+    const vista = await llamar('/api/private/avisos/interpretar', { method: 'POST', body: JSON.stringify({ texto: 'mañana 10:00 Llamar a BCP #CORPcaene !ALTA | llevar la factura' }) });
+    expect(vista.body).toMatchObject({ titulo: 'Llamar a BCP', tema: 'corpcaene', prioridad: 3, detalle: 'llevar la factura', evento: isoLima(f, 10, 0) });
+    const r = await crear({ origen: 'arc', texto: 'mañana 10:00 Llamar a BCP #CORPcaene !ALTA | llevar la factura' });
+    expect(r.body.aviso).toMatchObject({ titulo: 'Llamar a BCP', tema: 'corpcaene', prioridad: 3, detalle: 'llevar la factura', evento: isoLima(f, 10, 0) });
+    // Lo explícito manda sobre el texto; sin fecha en el texto, queda en la bandeja.
+    const b = await crear({ origen: 'arc', texto: 'Revisar portal de proveedores #ELE', prioridad: 1 });
+    expect(b.body.aviso).toMatchObject({ titulo: 'Revisar portal de proveedores', tema: 'ele', prioridad: 1, evento: null });
+    // La fecha de la vista («Hoy») solo se usa si el texto no trae otra.
+    const defecto = isoLima(fechaLima(0), 23, 0);
+    const c = await crear({ origen: 'arc', texto: 'Enviar acta #ELE', eventoDefecto: defecto });
+    expect(c.body.aviso.evento).toBe(defecto);
+    const d = await crear({ origen: 'arc', texto: 'mañana 10:00 Enviar acta 2 #ELE', eventoDefecto: defecto });
+    expect(d.body.aviso.evento).toBe(isoLima(f, 10, 0));
+  });
+
+  it('editar: prioridad, título, fecha y quitar la fecha vuelven a programar los avisos', async () => {
+    const { body } = await crear({ origen: 'arc', titulo: 'Editar J', evento: null });
+    const id = body.aviso.id;
+    const f = fechaLima(2);
+    let r = await editar(id, { titulo: 'Editar J2', prioridad: 3, evento: isoLima(f, 9, 30), previos: [15], tema: 'estudios' });
+    expect(r.status).toBe(200);
+    expect(r.body.aviso).toMatchObject({ titulo: 'Editar J2', prioridad: 3, tema: 'estudios', evento: isoLima(f, 9, 30), previos: [15], estado: 'pendiente' });
+    expect(Date.parse(r.body.aviso.programado)).toBe(Date.parse(isoLima(f, 9, 30)) - 15 * 60_000);
+    r = await editar(id, { evento: null });
+    expect(r.body.aviso).toMatchObject({ evento: null, programado: null, previos: [], repetir: null });
+    expect((await editar(id, { repetir: 'diario' })).status).toBe(400);
+    expect((await editar(id, { titulo: '' })).status).toBe(400);
+    expect((await editar(id, {})).status).toBe(400);
+    expect((await editar('00000000-0000-0000-0000-000000000000', { titulo: 'x' })).status).toBe(404);
+  });
+
+  it('subtareas: agregar, marcar y borrar', async () => {
+    const { body } = await crear({ origen: 'arc', titulo: 'Factura K', evento: null });
+    const id = body.aviso.id;
+    let r = await llamar(`/api/private/avisos/${id}/subtareas`, { method: 'POST', body: JSON.stringify({ texto: 'Enviar factura' }) });
+    expect(r.status).toBe(201);
+    r = await llamar(`/api/private/avisos/${id}/subtareas`, { method: 'POST', body: JSON.stringify({ texto: 'Confirmar pago' }) });
+    expect(r.body.aviso.subtareas.map((s: any) => s.texto)).toEqual(['Enviar factura', 'Confirmar pago']);
+    const [s1, s2] = r.body.aviso.subtareas;
+    r = await llamar(`/api/private/avisos/${id}/subtareas/${s1.id}`, { method: 'PATCH', body: JSON.stringify({ hecho: true }) });
+    expect(r.body.aviso.subtareas[0].hecho).toBe(true);
+    r = await llamar(`/api/private/avisos/${id}/subtareas/${s2.id}`, { method: 'DELETE' });
+    expect(r.body.aviso.subtareas).toHaveLength(1);
+    expect((await llamar(`/api/private/avisos/${id}/subtareas`, { method: 'POST', body: JSON.stringify({ texto: ' ' }) })).status).toBe(400);
+    expect((await leer(id)).subtareas).toEqual([{ id: s1.id, texto: 'Enviar factura', hecho: true }]);
+  });
+
+  it('completar desde la app lo pasa a Completados y «reabrir» lo devuelve', async () => {
+    const { body } = await crear({ origen: 'arc', titulo: 'Completar L', evento: new Date(Date.now() + 7_200_000).toISOString() });
+    const id = body.aviso.id;
+    let r = await accion(id, 'hecho');
+    expect(r.body.aviso.estado).toBe('confirmado');
+    expect(r.body.aviso.completado).toBeTruthy();
+    r = await accion(id, 'reabrir');
+    expect(r.body.aviso).toMatchObject({ estado: 'pendiente', completado: null });
+    expect(r.body.aviso.programado).toBe(r.body.aviso.evento);
+    expect((await accion(id, 'reabrir')).status).toBe(404);
+  });
+
+  it('«Reprogramar» mueve las vencidas a mañana, a la misma hora', async () => {
+    const { body } = await crear({ origen: 'arc', titulo: 'Vencida M', evento: hace(90) });
+    const hora = new Date(Date.parse(body.aviso.evento) - 5 * 3_600_000);
+    const r = await llamar('/api/private/avisos/reprogramar', { method: 'POST', body: JSON.stringify({ a: 'manana' }) });
+    expect(r.status).toBe(200);
+    expect(r.body.movidos).toBeGreaterThanOrEqual(1);
+    const a = await leer(body.aviso.id);
+    const nueva = new Date(Date.parse(a.evento) - 5 * 3_600_000);
+    const manana = fechaLima(1);
+    expect([nueva.getUTCFullYear(), nueva.getUTCMonth() + 1, nueva.getUTCDate()]).toEqual([manana.y, manana.m, manana.d]);
+    expect([nueva.getUTCHours(), nueva.getUTCMinutes(), nueva.getUTCSeconds()]).toEqual([hora.getUTCHours(), hora.getUTCMinutes(), hora.getUTCSeconds()]);
+    expect(a.estado).toBe('pendiente');
+    expect((await llamar('/api/private/avisos/reprogramar', { method: 'POST', body: JSON.stringify({ a: 'ayer' }) })).status).toBe(400);
+  });
+
+  it('Telegram: !alta en el atajo, «Sin fecha» va a la bandeja y /pendientes la muestra', async () => {
+    await webhook(mensaje('Revisar convenio UNAJ #Estudios !alta'));
+    expect(datosBotones(ultimoBot())).toContain('w:fecha:sin');
+    await callback('w:fecha:sin');
+    expect(ultimoBot().cuerpo.text).toContain('¿Alguna observación?');
+    await callback('w:obs:no');
+    let r = ultimoBot().cuerpo.text;
+    expect(r).toContain('🔴 Prioridad alta');
+    expect(r).toContain('📥 Sin fecha');
+    await callback('w:ok');
+    expect(ultimoBot().cuerpo.text).toContain('Sin aviso');
+    const a = (await llamar('/api/private/avisos')).body.avisos.find((x: any) => x.titulo === 'Revisar convenio UNAJ');
+    expect(a).toMatchObject({ tema: 'estudios', prioridad: 3, evento: null, programado: null });
+    await webhook(mensaje('/pendientes'));
+    r = ultimoBot().cuerpo.text;
+    expect(r).toContain('📥 Bandeja de entrada');
+    expect(r).toContain('📘 Revisar convenio UNAJ 🔴');
+  });
+
+  it('Telegram: cambiar la prioridad antes de guardar', async () => {
+    await webhook(mensaje(`${fechaLima(4).texto} 11:00 Pagar SUNAT #CorpCAENE`));
+    await callback('w:cambiar');
+    expect(datosBotones(ultimoBot())).toContain('w:edit:pri');
+    await callback('w:edit:pri');
+    expect(datosBotones(ultimoBot())).toEqual(['w:pri:3', 'w:pri:2', 'w:pri:1', 'w:pri:0']);
+    await callback('w:pri:2');
+    expect(ultimoBot().cuerpo.text).toContain('🟡 Prioridad media');
+    await callback('w:ok');
+    const a = (await llamar('/api/private/avisos')).body.avisos.find((x: any) => x.titulo === 'Pagar SUNAT');
+    expect(a.prioridad).toBe(2);
   });
 });
