@@ -167,6 +167,19 @@ export function Jarvis() {
         <p className="mt-1 max-w-[34ch] text-[15px] text-muted">Pregúntame por tus ediciones. Para lo personal o lo profundo, te llevo a tu Claude Pro o ChatGPT Plus.</p>
       </header>
 
+      <Link to="/arc" className="glow-border mt-3 flex min-h-16 items-center gap-3 rounded-2xl bg-card/70 px-4 py-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/15 text-[20px]" aria-hidden="true">
+          ◎
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-[18px] font-semibold">ARC · Tus pendientes</span>
+          <span className="block text-[14px] text-muted">Bandeja, Hoy, Próximo y Hechos. Los avisos llegan por Telegram.</span>
+        </span>
+        <span className="text-accent" aria-hidden="true">
+          →
+        </span>
+      </Link>
+
       {sesion === 'no' && (
         <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
           <p>JARVIS es privado: entra con tu passkey para usarlo.</p>

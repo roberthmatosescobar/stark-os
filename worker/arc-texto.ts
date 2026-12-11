@@ -17,6 +17,16 @@ export type Tema = keyof typeof TEMAS;
 export const TEMAS_TRABAJO: Tema[] = ['corpcaene', 'caeneeducacion', 'ele'];
 export const esTema = (t: unknown): t is Tema => typeof t === 'string' && t in TEMAS;
 
+/** Prioridad al estilo Focus To-Do: 0 sin prioridad, 1 baja, 2 media, 3 alta. */
+export type Prioridad = 0 | 1 | 2 | 3;
+export const PRIORIDADES: Record<Exclude<Prioridad, 0>, { nombre: string; icono: string; atajo: string }> = {
+  3: { nombre: 'Prioridad alta', icono: '🔴', atajo: '!alta' },
+  2: { nombre: 'Prioridad media', icono: '🟡', atajo: '!media' },
+  1: { nombre: 'Prioridad baja', icono: '🟢', atajo: '!baja' },
+};
+export const esPrioridad = (p: unknown): p is Prioridad => p === 0 || p === 1 || p === 2 || p === 3;
+const ATAJO_PRIORIDAD: Record<string, Prioridad> = { alta: 3, media: 2, baja: 1 };
+
 export interface Fecha {
   y: number;
   m: number; // 1-12
@@ -139,6 +149,7 @@ export interface Linea {
   fecha?: Fecha;
   hora?: Hora;
   observacion?: string;
+  prioridad?: Prioridad;
 }
 
 /**
@@ -160,6 +171,14 @@ export function parseLinea(texto: string, ahora: number): Linea {
     return ' ';
   });
   if (linea.tema) delete linea.trabajo;
+
+  // Prioridad: !alta, !media, !baja (sin importar mayúsculas ni tildes)
+  principal = principal.replace(/(^|\s)!([\p{L}]+)(?=\s|$)/u, (todo, pre, p) => {
+    const n = ATAJO_PRIORIDAD[normalizar(p)];
+    if (!n) return todo;
+    linea.prioridad = n;
+    return pre;
+  });
 
   // Día escrito al inicio
   const inicio = /^\s*(pasado mañana|pasado manana|hoy|mañana|manana|el\s+\S+|lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo)\b/i.exec(principal);

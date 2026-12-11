@@ -121,3 +121,13 @@ describe('atajo rápido', () => {
     expect(parseLinea('Pagar factura 2024 #personal', AHORA)).toEqual({ titulo: 'Pagar factura 2024', tema: 'personal' });
   });
 });
+
+describe('prioridad en el atajo', () => {
+  it('entiende !alta, !Media y !BAJA, y deja en el título lo que no es prioridad', () => {
+    expect(parseLinea('Llamar a BCP !alta #CorpCAENE', AHORA)).toMatchObject({ titulo: 'Llamar a BCP', prioridad: 3, tema: 'corpcaene' });
+    expect(parseLinea('!Media Revisar portal', AHORA)).toMatchObject({ titulo: 'Revisar portal', prioridad: 2 });
+    expect(parseLinea('Pagar luz !BAJA', AHORA)).toMatchObject({ titulo: 'Pagar luz', prioridad: 1 });
+    expect(parseLinea('Gran noticia !hola', AHORA)).toMatchObject({ titulo: 'Gran noticia !hola' });
+    expect(parseLinea('Gran noticia !hola', AHORA).prioridad).toBeUndefined();
+  });
+});

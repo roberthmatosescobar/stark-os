@@ -19,6 +19,7 @@ import { Privado } from './pages/Privado';
 import { Diagnostico } from './pages/Diagnostico';
 import { Casos } from './pages/Casos';
 import { Ideas } from './pages/Ideas';
+import { Arc } from './pages/Arc';
 
 const routes: Record<string, () => React.JSX.Element> = {
   '/': Inicio,
@@ -26,6 +27,7 @@ const routes: Record<string, () => React.JSX.Element> = {
   '/buscar': Buscar,
   '/seguimientos': Seguimientos,
   '/jarvis': Jarvis,
+  '/arc': Arc,
   '/caene': Caene,
   '/compartir': Compartir,
   '/guardados': Guardados,

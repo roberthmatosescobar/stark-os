@@ -10,7 +10,7 @@ import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
 import { ntfy } from './seguimientos';
 import { enviarTelegram, telegramListo } from './telegram';
-import { esTema, horarios, type Tema } from './arc-texto';
+import { esPrioridad, esTema, horarios, hoyLima, limaAMs, parseLinea, sumarDias, type Prioridad, type Tema } from './arc-texto';
 
 const LIMA_MS = -5 * 3_600_000;
 const MIN = 60_000;
@@ -22,7 +22,7 @@ export const LATIDO_MAX_MIN = 5;
 
 export const REPETICIONES = ['diario', 'semanal', 'habiles'] as const;
 export type Repetir = (typeof REPETICIONES)[number];
-export const ACCIONES = ['hecho', 'cerrar', 'posponer1h', 'manana'] as const;
+export const ACCIONES = ['hecho', 'cerrar', 'posponer1h', 'manana', 'reabrir'] as const;
 export type Accion = (typeof ACCIONES)[number];
 
 export interface FilaAviso {
@@ -32,9 +32,9 @@ export interface FilaAviso {
   tema: Tema | null;
   titulo: string;
   detalle: string | null;
-  evento: string;
+  evento: string | null; // NULL: sin fecha (bandeja de entrada)
   previos: string;
-  programado: string;
+  programado: string | null; // NULL: nada que enviar
   estado: 'pendiente' | 'enviando' | 'enviado' | 'confirmado' | 'cancelado' | 'fallido';
   intentos: number;
   ultimo_error: string | null;
@@ -46,6 +46,8 @@ export interface FilaAviso {
   respondido: string | null;
   respaldo: string | null;
   telegram_msg: number | null;
+  prioridad: Prioridad;
+  completado: string | null;
   creado: string;
   actualizado: string;
 }
@@ -104,7 +106,7 @@ export function primeraEntrega(evento: string, previos: number[], ahora: number)
 
 /** Avanza una serie a su próxima ocurrencia futura. */
 function avanzarSerie(f: FilaAviso, ahora: number): { evento: string; programado: string } {
-  const evento = siguiente(f.evento, f.repetir!, ahora);
+  const evento = siguiente(f.evento!, f.repetir!, ahora);
   return { evento, programado: primeraEntrega(evento, previosDe(f), ahora + 1) };
 }
 
@@ -181,8 +183,8 @@ export async function ejecutarMotor(env: Env, ahoraMs = Date.now()) {
       .run();
     if (!reserva.meta.changes) continue;
 
-    const programadoMs = Date.parse(f.programado);
-    const tipo = programadoMs < Date.parse(f.evento) ? 'previo' : 'evento';
+    const programadoMs = Date.parse(f.programado!);
+    const tipo = programadoMs < Date.parse(f.evento!) ? 'previo' : 'evento';
     const r = await entregar(env, f, tipo);
     if (r.ok) {
       resumen.enviados++;
@@ -191,7 +193,7 @@ export async function ejecutarMotor(env: Env, ahoraMs = Date.now()) {
       // Si el motor llegó tarde, se saltan los previos que ya pasaron; el aviso de la hora nunca se salta.
       const base = Math.max(programadoMs, ahoraMs);
       const siguienteEntrega =
-        tipo === 'previo' ? (horarios(Date.parse(f.evento), previosDe(f)).find((t) => t > base) ?? Date.parse(f.evento)) : undefined;
+        tipo === 'previo' ? (horarios(Date.parse(f.evento!), previosDe(f)).find((t) => t > base) ?? Date.parse(f.evento!)) : undefined;
       let estado: FilaAviso['estado'] = 'enviado';
       let evento = f.evento;
       let programado = f.programado;
@@ -261,27 +263,44 @@ export async function ejecutarMotor(env: Env, ahoraMs = Date.now()) {
   return resumen;
 }
 
+/**
+ * Estado y próxima entrega de un pendiente según su fecha. Sin fecha: queda en la bandeja, sin avisos.
+ * Si la hora ya pasó, el aviso sale en la próxima vuelta del motor; al reabrir un completado, en cambio,
+ * queda abierto como vencido sin avisos tardíos (o, si se repite, pasa a su próxima ocurrencia).
+ */
+function programar(evento: string | null, previos: number[], repetir: Repetir | null, ahoraMs: number, reabriendo = false) {
+  if (!evento) return { estado: 'pendiente' as const, evento: null, programado: null };
+  if (reabriendo && Date.parse(evento) <= ahoraMs) {
+    if (!repetir) return { estado: 'enviado' as const, evento, programado: evento };
+    const sig = siguiente(evento, repetir, ahoraMs);
+    return { estado: 'pendiente' as const, evento: sig, programado: primeraEntrega(sig, previos, ahoraMs + 1) };
+  }
+  return { estado: 'pendiente' as const, evento, programado: primeraEntrega(evento, previos, ahoraMs) };
+}
+
 /** Tu respuesta a un aviso, desde Telegram o desde la app. Devuelve la fila actualizada, o null si ya estaba cerrado. */
 export async function responder(env: Env, id: string, accion: Accion, ahoraMs = Date.now()): Promise<FilaAviso | null> {
+  if (accion === 'reabrir') return reabrir(env, id, ahoraMs);
   const f = await env.DB.prepare('SELECT * FROM aviso WHERE id = ?1').bind(id).first<FilaAviso>();
   if (!f || f.estado === 'cancelado' || f.estado === 'confirmado') return null;
   const ahora = iso(ahoraMs);
   let sql: string;
   let valores: unknown[];
   if (accion === 'cerrar' || (accion === 'hecho' && !f.repetir)) {
-    sql = "UPDATE aviso SET estado = 'confirmado', respondido = ?2, bloqueado_hasta = NULL, actualizado = ?2 WHERE id = ?1";
+    sql = "UPDATE aviso SET estado = 'confirmado', respondido = ?2, completado = ?2, bloqueado_hasta = NULL, actualizado = ?2 WHERE id = ?1";
     valores = [id, ahora];
   } else if (accion === 'hecho' && f.ultimo_tipo === 'evento') {
     // Serie ya avisada a la hora: queda hecha esta vez y sigue programada.
     sql = 'UPDATE aviso SET respondido = ?2, actualizado = ?2 WHERE id = ?1';
     valores = [id, ahora];
   } else if (accion === 'hecho') {
-    // Serie hecha antes de su hora (desde un aviso previo): se salta a la siguiente ocurrencia.
+    // Serie hecha antes de su hora (desde un aviso previo o desde la app): se salta a la siguiente ocurrencia.
     const { evento, programado } = avanzarSerie(f, ahoraMs);
     sql = `UPDATE aviso SET estado = 'pendiente', evento = ?3, programado = ?4, respondido = ?2, ultimo_tipo = NULL, intentos = 0,
              bloqueado_hasta = NULL, actualizado = ?2 WHERE id = ?1`;
     valores = [id, ahora, evento, programado];
   } else {
+    if (!f.evento) return null; // sin fecha no hay aviso que posponer
     const nueva = accion === 'posponer1h' ? iso(ahoraMs + 60 * MIN) : mananaNueveLima(ahoraMs);
     // Posponer repite el aviso más tarde; la hora del compromiso y la de la serie no cambian.
     sql = `UPDATE aviso SET estado = 'pendiente', programado = ?3, respondido = ?2, intentos = 0, ultimo_error = NULL,
@@ -294,15 +313,30 @@ export async function responder(env: Env, id: string, accion: Accion, ahoraMs = 
   return env.DB.prepare('SELECT * FROM aviso WHERE id = ?1').bind(id).first<FilaAviso>();
 }
 
+/** Desmarca un pendiente completado: vuelve a su lista y, si su hora aún no llega, a sus avisos. */
+async function reabrir(env: Env, id: string, ahoraMs: number): Promise<FilaAviso | null> {
+  const f = await env.DB.prepare('SELECT * FROM aviso WHERE id = ?1').bind(id).first<FilaAviso>();
+  if (!f || f.estado !== 'confirmado') return null;
+  const p = programar(f.evento, previosDe(f), f.repetir, ahoraMs, true);
+  await env.DB.prepare(
+    `UPDATE aviso SET estado = ?2, evento = ?3, programado = ?4, completado = NULL, ultimo_tipo = NULL, intentos = 0, ultimo_error = NULL,
+       bloqueado_hasta = NULL, actualizado = ?5 WHERE id = ?1`,
+  )
+    .bind(id, p.estado, p.evento, p.programado, iso(ahoraMs))
+    .run();
+  return env.DB.prepare('SELECT * FROM aviso WHERE id = ?1').bind(id).first<FilaAviso>();
+}
+
 export interface NuevoAviso {
   origen: 'arc' | 'academia';
   tema?: Tema | null;
   titulo: string;
   detalle?: string | null;
-  evento: string;
+  evento: string | null;
   previos?: number[];
   confirmar?: boolean;
   repetir?: Repetir | null;
+  prioridad?: Prioridad;
 }
 
 /** Valida y guarda un aviso. ARC sale por Telegram; la Academia, por ntfy (decisión del propietario). */
@@ -311,11 +345,12 @@ export async function crearAviso(env: Env, datos: NuevoAviso, ahoraMs = Date.now
   const ahora = iso(ahoraMs);
   const canal = datos.origen === 'arc' ? 'telegram' : 'ntfy';
   const confirmar = datos.confirmar ?? datos.origen === 'arc';
-  const previos = [...new Set(datos.previos ?? [])].sort((a, b) => b - a);
-  const programado = primeraEntrega(datos.evento, previos, ahoraMs);
+  const previos = datos.evento ? [...new Set(datos.previos ?? [])].sort((a, b) => b - a) : [];
+  const repetir = datos.evento ? (datos.repetir ?? null) : null;
+  const p = programar(datos.evento, previos, repetir, ahoraMs);
   await env.DB.prepare(
-    `INSERT INTO aviso (id, origen, canal, tema, titulo, detalle, evento, previos, programado, confirmar, repetir, creado, actualizado)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)`,
+    `INSERT INTO aviso (id, origen, canal, tema, titulo, detalle, evento, previos, programado, estado, confirmar, repetir, prioridad, creado, actualizado)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14)`,
   )
     .bind(
       id,
@@ -324,49 +359,224 @@ export async function crearAviso(env: Env, datos: NuevoAviso, ahoraMs = Date.now
       datos.tema ?? null,
       datos.titulo,
       datos.detalle ?? null,
-      datos.evento,
+      p.evento,
       JSON.stringify(previos),
-      programado,
+      p.programado,
+      p.estado,
       confirmar ? 1 : 0,
-      datos.repetir ?? null,
+      repetir,
+      datos.prioridad ?? 0,
       ahora,
     )
     .run();
   return (await env.DB.prepare('SELECT * FROM aviso WHERE id = ?1').bind(id).first<FilaAviso>())!;
 }
 
-export function validarNuevo(body: unknown, ahoraMs = Date.now()): NuevoAviso | string {
-  if (!body || typeof body !== 'object') return 'Datos inválidos.';
-  const b = body as Record<string, unknown>;
-  if (b.origen !== 'arc' && b.origen !== 'academia') return 'El origen debe ser arc o academia.';
-  const titulo = typeof b.titulo === 'string' ? b.titulo.trim() : '';
-  if (!titulo || titulo.length > 200) return 'El título es obligatorio (hasta 200 caracteres).';
-  const detalle = b.detalle == null ? null : typeof b.detalle === 'string' ? b.detalle.trim() : undefined;
-  if (detalle === undefined || (detalle && detalle.length > 1000)) return 'El detalle admite hasta 1000 caracteres.';
-  if (typeof b.evento !== 'string' || Number.isNaN(Date.parse(b.evento))) return 'La fecha no es válida.';
-  const t = Date.parse(b.evento);
-  if (t < ahoraMs - DIA || t > ahoraMs + 400 * DIA) return 'La fecha debe estar entre ayer y los próximos 400 días.';
-  if (b.repetir != null && !REPETICIONES.includes(b.repetir as Repetir)) return 'Repetición no válida.';
-  if (b.confirmar != null && typeof b.confirmar !== 'boolean') return 'confirmar debe ser verdadero o falso.';
-  if (b.tema != null && !esTema(b.tema)) return 'Tema no válido.';
-  const previos = b.previos ?? [];
-  if (!Array.isArray(previos) || previos.length > 3 || previos.some((p) => !Number.isInteger(p) || p <= 0 || p > 30 * 1440))
-    return 'Los avisos previos son hasta 3, en minutos, de 1 minuto a 30 días.';
+/** Lo que ARC entiende de una línea en lenguaje natural (vista previa del botón + y alta rápida). */
+export function interpretar(texto: string, ahoraMs: number) {
+  const l = parseLinea(texto, ahoraMs);
+  let evento: string | null = null;
+  if (l.fecha || l.hora) {
+    const hora = l.hora ?? { h: 9, min: 0 };
+    let fecha = l.fecha ?? hoyLima(ahoraMs);
+    // «16:00» sin día: hoy si aún no pasó; si ya pasó, mañana.
+    if (!l.fecha && limaAMs(fecha, hora) <= ahoraMs) fecha = sumarDias(fecha, 1);
+    evento = iso(limaAMs(fecha, hora));
+  }
   return {
-    origen: b.origen,
-    tema: (b.tema as Tema | null) ?? null,
-    previos: previos as number[],
-    titulo,
-    detalle: detalle || null,
-    evento: iso(t),
-    confirmar: b.confirmar as boolean | undefined,
-    repetir: (b.repetir as Repetir | null) ?? null,
+    titulo: l.titulo.slice(0, 200),
+    tema: l.tema ?? null,
+    trabajo: Boolean(l.trabajo),
+    prioridad: (l.prioridad ?? 0) as Prioridad,
+    evento,
+    detalle: l.observacion?.slice(0, 1000) ?? null,
   };
 }
 
+function validarEvento(v: unknown, ahoraMs: number): string | null | { error: string } {
+  if (v === null) return null;
+  if (typeof v !== 'string' || Number.isNaN(Date.parse(v))) return { error: 'La fecha no es válida.' };
+  const t = Date.parse(v);
+  if (t < ahoraMs - DIA || t > ahoraMs + 400 * DIA) return { error: 'La fecha debe estar entre ayer y los próximos 400 días.' };
+  return iso(t);
+}
+function validarPrevios(v: unknown): number[] | string {
+  if (!Array.isArray(v) || v.length > 3 || v.some((p) => !Number.isInteger(p) || p <= 0 || p > 30 * 1440))
+    return 'Los avisos previos son hasta 3, en minutos, de 1 minuto a 30 días.';
+  return v as number[];
+}
+function validarDetalle(v: unknown): string | null | undefined {
+  if (v == null) return null;
+  if (typeof v !== 'string') return undefined;
+  const t = v.trim();
+  return t.length > 1000 ? undefined : t || null;
+}
+
+export function validarNuevo(body: unknown, ahoraMs = Date.now()): NuevoAviso | string {
+  if (!body || typeof body !== 'object') return 'Datos inválidos.';
+  const b = { ...(body as Record<string, unknown>) };
+  if (b.origen !== 'arc' && b.origen !== 'academia') return 'El origen debe ser arc o academia.';
+  // Alta en lenguaje natural: lo que no venga explícito se toma del texto.
+  if (typeof b.texto === 'string' && b.texto.trim()) {
+    if (b.texto.length > 1200) return 'El texto es demasiado largo.';
+    const l = interpretar(b.texto, ahoraMs);
+    if (b.titulo == null) b.titulo = l.titulo;
+    if (b.tema == null && l.tema) b.tema = l.tema;
+    if (b.prioridad == null && l.prioridad) b.prioridad = l.prioridad;
+    if (b.detalle == null && l.detalle) b.detalle = l.detalle;
+    if (b.evento === undefined) b.evento = l.evento;
+  }
+  // Fecha de la vista desde la que se anotó (p. ej. «Hoy»): solo si no se eligió ni se escribió otra.
+  if (b.evento == null && b.eventoDefecto != null && !(typeof b.texto === 'string' && interpretar(b.texto, ahoraMs).evento)) b.evento = b.eventoDefecto;
+  const titulo = typeof b.titulo === 'string' ? b.titulo.trim() : '';
+  if (!titulo || titulo.length > 200) return 'El título es obligatorio (hasta 200 caracteres).';
+  const detalle = validarDetalle(b.detalle);
+  if (detalle === undefined) return 'El detalle admite hasta 1000 caracteres.';
+  const evento = validarEvento(b.evento ?? null, ahoraMs);
+  if (evento && typeof evento === 'object') return evento.error;
+  if (b.repetir != null && !REPETICIONES.includes(b.repetir as Repetir)) return 'Repetición no válida.';
+  if (b.repetir != null && !evento) return 'Para repetirse, el pendiente necesita fecha.';
+  if (b.confirmar != null && typeof b.confirmar !== 'boolean') return 'confirmar debe ser verdadero o falso.';
+  if (b.tema != null && !esTema(b.tema)) return 'Tema no válido.';
+  if (b.prioridad != null && !esPrioridad(b.prioridad)) return 'Prioridad no válida (0 a 3).';
+  const previos = validarPrevios(b.previos ?? []);
+  if (typeof previos === 'string') return previos;
+  if (previos.length && !evento) return 'Los avisos previos necesitan una fecha.';
+  return {
+    origen: b.origen,
+    tema: (b.tema as Tema | null) ?? null,
+    previos,
+    titulo,
+    detalle,
+    evento: evento as string | null,
+    confirmar: b.confirmar as boolean | undefined,
+    repetir: (b.repetir as Repetir | null) ?? null,
+    prioridad: (b.prioridad as Prioridad | undefined) ?? 0,
+  };
+}
+
+/** Cambios desde la app: solo los campos que vienen. Fecha, avisos previos y repetición se vuelven a programar juntos. */
+export async function editarAviso(env: Env, id: string, body: unknown, ahoraMs = Date.now()): Promise<FilaAviso | string | null> {
+  if (!body || typeof body !== 'object') return 'Datos inválidos.';
+  const b = body as Record<string, unknown>;
+  const f = await env.DB.prepare('SELECT * FROM aviso WHERE id = ?1').bind(id).first<FilaAviso>();
+  if (!f || f.estado === 'cancelado') return null;
+  const campos: Record<string, unknown> = {};
+  if ('titulo' in b) {
+    const t = typeof b.titulo === 'string' ? b.titulo.trim() : '';
+    if (!t || t.length > 200) return 'El título es obligatorio (hasta 200 caracteres).';
+    campos.titulo = t;
+  }
+  if ('detalle' in b) {
+    const d = validarDetalle(b.detalle);
+    if (d === undefined) return 'La nota admite hasta 1000 caracteres.';
+    campos.detalle = d;
+  }
+  if ('tema' in b) {
+    if (b.tema !== null && !esTema(b.tema)) return 'Tema no válido.';
+    campos.tema = b.tema;
+  }
+  if ('prioridad' in b) {
+    if (!esPrioridad(b.prioridad)) return 'Prioridad no válida (0 a 3).';
+    campos.prioridad = b.prioridad;
+  }
+  const reprograma = 'evento' in b || 'previos' in b || 'repetir' in b;
+  if (reprograma) {
+    let evento = f.evento;
+    if ('evento' in b) {
+      const e = validarEvento(b.evento, ahoraMs);
+      if (e && typeof e === 'object') return e.error;
+      evento = e;
+    }
+    let previos = previosDe(f);
+    if ('previos' in b) {
+      const p = validarPrevios(b.previos);
+      if (typeof p === 'string') return p;
+      previos = [...new Set(p)].sort((x, y) => y - x);
+    }
+    let repetir = f.repetir;
+    if ('repetir' in b) {
+      if (b.repetir !== null && !REPETICIONES.includes(b.repetir as Repetir)) return 'Repetición no válida.';
+      repetir = b.repetir as Repetir | null;
+    }
+    if (!evento) {
+      if ('repetir' in b && repetir) return 'Para repetirse, el pendiente necesita fecha.';
+      if ('previos' in b && previos.length) return 'Los avisos previos necesitan una fecha.';
+      previos = [];
+      repetir = null;
+    }
+    campos.previos = JSON.stringify(previos);
+    campos.repetir = repetir;
+    if (f.estado === 'confirmado') campos.evento = evento;
+    else {
+      const p = programar(evento, previos, repetir, ahoraMs);
+      Object.assign(campos, { evento: p.evento, programado: p.programado, estado: p.estado, intentos: 0, ultimo_error: null, ultimo_tipo: null, bloqueado_hasta: null });
+    }
+  }
+  const claves = Object.keys(campos);
+  if (!claves.length) return 'No hay cambios.';
+  const sets = claves.map((c, i) => `${c} = ?${i + 2}`).join(', ');
+  await env.DB.prepare(`UPDATE aviso SET ${sets}, actualizado = ?${claves.length + 2} WHERE id = ?1`)
+    .bind(id, ...claves.map((c) => campos[c]), iso(ahoraMs))
+    .run();
+  return env.DB.prepare('SELECT * FROM aviso WHERE id = ?1').bind(id).first<FilaAviso>();
+}
+
+/** Inicio del día de hoy en Lima, en ms. */
+const inicioHoyLima = (ahoraMs: number) => limaAMs(hoyLima(ahoraMs), { h: 0, min: 0 });
+
+/** «Reprogramar» de las vencidas: todas a hoy (a la misma hora, o la próxima hora en punto si ya pasó) o a mañana. */
+export async function reprogramarVencidas(env: Env, a: 'hoy' | 'manana', ahoraMs = Date.now()): Promise<number> {
+  const { results } = await env.DB.prepare(
+    `SELECT * FROM aviso WHERE origen = 'arc' AND estado IN ('pendiente', 'enviando', 'enviado', 'fallido')
+       AND evento IS NOT NULL AND evento < ?1`,
+  )
+    .bind(iso(ahoraMs))
+    .all<FilaAviso>();
+  const hoy = inicioHoyLima(ahoraMs);
+  for (const f of results) {
+    const horaDelDia = (((Date.parse(f.evento!) - hoy) % DIA) + DIA) % DIA;
+    let nuevo = hoy + horaDelDia + (a === 'manana' ? DIA : 0);
+    if (nuevo <= ahoraMs) nuevo = Math.ceil((ahoraMs + MIN) / 3_600_000) * 3_600_000;
+    const p = programar(iso(nuevo), previosDe(f), f.repetir, ahoraMs);
+    await env.DB.prepare(
+      `UPDATE aviso SET estado = ?2, evento = ?3, programado = ?4, intentos = 0, ultimo_error = NULL, ultimo_tipo = NULL,
+         bloqueado_hasta = NULL, actualizado = ?5 WHERE id = ?1`,
+    )
+      .bind(f.id, p.estado, p.evento, p.programado, iso(ahoraMs))
+      .run();
+  }
+  return results.length;
+}
+
+interface FilaSubtarea {
+  id: number;
+  aviso_id: string;
+  texto: string;
+  hecho: number;
+  orden: number;
+}
+const MAX_SUBTAREAS = 30;
+
+async function subtareasDe(env: Env, ids: string[]): Promise<Map<string, { id: number; texto: string; hecho: boolean }[]>> {
+  const mapa = new Map<string, { id: number; texto: string; hecho: boolean }[]>();
+  if (!ids.length) return mapa;
+  const { results } = await env.DB.prepare(
+    'SELECT * FROM aviso_subtarea WHERE aviso_id IN (SELECT value FROM json_each(?1)) ORDER BY orden, id',
+  )
+    .bind(JSON.stringify(ids))
+    .all<FilaSubtarea>();
+  for (const s of results) {
+    const lista = mapa.get(s.aviso_id) ?? [];
+    lista.push({ id: s.id, texto: s.texto, hecho: Boolean(s.hecho) });
+    mapa.set(s.aviso_id, lista);
+  }
+  return mapa;
+}
+
 const PUBLICOS =
-  'id, origen, canal, tema, titulo, detalle, evento, previos, programado, estado, intentos, confirmar, repetir, enviado, ultimo_tipo, respondido, respaldo, creado';
-const publico = (f: FilaAviso) => ({
+  'id, origen, canal, tema, titulo, detalle, evento, previos, programado, estado, intentos, confirmar, repetir, enviado, ultimo_tipo, respondido, respaldo, prioridad, completado, creado';
+const publico = (f: FilaAviso, subtareas: { id: number; texto: string; hecho: boolean }[] = []) => ({
   id: f.id,
   origen: f.origen,
   canal: f.canal,
@@ -384,54 +594,144 @@ const publico = (f: FilaAviso) => ({
   ultimo_tipo: f.ultimo_tipo,
   respondido: f.respondido,
   respaldo: f.respaldo,
+  prioridad: f.prioridad ?? 0,
+  completado: f.completado,
+  subtareas,
   creado: f.creado,
 });
+
+async function avisoCompleto(env: Env, id: string, status = 200): Promise<Response> {
+  const f = await env.DB.prepare(`SELECT ${PUBLICOS} FROM aviso WHERE id = ?1`).bind(id).first<FilaAviso>();
+  if (!f) return error(404, 'not_found', 'private', 'El pendiente no existe.');
+  const subs = await subtareasDe(env, [id]);
+  return json({ ok: true, aviso: publico(f, subs.get(id)) }, { status, surface: 'private' });
+}
+
+const NO_EXISTE = () => error(404, 'not_found', 'private', 'El pendiente no existe o ya está cerrado.');
+const INVALIDO = (m: string) => error(400, 'invalid', 'private', m);
+const METODO = () => error(405, 'method_not_allowed', 'private', 'Método no permitido.');
 
 /** Rutas privadas /api/private/avisos (con passkey). */
 export async function rutasAvisos(request: Request, env: Env, path: string): Promise<Response | null> {
   if (path !== '/api/private/avisos' && !path.startsWith('/api/private/avisos/')) return null;
   if (request.method !== 'GET' && !sameOrigin(request)) return error(403, 'forbidden_origin', 'private', 'Origen no permitido.');
+  const cuerpo = async () => (await request.json().catch(() => null)) as Record<string, unknown> | null;
 
   if (path === '/api/private/avisos') {
     if (request.method === 'GET') {
+      const origen = new URL(request.url).searchParams.get('origen');
+      const filtro = origen === 'arc' || origen === 'academia' ? `AND origen = '${origen}'` : '';
+      // Abiertos (todos) y los últimos 100 completados.
       const { results } = await env.DB.prepare(
-        `SELECT ${PUBLICOS} FROM aviso
-         ORDER BY CASE WHEN estado IN ('pendiente', 'enviando', 'enviado') THEN 0 ELSE 1 END, programado LIMIT 200`,
+        `SELECT ${PUBLICOS} FROM aviso WHERE estado IN ('pendiente', 'enviando', 'enviado', 'fallido') ${filtro}
+         UNION ALL
+         SELECT * FROM (SELECT ${PUBLICOS} FROM aviso WHERE estado = 'confirmado' ${filtro} ORDER BY completado DESC LIMIT 100)`,
       ).all<FilaAviso>();
+      results.sort((a, b) => (a.evento ?? '9').localeCompare(b.evento ?? '9'));
+      const subs = await subtareasDe(env, results.map((f) => f.id));
       const ultimo = await ultimoLatido(env);
       return json(
-        { ok: true, avisos: results.map(publico), motor: { ultimo, atrasado: !ultimo || Date.now() - Date.parse(ultimo) > LATIDO_MAX_MIN * MIN }, telegram: telegramListo(env) },
+        {
+          ok: true,
+          avisos: results.map((f) => publico(f, subs.get(f.id))),
+          motor: { ultimo, atrasado: !ultimo || Date.now() - Date.parse(ultimo) > LATIDO_MAX_MIN * MIN },
+          telegram: telegramListo(env),
+        },
         { surface: 'private' },
       );
     }
     if (request.method === 'POST') {
-      const body = await request.json().catch(() => null);
-      const datos = validarNuevo(body);
-      if (typeof datos === 'string') return error(400, 'invalid', 'private', datos);
+      const datos = validarNuevo(await cuerpo());
+      if (typeof datos === 'string') return INVALIDO(datos);
       const f = await crearAviso(env, datos);
-      return json({ ok: true, aviso: publico(f) }, { status: 201, surface: 'private' });
+      return avisoCompleto(env, f.id, 201);
     }
-    return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
+    return METODO();
   }
 
-  const m = /^\/api\/private\/avisos\/([0-9a-f-]{36})(\/accion)?$/.exec(path);
-  if (!m) return error(404, 'not_found', 'private', 'Ruta no encontrada.');
-  const id = m[1];
-  if (m[2]) {
-    if (request.method !== 'POST') return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
-    const body = (await request.json().catch(() => null)) as { accion?: string } | null;
-    if (!body || !ACCIONES.includes(body.accion as Accion)) return error(400, 'invalid', 'private', 'Acción no válida.');
-    const f = await responder(env, id, body.accion as Accion);
-    if (!f) return error(404, 'not_found', 'private', 'El aviso no existe o ya está cerrado.');
-    return json({ ok: true, aviso: publico(f) }, { surface: 'private' });
+  if (path === '/api/private/avisos/interpretar') {
+    if (request.method !== 'POST') return METODO();
+    const b = await cuerpo();
+    if (typeof b?.texto !== 'string' || b.texto.length > 1200) return INVALIDO('Texto no válido.');
+    return json({ ok: true, ...interpretar(b.texto, Date.now()) }, { surface: 'private' });
   }
-  if (request.method !== 'DELETE') return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
+
+  if (path === '/api/private/avisos/reprogramar') {
+    if (request.method !== 'POST') return METODO();
+    const b = await cuerpo();
+    if (b?.a !== 'hoy' && b?.a !== 'manana') return INVALIDO('Elige hoy o mañana.');
+    return json({ ok: true, movidos: await reprogramarVencidas(env, b.a) }, { surface: 'private' });
+  }
+
+  const m = /^\/api\/private\/avisos\/([0-9a-f-]{36})(?:\/(accion|subtareas)(?:\/(\d{1,9}))?)?$/.exec(path);
+  if (!m) return error(404, 'not_found', 'private', 'Ruta no encontrada.');
+  const [, id, sub, sid] = m;
+
+  if (sub === 'accion') {
+    if (request.method !== 'POST' || sid) return METODO();
+    const body = await cuerpo();
+    if (!body || !ACCIONES.includes(body.accion as Accion)) return INVALIDO('Acción no válida.');
+    const f = await responder(env, id, body.accion as Accion);
+    if (!f) return NO_EXISTE();
+    return avisoCompleto(env, id);
+  }
+
+  if (sub === 'subtareas') {
+    const existe = await env.DB.prepare("SELECT 1 AS si FROM aviso WHERE id = ?1 AND estado != 'cancelado'").bind(id).first();
+    if (!existe) return NO_EXISTE();
+    if (!sid) {
+      if (request.method !== 'POST') return METODO();
+      const b = await cuerpo();
+      const texto = typeof b?.texto === 'string' ? b.texto.trim() : '';
+      if (!texto || texto.length > 200) return INVALIDO('La subtarea necesita texto (hasta 200 caracteres).');
+      const n = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(orden), 0) AS max FROM aviso_subtarea WHERE aviso_id = ?1')
+        .bind(id)
+        .first<{ n: number; max: number }>();
+      if ((n?.n ?? 0) >= MAX_SUBTAREAS) return INVALIDO(`Hasta ${MAX_SUBTAREAS} subtareas por pendiente.`);
+      await env.DB.prepare('INSERT INTO aviso_subtarea (aviso_id, texto, orden, creado) VALUES (?1, ?2, ?3, ?4)')
+        .bind(id, texto, (n?.max ?? 0) + 1, new Date().toISOString())
+        .run();
+      return avisoCompleto(env, id, 201);
+    }
+    if (request.method === 'DELETE') {
+      await env.DB.prepare('DELETE FROM aviso_subtarea WHERE id = ?1 AND aviso_id = ?2').bind(Number(sid), id).run();
+      return avisoCompleto(env, id);
+    }
+    if (request.method === 'PATCH') {
+      const b = await cuerpo();
+      if (typeof b?.hecho === 'boolean') {
+        await env.DB.prepare('UPDATE aviso_subtarea SET hecho = ?3 WHERE id = ?1 AND aviso_id = ?2').bind(Number(sid), id, b.hecho ? 1 : 0).run();
+      }
+      if (b && 'texto' in b) {
+        const texto = typeof b.texto === 'string' ? b.texto.trim() : '';
+        if (!texto || texto.length > 200) return INVALIDO('La subtarea necesita texto (hasta 200 caracteres).');
+        await env.DB.prepare('UPDATE aviso_subtarea SET texto = ?3 WHERE id = ?1 AND aviso_id = ?2').bind(Number(sid), id, texto).run();
+      }
+      return avisoCompleto(env, id);
+    }
+    return METODO();
+  }
+
+  if (request.method === 'PATCH') {
+    const r = await editarAviso(env, id, await cuerpo());
+    if (r === null) return NO_EXISTE();
+    if (typeof r === 'string') return INVALIDO(r);
+    return avisoCompleto(env, id);
+  }
+  if (request.method !== 'DELETE') return METODO();
   const r = await env.DB.prepare(
     "UPDATE aviso SET estado = 'cancelado', bloqueado_hasta = NULL, actualizado = ?2 WHERE id = ?1 AND estado NOT IN ('cancelado', 'confirmado')",
   )
     .bind(id, new Date().toISOString())
     .run();
-  if (!r.meta.changes) return error(404, 'not_found', 'private', 'El aviso no existe o ya está cerrado.');
+  if (!r.meta.changes) {
+    // Un completado también se puede borrar de la lista.
+    const c = await env.DB.prepare("UPDATE aviso SET estado = 'cancelado', actualizado = ?2 WHERE id = ?1 AND estado = 'confirmado'")
+      .bind(id, new Date().toISOString())
+      .run();
+    if (!c.meta.changes) return NO_EXISTE();
+  }
+  await env.DB.prepare('DELETE FROM aviso_subtarea WHERE aviso_id = ?1').bind(id).run();
   return json({ ok: true }, { surface: 'private' });
 }
 
