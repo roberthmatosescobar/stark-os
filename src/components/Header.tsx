@@ -51,7 +51,7 @@ export function Header() {
             <IconBookmark />
           </Link>
         </div>
-        <Link to="/" className="flex flex-col items-center gap-1 py-1" aria-label="STARK OS, Tu sistema personal de inteligencia. Ir a Inicio">
+        <Link to="/" className="flex flex-col items-center gap-1 py-1" aria-label="STARK OS Tu sistema personal de inteligencia, ir a Inicio">
           <BrandLogo />
           <span className="text-[13px] text-muted">Tu sistema personal de inteligencia</span>
         </Link>

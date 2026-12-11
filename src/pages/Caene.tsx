@@ -181,9 +181,9 @@ function InformeArea({ area, informe, onGenerar, ocupado }: { area: Area; inform
     <section aria-labelledby="informe" className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 id="informe" className="font-display text-[20px] font-semibold">
+          <h2 id="informe" className="font-display text-[20px] font-semibold">
             Informe semanal · {nombre}
-          </h3>
+          </h2>
           {informe ? (
             <p className="mt-0.5 text-[13px] text-muted">
               {informe.actual ? 'Esta semana' : `Semana ${informe.semana.slice(-2)}`} · {fechaCorta(informe.creado)} ·{' '}
@@ -203,7 +203,7 @@ function InformeArea({ area, informe, onGenerar, ocupado }: { area: Area; inform
           <Lista titulo="Riesgos y cumplimiento" items={informe.riesgos} fuentes={informe.fuentes} />
           {informe.propuestas.length > 0 && (
             <div className="mt-4">
-              <h4 className="text-[13px] font-semibold uppercase tracking-wide text-muted">Propuestas para CAENE</h4>
+              <h3 className="text-[13px] font-semibold uppercase tracking-wide text-muted">Propuestas para CAENE</h3>
               <ul className="mt-1.5 space-y-2">
                 {informe.propuestas.map((p, i) => (
                   <li key={i} className="rounded-xl border border-accent/30 p-3">
