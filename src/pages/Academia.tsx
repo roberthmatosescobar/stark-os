@@ -49,6 +49,12 @@ export function Explorar() {
         )}
         <p className="mt-3 text-[15px] font-semibold text-accent">{hecho ? 'Continuar el programa →' : 'Empezar con el diagnóstico →'}</p>
       </Link>
+      <Link to="/explorar/executive" className="mt-3 block rounded-2xl border border-[var(--arc-corpcaene)]/40 bg-card/70 p-5" style={{ boxShadow: 'inset 3px 0 0 var(--arc-corpcaene)' }}>
+        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--arc-corpcaene)]">STARK Executive Academy · Founder Communication</p>
+        <h2 className="mt-1 font-display text-[22px] font-semibold leading-snug">Comunicación, voz y negociación del fundador</h2>
+        <p className="mt-2 text-[15px] text-muted">Clases de 180 minutos: socios y directorio, voz y presencia, argumentación, ventas y negociación. Programa distinto del de IA.</p>
+        <p className="mt-3 text-[15px] font-semibold text-[var(--arc-corpcaene)]">Ir al Aula →</p>
+      </Link>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <Link to="/explorar/casos" className="block rounded-2xl border border-white/10 bg-surface p-4 hover:border-accent/50">
           <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Evidencia</p>

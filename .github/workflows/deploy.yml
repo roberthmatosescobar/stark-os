@@ -96,6 +96,15 @@ jobs:
           else
             echo "Sin token: las ediciones salen solo con el reloj de respaldo de GitHub."
           fi
+      - name: Llave de lectura de las clases privadas (solo si está definida)
+        env:
+          GH_PRIVADO_TOKEN: ${{ secrets.GH_PRIVADO_TOKEN }}
+        run: |
+          if [ -n "$GH_PRIVADO_TOKEN" ]; then
+            printf '%s' "$GH_PRIVADO_TOKEN" | npx wrangler secret put GH_PRIVADO_TOKEN
+          else
+            echo "Sin llave: las clases de la Executive Academy no se sincronizan todavía."
+          fi
       - name: Clave de Gemini para JARVIS (solo si está definida)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

@@ -28,6 +28,10 @@ export interface Env {
   TELEGRAM_CHAT_ID?: string;
   /** Solo para pruebas locales; en producción es https://api.telegram.org. */
   TELEGRAM_API?: string;
+  /** Token de GitHub de solo lectura sobre el repositorio privado de clases. Secreto del Worker; nunca en el repositorio. */
+  GH_PRIVADO_TOKEN?: string;
+  /** owner/repo privado donde viven las clases de la Executive Academy (carpeta academia/clases). */
+  CLASES_REPO?: string;
   /** Código de alta de un solo uso. Secreto del Worker; nunca en el repositorio. */
   ENROLL_CODE?: string;
 }

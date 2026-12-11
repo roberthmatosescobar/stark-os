@@ -203,7 +203,7 @@ export function Arc() {
 
       {estado === 'ok' && (
         <>
-          <nav aria-label="Vistas de ARC" className="sticky top-[calc(var(--safe-top)+64px)] z-10 -mx-4 mt-3 bg-bg/90 px-4 py-2 backdrop-blur">
+          <nav aria-label="Vistas de ARC" className="sticky top-[var(--alto-cabecera,calc(var(--safe-top)+64px))] z-10 -mx-4 mt-3 bg-bg/90 px-4 py-2 backdrop-blur">
             <div role="tablist" className="grid grid-cols-4 gap-1 rounded-2xl border border-white/10 bg-surface p-1">
               {VISTAS.map((v) => (
                 <button

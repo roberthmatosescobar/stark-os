@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../lib/api';
 import {
+  LISTA_TEMAS,
   TEMAS,
   diaLima,
   etiquetaDia,
@@ -16,11 +17,12 @@ import {
   type Pendiente,
   type Pomodoro,
   type Reporte,
+  type Tema,
 } from '../lib/arc';
 
 const mensajeDe = (e: unknown) => (e instanceof ApiError ? e.message : 'No se pudo completar. Inténtalo de nuevo.');
 const boton = 'min-h-12 rounded-2xl px-4 text-[16px] font-semibold disabled:opacity-40';
-const colorDe = (p: Pick<Pomodoro, 'tipo' | 'tema'> | null) => (p?.tipo === 'descanso' ? 'var(--arc-p1)' : p?.tema ? TEMAS[p.tema].color : 'var(--color-accent)');
+const colorDe = (p: Pick<Pomodoro, 'tipo' | 'tema'> | null) => (p?.tipo === 'descanso' ? 'var(--arc-p1)' : '#ff5a3c');
 const mmss = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -64,10 +66,11 @@ export function usePomodoro() {
   }, [cargar]);
 
   const activo = estado?.activo ?? null;
-  const restante = activo ? Date.parse(activo.fin_previsto) - (ahora + desfase) : 0;
+  // En pausa, el reloj se congela en el momento de la pausa.
+  const restante = activo ? Date.parse(activo.fin_previsto) - (activo.pausado ? Date.parse(activo.pausado) : ahora + desfase) : 0;
   // Al llegar a cero, se pide el estado al servidor (que lo marca como completado).
   useEffect(() => {
-    if (activo && restante <= 0 && !pedido.current) {
+    if (activo && !activo.pausado && restante <= 0 && !pedido.current) {
       pedido.current = true;
       void cargar().finally(() => (pedido.current = false));
     }
@@ -93,7 +96,7 @@ export function BarraPomodoro({ uso, abrir }: { uso: UsoPomodoro; abrir: () => v
         {p.tipo === 'enfoque' ? '⏱️' : '☕'}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-display text-[20px] font-semibold tabular-nums">{activo ? mmss(restante) : '¡Terminado!'}</span>
+        <span className="block font-display text-[20px] font-semibold tabular-nums">{activo ? `${activo.pausado ? '⏸ ' : ''}${mmss(restante)}` : '¡Terminado!'}</span>
         <span className="block truncate text-[13px] text-muted">{p.tipo === 'descanso' ? 'Descanso' : (p.titulo ?? 'Enfoque libre')}</span>
       </span>
       <span className="text-[13px] font-semibold text-accent">Abrir</span>
@@ -101,7 +104,7 @@ export function BarraPomodoro({ uso, abrir }: { uso: UsoPomodoro; abrir: () => v
   );
 }
 
-/** Pantalla completa del Pomodoro: preparar, en curso y terminado. */
+/** Pantalla completa del Pomodoro: preparar, en curso (con pausa), terminado y reloj a pantalla completa. */
 export function PantallaPomodoro({
   uso,
   pendientes,
@@ -119,13 +122,15 @@ export function PantallaPomodoro({
   const [elegido, setElegido] = useState<string>(inicial?.id ?? '');
   const [libre, setLibre] = useState('');
   const [minutos, setMinutos] = useState<number | null>(null);
+  const [serie, setSerie] = useState(1);
   const [ajustes, setAjustes] = useState(false);
+  const [completa, setCompleta] = useState(false);
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const aj = estado?.ajustes;
 
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && cerrar();
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !completa && cerrar();
     document.addEventListener('keydown', esc);
     const antes = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -133,7 +138,7 @@ export function PantallaPomodoro({
       document.removeEventListener('keydown', esc);
       document.body.style.overflow = antes;
     };
-  }, [cerrar]);
+  }, [cerrar, completa]);
 
   async function hacer(f: () => Promise<EstadoPomodoro>) {
     setOcupado(true);
@@ -141,28 +146,35 @@ export function PantallaPomodoro({
     try {
       aplicar(await f());
       limpiarTerminado();
+      return true;
     } catch (e) {
       setError(mensajeDe(e));
+      return false;
     } finally {
       setOcupado(false);
     }
   }
-  const iniciarEnfoque = (avisoId: string | null, titulo?: string | null) =>
-    hacer(() => pomodoroApi.iniciar({ tipo: 'enfoque', aviso_id: avisoId, titulo: titulo ?? null, minutos: minutos ?? undefined }));
+  const duracion = minutos ?? aj?.enfoque ?? 25;
+  const iniciarEnfoque = (avisoId: string | null, titulo?: string | null, n = serie) =>
+    hacer(() => pomodoroApi.iniciar({ tipo: 'enfoque', aviso_id: avisoId, titulo: titulo ?? null, minutos: duracion, serie: n }));
+  const pausar = () => hacer(() => pomodoroApi.pausar());
+  const continuar = () => hacer(() => pomodoroApi.reanudar());
+  const detener = () => hacer(() => pomodoroApi.terminar('registrar'));
 
   const p = activo ?? terminado;
-  const color = colorDe(p ?? (elegido ? { tipo: 'enfoque', tema: pendientes.find((x) => x.id === elegido)?.tema ?? null } : null));
-  const total = (activo?.minutos ?? 1) * 60_000;
-  const fraccion = activo ? Math.min(1, Math.max(0, restante / total)) : terminado ? 0 : 1;
-  const R = 108;
-  const C = 2 * Math.PI * R;
+  const pausado = !!activo?.pausado;
+  const elegidoP = pendientes.find((x) => x.id === elegido);
+  const color = p?.tipo === 'descanso' ? 'var(--arc-p1)' : '#ff5a3c';
+  const total = (activo?.minutos ?? duracion) * 60_000;
+  const avance = activo ? Math.min(1, Math.max(0, 1 - restante / total)) : terminado ? 1 : 0;
   const pendienteDe = (id: string | null) => (id ? pendientes.find((x) => x.id === id) : undefined);
   const hoy = estado?.hoy;
   const largo = !!aj && !!hoy && hoy.pomodoros > 0 && hoy.pomodoros % aj.cada === 0;
+  const tituloBloque = p ? (p.tipo === 'descanso' ? 'Descanso' : (p.titulo ?? 'Enfoque libre')) : (elegidoP?.titulo ?? (libre || 'Enfoque libre'));
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Pomodoro" className="fixed inset-0 z-50 overflow-y-auto bg-bg">
-      <div className="mx-auto flex min-h-full max-w-xl flex-col px-5 pb-[calc(var(--safe-bottom)+24px)] pt-[calc(var(--safe-top)+12px)]">
+    <div role="dialog" aria-modal="true" aria-label="Pomodoro" className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-bg">
+      <div className="mx-auto flex min-h-full w-full min-w-0 max-w-xl flex-col px-5 pb-[calc(var(--safe-bottom)+24px)] pt-[calc(var(--safe-top)+12px)]">
         <div className="flex items-center justify-between">
           <button type="button" onClick={cerrar} aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-full text-[20px] text-muted hover:bg-white/5">
             ⌄
@@ -173,42 +185,40 @@ export function PantallaPomodoro({
           </button>
         </div>
 
-        {ajustes && aj && <PanelAjustes aj={aj} guardar={(d) => void hacer(() => pomodoroApi.ajustes(d))} />}
+        {ajustes && aj && <PanelAjustes aj={aj} aplicar={aplicar} cerrar={() => setAjustes(false)} />}
 
-        {/* Reloj */}
-        <div className="relative mx-auto mt-6 grid h-[260px] w-[260px] place-items-center">
-          <svg viewBox="0 0 260 260" className="absolute inset-0 -rotate-90" aria-hidden="true">
-            <circle cx="130" cy="130" r={R} fill="none" stroke="rgb(255 255 255 / 0.08)" strokeWidth="10" />
-            <circle cx="130" cy="130" r={R} fill="none" stroke={color} strokeWidth="10" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - fraccion)} style={{ transition: 'stroke-dashoffset 0.3s linear' }} />
-          </svg>
-          <div className="text-center" aria-live="off">
-            <p className="font-display text-[56px] font-bold leading-none tabular-nums">{activo ? mmss(restante) : terminado ? '00:00' : `${String(minutos ?? aj?.enfoque ?? 25).padStart(2, '0')}:00`}</p>
-            <p className="mt-2 text-[14px] text-muted">
-              {activo ? `Termina a las ${horaLima(activo.fin_previsto)}` : terminado ? '¡Terminado!' : 'Listo para empezar'}
-            </p>
-          </div>
-        </div>
-        <p className="sr-only" aria-live="polite">
-          {activo ? `Quedan ${Math.ceil(restante / 60_000)} minutos` : terminado ? 'Bloque terminado' : ''}
-        </p>
-
-        {p && (
-          <div className="mt-6 text-center">
-            <p className="text-[19px] font-semibold">{p.tipo === 'descanso' ? 'Respira, estírate, toma agua.' : (p.titulo ?? 'Enfoque libre')}</p>
-            {p.tema && p.tipo === 'enfoque' && (
-              <p className="mt-1 text-[14px] font-medium" style={{ color: TEMAS[p.tema].color }}>
-                {TEMAS[p.tema].icono} {TEMAS[p.tema].nombre}
+        {(p || elegidoP) && (
+          <div className="mt-3 rounded-2xl border border-white/10 bg-surface/70 px-4 py-3 text-center">
+            <p className="text-[17px] font-semibold leading-snug">{tituloBloque}</p>
+            {(p?.tema ?? elegidoP?.tema) && p?.tipo !== 'descanso' && (
+              <p className="mt-0.5 text-[13px] font-medium" style={{ color: TEMAS[(p?.tema ?? elegidoP?.tema)!].color }}>
+                {TEMAS[(p?.tema ?? elegidoP?.tema)!].icono} {TEMAS[(p?.tema ?? elegidoP?.tema)!].nombre}
+              </p>
+            )}
+            {p?.serie_total && (
+              <p className="mt-0.5 text-[13px] text-muted">
+                {p.tipo === 'descanso' ? `Después sigue el pomodoro ${(p.serie_n ?? 0) + 1} de ${p.serie_total}` : `Pomodoro ${p.serie_n} de ${p.serie_total}`}
               </p>
             )}
           </div>
         )}
+
+        <ArcoReloj avance={avance} color={color} activo={!!activo}>
+          <p className="font-display text-[60px] font-light leading-none tabular-nums tracking-tight">{activo ? mmss(restante) : terminado ? '00:00' : `${String(duracion).padStart(2, '0')}:00`}</p>
+          <p className="mt-2 text-[14px] text-muted">
+            {activo ? (pausado ? '⏸ En pausa' : `Termina a las ${horaLima(activo.fin_previsto)}`) : terminado ? '¡Terminado!' : 'Listo para empezar'}
+          </p>
+        </ArcoReloj>
+        <p className="sr-only" aria-live="polite">
+          {activo ? (pausado ? 'En pausa' : `Quedan ${Math.ceil(restante / 60_000)} minutos`) : terminado ? 'Bloque terminado' : ''}
+        </p>
         {hoy && (
-          <p className="mt-3 text-center text-[14px] text-muted">
+          <p className="mt-2 text-center text-[14px] text-muted">
             Hoy: ⏱️ {hoy.pomodoros} · 🕒 {horasMin(hoy.minutos)} de enfoque
           </p>
         )}
 
-        <div className="mt-auto pt-8">
+        <div className="mt-auto pt-6">
           {error && (
             <p role="alert" className="mb-3 text-center text-[14px] text-[var(--arc-p3)]">
               {error}
@@ -216,19 +226,42 @@ export function PantallaPomodoro({
           )}
 
           {activo && (
-            <div className="grid grid-cols-2 gap-3">
-              <button type="button" disabled={ocupado} onClick={() => void hacer(() => pomodoroApi.terminar('registrar'))} className={`${boton} border border-white/15`}>
-                ⏹ Terminar ya
+            <div className="grid gap-3">
+              <div className="grid grid-cols-2 gap-3">
+                {pausado ? (
+                  <>
+                    <button type="button" disabled={ocupado} onClick={() => void continuar()} className={`${boton} bg-ink text-bg`}>
+                      ▶ Continuar
+                    </button>
+                    <button type="button" disabled={ocupado} onClick={() => void detener()} className={`${boton} border border-white/25`}>
+                      ⏹ Detener
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" disabled={ocupado} onClick={() => void pausar()} className={`${boton} border border-white/25`}>
+                      ⏸ Pausa
+                    </button>
+                    <button type="button" disabled={ocupado} onClick={() => void detener()} className={`${boton} border border-white/25`}>
+                      ⏹ Terminar ya
+                    </button>
+                  </>
+                )}
+              </div>
+              <button type="button" onClick={() => setCompleta(true)} className={`${boton} bg-white/10`}>
+                ⛶ Pantalla completa
               </button>
               <button
                 type="button"
                 disabled={ocupado}
                 onClick={() => window.confirm('¿Descartar este bloque? Ese tiempo no contará en tus reportes.') && void hacer(() => pomodoroApi.terminar('descartar'))}
-                className={`${boton} text-[var(--arc-p3)]`}
+                className="min-h-10 text-[14px] text-[var(--arc-p3)]"
               >
-                ✕ Descartar
+                Descartar este bloque
               </button>
-              <p className="col-span-2 text-center text-[13px] text-muted">Puedes cerrar la app: te aviso por Telegram cuando termine.</p>
+              <p className="text-center text-[12px] text-muted">
+                {pausado ? 'El reloj está detenido: el tiempo en pausa no cuenta.' : 'Puedes cerrar la app: te aviso por Telegram cuando termine. «Terminar ya» y «Detener» guardan el tiempo real.'}
+              </p>
             </div>
           )}
 
@@ -239,7 +272,7 @@ export function PantallaPomodoro({
                   <button type="button" disabled={ocupado} onClick={() => void hacer(() => pomodoroApi.iniciar({ tipo: 'descanso', aviso_id: terminado.aviso_id }))} className={`${boton} bg-[var(--arc-p1)] text-bg`}>
                     ☕ Descanso {largo ? aj?.descanso_largo : aj?.descanso_corto} min{largo ? ' (largo)' : ''}
                   </button>
-                  <button type="button" disabled={ocupado} onClick={() => void iniciarEnfoque(terminado.aviso_id, terminado.titulo)} className={`${boton} border border-white/15`}>
+                  <button type="button" disabled={ocupado} onClick={() => void iniciarEnfoque(terminado.aviso_id, terminado.titulo, 1)} className={`${boton} border border-white/15`}>
                     ⏱️ Otro Pomodoro
                   </button>
                   {pendienteDe(terminado.aviso_id) && (
@@ -257,7 +290,7 @@ export function PantallaPomodoro({
                   )}
                 </>
               ) : (
-                <button type="button" disabled={ocupado} onClick={() => void iniciarEnfoque(terminado.aviso_id, terminado.titulo)} className={`${boton} bg-accent text-bg`}>
+                <button type="button" disabled={ocupado} onClick={() => void iniciarEnfoque(terminado.aviso_id, terminado.titulo, 1)} className={`${boton} bg-accent text-bg`}>
                   ⏱️ Seguir con otro Pomodoro
                 </button>
               )}
@@ -268,41 +301,28 @@ export function PantallaPomodoro({
           )}
 
           {!activo && !terminado && (
-            <div className="grid gap-3">
-              <label className="block">
-                <span className="mb-1.5 block text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">¿En qué te vas a enfocar?</span>
-                <select value={elegido} onChange={(e) => setElegido(e.target.value)} className="min-h-12 w-full rounded-2xl border border-white/15 bg-surface px-3 text-[16px]">
-                  <option value="">Enfoque libre (sin pendiente)</option>
-                  {pendientes.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.tema ? `${TEMAS[x.tema].icono} ` : ''}
-                      {x.titulo}
-                      {x.pomodoros ? ` · ⏱️ ${x.pomodoros_hechos}/${x.pomodoros}` : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {!elegido && (
-                <label className="block">
-                  <span className="sr-only">Nombre del enfoque libre</span>
-                  <input value={libre} maxLength={200} onChange={(e) => setLibre(e.target.value)} placeholder="Opcional: por ejemplo «Leer SEA-001»" className="min-h-12 w-full rounded-2xl border border-white/15 bg-surface px-3 text-[16px] placeholder:text-muted/70" />
-                </label>
-              )}
-              <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Duración">
-                {[...new Set([aj?.enfoque ?? 25, 15, 25, 50])].sort((a, b) => a - b).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    aria-pressed={(minutos ?? aj?.enfoque ?? 25) === m}
-                    onClick={() => setMinutos(m)}
-                    className={`min-h-10 rounded-full border px-4 text-[14px] font-medium ${(minutos ?? aj?.enfoque ?? 25) === m ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}
-                  >
-                    {m} min
+            <div className="grid min-w-0 gap-4 [&>*]:min-w-0">
+              <ElegirTarea pendientes={pendientes} elegido={elegido} setElegido={setElegido} libre={libre} setLibre={setLibre} />
+              <ElegirDuracion valor={duracion} base={aj?.enfoque ?? 25} cambiar={setMinutos} />
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface px-3 py-2">
+                <div>
+                  <p className="text-[15px] font-semibold">Pomodoros seguidos</p>
+                  <p className="text-[12px] text-muted">
+                    {serie > 1 ? `${serie} × ${duracion} min con descansos · termina aprox. a las ${finSerie(serie, duracion, aj)}` : 'Uno solo'}
+                  </p>
+                </div>
+                <div className="flex items-center" role="group" aria-label="Cantidad de pomodoros">
+                  <button type="button" onClick={() => setSerie(Math.max(1, serie - 1))} aria-label="Uno menos" className="grid h-11 w-11 place-items-center rounded-full text-[22px]">
+                    −
                   </button>
-                ))}
+                  <span className="w-7 text-center text-[18px] font-semibold tabular-nums">{serie}</span>
+                  <button type="button" onClick={() => setSerie(Math.min(12, serie + 1))} aria-label="Uno más" className="grid h-11 w-11 place-items-center rounded-full text-[22px]">
+                    +
+                  </button>
+                </div>
               </div>
-              <button type="button" disabled={ocupado} onClick={() => void iniciarEnfoque(elegido || null, elegido ? null : libre)} className={`${boton} mt-1 bg-accent text-bg`}>
-                ▶ Iniciar Pomodoro
+              <button type="button" disabled={ocupado} onClick={() => void iniciarEnfoque(elegido || null, elegido ? null : libre)} className={`${boton} bg-[#ff5a3c] text-white`}>
+                ▶ Iniciar {serie > 1 ? `${serie} pomodoros` : 'Pomodoro'}
               </button>
               <button type="button" disabled={ocupado} onClick={() => void hacer(() => pomodoroApi.iniciar({ tipo: 'descanso' }))} className={`${boton} text-muted`}>
                 ☕ Solo un descanso ({aj?.descanso_corto ?? 5} min)
@@ -311,24 +331,326 @@ export function PantallaPomodoro({
           )}
         </div>
       </div>
+
+      {completa && (
+        <RelojCompleto
+          restante={activo ? restante : 0}
+          pausado={pausado}
+          terminado={!activo}
+          ocupado={ocupado}
+          pausar={() => void pausar()}
+          continuar={() => void continuar()}
+          detener={() => void detener().then(() => setCompleta(false))}
+          cerrar={() => setCompleta(false)}
+        />
+      )}
     </div>
   );
 }
 
-function PanelAjustes({ aj, guardar }: { aj: AjustesPomodoro; guardar: (d: Partial<AjustesPomodoro>) => void }) {
-  const [v, setV] = useState({ ...aj, meta_horas: aj.meta_semanal / 60 });
-  const campo = (k: keyof typeof v, etiqueta: string, min: number, max: number, paso = 1, unidad = 'min') => (
+/** Hora aproximada de fin de una serie: pomodoros más sus descansos (sin el último). */
+function finSerie(n: number, min: number, aj?: AjustesPomodoro) {
+  let total = n * min;
+  for (let i = 1; i < n; i++) total += aj && i % aj.cada === 0 ? aj.descanso_largo : (aj?.descanso_corto ?? 5);
+  return horaLima(new Date(Date.now() + total * 60_000).toISOString());
+}
+
+/** Anillo de marcas con el arco de avance (rojo en enfoque, verde en descanso), como en Focus To-Do. */
+function ArcoReloj({ avance, color, activo, children }: { avance: number; color: string; activo: boolean; children: ReactNode }) {
+  const grados = avance * 360;
+  const mascara = 'radial-gradient(circle, transparent 61%, #000 61.5%, #000 70%, transparent 70.5%)';
+  return (
+    <div className="relative mx-auto mt-5 grid h-[280px] w-[280px] place-items-center" aria-hidden={false}>
+      <svg viewBox="0 0 280 280" className="absolute inset-0" aria-hidden="true">
+        {Array.from({ length: 60 }, (_, i) => {
+          const a = (i / 60) * 2 * Math.PI;
+          const largo = i % 5 === 0 ? 10 : 6;
+          return (
+            <line
+              key={i}
+              x1={140 + Math.sin(a) * 136}
+              y1={140 - Math.cos(a) * 136}
+              x2={140 + Math.sin(a) * (136 - largo)}
+              y2={140 - Math.cos(a) * (136 - largo)}
+              stroke="rgb(255 255 255 / 0.22)"
+              strokeWidth={i % 5 === 0 ? 2.2 : 1.4}
+              strokeLinecap="round"
+            />
+          );
+        })}
+      </svg>
+      {avance > 0 && (
+        <div
+          className="absolute inset-0 rounded-full"
+          aria-hidden="true"
+          style={{
+            background: `conic-gradient(from 0deg, transparent 0deg, color-mix(in srgb, ${color} 18%, transparent) ${Math.max(0, grados - 200)}deg, ${color} ${grados}deg, transparent ${grados}deg)`,
+            WebkitMaskImage: mascara,
+            maskImage: mascara,
+            transition: activo ? 'background 0.3s linear' : undefined,
+          }}
+        />
+      )}
+      {avance > 0 && avance < 1 && (
+        <div className="absolute inset-0" aria-hidden="true" style={{ transform: `rotate(${grados}deg)` }}>
+          <div className="absolute left-1/2 top-[18px] h-[30px] w-[3px] -translate-x-1/2 rounded-full" style={{ background: color, boxShadow: `0 0 12px ${color}` }} />
+        </div>
+      )}
+      <div className="relative text-center">{children}</div>
+    </div>
+  );
+}
+
+/** Elegir en qué enfocarse: primero el área, luego la tarea (o enfoque libre). */
+function ElegirTarea({
+  pendientes,
+  elegido,
+  setElegido,
+  libre,
+  setLibre,
+}: {
+  pendientes: Pendiente[];
+  elegido: string;
+  setElegido: (id: string) => void;
+  libre: string;
+  setLibre: (t: string) => void;
+}) {
+  const inicialArea = pendientes.find((p) => p.id === elegido)?.tema ?? 'todas';
+  const [area, setArea] = useState<Tema | 'todas' | 'libre'>(elegido ? inicialArea : 'todas');
+  const [buscar, setBuscar] = useState('');
+  const areas = LISTA_TEMAS.filter((t) => pendientes.some((p) => p.tema === t));
+  const lista = pendientes.filter(
+    (p) => (area === 'todas' || p.tema === area) && (!buscar.trim() || p.titulo.toLowerCase().includes(buscar.trim().toLowerCase())),
+  );
+  const chipCls = (on: boolean) => `min-h-10 shrink-0 rounded-full border px-3.5 text-[14px] font-medium ${on ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`;
+  return (
+    <div>
+      <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">¿En qué te vas a enfocar?</p>
+      <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label="Área">
+        <button type="button" aria-pressed={area === 'todas'} onClick={() => setArea('todas')} className={chipCls(area === 'todas')}>
+          Todas
+        </button>
+        {areas.map((t) => (
+          <button key={t} type="button" aria-pressed={area === t} onClick={() => setArea(t)} className={chipCls(area === t)}>
+            {TEMAS[t].icono} {TEMAS[t].corto}
+          </button>
+        ))}
+        <button type="button" aria-pressed={area === 'libre'} onClick={() => (setArea('libre'), setElegido(''))} className={chipCls(area === 'libre')}>
+          ✏️ Libre
+        </button>
+      </div>
+      {area === 'libre' ? (
+        <label className="mt-2 block">
+          <span className="sr-only">Nombre del enfoque libre</span>
+          <input value={libre} maxLength={200} onChange={(e) => setLibre(e.target.value)} placeholder="Opcional: por ejemplo «Leer SEA-001»" className="min-h-12 w-full rounded-2xl border border-white/15 bg-surface px-3 text-[16px] placeholder:text-muted/70" />
+        </label>
+      ) : (
+        <>
+          {pendientes.length > 6 && (
+            <label className="mt-2 block">
+              <span className="sr-only">Buscar tarea</span>
+              <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="🔍 Buscar tarea" className="min-h-11 w-full rounded-xl border border-white/10 bg-surface px-3 text-[16px] placeholder:text-muted/70" />
+            </label>
+          )}
+          <ul className="mt-2 grid max-h-56 gap-1.5 overflow-y-auto" role="listbox" aria-label="Tareas">
+            {lista.map((p) => {
+              const sel = p.id === elegido;
+              const t = p.tema ? TEMAS[p.tema] : null;
+              return (
+                <li key={p.id} role="option" aria-selected={sel}>
+                  <button
+                    type="button"
+                    onClick={() => setElegido(sel ? '' : p.id)}
+                    className={`flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${sel ? 'border-accent bg-accent/10' : 'border-white/10 bg-surface'}`}
+                    style={{ boxShadow: t ? `inset 3px 0 0 ${t.color}` : undefined }}
+                  >
+                    <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 text-[11px] ${sel ? 'border-accent bg-accent text-bg' : 'border-white/30'}`} aria-hidden="true">
+                      {sel ? '✓' : ''}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px]">{p.titulo}</span>
+                      <span className="block text-[12px] text-muted">
+                        {t ? `${t.icono} ${t.corto}` : 'Sin área'}
+                        {(p.pomodoros > 0 || p.pomodoros_hechos > 0) && ` · ⏱️ ${p.pomodoros_hechos}${p.pomodoros ? `/${p.pomodoros}` : ''}`}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+            {!lista.length && <li className="px-1 py-3 text-[14px] text-muted">No hay tareas abiertas en esta área.</li>}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Duración: atajos y cualquier otra cantidad de minutos (1 a 180). */
+function ElegirDuracion({ valor, base, cambiar }: { valor: number; base: number; cambiar: (n: number) => void }) {
+  const atajos = [...new Set([15, base, 25, 50])].sort((a, b) => a - b);
+  const [otra, setOtra] = useState(!atajos.includes(valor));
+  const [texto, setTexto] = useState(String(valor));
+  return (
+    <div>
+      <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Duración de cada pomodoro</p>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Duración">
+        {atajos.map((m) => (
+          <button key={m} type="button" aria-pressed={!otra && valor === m} onClick={() => (setOtra(false), cambiar(m))} className={`min-h-10 rounded-full border px-4 text-[14px] font-medium ${!otra && valor === m ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+            {m} min
+          </button>
+        ))}
+        <button type="button" aria-pressed={otra} onClick={() => setOtra(true)} className={`min-h-10 rounded-full border px-4 text-[14px] font-medium ${otra ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+          Otra…
+        </button>
+      </div>
+      {otra && (
+        <label className="mt-2 flex items-center gap-2">
+          <span className="text-[14px] text-muted">Minutos:</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={180}
+            value={texto}
+            onChange={(e) => {
+              setTexto(e.target.value);
+              const n = Math.round(Number(e.target.value));
+              if (n >= 1 && n <= 180) cambiar(n);
+            }}
+            className="min-h-11 w-24 rounded-xl border border-white/15 bg-surface px-3 text-right text-[16px]"
+          />
+          <span className="text-[12px] text-muted">de 1 a 180</span>
+        </label>
+      )}
+    </div>
+  );
+}
+
+/** Reloj a pantalla completa: fondo negro, dígitos tipo «flip», en vertical (2 × 2) o en horizontal (4 en fila). */
+function RelojCompleto({
+  restante,
+  pausado,
+  terminado,
+  ocupado,
+  pausar,
+  continuar,
+  detener,
+  cerrar,
+}: {
+  restante: number;
+  pausado: boolean;
+  terminado: boolean;
+  ocupado: boolean;
+  pausar: () => void;
+  continuar: () => void;
+  detener: () => void;
+  cerrar: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Pantalla siempre encendida mientras el reloj está abierto (si el navegador lo permite).
+    let lock: { release: () => Promise<void> } | null = null;
+    const pedir = () =>
+      (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock
+        ?.request('screen')
+        .then((l) => (lock = l))
+        .catch(() => undefined);
+    void pedir();
+    const alVolver = () => document.visibilityState === 'visible' && void pedir();
+    document.addEventListener('visibilitychange', alVolver);
+    ref.current?.requestFullscreen?.().catch(() => undefined);
+    return () => {
+      document.removeEventListener('visibilitychange', alVolver);
+      void lock?.release().catch(() => undefined);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    };
+  }, []);
+  const txt = mmss(restante).replace(':', '');
+  const digitos = txt.split('');
+  return (
+    <div ref={ref} role="dialog" aria-modal="true" aria-label="Reloj a pantalla completa" className="fixed inset-0 z-[70] flex flex-col bg-black text-[#bdbdbd]">
+      <button type="button" onClick={cerrar} aria-label="Salir de pantalla completa" className="absolute left-[max(16px,var(--safe-left,0px))] top-[calc(var(--safe-top)+12px)] z-10 grid h-11 w-11 place-items-center rounded-full bg-white text-[18px] font-bold text-black">
+        ✕
+      </button>
+      <div className="grid flex-1 grid-cols-2 gap-3 p-4 pt-[calc(var(--safe-top)+64px)] pb-[calc(var(--safe-bottom)+96px)] landscape:grid-cols-4 landscape:pt-[calc(var(--safe-top)+16px)] landscape:pb-[calc(var(--safe-bottom)+16px)]" aria-hidden="true">
+        {digitos.map((d, i) => (
+          <div key={i} className={`relative grid place-items-center overflow-hidden rounded-2xl bg-[#141414] ${i === 2 ? 'landscape:ml-4' : ''}`}>
+            <span key={`${i}-${d}`} className="flip-digito font-display font-extrabold leading-none tabular-nums text-[min(42vw,30vh)] landscape:text-[min(19vw,62vh)]">
+              {d}
+            </span>
+            <span className="absolute inset-x-0 top-1/2 h-[4px] -translate-y-1/2 bg-black" />
+          </div>
+        ))}
+      </div>
+      <p className="sr-only" aria-live="polite">
+        {terminado ? 'Terminado' : pausado ? 'En pausa' : `Quedan ${Math.ceil(restante / 60_000)} minutos`}
+      </p>
+      <div className="absolute bottom-[calc(var(--safe-bottom)+20px)] left-1/2 flex -translate-x-1/2 items-center gap-4 rounded-full bg-[#26262c]/95 px-5 py-3">
+        {terminado ? (
+          <span className="px-2 text-[15px] font-semibold text-white">¡Terminado!</span>
+        ) : pausado ? (
+          <>
+            <button type="button" disabled={ocupado} onClick={continuar} aria-label="Continuar" className="grid h-12 w-12 place-items-center rounded-full bg-white text-[18px] text-black">
+              ▶
+            </button>
+            <button type="button" disabled={ocupado} onClick={detener} aria-label="Detener" className="grid h-12 w-12 place-items-center rounded-full bg-white text-[18px] font-bold text-black">
+              ■
+            </button>
+          </>
+        ) : (
+          <button type="button" disabled={ocupado} onClick={pausar} aria-label="Pausa" className="grid h-12 w-12 place-items-center rounded-full bg-white text-[18px] font-bold text-black">
+            ❚❚
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PanelAjustes({ aj, aplicar, cerrar }: { aj: AjustesPomodoro; aplicar: (e: EstadoPomodoro) => void; cerrar: () => void }) {
+  const [v, setV] = useState<Record<string, string>>({
+    enfoque: String(aj.enfoque),
+    descanso_corto: String(aj.descanso_corto),
+    descanso_largo: String(aj.descanso_largo),
+    cada: String(aj.cada),
+    meta_horas: String(aj.meta_semanal / 60),
+  });
+  const [estado, setEstado] = useState<'' | 'guardando' | 'ok'>('');
+  const [error, setError] = useState('');
+  const num = (k: string) => Number(String(v[k]).replace(',', '.').trim());
+  async function guardar() {
+    setError('');
+    const datos = {
+      enfoque: Math.round(num('enfoque')),
+      descanso_corto: Math.round(num('descanso_corto')),
+      descanso_largo: Math.round(num('descanso_largo')),
+      cada: Math.round(num('cada')),
+      meta_semanal: Math.round(num('meta_horas') * 60),
+    };
+    if (Object.values(datos).some((n) => !Number.isFinite(n))) return setError('Revisa los números: usa solo cifras (por ejemplo 26 o 26,5).');
+    setEstado('guardando');
+    try {
+      aplicar(await pomodoroApi.ajustes(datos));
+      setEstado('ok');
+      setTimeout(cerrar, 900);
+    } catch (e) {
+      setEstado('');
+      setError(mensajeDe(e));
+    }
+  }
+  const campo = (k: string, etiqueta: string, unidad: string, ayuda: string) => (
     <label className="flex items-center justify-between gap-3 border-b border-white/5 py-2">
-      <span className="text-[15px]">{etiqueta}</span>
+      <span>
+        <span className="block text-[15px]">{etiqueta}</span>
+        <span className="block text-[11px] text-muted">{ayuda}</span>
+      </span>
       <span className="flex items-center gap-2">
         <input
-          type="number"
+          type="text"
           inputMode="decimal"
-          min={min}
-          max={max}
-          step={paso}
           value={v[k]}
-          onChange={(e) => setV({ ...v, [k]: Number(e.target.value) })}
+          onChange={(e) => setV({ ...v, [k]: e.target.value })}
           className="min-h-10 w-20 rounded-xl border border-white/15 bg-bg px-2 text-right text-[16px]"
         />
         <span className="w-8 text-[13px] text-muted">{unidad}</span>
@@ -336,21 +658,28 @@ function PanelAjustes({ aj, guardar }: { aj: AjustesPomodoro; guardar: (d: Parti
     </label>
   );
   return (
-    <div className="mt-3 rounded-2xl border border-white/10 bg-surface p-4">
+    <form
+      className="mt-3 rounded-2xl border border-white/10 bg-surface p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void guardar();
+      }}
+    >
       <p className="mb-1 font-semibold">Ajustes del Pomodoro</p>
-      {campo('enfoque', 'Enfoque', 5, 120)}
-      {campo('descanso_corto', 'Descanso corto', 1, 30)}
-      {campo('descanso_largo', 'Descanso largo', 5, 60)}
-      {campo('cada', 'Descanso largo cada', 2, 8, 1, '⏱️')}
-      {campo('meta_horas', 'Meta semanal de enfoque', 0, 100, 0.5, 'h')}
-      <button
-        type="button"
-        onClick={() => guardar({ enfoque: v.enfoque, descanso_corto: v.descanso_corto, descanso_largo: v.descanso_largo, cada: v.cada, meta_semanal: Math.round(v.meta_horas * 60) })}
-        className="mt-3 min-h-11 w-full rounded-xl bg-accent font-semibold text-bg"
-      >
-        Guardar ajustes
+      {campo('enfoque', 'Enfoque', 'min', 'De 5 a 120')}
+      {campo('descanso_corto', 'Descanso corto', 'min', 'De 1 a 30')}
+      {campo('descanso_largo', 'Descanso largo', 'min', 'De 5 a 60')}
+      {campo('cada', 'Descanso largo cada', '⏱️', 'De 2 a 8 pomodoros')}
+      {campo('meta_horas', 'Meta semanal de enfoque', 'h', '0 = sin meta')}
+      {error && (
+        <p role="alert" className="mt-2 text-[13px] text-[var(--arc-p3)]">
+          {error}
+        </p>
+      )}
+      <button type="submit" disabled={estado === 'guardando'} className="mt-3 min-h-11 w-full rounded-xl bg-accent font-semibold text-bg disabled:opacity-60">
+        {estado === 'guardando' ? 'Guardando…' : estado === 'ok' ? '✓ Ajustes guardados' : 'Guardar ajustes'}
       </button>
-    </div>
+    </form>
   );
 }
 

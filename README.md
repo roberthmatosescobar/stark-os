@@ -37,6 +37,18 @@ npm run test:e2e       # iPhone 13 Pro Max con passkey virtual (requiere Chrome)
 
 Los datos de prueba están marcados como **Fixture de prueba**.
 
+## STARK Executive Academy (0.13)
+
+Programa de formación del fundador (comunicación, voz, argumentación, ventas y negociación), separado de la STARK Academy de IA. Ruta: **Explorar → STARK Executive Academy**.
+
+- **Centro de control:** clase actual y siguiente, estado de cada clase y **tiempo real de estudio** (solo Pomodoros hechos dentro del Aula; el tiempo planificado no cuenta).
+- **Ruta:** semana 1 (SEA-001 a SEA-008) y malla de 12 meses con sus hitos (metas, no logros).
+- **Clases automáticas:** cada 30 minutos el Worker lee `academia/clases/*.md` del repositorio **privado** `stark-os-privado` con un token de solo lectura (secreto `GH_PRIVADO_TOKEN`) y guarda en D1 solo lo que cambió, validando encabezado, código, versión y agenda de 180 min. Una versión nueva pasa a ser la vigente. **El contenido vive solo en D1 y en el repositorio privado**; nunca en este repositorio. Que llegue una clase no marca actividades como hechas. «Revisar ahora» fuerza una revisión.
+- **Aula:** secciones navegables, Markdown seguro (sin HTML ni scripts), diagramas Mermaid dibujados con componentes propios, agenda con casillas, gráficos, tamaño del efecto, selector 15/30/60 s, simulador de decisión (intérprete aritmético mínimo), casillas persistentes, entregables con contador, prompts copiables para ChatGPT/Claude, estado de la clase (completada, en revisión, requiere refuerzo), apuntes privados por sección y ⏱️ Pomodoro asociado a la clase.
+- API privada: `/api/private/executive`, `/sincronizar`, `/importar` (respaldo), `/clase/:id`, `/clase/:id/progreso` y `/clase/:id/nota`. Migración `0016_executive.sql`.
+
+**Pomodoro 0.13:** duración libre (1–180 min), series de hasta 12 pomodoros que se encadenan solos con sus descansos, **pausa** (el tiempo en pausa no cuenta y el aviso se reprograma), botones Pausa · Terminar ya y, en pausa, Continuar · Detener (también en Telegram), arco de avance rojo con marcas al estilo Focus To-Do, **reloj a pantalla completa** en negro con dígitos tipo flip (vertical 2 × 2, horizontal en fila, pantalla siempre encendida si el navegador lo permite), selección de tarea por área y ajustes con confirmación.
+
 ## Pomodoro y Reportes de ARC (0.12)
 
 - **⏱️ Pomodoro** desde la cabecera de ARC o desde cada pendiente («▶ Iniciar Pomodoro»). El reloj vive en el servidor: se puede cerrar la app y, al terminar, el motor avisa por Telegram con botones (☕ Descanso · ⏱️ Otro Pomodoro · ✓ Terminé este pendiente). Descanso largo cada N pomodoros. «Terminar ya» registra el tiempo real; «Descartar» no cuenta.

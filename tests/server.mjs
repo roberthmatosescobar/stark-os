@@ -35,6 +35,7 @@ function servirEdiciones(port) {
     telegram: [],
     telegramModo: 'ok',
     ntfy: [],
+    clases: [],
   };
   const srv = createServer((req, res) => {
     if (req.url === '/biblioteca.json') {
@@ -142,6 +143,17 @@ function servirEdiciones(port) {
         });
       return;
     }
+    // Repositorio privado de clases simulado (API de contenidos de GitHub).
+    if (req.method === 'GET' && req.url?.startsWith('/repos/') && req.url.includes('/contents/')) {
+      if (req.headers.authorization !== 'Bearer token-privado-de-prueba') return res.writeHead(401).end('{}');
+      const ruta = decodeURIComponent(req.url.split('/contents/')[1].split('?')[0]);
+      if (ruta === 'academia/clases')
+        return res
+          .writeHead(200, { 'Content-Type': 'application/json' })
+          .end(JSON.stringify(estado.clases.map((c) => ({ name: c.path.split('/').pop(), path: c.path, sha: c.sha, type: 'file' }))));
+      const c = estado.clases.find((x) => x.path === ruta);
+      return c ? res.writeHead(200, { 'Content-Type': 'text/plain' }).end(c.contenido) : res.writeHead(404).end('{}');
+    }
     // ntfy simulado.
     if (req.method === 'POST' && req.url === '/ntfy') {
       let cuerpo = '';
@@ -188,7 +200,7 @@ export async function startServer(port) {
   if (busy) throw new Error(`El puerto ${port} ya está ocupado por otro servidor`);
   const persist = mkdtempSync(join(tmpdir(), 'stark-d1-'));
   const root = new URL('..', import.meta.url).pathname;
-  writeFileSync(join(root, '.dev.vars'), `ENROLL_CODE=${TEST_ENROLL_CODE}\nGH_DISPATCH_TOKEN=token-de-prueba\nGEMINI_API_KEY=clave-de-prueba\nTELEGRAM_BOT_TOKEN=${TEST_TELEGRAM_TOKEN}\nTELEGRAM_CHAT_ID=${TEST_TELEGRAM_CHAT}\nNTFY_TOPIC=tema-de-prueba-fixture-0001\n`);
+  writeFileSync(join(root, '.dev.vars'), `ENROLL_CODE=${TEST_ENROLL_CODE}\nGH_DISPATCH_TOKEN=token-de-prueba\nGEMINI_API_KEY=clave-de-prueba\nTELEGRAM_BOT_TOKEN=${TEST_TELEGRAM_TOKEN}\nTELEGRAM_CHAT_ID=${TEST_TELEGRAM_CHAT}\nNTFY_TOPIC=tema-de-prueba-fixture-0001\nGH_PRIVADO_TOKEN=token-privado-de-prueba\n`);
   const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' };
   execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'stark-os-db', '--local', '--persist-to', persist], {
     cwd: root,
