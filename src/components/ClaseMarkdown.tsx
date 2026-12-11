@@ -130,6 +130,18 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
     if (t.type === 'table') {
       const tb = t as Tokens.Table;
       const cab = tb.header.map((c) => c.text.trim());
+      if (/^(estudio|medición|medicion)$/i.test(cab[0]) && cab.some((c) => /^efecto/i.test(c)) && cab.some((c) => /^IC\b/i.test(c))) {
+        salida.push(<Evidencia key={k} tabla={tb} />);
+        continue;
+      }
+      if (/^recurso$/i.test(cab[0]) && cab.some((c) => /^tipo$/i.test(c))) {
+        salida.push(<Recursos key={k} tabla={tb} />);
+        continue;
+      }
+      if (/^mito$/i.test(cab[0]) && cab.length >= 2) {
+        salida.push(<Mitos key={k} tabla={tb} />);
+        continue;
+      }
       if (/^unidad$/i.test(cab[0]) && /^minutos$/i.test(cab[1] ?? '')) {
         salida.push(<AgendaInteractiva key={k} tabla={tb} ctx={ctx} />);
         continue;
@@ -316,8 +328,30 @@ function AgendaInteractiva({ tabla, ctx }: { tabla: Tokens.Table; ctx: Contexto 
   const total = filas.reduce((a, r) => a + minutos(r), 0);
   const marcados = filas.filter((_, n) => ctx.progreso[`agenda:${n}`] === '1');
   const suma = marcados.reduce((a, r) => a + minutos(r), 0);
+  const colTipo = tabla.header.findIndex((c) => /^tipo$/i.test(c.text.trim()));
+  const tipoDe = (r: Tokens.TableCell[]) => (colTipo >= 0 ? (r[colTipo]?.text.trim() ?? '') : '');
+  const tipos = colTipo >= 0 ? [...new Set(filas.map(tipoDe).filter(Boolean))] : [];
+  const porTipo = tipos.map((t) => ({ t, min: filas.filter((r) => tipoDe(r) === t).reduce((a, r) => a + minutos(r), 0), color: colorTipo(t) }));
   return (
     <div className="mt-3 rounded-2xl border border-white/10 bg-surface">
+      {porTipo.length > 0 && (
+        <figure className="border-b border-white/10 px-3 py-3" aria-label="Distribución de la clase">
+          <div className="flex h-3 overflow-hidden rounded-full" aria-hidden="true">
+            {porTipo.map((x) => (
+              <span key={x.t} style={{ width: `${total ? (x.min / total) * 100 : 0}%`, background: x.color }} />
+            ))}
+          </div>
+          <figcaption className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+            {porTipo.map((x) => (
+              <span key={x.t} className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm" style={{ background: x.color }} aria-hidden="true" />
+                {x.t}: <strong className="tabular-nums">{x.min} min</strong>
+                <span className="text-muted">({total ? Math.round((x.min / total) * 100) : 0} %)</span>
+              </span>
+            ))}
+          </figcaption>
+        </figure>
+      )}
       <ul>
         {filas.map((r, n) => {
           const hecho = ctx.progreso[`agenda:${n}`] === '1';
@@ -326,8 +360,13 @@ function AgendaInteractiva({ tabla, ctx }: { tabla: Tokens.Table; ctx: Contexto 
               <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2">
                 <input type="checkbox" checked={hecho} onChange={() => ctx.marcar(`agenda:${n}`, hecho ? null : '1')} className="h-5 w-5 shrink-0 accent-[var(--color-accent)]" />
                 <span className={`flex-1 text-[15px] ${hecho ? 'text-muted line-through' : ''}`}>{enLinea(r[0].tokens)}</span>
-                <span className="shrink-0 text-[13px] tabular-nums text-muted">
-                  {minutos(r)} min{r[2]?.text.trim() ? ` · ${r[2].text.trim()}` : ''}
+                <span className="shrink-0 text-right text-[13px] tabular-nums text-muted">
+                  {minutos(r)} min{r[2]?.text.trim() && colTipo !== 2 ? ` · ${r[2].text.trim()}` : ''}
+                  {tipoDe(r) && (
+                    <span className="ml-1.5 inline-block rounded-full px-1.5 py-px text-[11px] font-semibold text-bg" style={{ background: colorTipo(tipoDe(r)) }}>
+                      {tipoDe(r)}
+                    </span>
+                  )}
                 </span>
               </label>
             </li>
@@ -498,6 +537,133 @@ function GraficoAnual({ tabla }: { tabla: Tokens.Table }) {
         {series.map((s) => `${s.nombre}: ${anios.map((a, i) => `${a} S/${s.valores[i].toLocaleString('es-PE')}`).join(', ')}.`).join(' ')}
       </p>
     </figure>
+  );
+}
+
+const colorTipo = (t: string) =>
+  /teor/i.test(t) ? 'var(--color-accent)' : /pr[aá]ct/i.test(t) ? '#f5b544' : /descanso/i.test(t) ? 'rgba(255,255,255,0.35)' : '#9b8cff';
+
+// ── Evidencia: varios tamaños de efecto con su intervalo (forest plot) ───────
+function Evidencia({ tabla }: { tabla: Tokens.Table }) {
+  const cab = tabla.header.map((c) => c.text.trim());
+  const iEf = cab.findIndex((c) => /^efecto/i.test(c));
+  const iIc = cab.findIndex((c) => /^IC\b/i.test(c));
+  const filas = tabla.rows
+    .map((r) => {
+      const g = Number(/(-?\d+(?:\.\d+)?)/.exec(r[iEf]?.text.replace(',', '.') ?? '')?.[1]);
+      const ic = /(-?\d+(?:\.\d+)?)\s*[–-]\s*(-?\d+(?:\.\d+)?)/.exec(r[iIc]?.text.replace(/,/g, '.') ?? '');
+      return { r, g, lo: ic ? Number(ic[1]) : NaN, hi: ic ? Number(ic[2]) : NaN };
+    })
+    .filter((f) => Number.isFinite(f.g) && Number.isFinite(f.lo) && Number.isFinite(f.hi));
+  if (!filas.length) return <Tabla tabla={tabla} />;
+  const min = Math.min(0, ...filas.map((f) => f.lo));
+  const max = Math.max(1, Math.ceil(Math.max(...filas.map((f) => f.hi)) * 4) / 4);
+  const x = (v: number) => `${((v - min) / (max - min)) * 100}%`;
+  const marcas = [min, ...[0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].filter((m) => m > min && m <= max)];
+  return (
+    <figure className="mt-3 rounded-2xl border border-white/10 bg-surface p-3">
+      <figcaption className="text-[13px] text-muted">Tamaño del efecto (punto) e intervalo de confianza del 95 % (línea)</figcaption>
+      <ul className="mt-3 grid gap-3">
+        {filas.map((f, n) => (
+          <li key={n}>
+            <div className="flex items-baseline justify-between gap-3 text-[14px]">
+              <span className="min-w-0">{enLinea(f.r[0].tokens)}</span>
+              <span className="shrink-0 font-semibold tabular-nums">{f.r[iEf].text.trim()}</span>
+            </div>
+            <div className="relative mx-1 mt-1 h-5" role="img" aria-label={`${textoPlano(f.r[0].tokens)}: ${f.g}, intervalo de ${f.lo} a ${f.hi}`}>
+              <div className="absolute inset-x-0 top-1/2 border-t border-white/10" />
+              <div className="absolute top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-accent/70" style={{ left: x(f.lo), width: `calc(${x(f.hi)} - ${x(f.lo)})` }} />
+              <div className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-bg bg-accent" style={{ left: x(f.g) }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="relative mx-1 mt-1 h-4 border-t border-white/20 text-[11px] text-muted" aria-hidden="true">
+        {marcas.map((m) => (
+          <span key={m} className="absolute -translate-x-1/2 pt-0.5" style={{ left: x(m) }}>
+            {m}
+          </span>
+        ))}
+      </div>
+      <p className="mt-3 text-[12px] text-muted">Un tamaño del efecto no es un porcentaje de mejora. Valores cercanos a 0.2 se consideran pequeños, a 0.5 moderados y a 0.8 grandes (convención de Cohen).</p>
+      <details className="mt-2 text-[13px]">
+        <summary className="cursor-pointer text-muted">Ver los datos en tabla</summary>
+        <Tabla tabla={tabla} />
+      </details>
+    </figure>
+  );
+}
+
+// ── Fichas de recursos: libros, podcasts, videos, lecturas y cursos ──────────
+const ICONO_RECURSO: [RegExp, string][] = [
+  [/libro/i, '📘'],
+  [/podcast/i, '🎧'],
+  [/video|conferencia|clase grabada|charla/i, '🎬'],
+  [/curso/i, '🎓'],
+  [/art[ií]culo cient|investigaci|metaan|estudio/i, '🔬'],
+  [/lectura|art[ií]culo|gu[ií]a|informe|est[aá]ndar/i, '📄'],
+];
+function Recursos({ tabla }: { tabla: Tokens.Table }) {
+  const cab = tabla.header.map((c) => c.text.trim());
+  const iTipo = cab.findIndex((c) => /^tipo$/i.test(c));
+  return (
+    <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+      {tabla.rows.map((r, n) => {
+        const tipo = r[iTipo]?.text.trim() ?? '';
+        const icono = ICONO_RECURSO.find(([re]) => re.test(tipo))?.[1] ?? '📌';
+        return (
+          <li key={n} className="rounded-2xl border border-white/10 bg-surface p-3">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">
+              <span aria-hidden="true">{icono} </span>
+              {tipo}
+            </p>
+            <p className="mt-1 text-[15px] font-semibold leading-snug">{enLinea(r[0].tokens)}</p>
+            <dl className="mt-1.5 grid gap-0.5 text-[13px]">
+              {r.map((c, m) =>
+                m === 0 || m === iTipo || !c.text.trim() ? null : (
+                  <div key={m} className="flex gap-1.5">
+                    <dt className="shrink-0 text-muted">{cab[m]}:</dt>
+                    <dd className="min-w-0">{enLinea(c.tokens)}</dd>
+                  </div>
+                ),
+              )}
+            </dl>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// ── Mitos frente a evidencia ─────────────────────────────────────────────────
+function Mitos({ tabla }: { tabla: Tokens.Table }) {
+  const cab = tabla.header.map((c) => c.text.trim());
+  return (
+    <ul className="mt-3 grid gap-2">
+      {tabla.rows.map((r, n) => (
+        <li key={n} className="overflow-hidden rounded-2xl border border-white/10 bg-surface">
+          <p className="flex gap-2 border-b border-white/10 bg-[var(--arc-p3)]/10 px-3 py-2 text-[14px]">
+            <span aria-hidden="true">✗</span>
+            <span>
+              <span className="sr-only">{cab[0]}: </span>
+              {enLinea(r[0].tokens)}
+            </span>
+          </p>
+          <div className="px-3 py-2 text-[14px]">
+            {r.slice(1).map((c, m) => (
+              <p key={m} className={m ? 'mt-1 text-[13px] text-muted' : 'flex gap-2'}>
+                {m === 0 && <span aria-hidden="true" className="text-accent">✓</span>}
+                <span>
+                  {m > 0 && <span className="font-semibold">{cab[m + 1]}: </span>}
+                  {m === 0 && <span className="sr-only">{cab[1]}: </span>}
+                  {enLinea(c.tokens)}
+                </span>
+              </p>
+            ))}
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
