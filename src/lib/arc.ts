@@ -136,6 +136,7 @@ export interface Pomodoro {
   inicio: string;
   fin_previsto: string;
   estado: 'en_curso' | 'completado' | 'cancelado';
+  clase_id?: string | null;
 }
 export interface AjustesPomodoro {
   enfoque: number;
@@ -163,7 +164,7 @@ export interface Reporte {
 const pbase = '/api/private/pomodoro';
 export const pomodoroApi = {
   estado: () => api.get<EstadoPomodoro>(pbase),
-  iniciar: (datos: { tipo: 'enfoque' | 'descanso'; aviso_id?: string | null; minutos?: number; titulo?: string | null }) => api.post<EstadoPomodoro>(`${pbase}/iniciar`, datos),
+  iniciar: (datos: { tipo: 'enfoque' | 'descanso'; aviso_id?: string | null; clase_id?: string | null; minutos?: number; titulo?: string | null }) => api.post<EstadoPomodoro>(`${pbase}/iniciar`, datos),
   terminar: (modo: 'registrar' | 'descartar') => api.post<EstadoPomodoro>(`${pbase}/terminar`, { modo }),
   ajustes: (datos: Partial<AjustesPomodoro>) => api.request<EstadoPomodoro>(`${pbase}/ajustes`, 'PUT', datos),
   reporte: (desde: string, hasta: string) => api.get<Reporte>(`${pbase}/reporte?desde=${desde}&hasta=${hasta}`),

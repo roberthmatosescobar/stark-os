@@ -11,6 +11,7 @@ import { rutasBiblioteca } from './biblioteca';
 import { informesDominicales, rutasCaene, rutasCaenePublicas } from './caene';
 import { ejecutarMotor, estadoMotor, rutasAvisos } from './avisos';
 import { rutasPomodoro } from './pomodoro';
+import { rutasExecutive } from './executive';
 import { rutaTelegram } from './telegram';
 
 async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
@@ -45,7 +46,8 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
     (await rutasConectado(request, env, path)) ??
     (await rutasIdeas(request, env, path)) ??
     (await rutasAvisos(request, env, path)) ??
-    (await rutasPomodoro(request, env, path));
+    (await rutasPomodoro(request, env, path)) ??
+    (await rutasExecutive(request, env, path));
   if (seguimientos) return seguimientos;
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
   if (path === '/api/private/whoami') {

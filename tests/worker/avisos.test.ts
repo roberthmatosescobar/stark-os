@@ -597,3 +597,84 @@ describe('Pomodoro y Reportes (0.12)', () => {
     expect((await llamar(`/api/private/avisos/${body.aviso.id}`, { method: 'PATCH', body: JSON.stringify({ pomodoros: 99 }) })).status).toBe(400);
   });
 });
+
+describe('STARK Executive Academy (0.13)', () => {
+  // Clase de prueba genérica (sin datos personales): mismo formato que las clases reales.
+  const clase = (version = '1.0', minutos = [60, 10, 110]) => `# STARK Executive Academy — SEA-099 v${version}
+
+# STARK EXECUTIVE ACADEMY
+## Clase 099 — Clase de prueba del importador
+
+- Código: SEA-099.
+- Versión académica: ${version}.
+- Duración: 180 minutos.
+- Semana: 3.
+
+## Agenda académica
+
+| Unidad | Minutos | Intervalo |
+|---|---:|---|
+| Teoría | ${minutos[0]} | |
+| Descanso | ${minutos[1]} | |
+| Práctica | ${minutos[2]} | |
+| Total | ${minutos.reduce((a, b) => a + b, 0)} | |
+
+# UNIDAD 1. Teoría
+
+Texto de la unidad con <script>alert(1)</script> que nunca se ejecuta.
+
+# UNIDAD 2. Práctica
+
+- [ ] Primera actividad.
+`;
+  const importar = (markdown: string, extra: Record<string, unknown> = {}) =>
+    llamar('/api/private/executive/importar', { method: 'POST', body: JSON.stringify({ markdown, ...extra }) });
+
+  it('vista previa, validación y confirmación de la importación', async () => {
+    let r = await importar(clase());
+    expect(r.status).toBe(200);
+    expect(r.body.vista).toMatchObject({ id: 'SEA-099', version: '1.0', titulo: 'Clase de prueba del importador', semana: 3, duracion: 180 });
+    expect(r.body.vista.agenda).toHaveLength(3);
+    expect(r.body.vista.advertencias).toEqual(['El archivo contiene etiquetas <script>: se mostrarán como texto y nunca se ejecutarán.']);
+    expect(r.body.conflicto).toBeNull();
+    // La vista previa no guarda nada.
+    expect((await llamar('/api/private/executive/clase/SEA-099')).status).toBe(404);
+    expect((await importar('# Otra cosa\n\ntexto')).status).toBe(400);
+    expect((await importar('')).status).toBe(400);
+    const corta = await importar(clase('1.0', [60, 10, 100]));
+    expect(corta.body.vista.advertencias.join(' ')).toContain('suma 170 min');
+    r = await importar(clase(), { confirmar: true });
+    expect(r.status).toBe(201);
+    const c = await llamar('/api/private/executive/clase/SEA-099');
+    expect(c.body.clase).toMatchObject({ id: 'SEA-099', version: '1.0' });
+    expect(c.body.clase.markdown).toContain('# UNIDAD 2. Práctica');
+    expect((await importar(clase(), { confirmar: true })).status).toBe(409);
+    expect((await importar(clase(), { confirmar: true, reemplazar: true })).status).toBe(201);
+    expect((await importar(clase('1.1'))).body.conflicto).toBe('otra_version');
+    await importar(clase('1.1'), { confirmar: true });
+    expect((await llamar('/api/private/executive/clase/SEA-099')).body.clase.version).toBe('1.1');
+    const resumen = await llamar('/api/private/executive');
+    expect(resumen.body.clases.filter((x: any) => x.id === 'SEA-099')).toHaveLength(1);
+  });
+
+  it('progreso y apuntes separados del contenido; el estudio real sale del Pomodoro', async () => {
+    const put = (sub: string, datos: unknown) => llamar(`/api/private/executive/clase/SEA-099/${sub}`, { method: 'PUT', body: JSON.stringify(datos) });
+    expect((await put('progreso', { clave: 'agenda:0', valor: '1' })).status).toBe(200);
+    expect((await put('progreso', { clave: 'seccion', valor: '3' })).status).toBe(200);
+    expect((await put('progreso', { clave: 'mal clave!', valor: '1' })).status).toBe(400);
+    expect((await put('nota', { seccion: 'UNIDAD 1. Teoría', texto: 'Mi apunte' })).status).toBe(200);
+    let c = await llamar('/api/private/executive/clase/SEA-099');
+    expect(c.body.progreso).toMatchObject({ 'agenda:0': '1', seccion: '3' });
+    expect(c.body.notas[0]).toMatchObject({ seccion: 'UNIDAD 1. Teoría', texto: 'Mi apunte' });
+    await put('progreso', { clave: 'agenda:0', valor: null });
+    // Pomodoro de estudio sobre la clase.
+    const p = await llamar('/api/private/pomodoro/iniciar', { method: 'POST', body: JSON.stringify({ tipo: 'enfoque', clase_id: 'SEA-099' }) });
+    expect(p.body.activo).toMatchObject({ clase_id: 'SEA-099', tema: 'estudios', titulo: 'SEA-099 · Clase de prueba del importador' });
+    server.sql(`UPDATE pomodoro SET inicio = '${hace(25)}' WHERE estado = 'en_curso'`);
+    await llamar('/api/private/pomodoro/terminar', { method: 'POST', body: JSON.stringify({ modo: 'registrar' }) });
+    c = await llamar('/api/private/executive/clase/SEA-099');
+    expect(c.body.progreso['agenda:0']).toBeUndefined();
+    expect(c.body.estudio).toEqual({ pomodoros: 1, minutos: 25 });
+    expect((await llamar('/api/private/pomodoro/iniciar', { method: 'POST', body: JSON.stringify({ tipo: 'enfoque', clase_id: 'SEA-404' }) })).status).toBe(400);
+  });
+});

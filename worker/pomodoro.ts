@@ -37,6 +37,7 @@ export interface FilaPomodoro {
   fin: string | null;
   estado: 'en_curso' | 'completado' | 'cancelado';
   aviso_fin: string | null;
+  clase_id: string | null; // clase de la Executive Academy
 }
 
 export async function leerAjustes(env: Env): Promise<Ajustes> {
@@ -92,7 +93,7 @@ export async function terminar(env: Env, modo: 'registrar' | 'descartar', ahoraM
 /** Inicia un bloque. Si había otro en curso, se registra el tiempo que llevaba. */
 export async function iniciar(
   env: Env,
-  datos: { tipo: 'enfoque' | 'descanso'; aviso_id?: string | null; minutos?: number; titulo?: string | null },
+  datos: { tipo: 'enfoque' | 'descanso'; aviso_id?: string | null; clase_id?: string | null; minutos?: number; titulo?: string | null },
   ahoraMs = Date.now(),
 ): Promise<FilaPomodoro | string> {
   const aj = await leerAjustes(env);
@@ -105,6 +106,11 @@ export async function iniciar(
     if (!a) return 'El pendiente no existe.';
     tema = a.tema;
     titulo = a.titulo;
+  } else if (datos.clase_id) {
+    const c = await env.DB.prepare('SELECT titulo FROM ea_clase WHERE id = ?1 AND vigente = 1').bind(datos.clase_id).first<{ titulo: string }>();
+    if (!c) return 'La clase no existe.';
+    tema = 'estudios';
+    titulo = titulo ?? `${datos.clase_id} · ${c.titulo}`;
   }
   await terminar(env, 'registrar', ahoraMs);
   let minutos = datos.minutos;
@@ -122,10 +128,10 @@ export async function iniciar(
   const ahora = iso(ahoraMs);
   const fin = iso(ahoraMs + minutos * MIN);
   await env.DB.prepare(
-    `INSERT INTO pomodoro (id, aviso_id, tema, titulo, tipo, minutos, inicio, fin_previsto, estado, aviso_fin, creado)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'en_curso', ?9, ?7)`,
+    `INSERT INTO pomodoro (id, aviso_id, clase_id, tema, titulo, tipo, minutos, inicio, fin_previsto, estado, aviso_fin, creado)
+     VALUES (?1, ?2, ?10, ?3, ?4, ?5, ?6, ?7, ?8, 'en_curso', ?9, ?7)`,
   )
-    .bind(id, datos.aviso_id ?? null, tema, titulo, datos.tipo, minutos, ahora, fin, avisoFin)
+    .bind(id, datos.aviso_id ?? null, tema, titulo, datos.tipo, minutos, ahora, fin, avisoFin, datos.clase_id ?? null)
     .run();
   // El aviso de fin lo envía el motor; su texto se arma al enviarlo (con los totales del momento).
   await env.DB.prepare(
@@ -150,7 +156,7 @@ export async function mensajeFin(env: Env, avisoFin: string, ahoraMs = Date.now(
   if (!p || p.estado === 'cancelado') return null;
   const hoy = await deHoy(env, ahoraMs);
   const aj = await leerAjustes(env);
-  const ref = p.aviso_id ?? '-';
+  const ref = p.aviso_id ?? (p.clase_id ? `c${p.clase_id}` : '-');
   if (p.tipo === 'enfoque') {
     const largo = hoy.pomodoros > 0 && hoy.pomodoros % aj.cada === 0;
     const descanso = largo ? aj.descanso_largo : aj.descanso_corto;
@@ -193,9 +199,10 @@ export function textoInicio(p: FilaPomodoro, ahoraMs = Date.now()): { text: stri
 
 /** Botones de Pomodoro en Telegram: p:e (enfoque), p:d (descanso), p:t (terminar), p:x (descartar). */
 export async function callbackPomodoro(env: Env, data: string, ahoraMs = Date.now()): Promise<{ aviso: string; mensaje?: { text: string; reply_markup?: unknown } }> {
-  const m = /^p:([edtx]):([0-9a-f-]{36}|-)$/.exec(data);
+  const m = /^p:([edtx]):([0-9a-f-]{36}|cSEA-\d{3}|-)$/.exec(data);
   if (!m) return { aviso: 'Botón no válido.' };
-  const ref = m[2] === '-' ? null : m[2];
+  const clase = m[2].startsWith('c') ? m[2].slice(1) : null;
+  const ref = m[2] === '-' || clase ? null : m[2];
   if (m[1] === 't' || m[1] === 'x') {
     const p = await terminar(env, m[1] === 't' ? 'registrar' : 'descartar', ahoraMs);
     if (!p) return { aviso: 'No había nada en marcha.' };
@@ -218,7 +225,7 @@ export async function callbackPomodoro(env: Env, data: string, ahoraMs = Date.no
       titulo = a?.titulo ?? null;
     }
   }
-  const p = await iniciar(env, { tipo: m[1] === 'e' ? 'enfoque' : 'descanso', aviso_id: avisoId, titulo }, ahoraMs);
+  const p = await iniciar(env, { tipo: m[1] === 'e' ? 'enfoque' : 'descanso', aviso_id: avisoId, clase_id: clase, titulo }, ahoraMs);
   if (typeof p === 'string') return { aviso: p };
   return { aviso: p.tipo === 'enfoque' ? '⏱️ ¡A enfocarse!' : '☕ ¡A descansar!', mensaje: textoInicio(p, ahoraMs) };
 }
@@ -342,8 +349,9 @@ export async function rutasPomodoro(request: Request, env: Env, path: string): P
     const b = await cuerpo();
     if (b.tipo !== 'enfoque' && b.tipo !== 'descanso') return invalido('Elige enfoque o descanso.');
     if (b.aviso_id != null && (typeof b.aviso_id !== 'string' || !/^[0-9a-f-]{36}$/.test(b.aviso_id))) return invalido('Pendiente no válido.');
+    if (b.clase_id != null && (typeof b.clase_id !== 'string' || !/^SEA-\d{3}$/.test(b.clase_id))) return invalido('Clase no válida.');
     if (b.minutos != null && (!Number.isInteger(b.minutos) || (b.minutos as number) < 1 || (b.minutos as number) > 180)) return invalido('La duración debe ser de 1 a 180 minutos.');
-    const p = await iniciar(env, { tipo: b.tipo, aviso_id: (b.aviso_id as string) ?? null, minutos: b.minutos as number | undefined, titulo: typeof b.titulo === 'string' ? b.titulo : null }, ahoraMs);
+    const p = await iniciar(env, { tipo: b.tipo, aviso_id: (b.aviso_id as string) ?? null, clase_id: (b.clase_id as string) ?? null, minutos: b.minutos as number | undefined, titulo: typeof b.titulo === 'string' ? b.titulo : null }, ahoraMs);
     if (typeof p === 'string') return invalido(p);
     return estado();
   }

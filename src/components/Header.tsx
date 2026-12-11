@@ -1,7 +1,7 @@
 import { BrandLogo } from './Brand';
 import { IconBell, IconBookmark, IconSearch, IconUser } from './Icons';
 import { Link, useRouter } from '../lib/router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 
 /** Notas nuevas de los seguimientos (0 sin sesión). Se actualiza al navegar y al marcarlas como vistas. */
@@ -31,8 +31,17 @@ const btn =
 export function Header() {
   const { path } = useRouter();
   const nuevas = useAlertasNuevas(path);
+  // Alto real de la cabecera (cambia si el eslogan ocupa dos líneas): lo usan las barras fijas de ARC y del Aula.
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--alto-cabecera', `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
-    <header className="sticky top-0 z-20 glass border-b border-white/5 pt-[var(--safe-top)]">
+    <header ref={ref} className="sticky top-0 z-20 glass border-b border-white/5 pt-[var(--safe-top)]">
       <div className="mx-auto grid max-w-xl grid-cols-[88px_1fr_88px] items-center px-3 py-2">
         <div className="flex justify-start gap-0.5">
           <Link to="/buscar" className={btn} aria-label="Buscar noticias">

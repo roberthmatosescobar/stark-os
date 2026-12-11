@@ -37,6 +37,16 @@ npm run test:e2e       # iPhone 13 Pro Max con passkey virtual (requiere Chrome)
 
 Los datos de prueba están marcados como **Fixture de prueba**.
 
+## STARK Executive Academy (0.13)
+
+Programa de formación del fundador (comunicación, voz, argumentación, ventas y negociación), separado de la STARK Academy de IA. Ruta: **Explorar → STARK Executive Academy**.
+
+- **Centro de control:** clase actual y siguiente, estado de cada clase y **tiempo real de estudio** (solo Pomodoros hechos dentro del Aula; el tiempo planificado no cuenta).
+- **Ruta:** semana 1 (SEA-001 a SEA-008) y malla de 12 meses con sus hitos (metas, no logros).
+- **Importador:** las clases se importan desde la app como Markdown versionado, con vista previa, validación (encabezado, código, versión, agenda de 180 min) y control de versiones. **El contenido vive solo en D1** (tiene datos personales): nunca se versiona en este repositorio. Importar no marca actividades como hechas.
+- **Aula:** secciones navegables, Markdown seguro (sin HTML ni scripts), diagramas Mermaid dibujados con componentes propios, agenda con casillas, gráficos, tamaño del efecto, selector 15/30/60 s, simulador de decisión (intérprete aritmético mínimo), casillas persistentes, entregables con contador, prompts copiables para ChatGPT/Claude, estado de la clase (completada, en revisión, requiere refuerzo), apuntes privados por sección y ⏱️ Pomodoro asociado a la clase.
+- API privada: `/api/private/executive`, `/importar`, `/clase/:id`, `/clase/:id/progreso` y `/clase/:id/nota`. Migración `0016_executive.sql`.
+
 ## Pomodoro y Reportes de ARC (0.12)
 
 - **⏱️ Pomodoro** desde la cabecera de ARC o desde cada pendiente («▶ Iniciar Pomodoro»). El reloj vive en el servidor: se puede cerrar la app y, al terminar, el motor avisa por Telegram con botones (☕ Descanso · ⏱️ Otro Pomodoro · ✓ Terminé este pendiente). Descanso largo cada N pomodoros. «Terminar ya» registra el tiempo real; «Descartar» no cuenta.
