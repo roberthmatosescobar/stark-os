@@ -10,6 +10,7 @@ import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
 import { ntfy } from './seguimientos';
 import { enviarTelegram, telegramListo } from './telegram';
+import { esTema, horarios, type Tema } from './arc-texto';
 
 const LIMA_MS = -5 * 3_600_000;
 const MIN = 60_000;
@@ -28,17 +29,20 @@ export interface FilaAviso {
   id: string;
   origen: 'arc' | 'academia' | 'sistema';
   canal: 'telegram' | 'ntfy';
+  tema: Tema | null;
   titulo: string;
   detalle: string | null;
+  evento: string;
+  previos: string;
   programado: string;
   estado: 'pendiente' | 'enviando' | 'enviado' | 'confirmado' | 'cancelado' | 'fallido';
   intentos: number;
   ultimo_error: string | null;
   confirmar: number;
   repetir: Repetir | null;
-  ancla: string | null;
   bloqueado_hasta: string | null;
   enviado: string | null;
+  ultimo_tipo: 'previo' | 'evento' | null;
   respondido: string | null;
   respaldo: string | null;
   telegram_msg: number | null;
@@ -83,6 +87,27 @@ const formatoLima = new Intl.DateTimeFormat('es-PE', {
 });
 export const horaLima = (fecha: string) => formatoLima.format(new Date(fecha));
 
+export const previosDe = (f: Pick<FilaAviso, 'previos'>): number[] => {
+  try {
+    const v = JSON.parse(f.previos);
+    return Array.isArray(v) ? v.filter((n) => Number.isInteger(n) && n > 0) : [];
+  } catch {
+    return [];
+  }
+};
+
+/** Primera entrega de una ocurrencia que aún no pasó (si todas pasaron, la del evento). */
+export function primeraEntrega(evento: string, previos: number[], ahora: number): string {
+  const ev = Date.parse(evento);
+  return iso(horarios(ev, previos).find((t) => t >= ahora) ?? ev);
+}
+
+/** Avanza una serie a su próxima ocurrencia futura. */
+function avanzarSerie(f: FilaAviso, ahora: number): { evento: string; programado: string } {
+  const evento = siguiente(f.evento, f.repetir!, ahora);
+  return { evento, programado: primeraEntrega(evento, previosDe(f), ahora + 1) };
+}
+
 export const ETIQUETA_REPETIR: Record<Repetir, string> = { diario: 'cada día', semanal: 'cada semana', habiles: 'cada día hábil' };
 
 async function registrar(env: Env, avisoId: string, canal: string, resultado: 'ok' | 'error' | 'respaldo', detalle: string | null, momento: string) {
@@ -113,10 +138,10 @@ const AVISO_DISCRETO = (env: Env) => ({
   tags: ['bell'],
 });
 
-async function entregar(env: Env, f: FilaAviso): Promise<{ ok: true; mensaje?: number; via: string } | { ok: false; error: string }> {
+async function entregar(env: Env, f: FilaAviso, tipo: 'previo' | 'evento'): Promise<{ ok: true; mensaje?: number; via: string } | { ok: false; error: string }> {
   if (f.canal === 'telegram') {
     if (telegramListo(env)) {
-      const r = await enviarTelegram(env, f);
+      const r = await enviarTelegram(env, f, tipo);
       return r.ok ? { ok: true, mensaje: r.mensaje, via: 'telegram' } : { ok: false, error: r.error };
     }
     // Telegram aún sin configurar: aviso discreto por ntfy para que nada se pierda.
@@ -156,26 +181,33 @@ export async function ejecutarMotor(env: Env, ahoraMs = Date.now()) {
       .run();
     if (!reserva.meta.changes) continue;
 
-    const r = await entregar(env, f);
+    const programadoMs = Date.parse(f.programado);
+    const tipo = programadoMs < Date.parse(f.evento) ? 'previo' : 'evento';
+    const r = await entregar(env, f, tipo);
     if (r.ok) {
       resumen.enviados++;
-      await registrar(env, f.id, r.via, 'ok', null, ahora);
-      if (f.repetir) {
-        const proxima = siguiente(f.ancla ?? f.programado, f.repetir, ahoraMs);
-        await env.DB.prepare(
-          `UPDATE aviso SET estado = 'pendiente', programado = ?2, ancla = ?2, enviado = ?3, intentos = 0, ultimo_error = NULL,
-             bloqueado_hasta = NULL, telegram_msg = ?4, actualizado = ?3 WHERE id = ?1`,
-        )
-          .bind(f.id, proxima, ahora, r.mensaje ?? null)
-          .run();
-      } else {
-        await env.DB.prepare(
-          `UPDATE aviso SET estado = 'enviado', enviado = ?2, intentos = 0, ultimo_error = NULL, bloqueado_hasta = NULL,
-             telegram_msg = ?3, actualizado = ?2 WHERE id = ?1`,
-        )
-          .bind(f.id, ahora, r.mensaje ?? null)
-          .run();
+      await registrar(env, f.id, r.via, 'ok', tipo, ahora);
+      // Tras un aviso previo viene la siguiente entrega de la misma ocurrencia; tras el evento, la serie avanza o termina.
+      // Si el motor llegó tarde, se saltan los previos que ya pasaron; el aviso de la hora nunca se salta.
+      const base = Math.max(programadoMs, ahoraMs);
+      const siguienteEntrega =
+        tipo === 'previo' ? (horarios(Date.parse(f.evento), previosDe(f)).find((t) => t > base) ?? Date.parse(f.evento)) : undefined;
+      let estado: FilaAviso['estado'] = 'enviado';
+      let evento = f.evento;
+      let programado = f.programado;
+      if (siguienteEntrega !== undefined) {
+        estado = 'pendiente';
+        programado = iso(Math.max(siguienteEntrega, ahoraMs));
+      } else if (f.repetir) {
+        estado = 'pendiente';
+        ({ evento, programado } = avanzarSerie(f, ahoraMs));
       }
+      await env.DB.prepare(
+        `UPDATE aviso SET estado = ?2, evento = ?3, programado = ?4, enviado = ?5, ultimo_tipo = ?6, intentos = 0, ultimo_error = NULL,
+           bloqueado_hasta = NULL, telegram_msg = ?7, actualizado = ?5 WHERE id = ?1`,
+      )
+        .bind(f.id, estado, evento, programado, ahora, tipo, r.mensaje ?? null)
+        .run();
       continue;
     }
 
@@ -211,7 +243,7 @@ export async function ejecutarMotor(env: Env, ahoraMs = Date.now()) {
   const limite = iso(ahoraMs - RESPALDO_MIN * MIN);
   const sinRespuesta = await env.DB.prepare(
     `SELECT id FROM aviso
-     WHERE confirmar = 1 AND canal = 'telegram' AND enviado IS NOT NULL AND enviado <= ?1
+     WHERE confirmar = 1 AND canal = 'telegram' AND ultimo_tipo = 'evento' AND enviado IS NOT NULL AND enviado <= ?1
        AND estado IN ('enviado', 'pendiente', 'enviando')
        AND (respondido IS NULL OR respondido < enviado)
        AND (respaldo IS NULL OR respaldo < enviado)
@@ -239,13 +271,19 @@ export async function responder(env: Env, id: string, accion: Accion, ahoraMs = 
   if (accion === 'cerrar' || (accion === 'hecho' && !f.repetir)) {
     sql = "UPDATE aviso SET estado = 'confirmado', respondido = ?2, bloqueado_hasta = NULL, actualizado = ?2 WHERE id = ?1";
     valores = [id, ahora];
-  } else if (accion === 'hecho') {
-    // Serie: queda hecha esta vez y sigue programada.
+  } else if (accion === 'hecho' && f.ultimo_tipo === 'evento') {
+    // Serie ya avisada a la hora: queda hecha esta vez y sigue programada.
     sql = 'UPDATE aviso SET respondido = ?2, actualizado = ?2 WHERE id = ?1';
     valores = [id, ahora];
+  } else if (accion === 'hecho') {
+    // Serie hecha antes de su hora (desde un aviso previo): se salta a la siguiente ocurrencia.
+    const { evento, programado } = avanzarSerie(f, ahoraMs);
+    sql = `UPDATE aviso SET estado = 'pendiente', evento = ?3, programado = ?4, respondido = ?2, ultimo_tipo = NULL, intentos = 0,
+             bloqueado_hasta = NULL, actualizado = ?2 WHERE id = ?1`;
+    valores = [id, ahora, evento, programado];
   } else {
     const nueva = accion === 'posponer1h' ? iso(ahoraMs + 60 * MIN) : mananaNueveLima(ahoraMs);
-    // Posponer mueve solo esta entrega: la hora base de la serie (ancla) no cambia.
+    // Posponer repite el aviso más tarde; la hora del compromiso y la de la serie no cambian.
     sql = `UPDATE aviso SET estado = 'pendiente', programado = ?3, respondido = ?2, intentos = 0, ultimo_error = NULL,
              bloqueado_hasta = NULL, actualizado = ?2 WHERE id = ?1`;
     valores = [id, ahora, nueva];
@@ -258,9 +296,11 @@ export async function responder(env: Env, id: string, accion: Accion, ahoraMs = 
 
 export interface NuevoAviso {
   origen: 'arc' | 'academia';
+  tema?: Tema | null;
   titulo: string;
   detalle?: string | null;
-  programado: string;
+  evento: string;
+  previos?: number[];
   confirmar?: boolean;
   repetir?: Repetir | null;
 }
@@ -271,11 +311,26 @@ export async function crearAviso(env: Env, datos: NuevoAviso, ahoraMs = Date.now
   const ahora = iso(ahoraMs);
   const canal = datos.origen === 'arc' ? 'telegram' : 'ntfy';
   const confirmar = datos.confirmar ?? datos.origen === 'arc';
+  const previos = [...new Set(datos.previos ?? [])].sort((a, b) => b - a);
+  const programado = primeraEntrega(datos.evento, previos, ahoraMs);
   await env.DB.prepare(
-    `INSERT INTO aviso (id, origen, canal, titulo, detalle, programado, confirmar, repetir, ancla, creado, actualizado)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)`,
+    `INSERT INTO aviso (id, origen, canal, tema, titulo, detalle, evento, previos, programado, confirmar, repetir, creado, actualizado)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)`,
   )
-    .bind(id, datos.origen, canal, datos.titulo, datos.detalle ?? null, datos.programado, confirmar ? 1 : 0, datos.repetir ?? null, datos.repetir ? datos.programado : null, ahora)
+    .bind(
+      id,
+      datos.origen,
+      canal,
+      datos.tema ?? null,
+      datos.titulo,
+      datos.detalle ?? null,
+      datos.evento,
+      JSON.stringify(previos),
+      programado,
+      confirmar ? 1 : 0,
+      datos.repetir ?? null,
+      ahora,
+    )
     .run();
   return (await env.DB.prepare('SELECT * FROM aviso WHERE id = ?1').bind(id).first<FilaAviso>())!;
 }
@@ -288,34 +343,45 @@ export function validarNuevo(body: unknown, ahoraMs = Date.now()): NuevoAviso | 
   if (!titulo || titulo.length > 200) return 'El título es obligatorio (hasta 200 caracteres).';
   const detalle = b.detalle == null ? null : typeof b.detalle === 'string' ? b.detalle.trim() : undefined;
   if (detalle === undefined || (detalle && detalle.length > 1000)) return 'El detalle admite hasta 1000 caracteres.';
-  if (typeof b.programado !== 'string' || Number.isNaN(Date.parse(b.programado))) return 'La fecha no es válida.';
-  const t = Date.parse(b.programado);
+  if (typeof b.evento !== 'string' || Number.isNaN(Date.parse(b.evento))) return 'La fecha no es válida.';
+  const t = Date.parse(b.evento);
   if (t < ahoraMs - DIA || t > ahoraMs + 400 * DIA) return 'La fecha debe estar entre ayer y los próximos 400 días.';
   if (b.repetir != null && !REPETICIONES.includes(b.repetir as Repetir)) return 'Repetición no válida.';
   if (b.confirmar != null && typeof b.confirmar !== 'boolean') return 'confirmar debe ser verdadero o falso.';
+  if (b.tema != null && !esTema(b.tema)) return 'Tema no válido.';
+  const previos = b.previos ?? [];
+  if (!Array.isArray(previos) || previos.length > 3 || previos.some((p) => !Number.isInteger(p) || p <= 0 || p > 30 * 1440))
+    return 'Los avisos previos son hasta 3, en minutos, de 1 minuto a 30 días.';
   return {
     origen: b.origen,
+    tema: (b.tema as Tema | null) ?? null,
+    previos: previos as number[],
     titulo,
     detalle: detalle || null,
-    programado: iso(t),
+    evento: iso(t),
     confirmar: b.confirmar as boolean | undefined,
     repetir: (b.repetir as Repetir | null) ?? null,
   };
 }
 
-const PUBLICOS = 'id, origen, canal, titulo, detalle, programado, estado, intentos, confirmar, repetir, enviado, respondido, respaldo, creado';
+const PUBLICOS =
+  'id, origen, canal, tema, titulo, detalle, evento, previos, programado, estado, intentos, confirmar, repetir, enviado, ultimo_tipo, respondido, respaldo, creado';
 const publico = (f: FilaAviso) => ({
   id: f.id,
   origen: f.origen,
   canal: f.canal,
+  tema: f.tema,
   titulo: f.titulo,
   detalle: f.detalle,
+  evento: f.evento,
+  previos: previosDe(f),
   programado: f.programado,
   estado: f.estado,
   intentos: f.intentos,
   confirmar: Boolean(f.confirmar),
   repetir: f.repetir,
   enviado: f.enviado,
+  ultimo_tipo: f.ultimo_tipo,
   respondido: f.respondido,
   respaldo: f.respaldo,
   creado: f.creado,

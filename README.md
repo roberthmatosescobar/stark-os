@@ -39,7 +39,11 @@ Los datos de prueba están marcados como **Fixture de prueba**.
 
 ## Motor de avisos y ARC (0.10)
 
-- **ARC** (Asistente de Recordatorios y Compromisos de JARVIS) avisa por **Telegram**, que es de ida y vuelta: cada aviso trae botones «Hecho», «Pospón 1 h» y «Mañana 9:00». Los seguimientos (diario, semanal o días hábiles) vuelven hasta que los cierras.
+- **ARC** (Asistente de Recordatorios y Compromisos de JARVIS) vive en **Telegram**, que es de ida y vuelta. Le escribes qué quieres recordar y te guía con botones: tema, día, hora, aviso previo, repetición y observaciones; al final muestra un resumen con «Guardar», «Cambiar» o «Cancelar». Nada se guarda sin tu confirmación.
+- **Atajo rápido** en una línea: `20/12 16:45 Factura auspiciador X #CorpCAENE | preguntar por la orden`. También entiende «hoy», «mañana» o un día de la semana al inicio, y horas como `4:45 pm`.
+- **Temas** (sin importar mayúsculas ni tildes): 💎 `#Personal` (Jade), 📘 `#Estudios` (Zafiro), 🏛️ `#CorpCAENE` (Cobre), 🎓 `#CaeneEducacion` (Amatista), 🤝 `#ELE` (Champán). `#Trabajo` pregunta la empresa.
+- **Aviso previo**: a la hora, 15 min, 1 h, 1 día o lo que escribas («45 min», «1 día y 15 min»; hasta 3). Los avisos previos traen «Hecho»; el de la hora trae «Hecho», «Pospón 1 h» y «Mañana 9:00». Los seguimientos (diario, semanal o días hábiles) vuelven hasta que los cierras.
+- Comandos: `/nuevo`, `/pendientes`, `/cancelar`, `/prueba`, `/estado`, `/ayuda`.
 - Los avisos de la **Academia** y las alertas de la app salen por **ntfy**, que es solo de ida y nunca lleva datos sensibles.
 - El **motor** corre cada minuto (Cron Trigger) con reserva antes de enviar (sin avisos dobles), reintentos con espera creciente y, tras 5 fallos, una alerta sin detalles. Si un pendiente de ARC no se confirma en 30 minutos, llega un aviso discreto por ntfy.
 - El **vigía** (workflow horario) consulta `/api/public/motor`, que solo publica la hora de la última vuelta, y avisa por ntfy si el motor se detuvo.
