@@ -109,7 +109,7 @@ export function Arc() {
   }
 
   async function eliminar(p: Pendiente) {
-    if (!window.confirm(`¿Eliminar «${p.titulo}»? No se puede deshacer.`)) return;
+    if (!window.confirm(`¿Eliminar «${p.titulo}»? No se puede deshacer${p.completado ? ' y deja de contar en tus reportes' : ''}.`)) return;
     try {
       await arcApi.borrar(p.id);
       setLista((l) => l.filter((x) => x.id !== p.id));
@@ -120,7 +120,7 @@ export function Arc() {
     }
   }
   async function eliminarCompletados(n: number) {
-    if (!window.confirm(`¿Eliminar ${n === 1 ? 'el pendiente completado' : `los ${n} pendientes completados`}? No se puede deshacer.`)) return;
+    if (!window.confirm(`¿Eliminar ${n === 1 ? 'el pendiente completado' : `los ${n} pendientes completados`}? No se puede deshacer y dejan de contar en tus reportes.`)) return;
     try {
       const { eliminados } = await arcApi.limpiarCompletados();
       setLista((l) => l.filter((x) => x.estado !== 'confirmado'));

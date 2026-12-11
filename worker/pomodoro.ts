@@ -362,7 +362,9 @@ export async function callbackPomodoro(env: Env, data: string, ahoraMs = Date.no
 
 // ── Reportes ──────────────────────────────────────────────────────────────────
 interface Sesion {
+  id: string;
   aviso_id: string | null;
+  clase_id: string | null;
   tema: Tema | null;
   titulo: string | null;
   inicio: string;
@@ -380,7 +382,7 @@ export async function reporte(env: Env, desde: string, hasta: string, ahoraMs = 
   const sesiones = async (a: string, b: string) =>
     (
       await env.DB.prepare(
-        `SELECT aviso_id, tema, titulo, inicio, fin, pausa_ms FROM pomodoro
+        `SELECT id, aviso_id, clase_id, tema, titulo, inicio, fin, pausa_ms FROM pomodoro
          WHERE tipo = 'enfoque' AND estado = 'completado' AND inicio >= ?1 AND inicio < ?2 ORDER BY inicio`,
       )
         .bind(iso(inicioDia(a)), iso(inicioDia(sumarDias(b, 1))))
@@ -388,9 +390,11 @@ export async function reporte(env: Env, desde: string, hasta: string, ahoraMs = 
     ).results;
   const completados = async (a: string, b: string) =>
     (
-      await env.DB.prepare("SELECT completado FROM aviso WHERE origen = 'arc' AND completado >= ?1 AND completado < ?2")
+      await env.DB.prepare(
+        "SELECT id, titulo, tema, prioridad, completado FROM aviso WHERE origen = 'arc' AND completado >= ?1 AND completado < ?2 ORDER BY completado DESC",
+      )
         .bind(iso(inicioDia(a)), iso(inicioDia(sumarDias(b, 1))))
-        .all<{ completado: string }>()
+        .all<{ id: string; titulo: string; tema: Tema | null; prioridad: number; completado: string }>()
     ).results;
   const min = (s: Sesion) => Math.max(0, Math.round((Date.parse(s.fin) - Date.parse(s.inicio) - (s.pausa_ms ?? 0)) / MIN));
 
@@ -435,6 +439,11 @@ export async function reporte(env: Env, desde: string, hasta: string, ahoraMs = 
     temas: [...porTema.values()].sort((a, b) => b.minutos - a.minutos),
     pendientes: [...porPendiente.values()].sort((a, b) => b.minutos - a.minutos).slice(0, 10),
     meta_semanal: aj.meta_semanal,
+    // Detalle para «tocar» las tarjetas: cada bloque de enfoque y cada pendiente completado, del más reciente al más antiguo.
+    bloques: actual
+      .map((s) => ({ id: s.id, titulo: s.titulo ?? 'Enfoque libre', tema: s.tema, clase_id: s.clase_id, inicio: s.inicio, fin: s.fin, minutos: min(s) }))
+      .reverse(),
+    completados_lista: hechos,
   };
 }
 
@@ -519,6 +528,13 @@ export async function rutasPomodoro(request: Request, env: Env, path: string): P
       .bind(aj.enfoque, aj.descanso_corto, aj.descanso_largo, aj.cada, aj.meta_semanal, iso(ahoraMs))
       .run();
     return estado();
+  }
+  // Borrar un bloque ya registrado: deja de contar en los reportes (y en las horas de estudio de la Academy).
+  const borrar = /^\/api\/private\/pomodoro\/bloque\/([0-9a-f-]{36})$/.exec(path);
+  if (borrar && request.method === 'DELETE') {
+    const r = await env.DB.prepare("UPDATE pomodoro SET estado = 'cancelado' WHERE id = ?1 AND estado = 'completado'").bind(borrar[1]).run();
+    if (!r.meta.changes) return error(404, 'not_found', 'private', 'Ese bloque no existe.');
+    return json({ ok: true }, { surface: 'private' });
   }
   if (path === '/api/private/pomodoro/reporte' && request.method === 'GET') {
     const q = new URL(request.url).searchParams;
