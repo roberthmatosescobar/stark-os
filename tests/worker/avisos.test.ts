@@ -515,6 +515,16 @@ describe('Pomodoro y Reportes (0.12)', () => {
     server.sql(`UPDATE aviso SET programado = '${hace(0.05)}', evento = '${hace(0.05)}' WHERE origen = 'sistema' AND estado = 'pendiente'`);
   };
 
+  it('el botón de Pomodoro funciona aunque el id del pendiente empiece con «c»', async () => {
+    const { body } = await crear({ origen: 'arc', titulo: 'Pendiente con c', evento: null });
+    const id = 'c' + body.aviso.id.slice(1);
+    server.sql(`UPDATE aviso SET id = '${id}' WHERE id = '${body.aviso.id}'`);
+    await callback(`p:e:${id}`);
+    await esperar(async () => (await pom()).body.activo?.aviso_id === id);
+    expect((await pom()).body.activo).toMatchObject({ tipo: 'enfoque', aviso_id: id, titulo: 'Pendiente con c' });
+    await callback('p:x:-');
+  });
+
   it('un Pomodoro sobre un pendiente: corre en el servidor, avisa por Telegram al terminar y cuenta en el pendiente', async () => {
     const { body } = await crear({ origen: 'arc', titulo: 'Leer SEA-001 P', tema: 'estudios', evento: null });
     const id = body.aviso.id;

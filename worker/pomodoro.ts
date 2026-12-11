@@ -331,7 +331,8 @@ export async function callbackPomodoro(env: Env, data: string, ahoraMs = Date.no
     if (typeof p === 'string') return { aviso: p };
     return { aviso: m[1] === 'p' ? '⏸ En pausa' : '▶ ¡Seguimos!', mensaje: textoInicio(p, ahoraMs) };
   }
-  const clase = m[2].startsWith('c') ? m[2].slice(1) : null;
+  // Un UUID también puede empezar con «c»: solo es clase si tiene la forma cSEA-NNN.
+  const clase = /^cSEA-\d{3}$/.test(m[2]) ? m[2].slice(1) : null;
   const ref = m[2] === '-' || clase ? null : m[2];
   if (m[1] === 't' || m[1] === 'x') {
     const p = await terminar(env, m[1] === 't' ? 'registrar' : 'descartar', ahoraMs);
