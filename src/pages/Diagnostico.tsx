@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type AuthState } from '../lib/api';
+import { PruebaVoz } from '../components/PruebaVoz';
 
 interface CacheInfo {
   name: string;
@@ -100,6 +101,7 @@ export function Diagnostico() {
           </li>
         ))}
       </ul>
+      <PruebaVoz />
     </>
   );
 }

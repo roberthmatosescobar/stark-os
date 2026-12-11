@@ -72,7 +72,9 @@ describe('seguimientos', () => {
     nueva.generado = new Date(Date.now() + 5000).toISOString();
     nueva.articulos = [
       { ...nueva.articulos[0], id: 'abcdef0123456789', titulo: 'OpenAI abre oficina en Lima', url: 'https://ejemplo.pe/openai-lima', relacionadas: [] },
-      ...nueva.articulos.slice(1, 5),
+      // Solo notas sin «OpenAI»: así la única coincidencia nueva es la nota agregada, sea cual sea la fecha de hoy
+      // (las notas del fixture envejecen y dejan de entrar en el relleno inicial de 7 días).
+      ...nueva.articulos.slice(1).filter((a: unknown) => !/openai/i.test(JSON.stringify(a))).slice(0, 4),
     ];
     server.ediciones.respuesta = nueva;
     await fetch(`${server.url}/cdn-cgi/handler/scheduled?cron=${encodeURIComponent('*/30 * * * *')}`);
