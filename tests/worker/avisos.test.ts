@@ -521,8 +521,8 @@ describe('Pomodoro y Reportes (0.12)', () => {
     expect(Date.parse(r.body.activo.fin_previsto) - Date.parse(r.body.activo.inicio)).toBe(25 * 60_000);
     terminarYa(25);
     await motor();
-    await esperar(() => enviosCon('🍅 ¡Pomodoro terminado!').length >= 1);
-    const m = enviosCon('🍅 ¡Pomodoro terminado!').at(-1);
+    await esperar(() => enviosCon('⏱️ ¡Pomodoro terminado!').length >= 1);
+    const m = enviosCon('⏱️ ¡Pomodoro terminado!').at(-1);
     expect(m.cuerpo.text).toContain('📌 Leer SEA-001 P');
     expect(m.cuerpo.text).toContain('📘 Estudios');
     expect(m.cuerpo.text).toMatch(/📊 Hoy llevas \d+ pomodoros? · /);
@@ -577,7 +577,7 @@ describe('Pomodoro y Reportes (0.12)', () => {
   it('Telegram: /pomodoro con texto, ⏹ Terminar ya, y /reporte', async () => {
     await webhook(mensaje('/pomodoro Preparar conferencia'));
     let t = ultimoBot();
-    expect(t.cuerpo.text).toContain('🍅 Pomodoro en marcha · 25 min');
+    expect(t.cuerpo.text).toContain('⏱️ Pomodoro en marcha · 25 min');
     expect(t.cuerpo.text).toContain('📌 Preparar conferencia');
     expect(datosBotones(t)).toEqual(['p:t:-', 'p:x:-']);
     server.sql(`UPDATE pomodoro SET inicio = '${hace(10)}' WHERE estado = 'en_curso'`);

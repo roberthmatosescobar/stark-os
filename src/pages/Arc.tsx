@@ -170,7 +170,7 @@ export function Arc() {
           {estado === 'ok' && (
             <div className="flex gap-2">
               <button type="button" onClick={() => setEnfoque({ inicial: null })} className="min-h-11 rounded-full border border-white/15 px-3.5 text-[15px] font-semibold">
-                🍅 Pomodoro
+                ⏱️ Pomodoro
               </button>
               <button
                 type="button"
@@ -436,7 +436,7 @@ function Fila({ p, ahora, completar, abrir, eliminar }: { p: Pendiente; ahora: n
           )}
           {(p.pomodoros > 0 || p.pomodoros_hechos > 0) && (
             <span className="text-muted">
-              🍅 {p.pomodoros_hechos}
+              ⏱️ {p.pomodoros_hechos}
               {p.pomodoros > 0 && `/${p.pomodoros}`}
             </span>
           )}
@@ -1089,7 +1089,7 @@ function Detalle({
             −
           </button>
           <span className="min-w-[7.5rem] text-center text-[15px]">
-            🍅 {p.pomodoros_hechos} hechos / {pomodoros} est.
+            ⏱️ {p.pomodoros_hechos} hechos / {pomodoros} est.
           </span>
           <button type="button" onClick={() => setPomodoros(Math.min(50, pomodoros + 1))} aria-label="Uno más" className="grid h-11 w-11 place-items-center text-[20px]">
             +

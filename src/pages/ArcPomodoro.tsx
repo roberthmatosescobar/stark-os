@@ -90,7 +90,7 @@ export function BarraPomodoro({ uso, abrir }: { uso: UsoPomodoro; abrir: () => v
       style={{ boxShadow: `inset 4px 0 0 ${colorDe(p)}` }}
     >
       <span className="text-[22px]" aria-hidden="true">
-        {p.tipo === 'enfoque' ? '🍅' : '☕'}
+        {p.tipo === 'enfoque' ? '⏱️' : '☕'}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block font-display text-[20px] font-semibold tabular-nums">{activo ? mmss(restante) : '¡Terminado!'}</span>
@@ -167,7 +167,7 @@ export function PantallaPomodoro({
           <button type="button" onClick={cerrar} aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-full text-[20px] text-muted hover:bg-white/5">
             ⌄
           </button>
-          <p className="font-display text-[17px] font-semibold">{p?.tipo === 'descanso' ? '☕ Descanso' : '🍅 Pomodoro'}</p>
+          <p className="font-display text-[17px] font-semibold">{p?.tipo === 'descanso' ? '☕ Descanso' : '⏱️ Pomodoro'}</p>
           <button type="button" onClick={() => setAjustes(!ajustes)} aria-expanded={ajustes} aria-label="Ajustes del Pomodoro" className="grid h-11 w-11 place-items-center rounded-full text-[20px] text-muted hover:bg-white/5">
             ⚙︎
           </button>
@@ -204,7 +204,7 @@ export function PantallaPomodoro({
         )}
         {hoy && (
           <p className="mt-3 text-center text-[14px] text-muted">
-            Hoy: 🍅 {hoy.pomodoros} · ⏱ {horasMin(hoy.minutos)} de enfoque
+            Hoy: ⏱️ {hoy.pomodoros} · 🕒 {horasMin(hoy.minutos)} de enfoque
           </p>
         )}
 
@@ -240,7 +240,7 @@ export function PantallaPomodoro({
                     ☕ Descanso {largo ? aj?.descanso_largo : aj?.descanso_corto} min{largo ? ' (largo)' : ''}
                   </button>
                   <button type="button" disabled={ocupado} onClick={() => void iniciarEnfoque(terminado.aviso_id, terminado.titulo)} className={`${boton} border border-white/15`}>
-                    🍅 Otro Pomodoro
+                    ⏱️ Otro Pomodoro
                   </button>
                   {pendienteDe(terminado.aviso_id) && (
                     <button
@@ -258,7 +258,7 @@ export function PantallaPomodoro({
                 </>
               ) : (
                 <button type="button" disabled={ocupado} onClick={() => void iniciarEnfoque(terminado.aviso_id, terminado.titulo)} className={`${boton} bg-accent text-bg`}>
-                  🍅 Seguir con otro Pomodoro
+                  ⏱️ Seguir con otro Pomodoro
                 </button>
               )}
               <button type="button" onClick={() => (limpiarTerminado(), cerrar())} className={`${boton} text-muted`}>
@@ -277,7 +277,7 @@ export function PantallaPomodoro({
                     <option key={x.id} value={x.id}>
                       {x.tema ? `${TEMAS[x.tema].icono} ` : ''}
                       {x.titulo}
-                      {x.pomodoros ? ` · 🍅 ${x.pomodoros_hechos}/${x.pomodoros}` : ''}
+                      {x.pomodoros ? ` · ⏱️ ${x.pomodoros_hechos}/${x.pomodoros}` : ''}
                     </option>
                   ))}
                 </select>
@@ -341,7 +341,7 @@ function PanelAjustes({ aj, guardar }: { aj: AjustesPomodoro; guardar: (d: Parti
       {campo('enfoque', 'Enfoque', 5, 120)}
       {campo('descanso_corto', 'Descanso corto', 1, 30)}
       {campo('descanso_largo', 'Descanso largo', 5, 60)}
-      {campo('cada', 'Descanso largo cada', 2, 8, 1, '🍅')}
+      {campo('cada', 'Descanso largo cada', 2, 8, 1, '⏱️')}
       {campo('meta_horas', 'Meta semanal de enfoque', 0, 100, 0.5, 'h')}
       <button
         type="button"
@@ -474,7 +474,7 @@ export function Reportes({ volver }: { volver: () => void }) {
             <div className="col-span-2">
               <Tarjeta titulo="Tiempo de enfoque" valor={horasMin(datos.total.minutos)} pie={<Variacion actual={datos.total.minutos} anterior={datos.anterior.minutos} />} />
             </div>
-            <Tarjeta titulo="🍅 Pomodoros" valor={String(datos.total.pomodoros)} pie={<Variacion actual={datos.total.pomodoros} anterior={datos.anterior.pomodoros} />} />
+            <Tarjeta titulo="⏱️ Pomodoros" valor={String(datos.total.pomodoros)} pie={<Variacion actual={datos.total.pomodoros} anterior={datos.anterior.pomodoros} />} />
             <Tarjeta titulo="✓ Completados" valor={String(datos.total.completados)} pie={<Variacion actual={datos.total.completados} anterior={datos.anterior.completados} />} />
           </div>
 
@@ -509,7 +509,7 @@ export function Reportes({ volver }: { volver: () => void }) {
               <div className="flex items-baseline justify-between">
                 <h3 className="text-[15px] font-semibold">Enfoque por día</h3>
                 <p className="text-[13px] text-muted" aria-live="polite">
-                  {diaSel ? `${etiquetaDia(diaSel.dia)}: ${horasMin(diaSel.minutos)} · 🍅 ${diaSel.pomodoros}` : 'Toca una barra'}
+                  {diaSel ? `${etiquetaDia(diaSel.dia)}: ${horasMin(diaSel.minutos)} · ⏱️ ${diaSel.pomodoros}` : 'Toca una barra'}
                 </p>
               </div>
               <div className="relative mt-3 h-40">
@@ -552,7 +552,7 @@ export function Reportes({ volver }: { volver: () => void }) {
                     <tr>
                       <th className="py-1 font-medium">Día</th>
                       <th className="py-1 text-right font-medium">Enfoque</th>
-                      <th className="py-1 text-right font-medium">🍅</th>
+                      <th className="py-1 text-right font-medium">⏱️</th>
                       <th className="py-1 text-right font-medium">✓</th>
                     </tr>
                   </thead>
@@ -596,7 +596,7 @@ export function Reportes({ volver }: { volver: () => void }) {
                 })}
               </ul>
             ) : (
-              <p className="mt-2 text-[14px] text-muted">Sin pomodoros en este período. Inicia uno desde 🍅.</p>
+              <p className="mt-2 text-[14px] text-muted">Sin pomodoros en este período. Inicia uno desde ⏱️.</p>
             )}
           </section>
 
@@ -609,7 +609,7 @@ export function Reportes({ volver }: { volver: () => void }) {
                     <span className="w-6 pl-2 text-[13px] text-muted">{i + 1}</span>
                     <span className="min-w-0 flex-1 truncate text-[15px]">{p.titulo}</span>
                     <span className="shrink-0 text-[13px] tabular-nums text-muted">
-                      {horasMin(p.minutos)} · 🍅 {p.pomodoros}
+                      {horasMin(p.minutos)} · ⏱️ {p.pomodoros}
                     </span>
                   </li>
                 ))}

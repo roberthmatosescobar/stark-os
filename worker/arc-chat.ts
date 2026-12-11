@@ -392,7 +392,7 @@ const AYUDA = `👋 Así funciono:
 /semana · los próximos 7 días
 /pendientes · todo, incluido lo que no tiene fecha
 
-🍅 Pomodoro:
+⏱️ Pomodoro:
 /pomodoro · 25 min de enfoque (puedes escribir en qué: «/pomodoro Leer SEA-001»)
 /descanso · un descanso corto
 /reporte · tu tiempo de enfoque de hoy y de la semana

@@ -154,14 +154,14 @@ export async function mensajeFin(env: Env, avisoFin: string, ahoraMs = Date.now(
   if (p.tipo === 'enfoque') {
     const largo = hoy.pomodoros > 0 && hoy.pomodoros % aj.cada === 0;
     const descanso = largo ? aj.descanso_largo : aj.descanso_corto;
-    const botones = [[{ text: `☕ Descanso ${descanso} min`, callback_data: `p:d:${ref}` }, { text: '🍅 Otro Pomodoro', callback_data: `p:e:${ref}` }]];
+    const botones = [[{ text: `☕ Descanso ${descanso} min`, callback_data: `p:d:${ref}` }, { text: '⏱️ Otro Pomodoro', callback_data: `p:e:${ref}` }]];
     if (p.aviso_id) botones.push([{ text: '✓ Terminé este pendiente', callback_data: `a:hecho:${p.aviso_id}` }]);
     return {
       text: [
-        '🍅 ¡Pomodoro terminado!',
+        '⏱️ ¡Pomodoro terminado!',
         '',
         ...lineaQue(p),
-        `⏱ ${p.minutos} min de enfoque`,
+        `🕒 ${p.minutos} min de enfoque`,
         lineaHoy(hoy),
         '',
         largo ? `🌿 Llevas ${aj.cada} seguidos: toca un descanso largo de ${descanso} min.` : `☕ Toca descansar ${descanso} min.`,
@@ -171,7 +171,7 @@ export async function mensajeFin(env: Env, avisoFin: string, ahoraMs = Date.now(
   }
   return {
     text: ['☕ Descanso terminado', '', '¿Seguimos?', ...lineaQue(p), lineaHoy(hoy)].join('\n'),
-    reply_markup: { inline_keyboard: [[{ text: `🍅 Iniciar Pomodoro (${aj.enfoque} min)`, callback_data: `p:e:${ref}` }]] },
+    reply_markup: { inline_keyboard: [[{ text: `⏱️ Iniciar Pomodoro (${aj.enfoque} min)`, callback_data: `p:e:${ref}` }]] },
   };
 }
 
@@ -180,7 +180,7 @@ export function textoInicio(p: FilaPomodoro, ahoraMs = Date.now()): { text: stri
   const fin = Date.parse(p.fin_previsto);
   return {
     text: [
-      p.tipo === 'enfoque' ? `🍅 Pomodoro en marcha · ${p.minutos} min` : `☕ Descanso en marcha · ${p.minutos} min`,
+      p.tipo === 'enfoque' ? `⏱️ Pomodoro en marcha · ${p.minutos} min` : `☕ Descanso en marcha · ${p.minutos} min`,
       '',
       ...lineaQue(p),
       `⏰ Termina ${cuando(fin, ahoraMs)}. Te aviso aquí.`,
@@ -220,7 +220,7 @@ export async function callbackPomodoro(env: Env, data: string, ahoraMs = Date.no
   }
   const p = await iniciar(env, { tipo: m[1] === 'e' ? 'enfoque' : 'descanso', aviso_id: avisoId, titulo }, ahoraMs);
   if (typeof p === 'string') return { aviso: p };
-  return { aviso: p.tipo === 'enfoque' ? '🍅 ¡A enfocarse!' : '☕ ¡A descansar!', mensaje: textoInicio(p, ahoraMs) };
+  return { aviso: p.tipo === 'enfoque' ? '⏱️ ¡A enfocarse!' : '☕ ¡A descansar!', mensaje: textoInicio(p, ahoraMs) };
 }
 
 // ── Reportes ──────────────────────────────────────────────────────────────────
@@ -309,9 +309,9 @@ export async function textoReporte(env: Env, ahoraMs = Date.now()): Promise<stri
   const semana = await reporte(env, lunes(hoy), sumarDias(lunes(hoy), 6), ahoraMs);
   const h = await deHoy(env, ahoraMs);
   const horas = (m: number) => (m ? duracion(m * MIN) : '0 min');
-  const lineas = ['📊 Tu reporte de enfoque', '', `HOY`, `🍅 ${h.pomodoros} ${h.pomodoros === 1 ? 'pomodoro' : 'pomodoros'} · ⏱ ${horas(h.minutos)}`];
+  const lineas = ['📊 Tu reporte de enfoque', '', `HOY`, `⏱️ ${h.pomodoros} ${h.pomodoros === 1 ? 'pomodoro' : 'pomodoros'} · 🕒 ${horas(h.minutos)}`];
   lineas.push('', 'ESTA SEMANA (lunes a domingo)');
-  lineas.push(`🍅 ${semana.total.pomodoros} pomodoros · ⏱ ${horas(semana.total.minutos)} · ✓ ${semana.total.completados} pendientes completados`);
+  lineas.push(`⏱️ ${semana.total.pomodoros} pomodoros · 🕒 ${horas(semana.total.minutos)} · ✓ ${semana.total.completados} pendientes completados`);
   if (semana.meta_semanal) {
     const pct = Math.min(100, Math.round((semana.total.minutos / semana.meta_semanal) * 100));
     lineas.push(`🎯 Meta: ${horas(semana.total.minutos)} de ${horas(semana.meta_semanal)} (${pct} %)`);
