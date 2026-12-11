@@ -86,13 +86,42 @@ export function Arc() {
   };
   const reemplazar = (p: Pendiente) => setLista((l) => (l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? p : x)) : [...l, p]));
 
+  // Evita el doble toque: un pendiente no se envía dos veces mientras espera respuesta.
+  const enCurso = useRef(new Set<string>());
   async function completar(p: Pendiente) {
+    if (enCurso.current.has(p.id)) return;
+    enCurso.current.add(p.id);
     try {
       const { aviso: a } = await arcApi.accion(p.id, abierto(p) ? 'hecho' : 'reabrir');
       reemplazar(a);
       setAviso(
         !abierto(p) ? `«${p.titulo}» volvió a tu lista.` : a.estado === 'confirmado' ? `✓ «${p.titulo}» completado.` : `✓ Hecho esta vez. Vuelve ${a.evento ? cuando(a.evento) : ''}.`,
       );
+    } catch (e) {
+      setAviso(mensajeDe(e));
+      void cargar(); // la lista vuelve a mostrar el estado real
+    } finally {
+      enCurso.current.delete(p.id);
+    }
+  }
+
+  async function eliminar(p: Pendiente) {
+    if (!window.confirm(`¿Eliminar «${p.titulo}»? No se puede deshacer.`)) return;
+    try {
+      await arcApi.borrar(p.id);
+      setLista((l) => l.filter((x) => x.id !== p.id));
+      setAviso(`Eliminé «${p.titulo}».`);
+    } catch (e) {
+      setAviso(mensajeDe(e));
+      void cargar();
+    }
+  }
+  async function eliminarCompletados(n: number) {
+    if (!window.confirm(`¿Eliminar ${n === 1 ? 'el pendiente completado' : `los ${n} pendientes completados`}? No se puede deshacer.`)) return;
+    try {
+      const { eliminados } = await arcApi.limpiarCompletados();
+      setLista((l) => l.filter((x) => x.estado !== 'confirmado'));
+      setAviso(`Eliminé ${eliminados} ${eliminados === 1 ? 'completado' : 'completados'}.`);
     } catch (e) {
       setAviso(mensajeDe(e));
     }
@@ -112,14 +141,19 @@ export function Arc() {
   const deHoy = abiertos.filter((p) => p.evento && !vencido(p, ahora) && diaLima(p.evento) === hoy).sort(porHora);
   const hechos = filtrada.filter((p) => p.estado === 'confirmado').sort((a, b) => (b.completado ?? '').localeCompare(a.completado ?? ''));
   const cuenta: Record<Vista, number> = {
-    bandeja: bandeja.length,
+    bandeja: bandeja.length + vencidas.length,
     hoy: vencidas.length + deHoy.length,
     proximo: abiertos.filter((p) => p.evento && !vencido(p, ahora)).length,
     hechos: 0,
   };
   const seleccionado = lista.find((p) => p.id === abiertoId) ?? null;
 
-  const fila = (p: Pendiente) => <Fila key={p.id} p={p} ahora={ahora} completar={completar} abrir={() => setAbiertoId(p.id)} />;
+  const fila = (p: Pendiente) => (
+    <Fila key={p.id} p={p} ahora={ahora} completar={completar} abrir={() => setAbiertoId(p.id)} eliminar={abierto(p) ? undefined : () => void eliminar(p)} />
+  );
+  const reprogramar = (
+    <Reprogramar al={(n) => (setAviso(n ? `Reprogramé ${n} ${n === 1 ? 'pendiente' : 'pendientes'}.` : 'No había atrasados.'), void cargar())} />
+  );
 
   return (
     <>
@@ -192,18 +226,26 @@ export function Arc() {
           </p>
 
           {vista === 'bandeja' && (
-            <Seccion titulo="Bandeja de entrada" nota="Lo que anotaste sin fecha. Ponle día cuando quieras y ARC te avisará.">
-              {bandeja.length ? <ul>{bandeja.map(fila)}</ul> : <Vacio texto="Tu bandeja está vacía. Toca + para anotar algo sin fecha." />}
-            </Seccion>
+            <>
+              {vencidas.length > 0 && (
+                <Seccion titulo={`Atrasados · ${vencidas.length}`} nota="Tenían fecha y aún no los marcas como hechos. Complétalos o reprográmalos." accion={reprogramar} alerta>
+                  <ul>{vencidas.map(fila)}</ul>
+                </Seccion>
+              )}
+              <Seccion titulo="Sin fecha" nota="Lo que anotaste sin día. Ponle fecha cuando quieras y ARC te avisará.">
+                {bandeja.length ? (
+                  <ul>{bandeja.map(fila)}</ul>
+                ) : (
+                  <Vacio texto={vencidas.length ? 'No tienes pendientes sin fecha.' : 'Tu bandeja está vacía. Toca + para anotar algo sin fecha.'} />
+                )}
+              </Seccion>
+            </>
           )}
 
           {vista === 'hoy' && (
             <>
               {vencidas.length > 0 && (
-                <Seccion
-                  titulo="Vencidas"
-                  accion={<Reprogramar al={(n) => (setAviso(n ? `Reprogramé ${n} ${n === 1 ? 'pendiente' : 'pendientes'}.` : 'No había vencidas.'), void cargar())} />}
-                >
+                <Seccion titulo="Vencidas" accion={reprogramar} alerta>
                   <ul>{vencidas.map(fila)}</ul>
                 </Seccion>
               )}
@@ -216,7 +258,17 @@ export function Arc() {
           {vista === 'proximo' && <Proximo todos={filtrada} ahora={ahora} fila={fila} nuevo={(dia) => setNuevo({ dia })} />}
 
           {vista === 'hechos' && (
-            <Seccion titulo="Completados" nota="Los últimos 100. Toca el círculo para devolver uno a tu lista.">
+            <Seccion
+              titulo="Completados"
+              nota="Los últimos 100. Toca el círculo para devolver uno a tu lista, o 🗑 para eliminarlo."
+              accion={
+                hechos.length > 0 && !tema && !buscar.trim() ? (
+                  <button type="button" onClick={() => void eliminarCompletados(hechos.length)} className="min-h-10 rounded-full px-3 text-[14px] font-semibold text-[var(--arc-p3)] hover:bg-white/5">
+                    Eliminar todos
+                  </button>
+                ) : undefined
+              }
+            >
               {hechos.length ? <ul>{hechos.map(fila)}</ul> : <Vacio texto="Todavía no completas ningún pendiente." />}
             </Seccion>
           )}
@@ -265,11 +317,25 @@ export function Arc() {
 }
 
 // ── Piezas de la lista ────────────────────────────────────────────────────────
-function Seccion({ titulo, nota, accion, mas, children }: { titulo: string; nota?: string; accion?: ReactNode; mas?: () => void; children: ReactNode }) {
+function Seccion({
+  titulo,
+  nota,
+  accion,
+  mas,
+  alerta,
+  children,
+}: {
+  titulo: string;
+  nota?: string;
+  accion?: ReactNode;
+  mas?: () => void;
+  alerta?: boolean;
+  children: ReactNode;
+}) {
   return (
     <section className="mt-4">
       <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
-        <h2 className="font-display text-[19px] font-semibold">{titulo}</h2>
+        <h2 className={`font-display text-[19px] font-semibold ${alerta ? 'text-[var(--arc-p3)]' : ''}`}>{titulo}</h2>
         {accion}
         {mas && (
           <button type="button" onClick={mas} aria-label={`Añadir en ${titulo}`} className="grid h-10 w-10 place-items-center rounded-full text-[24px] text-muted hover:bg-white/5 hover:text-ink">
@@ -305,7 +371,7 @@ function Anillo({ p, completar }: { p: Pendiente; completar: (p: Pendiente) => v
   );
 }
 
-function Fila({ p, ahora, completar, abrir }: { p: Pendiente; ahora: number; completar: (p: Pendiente) => void; abrir: () => void }) {
+function Fila({ p, ahora, completar, abrir, eliminar }: { p: Pendiente; ahora: number; completar: (p: Pendiente) => void; abrir: () => void; eliminar?: () => void }) {
   const t = p.tema ? TEMAS[p.tema] : null;
   const hechas = p.subtareas.filter((s) => s.hecho).length;
   const tarde = vencido(p, ahora);
@@ -335,6 +401,11 @@ function Fila({ p, ahora, completar, abrir }: { p: Pendiente; ahora: number; com
           )}
         </span>
       </button>
+      {eliminar && (
+        <button type="button" onClick={eliminar} aria-label={`Eliminar «${p.titulo}»`} className="grid h-11 w-11 shrink-0 place-items-center self-center rounded-full text-[18px] text-muted hover:bg-white/5 hover:text-[var(--arc-p3)]">
+          🗑
+        </button>
+      )}
     </li>
   );
 }
