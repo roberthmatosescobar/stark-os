@@ -9,6 +9,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 export const TEST_ENROLL_CODE = 'fixture-alta-0001-prueba';
+// Bot y chat de prueba (FIXTURES): los reales viven solo en los secretos del despliegue.
+export const TEST_TELEGRAM_TOKEN = 'fixture-bot-0001:prueba';
+export const TEST_TELEGRAM_CHAT = '424242';
 
 // Edición de prueba (extracto real y público de una edición de STARK OS) servida como si fuera GitHub.
 const EDICION_TEXTO = readFileSync(new URL('./fixtures/edicion.json', import.meta.url), 'utf8');
@@ -29,6 +32,9 @@ function servirEdiciones(port) {
     disparos: [],
     gemini: [],
     geminiModo: 'ok',
+    telegram: [],
+    telegramModo: 'ok',
+    ntfy: [],
   };
   const srv = createServer((req, res) => {
     if (req.url === '/biblioteca.json') {
@@ -121,6 +127,32 @@ function servirEdiciones(port) {
         });
       return;
     }
+    // Telegram simulado: registra cada llamada al bot y responde como la API real.
+    if (req.method === 'POST' && req.url?.startsWith('/bot')) {
+      let cuerpo = '';
+      req
+        .on('data', (d) => (cuerpo += d))
+        .on('end', () => {
+          const metodo = req.url.split('/').pop();
+          estado.telegram.push({ url: req.url, metodo, cuerpo: JSON.parse(cuerpo || '{}') });
+          if (estado.telegramModo === 'error') return res.writeHead(502).end('{}');
+          res
+            .writeHead(200, { 'Content-Type': 'application/json' })
+            .end(JSON.stringify({ ok: true, result: metodo === 'sendMessage' ? { message_id: estado.telegram.length } : true }));
+        });
+      return;
+    }
+    // ntfy simulado.
+    if (req.method === 'POST' && req.url === '/ntfy') {
+      let cuerpo = '';
+      req
+        .on('data', (d) => (cuerpo += d))
+        .on('end', () => {
+          estado.ntfy.push(JSON.parse(cuerpo || '{}'));
+          res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}');
+        });
+      return;
+    }
     if (req.method === 'POST' && req.url?.startsWith('/repos/')) {
       let cuerpo = '';
       req
@@ -156,7 +188,7 @@ export async function startServer(port) {
   if (busy) throw new Error(`El puerto ${port} ya está ocupado por otro servidor`);
   const persist = mkdtempSync(join(tmpdir(), 'stark-d1-'));
   const root = new URL('..', import.meta.url).pathname;
-  writeFileSync(join(root, '.dev.vars'), `ENROLL_CODE=${TEST_ENROLL_CODE}\nGH_DISPATCH_TOKEN=token-de-prueba\nGEMINI_API_KEY=clave-de-prueba\n`);
+  writeFileSync(join(root, '.dev.vars'), `ENROLL_CODE=${TEST_ENROLL_CODE}\nGH_DISPATCH_TOKEN=token-de-prueba\nGEMINI_API_KEY=clave-de-prueba\nTELEGRAM_BOT_TOKEN=${TEST_TELEGRAM_TOKEN}\nTELEGRAM_CHAT_ID=${TEST_TELEGRAM_CHAT}\nNTFY_TOPIC=tema-de-prueba-fixture-0001\n`);
   const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' };
   execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'stark-os-db', '--local', '--persist-to', persist], {
     cwd: root,
@@ -183,6 +215,10 @@ export async function startServer(port) {
       `GITHUB_API:http://127.0.0.1:${port + 1000}`,
       '--var',
       `GEMINI_API:http://127.0.0.1:${port + 1000}`,
+      '--var',
+      `TELEGRAM_API:http://127.0.0.1:${port + 1000}`,
+      '--var',
+      `NTFY_URL:http://127.0.0.1:${port + 1000}/ntfy`,
     ],
     {
       cwd: root,
@@ -224,9 +260,20 @@ export async function startServer(port) {
     return `__Host-stark_sid=${token}`;
   }
 
+  /** Ejecuta SQL en el D1 local (solo pruebas: por ejemplo, mover una hora hacia atrás). */
+  function sql(comando) {
+    const salida = execFileSync(
+      'npx',
+      ['wrangler', 'd1', 'execute', 'stark-os-db', '--local', '--persist-to', persist, '--json', '--command', comando],
+      { cwd: root, encoding: 'utf8' },
+    );
+    return JSON.parse(salida)[0]?.results ?? [];
+  }
+
   return {
     url,
     crearSesion,
+    sql,
     ediciones: ediciones.estado,
     fixture: ediciones.estado.fixture,
     stop() {

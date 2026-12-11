@@ -20,6 +20,14 @@ export interface Env {
   GEMINI_API_KEY?: string;
   /** Solo para pruebas locales. */
   GEMINI_API?: string;
+  /** Solo para pruebas locales; en producción es https://ntfy.sh. */
+  NTFY_URL?: string;
+  /** Token del bot de Telegram de ARC. Secreto del Worker; nunca en el repositorio. */
+  TELEGRAM_BOT_TOKEN?: string;
+  /** Número del chat privado del propietario con el bot. Secreto del Worker. */
+  TELEGRAM_CHAT_ID?: string;
+  /** Solo para pruebas locales; en producción es https://api.telegram.org. */
+  TELEGRAM_API?: string;
   /** Código de alta de un solo uso. Secreto del Worker; nunca en el repositorio. */
   ENROLL_CODE?: string;
 }

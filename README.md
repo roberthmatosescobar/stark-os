@@ -11,7 +11,8 @@ Proyecto personal de Roberth Matos Escobar. **Todos los derechos reservados.** E
 | 0.1 · Foundations | Identidad Midnight Titanium, navegación, PWA, passkeys, recurso público y privado de prueba | Publicada (4 dic 2026) |
 | 0.2 · Intelligence | 127 fuentes aprobadas, ediciones reales traducidas, imágenes de los medios, tarjetas reversibles, radar por región y tema, buscador | Publicada (4 dic 2026) |
 | 0.3 · Live | Seis ediciones diarias con doble reloj, aviso por ntfy, seguimientos y guardados | Publicada |
-| 0.4 – 1.0 | Academia, JARVIS, CAENE, sincronización, consolidación | Pendiente |
+| 0.4 – 0.9 | Academia de IA, JARVIS, CAENE, Casos, Ideas y Biblioteca | Publicadas |
+| 0.10 · Avisos | Motor de avisos compartido: ARC por Telegram (ida y vuelta) y avisos de la Academia por ntfy; reintentos, respaldo y vigía | En revisión |
 
 ## Arquitectura
 
@@ -35,6 +36,25 @@ npm run test:e2e       # iPhone 13 Pro Max con passkey virtual (requiere Chrome)
 ```
 
 Los datos de prueba están marcados como **Fixture de prueba**.
+
+## Motor de avisos y ARC (0.10)
+
+- **ARC** (Asistente de Recordatorios y Compromisos de JARVIS) vive en **Telegram**, que es de ida y vuelta. Le escribes qué quieres recordar y te guía con botones: tema, día, hora, aviso previo, repetición y observaciones; al final muestra un resumen con «Guardar», «Cambiar» o «Cancelar». Nada se guarda sin tu confirmación.
+- **Atajo rápido** en una línea: `20/12 16:45 Factura auspiciador X #CorpCAENE | preguntar por la orden`. También entiende «hoy», «mañana» o un día de la semana al inicio, y horas como `4:45 pm`.
+- **Temas** (sin importar mayúsculas ni tildes): 💎 `#Personal` (Jade), 📘 `#Estudios` (Zafiro), 🏛️ `#CorpCAENE` (Cobre), 🎓 `#CaeneEducacion` (Amatista), 🤝 `#ELE` (Champán). `#Trabajo` pregunta la empresa.
+- **Aviso previo**: a la hora, 15 min, 1 h, 1 día o lo que escribas («45 min», «1 día y 15 min»; hasta 3). Los avisos previos traen «Hecho»; el de la hora trae «Hecho», «Pospón 1 h» y «Mañana 9:00». Los seguimientos (diario, semanal o días hábiles) vuelven hasta que los cierras.
+- Comandos: `/nuevo`, `/pendientes`, `/cancelar`, `/prueba`, `/estado`, `/ayuda`.
+- Los avisos de la **Academia** y las alertas de la app salen por **ntfy**, que es solo de ida y nunca lleva datos sensibles.
+- El **motor** corre cada minuto (Cron Trigger) con reserva antes de enviar (sin avisos dobles), reintentos con espera creciente y, tras 5 fallos, una alerta sin detalles. Si un pendiente de ARC no se confirma en 30 minutos, llega un aviso discreto por ntfy.
+- El **vigía** (workflow horario) consulta `/api/public/motor`, que solo publica la hora de la última vuelta, y avisa por ntfy si el motor se detuvo.
+- El bot solo atiende el chat privado guardado en `TELEGRAM_CHAT_ID` y exige la cabecera secreta del webhook, derivada del token. Los mensajes no se registran en los logs.
+
+### Activar Telegram (una sola vez)
+
+1. En Telegram, habla con **@BotFather**, envía `/newbot` y elige un nombre. Te dará un token.
+2. En GitHub → Settings → Environments → `produccion`, crea el secreto `TELEGRAM_BOT_TOKEN` con ese token y ejecuta **Desplegar**.
+3. Escribe `/start` a tu bot: te responderá con el número de tu chat. Guárdalo como secreto `TELEGRAM_CHAT_ID` en el mismo entorno y vuelve a ejecutar **Desplegar**.
+4. Escribe `/prueba` al bot: en un minuto te llega un aviso con botones. `/estado` muestra cómo está el motor.
 
 ## Alertas
 
