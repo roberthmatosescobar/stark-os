@@ -43,6 +43,13 @@ const mensajeDe = (e: unknown) => (e instanceof ApiError ? e.message : 'No se pu
 const chip = (activo: boolean) =>
   `min-h-10 shrink-0 rounded-full border px-3.5 text-[14px] font-medium ${activo ? 'border-accent bg-accent/15 text-accent' : 'border-white/15 text-ink/90 hover:border-white/30'}`;
 
+/** La pestaña donde vive un pendiente, para abrirlo desde una alerta. */
+function vistaDe(p: Pendiente, ahora: number): Vista {
+  if (!abierto(p)) return 'hechos';
+  if (!p.evento || vencido(p, ahora)) return 'bandeja';
+  return diaLima(p.evento) === diaLima(ahora) ? 'hoy' : 'proximo';
+}
+
 export function Arc() {
   const [vista, setVista] = useState<Vista>(() => {
     const v = new URLSearchParams(window.location.search).get('vista');
@@ -54,6 +61,8 @@ export function Arc() {
   const [tema, setTema] = useState<Tema | null>(null);
   const [buscar, setBuscar] = useState('');
   const [abiertoId, setAbiertoId] = useState<string | null>(null);
+  // Desde una alerta de ntfy: /arc?aviso=<id> abre ese pendiente apenas cargue la lista.
+  const avisoPedido = useRef(new URLSearchParams(window.location.search).get('aviso'));
   const [nuevo, setNuevo] = useState<{ dia: string | null } | null>(null);
   const [ahora, setAhora] = useState(Date.now());
   const pomodoro = usePomodoro();
@@ -64,6 +73,16 @@ export function Arc() {
       const d = await arcApi.listar();
       setLista(d.avisos);
       setEstado('ok');
+      const pedido = avisoPedido.current;
+      if (pedido) {
+        avisoPedido.current = null;
+        const p = d.avisos.find((x) => x.id === pedido);
+        if (p) {
+          setVista(vistaDe(p, Date.now()));
+          setAbiertoId(p.id);
+        } else setAviso('Ese pendiente ya no está en tu lista: quizá lo completaste o lo eliminaste.');
+        window.history.replaceState(null, '', '/arc');
+      }
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) setEstado('sin_sesion');
       else {

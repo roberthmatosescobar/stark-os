@@ -135,10 +135,11 @@ export async function ultimoLatido(env: Env): Promise<string | null> {
 }
 
 /** Aviso de respaldo por ntfy: nunca lleva el contenido del pendiente. */
-const AVISO_DISCRETO = (env: Env) => ({
+const enlaceAviso = (env: Env, id: string) => `${env.APP_URL}/arc?aviso=${encodeURIComponent(id)}`;
+const AVISO_DISCRETO = (env: Env, id: string) => ({
   title: 'ARC · Tienes un pendiente sin confirmar',
-  message: 'Ábrelo en Telegram para responder.',
-  click: env.APP_URL,
+  message: 'Toca para verlo en STARK OS o respóndelo en Telegram.',
+  click: enlaceAviso(env, id),
   tags: ['bell'],
 });
 
@@ -149,12 +150,12 @@ async function entregar(env: Env, f: FilaAviso, tipo: 'previo' | 'evento'): Prom
       return r.ok ? { ok: true, mensaje: r.mensaje, via: 'telegram' } : { ok: false, error: r.error };
     }
     // Telegram aún sin configurar: aviso discreto por ntfy para que nada se pierda.
-    return (await ntfy(env, AVISO_DISCRETO(env))) ? { ok: true, via: 'ntfy' } : { ok: false, error: 'sin_canal' };
+    return (await ntfy(env, AVISO_DISCRETO(env, f.id))) ? { ok: true, via: 'ntfy' } : { ok: false, error: 'sin_canal' };
   }
   const ok = await ntfy(env, {
     title: f.titulo,
-    message: f.detalle ?? 'Toca para abrir STARK OS.',
-    click: env.APP_URL,
+    message: f.detalle ?? 'Toca para abrirlo en STARK OS.',
+    click: enlaceAviso(env, f.id),
     tags: [f.origen === 'academia' ? 'books' : 'bell'],
   });
   return ok ? { ok: true, via: 'ntfy' } : { ok: false, error: 'ntfy' };
@@ -226,8 +227,8 @@ export async function ejecutarMotor(env: Env, ahoraMs = Date.now()) {
         .run();
       await ntfy(env, {
         title: 'STARK OS · Un aviso no se pudo entregar',
-        message: 'Se intentó 5 veces. Revísalo en STARK OS.',
-        click: env.APP_URL,
+        message: 'Se intentó 5 veces. Toca para revisarlo en STARK OS.',
+        click: enlaceAviso(env, f.id),
         tags: ['warning'],
         priority: 4,
       });
@@ -256,7 +257,7 @@ export async function ejecutarMotor(env: Env, ahoraMs = Date.now()) {
     .bind(limite)
     .all<{ id: string }>();
   for (const { id } of sinRespuesta.results) {
-    if (await ntfy(env, AVISO_DISCRETO(env))) {
+    if (await ntfy(env, AVISO_DISCRETO(env, id))) {
       resumen.respaldos++;
       await env.DB.prepare('UPDATE aviso SET respaldo = ?2 WHERE id = ?1').bind(id, ahora).run();
       await registrar(env, id, 'ntfy', 'respaldo', null, ahora);

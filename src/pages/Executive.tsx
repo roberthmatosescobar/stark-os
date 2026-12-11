@@ -14,7 +14,7 @@ import {
   type ClaseCompleta,
   type Resumen,
 } from '../lib/executive';
-import { ClaseMarkdown } from '../components/ClaseMarkdown';
+import { CabeceraSeccion, ClaseMarkdown } from '../components/ClaseMarkdown';
 import { BarraPomodoro, PantallaPomodoro, usePomodoro } from './ArcPomodoro';
 import { pomodoroApi } from '../lib/arc';
 
@@ -353,8 +353,7 @@ export function Aula() {
       </div>
 
       <article className="mt-3" aria-label={actual.titulo}>
-        <h2 className="font-display text-[24px] font-bold leading-tight">{actual.titulo}</h2>
-        {actual.franja && <p className="mt-1 text-[14px] font-semibold text-[var(--arc-corpcaene)]">{actual.franja}</p>}
+        <CabeceraSeccion titulo={actual.titulo} franja={actual.franja} />
         {!pomodoro.activo && (
           <button type="button" onClick={() => void estudiar()} className="mt-3 min-h-11 rounded-full border border-white/15 px-4 text-[14px] font-semibold">
             ⏱️ Estudiar esta sección con Pomodoro

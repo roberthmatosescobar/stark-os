@@ -181,6 +181,9 @@ describe('motor de avisos', () => {
     await motor();
     await esperar(() => ntfyCon('ARC · Tienes un pendiente sin confirmar').length === antes + 1);
     expect(JSON.stringify(server.ediciones.ntfy)).not.toContain('Dato confidencial F');
+    // Al tocar la alerta se abre ese pendiente en ARC, no la pantalla principal.
+    const respaldo = ntfyCon('ARC · Tienes un pendiente sin confirmar').at(-1);
+    expect(respaldo.click).toMatch(new RegExp(`/arc\\?aviso=${body.aviso.id}$`));
     await motor();
     expect(ntfyCon('ARC · Tienes un pendiente sin confirmar')).toHaveLength(antes + 1);
   });
