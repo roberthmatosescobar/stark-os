@@ -423,6 +423,21 @@ describe('crear pendientes desde Telegram', () => {
     expect((await accion(id, 'reabrir')).status).toBe(404);
   });
 
+  it('los completados se pueden eliminar uno por uno o todos a la vez, sin tocar los abiertos', async () => {
+    const a = (await crear({ origen: 'arc', titulo: 'Hecho N1', evento: null })).body.aviso.id;
+    const b = (await crear({ origen: 'arc', titulo: 'Hecho N2', evento: null })).body.aviso.id;
+    const c = (await crear({ origen: 'arc', titulo: 'Abierto N3', evento: null })).body.aviso.id;
+    await accion(a, 'hecho');
+    await accion(b, 'hecho');
+    expect((await llamar(`/api/private/avisos/${a}`, { method: 'DELETE' })).status).toBe(200);
+    expect(await leer(a)).toBeUndefined();
+    const r = await llamar('/api/private/avisos/limpiar-completados', { method: 'POST', body: '{}' });
+    expect(r.body.eliminados).toBeGreaterThanOrEqual(1);
+    expect(await leer(b)).toBeUndefined();
+    expect((await leer(c)).estado).toBe('pendiente');
+    expect((await llamar('/api/private/avisos', {})).body.avisos.some((x: any) => x.estado === 'confirmado')).toBe(false);
+  });
+
   it('«Reprogramar» mueve las vencidas a mañana, a la misma hora', async () => {
     const { body } = await crear({ origen: 'arc', titulo: 'Vencida M', evento: hace(90) });
     const hora = new Date(Date.parse(body.aviso.evento) - 5 * 3_600_000);

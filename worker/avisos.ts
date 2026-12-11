@@ -656,6 +656,18 @@ export async function rutasAvisos(request: Request, env: Env, path: string): Pro
     return json({ ok: true, ...interpretar(b.texto, Date.now()) }, { surface: 'private' });
   }
 
+  if (path === '/api/private/avisos/limpiar-completados') {
+    if (request.method !== 'POST') return METODO();
+    const ids = await env.DB.prepare("SELECT id FROM aviso WHERE origen = 'arc' AND estado = 'confirmado'").all<{ id: string }>();
+    await env.DB.prepare("UPDATE aviso SET estado = 'cancelado', actualizado = ?1 WHERE origen = 'arc' AND estado = 'confirmado'")
+      .bind(new Date().toISOString())
+      .run();
+    await env.DB.prepare('DELETE FROM aviso_subtarea WHERE aviso_id IN (SELECT value FROM json_each(?1))')
+      .bind(JSON.stringify(ids.results.map((r) => r.id)))
+      .run();
+    return json({ ok: true, eliminados: ids.results.length }, { surface: 'private' });
+  }
+
   if (path === '/api/private/avisos/reprogramar') {
     if (request.method !== 'POST') return METODO();
     const b = await cuerpo();

@@ -113,6 +113,7 @@ export const arcApi = {
   editar: (id: string, cambios: Record<string, unknown>) => api.request<Uno>(`${base}/${id}`, 'PATCH', cambios),
   accion: (id: string, accion: 'hecho' | 'reabrir' | 'cerrar') => api.post<Uno>(`${base}/${id}/accion`, { accion }),
   borrar: (id: string) => api.del<{ ok: true }>(`${base}/${id}`),
+  limpiarCompletados: () => api.post<{ eliminados: number }>(`${base}/limpiar-completados`),
   reprogramar: (a: 'hoy' | 'manana') => api.post<{ movidos: number }>(`${base}/reprogramar`, { a }),
   subtarea: (id: string, texto: string) => api.post<Uno>(`${base}/${id}/subtareas`, { texto }),
   marcarSubtarea: (id: string, sid: number, hecho: boolean) => api.request<Uno>(`${base}/${id}/subtareas/${sid}`, 'PATCH', { hecho }),
