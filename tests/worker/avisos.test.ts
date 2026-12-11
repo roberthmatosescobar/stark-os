@@ -140,8 +140,8 @@ describe('motor de avisos', () => {
     await esperar(() => enviosCon('Enviar propuesta C').length === 1);
     expect(await webhook(boton(body.aviso.id, 'hecho'))).toBe(200);
     expect((await leer(body.aviso.id)).estado).toBe('confirmado');
-    expect(server.ediciones.telegram.some((t: any) => t.metodo === 'answerCallbackQuery' && t.cuerpo.text === '✓ Hecho')).toBe(true);
-    expect(server.ediciones.telegram.some((t: any) => t.metodo === 'editMessageText' && String(t.cuerpo.text).includes('✓ Hecho'))).toBe(true);
+    expect(server.ediciones.telegram.some((t: any) => t.metodo === 'answerCallbackQuery' && t.cuerpo.text === '¡Listo! Marcado como hecho.')).toBe(true);
+    expect(server.ediciones.telegram.some((t: any) => t.metodo === 'editMessageText' && String(t.cuerpo.text).includes('✅ ¡Listo! Lo marqué como hecho.'))).toBe(true);
   });
 
   it('«Pospón 1 h» lo reprograma', async () => {
@@ -235,7 +235,7 @@ describe('motor de avisos', () => {
     const avisos = (await llamar('/api/private/avisos')).body.avisos;
     expect(avisos.some((a: any) => a.titulo === 'Prueba de ARC' && a.estado === 'pendiente')).toBe(true);
     expect(await webhook(mensaje('/estado'))).toBe(200);
-    expect(enviosCon('El motor de avisos está funcionando').length).toBeGreaterThanOrEqual(1);
+    expect(enviosCon('Los avisos funcionan con normalidad').length).toBeGreaterThanOrEqual(1);
   });
 });
 
@@ -251,7 +251,7 @@ describe('temas y avisos previos', () => {
     await motor();
     await esperar(() => enviosCon('Reunión previa I').length === 1);
     const envio = enviosCon('Reunión previa I')[0];
-    expect(envio.cuerpo.text).toContain('⏳ En');
+    expect(envio.cuerpo.text).toContain('⏳ Recordatorio · faltan');
     expect(envio.cuerpo.text).toContain('🤝 Encuentro de Líderes Empresariales');
     expect(datosBotones(envio)).toEqual([`a:hecho:${body.aviso.id}`]);
     const a = await leer(body.aviso.id);
@@ -287,12 +287,12 @@ describe('crear pendientes desde Telegram', () => {
     const f = fechaLima(2);
     await webhook(mensaje(`${f.texto} 16:45 Factura auspiciador Z #CORPcaene | preguntar por la orden`));
     const r = ultimoBot();
-    expect(r.cuerpo.text).toContain('📋 Revisa tu pendiente');
+    expect(r.cuerpo.text).toContain('📋 Revisa antes de guardar');
     expect(r.cuerpo.text).toContain('🏛️ Corporación CAENE S.A.C.');
     expect(r.cuerpo.text).toContain('📝 preguntar por la orden');
     expect(datosBotones(r)).toEqual(['w:ok', 'w:cambiar', 'w:cancel']);
     expect(await callback('w:ok')).toBe(200);
-    expect(ultimoBot().cuerpo.text).toContain('✓ Guardado');
+    expect(ultimoBot().cuerpo.text).toContain('✅ ¡Guardado!');
     const a = (await llamar('/api/private/avisos')).body.avisos.find((x: any) => x.titulo === 'Factura auspiciador Z');
     expect(a).toMatchObject({ tema: 'corpcaene', detalle: 'preguntar por la orden', previos: [], repetir: null, evento: isoLima(f, 16, 45) });
   });
@@ -309,25 +309,26 @@ describe('crear pendientes desde Telegram', () => {
     expect(ultimoBot().cuerpo.text).toContain('¿A qué hora?');
     await callback('w:hora:otra');
     await webhook(mensaje('4:45 PM'));
-    expect(ultimoBot().cuerpo.text).toContain('¿Te aviso antes?');
+    expect(ultimoBot().cuerpo.text).toContain('¿Quieres que te avise antes?');
+    expect(ultimoBot().cuerpo.text).toContain('Paso 5 de 7');
     await callback('w:prev:otro');
     await webhook(mensaje('1 DÍA y 15 MIN'));
     expect(ultimoBot().cuerpo.text).toContain('¿Se repite?');
     await callback('w:rep:semanal');
-    expect(ultimoBot().cuerpo.text).toContain('¿Alguna observación?');
+    expect(ultimoBot().cuerpo.text).toContain('¿Quieres añadir una nota?');
     await webhook(mensaje('Llevar la propuesta'));
     let r = ultimoBot().cuerpo.text;
     expect(r).toContain('🎓 CAENE Educación Ejecutiva');
-    expect(r).toContain('1 día y 15 min antes y a la hora');
-    expect(r).toContain('↻ Cada semana');
+    expect(r).toContain('1 día y 15 min antes y a la hora exacta');
+    expect(r).toContain('↻ Se repite cada semana');
     expect(r).toContain('📝 Llevar la propuesta');
     await callback('w:cambiar');
     expect(ultimoBot().cuerpo.text).toContain('¿Qué quieres cambiar?');
     await callback('w:edit:prev');
-    expect(ultimoBot().cuerpo.text).toContain('¿Te aviso antes?');
+    expect(ultimoBot().cuerpo.text).toContain('¿Quieres que te avise antes?');
     await callback('w:prev:60');
     r = ultimoBot().cuerpo.text;
-    expect(r).toContain('1 h antes y a la hora');
+    expect(r).toContain('1 h antes y a la hora exacta');
     await callback('w:ok');
     const a = (await llamar('/api/private/avisos')).body.avisos.find((x: any) => x.titulo === 'Llamar a la universidad aliada');
     expect(a).toMatchObject({ tema: 'caeneeducacion', previos: [60], repetir: 'semanal', detalle: 'Llevar la propuesta', evento: isoLima(f, 16, 45) });
@@ -337,14 +338,14 @@ describe('crear pendientes desde Telegram', () => {
     await webhook(mensaje(`${fechaLima(-1).texto} 10:00 Revisar contrato #TRABAJO`));
     let r = ultimoBot();
     expect(r.cuerpo.text).toContain('Esa fecha ya pasó');
-    expect(r.cuerpo.text).toContain('¿De qué empresa?');
+    expect(r.cuerpo.text).toContain('¿De qué empresa es?');
     expect(datosBotones(r)).toEqual(['w:tema:corpcaene', 'w:tema:caeneeducacion', 'w:tema:ele']);
     await callback('w:tema:corpcaene');
-    expect(ultimoBot().cuerpo.text).toContain('¿Qué día?');
+    expect(ultimoBot().cuerpo.text).toContain('¿Para qué día?');
     await webhook(mensaje('/cancelar'));
     expect(ultimoBot().cuerpo.text).toContain('descarté');
     await callback('w:ok');
-    expect(server.ediciones.telegram.some((t: any) => t.metodo === 'answerCallbackQuery' && t.cuerpo.text === 'Este borrador ya no está activo.')).toBe(true);
+    expect(server.ediciones.telegram.some((t: any) => t.metodo === 'answerCallbackQuery' && t.cuerpo.text === 'Ese pendiente ya no está en curso. Escríbeme uno nuevo.')).toBe(true);
   });
   // ── 0.11: ARC al estilo Focus To-Do y Todoist ────────────────────────────────
   const editar = (id: string, datos: Record<string, unknown>) => llamar(`/api/private/avisos/${id}`, { method: 'PATCH', body: JSON.stringify(datos) });
@@ -457,19 +458,34 @@ describe('crear pendientes desde Telegram', () => {
     await webhook(mensaje('Revisar convenio UNAJ #Estudios !alta'));
     expect(datosBotones(ultimoBot())).toContain('w:fecha:sin');
     await callback('w:fecha:sin');
-    expect(ultimoBot().cuerpo.text).toContain('¿Alguna observación?');
+    expect(ultimoBot().cuerpo.text).toContain('¿Quieres añadir una nota?');
+    expect(ultimoBot().cuerpo.text).toContain('Paso 4 de 4');
     await callback('w:obs:no');
     let r = ultimoBot().cuerpo.text;
     expect(r).toContain('🔴 Prioridad alta');
     expect(r).toContain('📥 Sin fecha');
     await callback('w:ok');
-    expect(ultimoBot().cuerpo.text).toContain('Sin aviso');
+    expect(ultimoBot().cuerpo.text).toContain('No tiene día, así que no te enviaré aviso');
     const a = (await llamar('/api/private/avisos')).body.avisos.find((x: any) => x.titulo === 'Revisar convenio UNAJ');
     expect(a).toMatchObject({ tema: 'estudios', prioridad: 3, evento: null, programado: null });
     await webhook(mensaje('/pendientes'));
     r = ultimoBot().cuerpo.text;
-    expect(r).toContain('📥 Bandeja de entrada');
-    expect(r).toContain('📘 Revisar convenio UNAJ 🔴');
+    expect(r).toContain('📥 SIN FECHA');
+    expect(r).toMatch(/\d+\) Revisar convenio UNAJ\n +📘 Estudios · 🔴 Prioridad alta/);
+    // Cada número tiene su botón ✓; tocarlo lo marca como hecho y redibuja la lista.
+    const msg = ultimoBot();
+    const boton = msg.cuerpo.reply_markup.inline_keyboard.flat().find((b: any) => b.callback_data === `l:p:${a.id}`);
+    expect(boton.text).toMatch(/^✓ \d+$/);
+    await callback(`l:p:${a.id}`);
+    expect((await leer(a.id)).estado).toBe('confirmado');
+    const edit = server.ediciones.telegram.filter((t: any) => t.metodo === 'editMessageText').at(-1);
+    expect(edit.cuerpo.text).toContain('✅ ¡Listo! Marqué «Revisar convenio UNAJ» como hecho.');
+    expect(edit.cuerpo.text).not.toContain('Revisar convenio UNAJ\n');
+    // /hoy y /semana
+    await webhook(mensaje('/hoy'));
+    expect(ultimoBot().cuerpo.text).toContain('📋 Tus pendientes de hoy');
+    await webhook(mensaje('/semana'));
+    expect(ultimoBot().cuerpo.text).toContain('📋 Tu semana');
   });
 
   it('Telegram: cambiar la prioridad antes de guardar', async () => {

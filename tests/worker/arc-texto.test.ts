@@ -131,3 +131,39 @@ describe('prioridad en el atajo', () => {
     expect(parseLinea('Gran noticia !hola', AHORA).prioridad).toBeUndefined();
   });
 });
+
+describe('textos de Telegram', async () => {
+  const { cuando, duracion } = await import('../../worker/arc-vista');
+  const { textoAviso } = await import('../../worker/telegram');
+  it('dice las fechas en palabras y las duraciones completas', () => {
+    const ahora = Date.parse('2026-12-11T14:00:00Z'); // vie 11 dic, 09:00 en Lima
+    expect(cuando(Date.parse('2026-12-11T20:30:00Z'), ahora)).toBe('hoy a las 15:30');
+    expect(cuando(Date.parse('2026-12-12T15:00:00Z'), ahora)).toBe('mañana a las 10:00');
+    expect(cuando(Date.parse('2026-12-10T14:00:00Z'), ahora)).toBe('ayer a las 09:00');
+    expect(cuando(Date.parse('2026-12-19T20:00:00Z'), ahora)).toBe('el sáb 19 dic a las 15:00');
+    expect(duracion(15 * 60_000)).toBe('15 min');
+    expect(duracion(264 * 60_000)).toBe('4 h 24 min');
+    expect(duracion(3 * 86_400_000)).toBe('3 días');
+  });
+  it('el aviso trae el detalle completo y una pregunta clara', () => {
+    const ahora = Date.parse('2026-12-11T13:45:00Z');
+    const t = textoAviso(
+      { titulo: 'Ir a la reunión en San Marcos', tema: 'corpcaene', prioridad: 2, detalle: 'Vestimenta casual', evento: '2026-12-11T14:00:00.000Z', repetir: null, subtareas: { hechas: 1, total: 3 } },
+      'previo',
+      ahora,
+    );
+    expect(t).toBe(
+      [
+        '⏳ Recordatorio · faltan 15 min',
+        '',
+        '📌 Ir a la reunión en San Marcos',
+        '🏛️ Corporación CAENE S.A.C. · 🟡 Prioridad media',
+        '🕘 Hoy a las 09:00',
+        '📝 Vestimenta casual',
+        '☑️ Subtareas: 1 de 3 hechas',
+        '',
+        'Te vuelvo a avisar a la hora exacta.',
+      ].join('\n'),
+    );
+  });
+});

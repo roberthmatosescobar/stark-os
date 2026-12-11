@@ -173,7 +173,7 @@ export function Jarvis() {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block font-display text-[18px] font-semibold">ARC · Tus pendientes</span>
-          <span className="block text-[14px] text-muted">Bandeja, Hoy, Próximo y Hechos. Los avisos llegan por Telegram.</span>
+          <span className="block text-[14px] text-muted">Vencidos, Hoy, Próximo y Hechos. Los avisos llegan por Telegram.</span>
         </span>
         <span className="text-accent" aria-hidden="true">
           →
