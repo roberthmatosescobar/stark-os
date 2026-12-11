@@ -48,6 +48,8 @@ export interface FilaAviso {
   telegram_msg: number | null;
   prioridad: Prioridad;
   completado: string | null;
+  pomodoros: number; // estimados
+  pomodoros_hechos?: number;
   creado: string;
   actualizado: string;
 }
@@ -480,6 +482,10 @@ export async function editarAviso(env: Env, id: string, body: unknown, ahoraMs =
     if (!esPrioridad(b.prioridad)) return 'Prioridad no válida (0 a 3).';
     campos.prioridad = b.prioridad;
   }
+  if ('pomodoros' in b) {
+    if (!Number.isInteger(b.pomodoros) || (b.pomodoros as number) < 0 || (b.pomodoros as number) > 50) return 'Los pomodoros estimados van de 0 a 50.';
+    campos.pomodoros = b.pomodoros;
+  }
   const reprograma = 'evento' in b || 'previos' in b || 'repetir' in b;
   if (reprograma) {
     let evento = f.evento;
@@ -575,7 +581,7 @@ async function subtareasDe(env: Env, ids: string[]): Promise<Map<string, { id: n
 }
 
 const PUBLICOS =
-  'id, origen, canal, tema, titulo, detalle, evento, previos, programado, estado, intentos, confirmar, repetir, enviado, ultimo_tipo, respondido, respaldo, prioridad, completado, creado';
+  "id, origen, canal, tema, titulo, detalle, evento, previos, programado, estado, intentos, confirmar, repetir, enviado, ultimo_tipo, respondido, respaldo, prioridad, completado, pomodoros, (SELECT COUNT(*) FROM pomodoro p WHERE p.aviso_id = aviso.id AND p.tipo = 'enfoque' AND p.estado = 'completado') AS pomodoros_hechos, creado";
 const publico = (f: FilaAviso, subtareas: { id: number; texto: string; hecho: boolean }[] = []) => ({
   id: f.id,
   origen: f.origen,
@@ -596,6 +602,8 @@ const publico = (f: FilaAviso, subtareas: { id: number; texto: string; hecho: bo
   respaldo: f.respaldo,
   prioridad: f.prioridad ?? 0,
   completado: f.completado,
+  pomodoros: f.pomodoros ?? 0,
+  pomodoros_hechos: f.pomodoros_hechos ?? 0,
   subtareas,
   creado: f.creado,
 });

@@ -8,6 +8,7 @@ import { error, json } from './http/headers';
 import { ACCIONES, responder, type Accion, type FilaAviso } from './avisos';
 import { cuando, detalleFicha, duracion, lista, type Modo } from './arc-vista';
 import { atenderCallbackBorrador, atenderMensaje } from './arc-chat';
+import { callbackPomodoro, mensajeFin } from './pomodoro';
 
 export const telegramListo = (env: Env) => Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID);
 
@@ -78,6 +79,13 @@ export async function enviarTelegram(
   f: FilaAviso,
   tipo: 'previo' | 'evento',
 ): Promise<{ ok: true; mensaje: number } | { ok: false; error: string }> {
+  if (f.origen === 'sistema') {
+    // Fin de un Pomodoro o de un descanso: el texto se arma ahora, con los totales del momento.
+    const m = await mensajeFin(env, f.id);
+    if (!m) return { ok: true, mensaje: 0 };
+    const r = await llamar<{ message_id: number }>(env, 'sendMessage', { chat_id: env.TELEGRAM_CHAT_ID, ...m, link_preview_options: { is_disabled: true } });
+    return r ? { ok: true, mensaje: r.message_id } : { ok: false, error: 'telegram' };
+  }
   const subs = await env.DB.prepare('SELECT COUNT(*) AS total, COALESCE(SUM(hecho), 0) AS hechas FROM aviso_subtarea WHERE aviso_id = ?1')
     .bind(f.id)
     .first<{ total: number; hechas: number }>()
@@ -114,6 +122,17 @@ async function procesar(env: Env, update: any): Promise<void> {
     if (!esPropietario(env, chat)) return;
     const data = String(cq.data ?? '');
     if (data.startsWith('w:')) return atenderCallbackBorrador(env, cq);
+    if (data.startsWith('p:')) {
+      const r = await callbackPomodoro(env, data);
+      await llamar(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: r.aviso });
+      const id = cq.message?.message_id;
+      if (/^p:[ed]:/.test(data)) {
+        // Del mensaje de fin se quitan los botones; el bloque nuevo llega en su propio mensaje.
+        if (id) await llamar(env, 'editMessageReplyMarkup', { chat_id: chat.id, message_id: id, reply_markup: { inline_keyboard: [] } });
+        if (r.mensaje) await llamar(env, 'sendMessage', { chat_id: chat.id, ...r.mensaje });
+      } else if (id && r.mensaje) await llamar(env, 'editMessageText', { chat_id: chat.id, message_id: id, ...r.mensaje });
+      return;
+    }
     // Listas: «✓ 3» marca el número 3 como hecho; «v:» cambia de vista. El mensaje se redibuja.
     const lm = /^l:([phs]):([0-9a-f-]{36})$/.exec(data);
     const vm = /^v:([phs])$/.exec(data);

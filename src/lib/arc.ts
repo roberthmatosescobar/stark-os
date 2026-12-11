@@ -23,6 +23,8 @@ export interface Pendiente {
   repetir: Repetir | null;
   prioridad: Prioridad;
   completado: string | null;
+  pomodoros: number;
+  pomodoros_hechos: number;
   subtareas: Subtarea[];
   creado: string;
 }
@@ -122,3 +124,54 @@ export const arcApi = {
 
 /** Un color con transparencia (funciona con variables CSS). */
 export const tinte = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
+
+// ── Pomodoro y Reportes (0.12) ────────────────────────────────────────────────
+export interface Pomodoro {
+  id: string;
+  aviso_id: string | null;
+  tema: Tema | null;
+  titulo: string | null;
+  tipo: 'enfoque' | 'descanso';
+  minutos: number;
+  inicio: string;
+  fin_previsto: string;
+  estado: 'en_curso' | 'completado' | 'cancelado';
+}
+export interface AjustesPomodoro {
+  enfoque: number;
+  descanso_corto: number;
+  descanso_largo: number;
+  cada: number;
+  meta_semanal: number;
+}
+export interface EstadoPomodoro {
+  ahora: string;
+  activo: Pomodoro | null;
+  hoy: { pomodoros: number; minutos: number };
+  ajustes: AjustesPomodoro;
+}
+export interface Reporte {
+  desde: string;
+  hasta: string;
+  dias: { dia: string; minutos: number; pomodoros: number; completados: number }[];
+  total: { minutos: number; pomodoros: number; completados: number };
+  anterior: { minutos: number; pomodoros: number; completados: number };
+  temas: { tema: Tema | null; minutos: number; pomodoros: number }[];
+  pendientes: { aviso_id: string | null; titulo: string; tema: Tema | null; minutos: number; pomodoros: number }[];
+  meta_semanal: number;
+}
+const pbase = '/api/private/pomodoro';
+export const pomodoroApi = {
+  estado: () => api.get<EstadoPomodoro>(pbase),
+  iniciar: (datos: { tipo: 'enfoque' | 'descanso'; aviso_id?: string | null; minutos?: number; titulo?: string | null }) => api.post<EstadoPomodoro>(`${pbase}/iniciar`, datos),
+  terminar: (modo: 'registrar' | 'descartar') => api.post<EstadoPomodoro>(`${pbase}/terminar`, { modo }),
+  ajustes: (datos: Partial<AjustesPomodoro>) => api.request<EstadoPomodoro>(`${pbase}/ajustes`, 'PUT', datos),
+  reporte: (desde: string, hasta: string) => api.get<Reporte>(`${pbase}/reporte?desde=${desde}&hasta=${hasta}`),
+};
+
+/** «1 h 25 min», «40 min», «0 min». */
+export const horasMin = (min: number) => {
+  const m = Math.round(min);
+  if (m < 60) return `${m} min`;
+  return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
+};

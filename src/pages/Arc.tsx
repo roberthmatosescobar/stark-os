@@ -30,8 +30,9 @@ import {
   type Repetir,
   type Tema,
 } from '../lib/arc';
+import { BarraPomodoro, PantallaPomodoro, Reportes, usePomodoro } from './ArcPomodoro';
 
-type Vista = 'bandeja' | 'hoy' | 'proximo' | 'hechos';
+type Vista = 'bandeja' | 'hoy' | 'proximo' | 'hechos' | 'reportes';
 const VISTAS: { id: Vista; nombre: string }[] = [
   { id: 'bandeja', nombre: 'Vencidos' },
   { id: 'hoy', nombre: 'Hoy' },
@@ -45,7 +46,7 @@ const chip = (activo: boolean) =>
 export function Arc() {
   const [vista, setVista] = useState<Vista>(() => {
     const v = new URLSearchParams(window.location.search).get('vista');
-    return VISTAS.some((x) => x.id === v) ? (v as Vista) : 'hoy';
+    return VISTAS.some((x) => x.id === v) || v === 'reportes' ? (v as Vista) : 'hoy';
   });
   const [lista, setLista] = useState<Pendiente[]>([]);
   const [estado, setEstado] = useState<'cargando' | 'ok' | 'sin_sesion' | 'error'>('cargando');
@@ -55,6 +56,8 @@ export function Arc() {
   const [abiertoId, setAbiertoId] = useState<string | null>(null);
   const [nuevo, setNuevo] = useState<{ dia: string | null } | null>(null);
   const [ahora, setAhora] = useState(Date.now());
+  const pomodoro = usePomodoro();
+  const [enfoque, setEnfoque] = useState<{ inicial: Pendiente | null } | null>(null);
 
   const cargar = useCallback(async () => {
     try {
@@ -145,6 +148,7 @@ export function Arc() {
     hoy: vencidas.length + deHoy.length,
     proximo: abiertos.filter((p) => p.evento && !vencido(p, ahora)).length,
     hechos: 0,
+    reportes: 0,
   };
   const seleccionado = lista.find((p) => p.id === abiertoId) ?? null;
 
@@ -161,7 +165,24 @@ export function Arc() {
         <Link to="/jarvis" className="text-[14px] text-accent">
           ← JARVIS
         </Link>
-        <h1 className="mt-1 font-display text-[34px] font-bold leading-tight">ARC</h1>
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <h1 className="font-display text-[34px] font-bold leading-tight">ARC</h1>
+          {estado === 'ok' && (
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setEnfoque({ inicial: null })} className="min-h-11 rounded-full border border-white/15 px-3.5 text-[15px] font-semibold">
+                ⏱️ Pomodoro
+              </button>
+              <button
+                type="button"
+                onClick={() => cambiarVista(vista === 'reportes' ? 'hoy' : 'reportes')}
+                aria-pressed={vista === 'reportes'}
+                className={`min-h-11 rounded-full border px-3.5 text-[15px] font-semibold ${vista === 'reportes' ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}
+              >
+                📊 Reportes
+              </button>
+            </div>
+          )}
+        </div>
         <p className="text-[15px] text-muted">Asistente de Recordatorios y Compromisos</p>
       </header>
 
@@ -200,6 +221,9 @@ export function Arc() {
             </div>
           </nav>
 
+          {vista === 'reportes' && <Reportes volver={() => cambiarVista('hoy')} />}
+          {vista !== 'reportes' && (
+          <>
           <div className="mt-2 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label="Filtrar por tema">
             <button type="button" onClick={() => setTema(null)} className={chip(tema === null)} aria-pressed={tema === null}>
               Todos
@@ -224,6 +248,8 @@ export function Arc() {
           <p role="status" aria-live="polite" className="mt-2 min-h-5 text-[14px] text-muted">
             {aviso}
           </p>
+          </>
+          )}
 
           {vista === 'bandeja' && (
             <>
@@ -286,6 +312,16 @@ export function Arc() {
         </>
       )}
 
+      {estado === 'ok' && !enfoque && <BarraPomodoro uso={pomodoro} abrir={() => setEnfoque({ inicial: null })} />}
+      {enfoque && (
+        <PantallaPomodoro
+          uso={pomodoro}
+          pendientes={lista.filter(abierto).sort(porPrioridad)}
+          inicial={enfoque.inicial}
+          cerrar={() => (setEnfoque(null), void cargar())}
+          completarPendiente={(p) => void completar(p)}
+        />
+      )}
       {nuevo && (
         <Componer
           dia={nuevo.dia}
@@ -305,6 +341,10 @@ export function Arc() {
           cerrar={() => setAbiertoId(null)}
           cambiar={reemplazar}
           completar={completar}
+          iniciarPomodoro={(p) => {
+            setAbiertoId(null);
+            setEnfoque({ inicial: p });
+          }}
           borrado={() => {
             setLista((l) => l.filter((x) => x.id !== seleccionado.id));
             setAbiertoId(null);
@@ -392,6 +432,12 @@ function Fila({ p, ahora, completar, abrir, eliminar }: { p: Pendiente; ahora: n
           {p.subtareas.length > 0 && (
             <span className="text-muted">
               ☑ {hechas}/{p.subtareas.length}
+            </span>
+          )}
+          {(p.pomodoros > 0 || p.pomodoros_hechos > 0) && (
+            <span className="text-muted">
+              ⏱️ {p.pomodoros_hechos}
+              {p.pomodoros > 0 && `/${p.pomodoros}`}
             </span>
           )}
           {t && (
@@ -928,12 +974,14 @@ function Detalle({
   cerrar,
   cambiar,
   completar,
+  iniciarPomodoro,
   borrado,
 }: {
   p: Pendiente;
   cerrar: () => void;
   cambiar: (p: Pendiente) => void;
   completar: (p: Pendiente) => Promise<void>;
+  iniciarPomodoro: (p: Pendiente) => void;
   borrado: () => void;
 }) {
   const [titulo, setTitulo] = useState(p.titulo);
@@ -946,6 +994,7 @@ function Detalle({
   });
   const [previos, setPrevios] = useState<number[]>(p.previos);
   const [repetir, setRepetir] = useState<Repetir | null>(p.repetir);
+  const [pomodoros, setPomodoros] = useState(p.pomodoros);
   const [subtarea, setSubtarea] = useState('');
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -956,6 +1005,7 @@ function Detalle({
   if ((detalle.trim() || null) !== p.detalle) cambios.detalle = detalle;
   if (tema !== p.tema) cambios.tema = tema;
   if (prioridad !== p.prioridad) cambios.prioridad = prioridad;
+  if (pomodoros !== p.pomodoros) cambios.pomodoros = pomodoros;
   if (diaHora(evento) !== diaHora(p.evento)) cambios.evento = evento;
   if (evento && JSON.stringify(previos) !== JSON.stringify(p.previos)) cambios.previos = previos;
   if (evento && repetir !== p.repetir) cambios.repetir = repetir;
@@ -1031,6 +1081,26 @@ function Detalle({
       <ElegirPrioridad valor={prioridad} cambiar={setPrioridad} />
       <Etiqueta>Tema</Etiqueta>
       <ElegirTema valor={tema} cambiar={setTema} />
+
+      <Etiqueta>Pomodoros</Etiqueta>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center rounded-2xl border border-white/15" role="group" aria-label="Pomodoros estimados">
+          <button type="button" onClick={() => setPomodoros(Math.max(0, pomodoros - 1))} aria-label="Uno menos" className="grid h-11 w-11 place-items-center text-[20px]">
+            −
+          </button>
+          <span className="min-w-[7.5rem] text-center text-[15px]">
+            ⏱️ {p.pomodoros_hechos} hechos / {pomodoros} est.
+          </span>
+          <button type="button" onClick={() => setPomodoros(Math.min(50, pomodoros + 1))} aria-label="Uno más" className="grid h-11 w-11 place-items-center text-[20px]">
+            +
+          </button>
+        </div>
+        {abierto(p) && (
+          <button type="button" onClick={() => iniciarPomodoro(p)} className="min-h-11 flex-1 rounded-2xl bg-accent/15 px-4 text-[15px] font-semibold text-accent">
+            ▶ Iniciar Pomodoro
+          </button>
+        )}
+      </div>
 
       <Etiqueta>
         Subtareas {p.subtareas.length > 0 && `· ${p.subtareas.filter((s) => s.hecho).length}/${p.subtareas.length}`}
