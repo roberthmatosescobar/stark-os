@@ -41,11 +41,11 @@ Los datos de prueba están marcados como **Fixture de prueba**.
 
 Pantalla `/arc` (entrada desde JARVIS), privada con passkey:
 
-- **Bandeja · Hoy · Próximo · Hechos.** La bandeja guarda lo anotado sin fecha (sin avisos). Hoy muestra arriba las **Vencidas** con **Reprogramar** (a hoy o a mañana, a la misma hora). Próximo tiene la franja de la semana y un + en cada día. Hechos lista los últimos 100 completados; tocar el círculo los devuelve a la lista.
+- **Vencidos · Hoy · Próximo · Hechos.** Vencidos reúne lo que pasó su hora sin marcarse como hecho y, debajo, lo anotado sin fecha (sin avisos). Hoy muestra arriba las **Vencidas** con **Reprogramar** (a hoy o a mañana, a la misma hora). Próximo tiene la franja de la semana y un + en cada día. Hechos lista los últimos 100 completados; tocar el círculo los devuelve a la lista.
 - **Botón +** en lenguaje natural, con vista previa de lo que ARC entendió: `mañana 10:00 Llamar a BCP #CorpCAENE !alta | llevar la factura`. La fecha escrita manda sobre la fecha de la vista desde la que se abrió.
 - **Prioridad** alta, media, baja o sin prioridad (`!alta`, `!media`, `!baja`, también en Telegram): colorea el círculo. **Temas** con su color, **subtareas**, **nota**, aviso previo y repetición, todo editable.
 - **Buscar y filtrar por tema.**
-- Telegram: botón «📥 Sin fecha (bandeja)», prioridad en «Cambiar», y `/pendientes` muestra también la bandeja.
+- Telegram (0.11.3, más claro): avisos con todo el detalle y una pregunta final; `/hoy`, `/semana` y `/pendientes` agrupados (Vencidos, Hoy, Mañana, Esta semana, Sin fecha) con un botón ✓ por número; flujo guiado con «Paso N de M»; menú de comandos con descripciones (se configura en el despliegue).
 
 API nueva (privada): `PATCH /api/private/avisos/:id`, `POST /api/private/avisos/interpretar`, `POST /api/private/avisos/reprogramar`, `/api/private/avisos/:id/subtareas[/:sid]` y la acción `reabrir`. Migración `0014_arc_tareas.sql` (reconstruye `aviso` sin perder filas: fecha opcional, prioridad, completado; tabla `aviso_subtarea`).
 

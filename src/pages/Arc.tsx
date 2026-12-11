@@ -1,5 +1,5 @@
 // ARC en STARK OS (0.11): tus pendientes al estilo Focus To-Do y Todoist.
-// Bandeja de entrada (sin fecha) · Hoy (con Vencidas y Reprogramar) · Próximo (semana) · Hechos.
+// Vencidos (y sin fecha) · Hoy (con Vencidos y Reprogramar) · Próximo (semana o mes) · Hechos.
 // Prioridad con color, temas con color, subtareas, nota y botón + con lenguaje natural.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError } from '../lib/api';
@@ -33,7 +33,7 @@ import {
 
 type Vista = 'bandeja' | 'hoy' | 'proximo' | 'hechos';
 const VISTAS: { id: Vista; nombre: string }[] = [
-  { id: 'bandeja', nombre: 'Bandeja' },
+  { id: 'bandeja', nombre: 'Vencidos' },
   { id: 'hoy', nombre: 'Hoy' },
   { id: 'proximo', nombre: 'Próximo' },
   { id: 'hechos', nombre: 'Hechos' },
@@ -152,7 +152,7 @@ export function Arc() {
     <Fila key={p.id} p={p} ahora={ahora} completar={completar} abrir={() => setAbiertoId(p.id)} eliminar={abierto(p) ? undefined : () => void eliminar(p)} />
   );
   const reprogramar = (
-    <Reprogramar al={(n) => (setAviso(n ? `Reprogramé ${n} ${n === 1 ? 'pendiente' : 'pendientes'}.` : 'No había atrasados.'), void cargar())} />
+    <Reprogramar al={(n) => (setAviso(n ? `Reprogramé ${n} ${n === 1 ? 'pendiente' : 'pendientes'}.` : 'No había vencidos.'), void cargar())} />
   );
 
   return (
@@ -228,7 +228,7 @@ export function Arc() {
           {vista === 'bandeja' && (
             <>
               {vencidas.length > 0 && (
-                <Seccion titulo={`Atrasados · ${vencidas.length}`} nota="Tenían fecha y aún no los marcas como hechos. Complétalos o reprográmalos." accion={reprogramar} alerta>
+                <Seccion titulo={`Vencidos · ${vencidas.length}`} nota="Ya pasó su hora y no los marcaste como hechos. Complétalos o reprográmalos." accion={reprogramar} alerta>
                   <ul>{vencidas.map(fila)}</ul>
                 </Seccion>
               )}
@@ -236,7 +236,7 @@ export function Arc() {
                 {bandeja.length ? (
                   <ul>{bandeja.map(fila)}</ul>
                 ) : (
-                  <Vacio texto={vencidas.length ? 'No tienes pendientes sin fecha.' : 'Tu bandeja está vacía. Toca + para anotar algo sin fecha.'} />
+                  <Vacio texto={vencidas.length ? 'No tienes pendientes sin fecha.' : '🙌 No tienes nada vencido ni pendientes sin fecha.'} />
                 )}
               </Seccion>
             </>
@@ -245,7 +245,7 @@ export function Arc() {
           {vista === 'hoy' && (
             <>
               {vencidas.length > 0 && (
-                <Seccion titulo="Vencidas" accion={reprogramar} alerta>
+                <Seccion titulo={`Vencidos · ${vencidas.length}`} nota="Ya pasó su hora y no los marcaste como hechos." accion={reprogramar} alerta>
                   <ul>{vencidas.map(fila)}</ul>
                 </Seccion>
               )}
@@ -294,7 +294,7 @@ export function Arc() {
           creado={(p) => {
             reemplazar(p);
             setNuevo(null);
-            setAviso(p.evento ? `Guardado para ${cuando(p.evento)}. Te aviso por Telegram.` : 'Guardado en tu bandeja de entrada.');
+            setAviso(p.evento ? `Guardado para ${cuando(p.evento)}. Te aviso por Telegram.` : 'Guardado sin fecha: lo verás en Vencidos, en «Sin fecha».');
           }}
         />
       )}
@@ -874,7 +874,7 @@ function Componer({ dia: diaInicial, tema: temaInicial, cerrar, creado }: { dia:
           {texto.trim() && (
             <>
               <span className="text-muted">ARC entendió:</span>
-              <Pastilla>{eventoFinal ? `🗓 ${cuando(eventoFinal)}` : '📥 Bandeja (sin fecha)'}</Pastilla>
+              <Pastilla>{eventoFinal ? `🗓 ${cuando(eventoFinal)}` : '📥 Sin fecha'}</Pastilla>
               {temaFinal && <Pastilla color={TEMAS[temaFinal].color}>{`${TEMAS[temaFinal].icono} ${TEMAS[temaFinal].corto}`}</Pastilla>}
               {vista?.trabajo && !temaFinal && <Pastilla>¿De qué empresa? Elige abajo</Pastilla>}
               {prioridadFinal > 0 && <Pastilla color={PRIORIDADES[prioridadFinal].color}>{`⚑ ${PRIORIDADES[prioridadFinal].nombre}`}</Pastilla>}

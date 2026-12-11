@@ -3,7 +3,7 @@
 // El atajo «20/12 16:45 Factura auspiciador X #CorpCAENE | observación» salta directo al resumen.
 // Nada se guarda sin tu confirmación. El borrador vive en D1 (una sola fila) y caduca a las 24 horas.
 import type { Env } from './env';
-import { ETIQUETA_REPETIR, LATIDO_MAX_MIN, REPETICIONES, crearAviso, horaLima, previosDe, ultimoLatido, type Repetir } from './avisos';
+import { ETIQUETA_REPETIR, LATIDO_MAX_MIN, REPETICIONES, crearAviso, previosDe, ultimoLatido, type Repetir } from './avisos';
 import {
   PRIORIDADES,
   TEMAS,
@@ -26,6 +26,7 @@ import {
   type Tema,
 } from './arc-texto';
 import { llamar } from './telegram';
+import { cuando, distancia, lista, type Modo } from './arc-vista';
 
 export interface Borrador {
   titulo?: string;
@@ -109,110 +110,127 @@ const etiquetaDia = (f: Fecha) => {
 };
 const claveFecha = (f: Fecha) => `${f.y}-${String(f.m).padStart(2, '0')}-${String(f.d).padStart(2, '0')}`;
 const eventoMs = (b: Borrador) => limaAMs(b.fecha!, b.hora!);
-const BANDEJA = '📥 Sin fecha · queda en tu bandeja de entrada';
+const SIN_FECHA = '📥 Sin fecha: lo verás en ARC hasta que le pongas día';
 
 const boton = (text: string, data: string) => ({ text, callback_data: `w:${data}` });
 const temaBoton = (t: Tema) => boton(`${TEMAS[t].icono} ${t === 'ele' ? 'Encuentro de Líderes' : TEMAS[t].nombre.replace(' S.A.C.', '')}`, `tema:${t}`);
 
-function resumen(b: Borrador): string {
+/** Ficha del borrador, con el mismo formato que los avisos. */
+function ficha(b: Borrador, ahora: number): string[] {
   const t = TEMAS[b.tema!];
-  const lineas = ['📋 Revisa tu pendiente', '', `${t.icono} ${t.nombre}`, b.titulo!];
-  if (b.prioridad) lineas.push(`${PRIORIDADES[b.prioridad].icono} ${PRIORIDADES[b.prioridad].nombre}`);
-  if (b.sinFecha) lineas.push(BANDEJA);
+  const lineas = [`📌 ${b.titulo}`, `${t.icono} ${t.nombre}${b.prioridad ? ` · ${PRIORIDADES[b.prioridad].icono} ${PRIORIDADES[b.prioridad].nombre}` : ''}`];
+  if (b.sinFecha) lineas.push(SIN_FECHA);
   else {
-    lineas.push(`🗓 ${horaLima(new Date(eventoMs(b)).toISOString())}`);
-    lineas.push(`⏳ Aviso: ${b.previos!.length ? `${textoPrevios(b.previos!)} y a la hora` : 'a la hora'}`);
+    const ev = eventoMs(b);
+    lineas.push(`🕘 ${cuando(ev, ahora).replace(/^./, (c) => c.toUpperCase())}`);
+    lineas.push(`🔔 Aviso: ${b.previos!.length ? `${textoPrevios(b.previos!)} y a la hora exacta` : 'a la hora exacta'}`);
   }
-  if (b.repetir) lineas.push(`↻ ${ETIQUETA_REPETIR[b.repetir][0].toUpperCase()}${ETIQUETA_REPETIR[b.repetir].slice(1)}, hasta que lo cierres`);
-  if (b.observacion) lineas.push(`📝 ${b.observacion}`);
-  return lineas.join('\n');
+  if (b.repetir) lineas.push(`↻ Se repite ${ETIQUETA_REPETIR[b.repetir]}, hasta que lo cierres`);
+  lineas.push(b.observacion ? `📝 ${b.observacion}` : '📝 Sin nota');
+  return lineas;
+}
+const resumen = (b: Borrador, ahora: number) => ['📋 Revisa antes de guardar', '', ...ficha(b, ahora), '', '¿Todo bien?'].join('\n');
+
+/** «Paso 3 de 7», según el camino del borrador (sin fecha, el camino es más corto). */
+function pasoDe(b: Borrador, paso: Paso): string {
+  const camino: Paso[] = ['titulo', 'tema', 'fecha', ...(b.sinFecha ? [] : (['hora', 'previo', 'repetir'] as Paso[])), 'obs'];
+  const alias: Partial<Record<Paso, Paso>> = { empresa: 'tema', fecha_otra: 'fecha', hora_otra: 'hora', previo_otro: 'previo' };
+  const n = camino.indexOf(alias[paso] ?? paso);
+  return n < 0 ? '' : `Paso ${n + 1} de ${camino.length}\n`;
 }
 
 function pantalla(b: Borrador, paso: Paso, ahora: number): { text: string; reply_markup?: unknown } {
+  const cab = (pregunta: string, ayuda?: string) => `${pasoDe(b, paso)}📌 ${b.titulo}\n\n${pregunta}${ayuda ? `\n${ayuda}` : ''}`;
   switch (paso) {
     case 'titulo':
-      return { text: '¿Qué quieres que te recuerde?' };
+      return {
+        text: `${pasoDe(b, paso)}📝 ¿Qué quieres que te recuerde?\n\nEscríbelo como lo dirías, por ejemplo: «Llamar a BCP por la factura».`,
+      };
     case 'tema':
       return {
-        text: `${b.titulo}\n\n¿De qué tema es?`,
+        text: cab('¿A qué área pertenece?'),
         reply_markup: { inline_keyboard: [[temaBoton('personal'), temaBoton('estudios')], [temaBoton('corpcaene')], [temaBoton('caeneeducacion')], [temaBoton('ele')]] },
       };
     case 'empresa':
-      return { text: `${b.titulo}\n\n¿De qué empresa?`, reply_markup: { inline_keyboard: TEMAS_TRABAJO.map((t) => [temaBoton(t)]) } };
+      return { text: cab('¿De qué empresa es?'), reply_markup: { inline_keyboard: TEMAS_TRABAJO.map((t) => [temaBoton(t)]) } };
     case 'fecha': {
       const hoy = hoyLima(ahora);
       const dias = [2, 3, 4, 5, 6].map((n) => sumarDias(hoy, n));
       return {
-        text: `${b.titulo}\n\n¿Qué día?`,
+        text: cab('📅 ¿Para qué día?', 'Si aún no lo sabes, elige «Sin fecha»: lo verás en ARC hasta que le pongas día.'),
         reply_markup: {
           inline_keyboard: [
             [boton('Hoy', `fecha:${claveFecha(hoy)}`), boton('Mañana', `fecha:${claveFecha(sumarDias(hoy, 1))}`)],
             dias.slice(0, 3).map((f) => boton(etiquetaDia(f), `fecha:${claveFecha(f)}`)),
-            [...dias.slice(3).map((f) => boton(etiquetaDia(f), `fecha:${claveFecha(f)}`)), boton('Otra fecha', 'fecha:otra')],
-            [boton('📥 Sin fecha (bandeja)', 'fecha:sin')],
+            [...dias.slice(3).map((f) => boton(etiquetaDia(f), `fecha:${claveFecha(f)}`)), boton('📅 Otra fecha', 'fecha:otra')],
+            [boton('📥 Sin fecha', 'fecha:sin')],
           ],
         },
       };
     }
     case 'fecha_otra':
-      return { text: 'Escribe la fecha, por ejemplo 20/12 o 20/12/2027.' };
+      return { text: cab('📅 Escribe la fecha.', 'Por ejemplo: 20/12, 20/12/2027, viernes o pasado mañana.') };
     case 'hora': {
       const horas = ['08:00', '09:00', '10:00', '12:00', '15:00', '17:00', '19:00'].filter(
         (h) => limaAMs(b.fecha!, parseHora(h)!) > ahora + MARGEN_MS,
       );
       const filas: { text: string; callback_data: string }[][] = [];
       for (let i = 0; i < horas.length; i += 4) filas.push(horas.slice(i, i + 4).map((h) => boton(h, `hora:${h.replace(':', '')}`)));
-      filas.push([boton('Otra hora', 'hora:otra')]);
-      return { text: `${b.titulo}\n\n¿A qué hora?`, reply_markup: { inline_keyboard: filas } };
+      filas.push([boton('🕘 Otra hora', 'hora:otra')]);
+      return { text: cab(`🕘 ¿A qué hora? (${etiquetaDia(b.fecha!)})`), reply_markup: { inline_keyboard: filas } };
     }
     case 'hora_otra':
-      return { text: 'Escribe la hora, por ejemplo 16:45 o 4:45 pm.' };
+      return { text: cab('🕘 Escribe la hora.', 'Por ejemplo: 16:45, 4:45 pm o 9.') };
     case 'previo':
       return {
-        text: '¿Te aviso antes?',
+        text: cab('🔔 ¿Quieres que te avise antes?', 'Siempre te aviso también a la hora exacta.'),
         reply_markup: {
           inline_keyboard: [
             [boton('Solo a la hora', 'prev:0'), boton('15 min antes', 'prev:15')],
             [boton('1 h antes', 'prev:60'), boton('1 día antes', 'prev:1440')],
-            [boton('Otro', 'prev:otro')],
+            [boton('✍️ Otro tiempo', 'prev:otro')],
           ],
         },
       };
     case 'previo_otro':
-      return { text: 'Escribe cuánto antes: por ejemplo «45 min», «2 h», «3 días» o «1 día y 15 min» (hasta 3 avisos).' };
+      return { text: cab('🔔 Escribe cuánto antes quieres el aviso.', 'Por ejemplo: «45 min», «2 h», «3 días» o «1 día y 15 min» (hasta 3 avisos).') };
     case 'repetir':
       return {
-        text: '¿Se repite?',
+        text: cab('↻ ¿Se repite?', 'Si se repite, te lo recuerdo cada vez hasta que lo cierres.'),
         reply_markup: {
           inline_keyboard: [
-            [boton('No se repite', 'rep:no')],
-            [boton('Cada día', 'rep:diario'), boton('Cada semana', 'rep:semanal'), boton('Días hábiles', 'rep:habiles')],
+            [boton('No, solo una vez', 'rep:no')],
+            [boton('Cada día', 'rep:diario'), boton('Cada semana', 'rep:semanal')],
+            [boton('Días hábiles (lun a vie)', 'rep:habiles')],
           ],
         },
       };
     case 'obs':
-      return { text: '¿Alguna observación? Escríbela, o elige:', reply_markup: { inline_keyboard: [[boton('Sin observaciones', 'obs:no')]] } };
+      return {
+        text: cab('📝 ¿Quieres añadir una nota?', 'Un dato, un número o lo que debes llevar. Escríbela, o toca «Sin nota».'),
+        reply_markup: { inline_keyboard: [[boton('Sin nota', 'obs:no')]] },
+      };
     case 'resumen':
       return {
-        text: resumen(b),
-        reply_markup: { inline_keyboard: [[boton('✓ Guardar', 'ok')], [boton('✏️ Cambiar', 'cambiar'), boton('✕ Cancelar', 'cancel')]] },
+        text: resumen(b, ahora),
+        reply_markup: { inline_keyboard: [[boton('✓ Guardar', 'ok')], [boton('✏️ Cambiar algo', 'cambiar'), boton('✕ Descartar', 'cancel')]] },
       };
     case 'cambiar':
       return {
-        text: `${resumen(b)}\n\n¿Qué quieres cambiar?`,
+        text: ['✏️ ¿Qué quieres cambiar?', '', ...ficha(b, ahora)].join('\n'),
         reply_markup: {
           inline_keyboard: [
-            [boton('Qué', 'edit:titulo'), boton('Tema', 'edit:tema')],
-            [boton('Día', 'edit:fecha'), boton('Hora', 'edit:hora')],
-            [boton('Aviso previo', 'edit:prev'), boton('Repetición', 'edit:rep')],
-            [boton('Observaciones', 'edit:obs'), boton('Prioridad', 'edit:pri')],
-            [boton('← Volver', 'volver')],
+            [boton('📌 Qué', 'edit:titulo'), boton('🏷 Área', 'edit:tema')],
+            [boton('📅 Día', 'edit:fecha'), boton('🕘 Hora', 'edit:hora')],
+            [boton('🔔 Aviso previo', 'edit:prev'), boton('↻ Repetición', 'edit:rep')],
+            [boton('📝 Nota', 'edit:obs'), boton('⚑ Prioridad', 'edit:pri')],
+            [boton('← Volver al resumen', 'volver')],
           ],
         },
       };
     case 'prioridad':
       return {
-        text: `${b.titulo}\n\n¿Qué prioridad tiene?`,
+        text: cab('⚑ ¿Qué prioridad tiene?'),
         reply_markup: {
           inline_keyboard: [
             [boton('🔴 Alta', 'pri:3'), boton('🟡 Media', 'pri:2')],
@@ -254,10 +272,12 @@ async function confirmarGuardado(env: Env, chatId: number, b: Borrador, ahora: n
   const entregas = evento
     ? horarios(Date.parse(evento), previosDe(f))
         .filter((t) => t >= ahora)
-        .map((t) => horaLima(new Date(t).toISOString()))
+        .map((t) => cuando(t, ahora))
     : [];
-  const cierre = evento ? `Te avisaré: ${entregas.join(' · ')}` : 'Sin aviso. Ponle fecha cuando quieras desde STARK OS.';
-  const text = `${resumen(b).replace('📋 Revisa tu pendiente', '✓ Guardado')}\n\n${cierre}`;
+  const cierre = evento
+    ? `🔔 Te avisaré ${entregas.length > 1 ? `${entregas.slice(0, -1).join(', ')} y ${entregas.at(-1)}` : entregas[0]}.`
+    : '📥 No tiene día, así que no te enviaré aviso. Ponle fecha cuando quieras desde ARC en STARK OS.';
+  const text = ['✅ ¡Guardado!', '', ...ficha(b, ahora), '', cierre, '', 'Escribe /hoy para ver tu día o /pendientes para verlo todo.'].join('\n');
   if (mensajeId && (await llamar(env, 'editMessageText', { chat_id: chatId, message_id: mensajeId, text }))) return;
   await llamar(env, 'sendMessage', { chat_id: chatId, text });
 }
@@ -268,7 +288,7 @@ export async function atenderCallbackBorrador(env: Env, cq: any, ahora = Date.no
   const mensajeId = cq.message.message_id;
   const actual = await leer(env, ahora);
   if (!actual) {
-    await llamar(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: 'Este borrador ya no está activo.' });
+    await llamar(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: 'Ese pendiente ya no está en curso. Escríbeme uno nuevo.' });
     return;
   }
   await llamar(env, 'answerCallbackQuery', { callback_query_id: cq.id });
@@ -339,7 +359,7 @@ export async function atenderCallbackBorrador(env: Env, cq: any, ahora = Date.no
     }
     case 'cancel':
       await borrar(env);
-      await llamar(env, 'editMessageText', { chat_id: chatId, message_id: mensajeId, text: `${cq.message.text ?? ''}\n\n✕ Cancelado` });
+      await llamar(env, 'editMessageText', { chat_id: chatId, message_id: mensajeId, text: `${cq.message.text ?? ''}\n\n✕ Descartado. No se guardó nada.` });
       return;
   }
 }
@@ -353,36 +373,44 @@ async function aplicarPrevios(env: Env, chatId: number, b: Borrador, previos: nu
 }
 
 // ── Mensajes de texto ─────────────────────────────────────────────────────────
-const AYUDA = `Escríbeme qué quieres recordar y te guío paso a paso: tema, día, hora, aviso previo, repetición y observaciones. Nada se guarda sin tu confirmación.
+const AYUDA = `👋 Así funciono:
 
-Atajo rápido, en una línea:
-20/12 16:45 Factura auspiciador X #CorpCAENE
-mañana 9:00 Reunión de socios #ELE | llevar el presupuesto
+1️⃣ Escríbeme lo que quieres recordar, por ejemplo «Llamar a BCP por la factura». Te hago unas preguntas con botones (área, día, hora, aviso y nota) y nada se guarda hasta que tocas ✓ Guardar.
 
-Etiquetas: #Personal · #Estudios · #CorpCAENE · #CaeneEducacion · #ELE · #Trabajo (te pregunto la empresa). Da igual si van en mayúsculas o minúsculas.
-Prioridad: !alta · !media · !baja
+2️⃣ O todo en una línea, si tienes prisa:
+• mañana 10:00 Llamar a BCP #CorpCAENE !alta
+• 20/12 16:45 Enviar factura #CaeneEducacion | adjuntar la orden de compra
+• viernes 9:00 Reunión de socios #ELE
 
-¿Sin fecha todavía? Elige «Sin fecha» y queda en tu bandeja de entrada de STARK OS.
+🏷 Áreas: #Personal · #Estudios · #CorpCAENE · #CaeneEducacion · #ELE (o #Trabajo y te pregunto la empresa). Mayúsculas o minúsculas, da igual.
+⚑ Prioridad: !alta · !media · !baja
+📝 Nota: después de « | »
 
-Comandos:
-/nuevo · crear un pendiente
-/pendientes · tus próximos recordatorios
-/cancelar · descartar el pendiente a medio crear
-/prueba · aviso de prueba en 1 minuto
-/estado · cómo está el motor de avisos`;
+📋 Para ver tus pendientes:
+/hoy · lo vencido y lo de hoy
+/semana · los próximos 7 días
+/pendientes · todo, incluido lo que no tiene fecha
 
-const SIN = new Set(['no', 'ninguna', 'ninguno', 'sin observaciones', 'sin observacion', 'nada', '-']);
+⚙️ Otros:
+/nuevo · anotar paso a paso
+/cancelar · descartar lo que estabas anotando
+/prueba · te envío un aviso de prueba en 1 minuto
+/estado · reviso que los avisos estén funcionando
+
+En STARK OS (JARVIS → ARC) puedes editar todo, añadir subtareas y ver tu calendario.`;
+
+const SIN = new Set(['no', 'ninguna', 'ninguno', 'sin nota', 'sin observaciones', 'sin observacion', 'nada', '-']);
 
 export async function atenderMensaje(env: Env, chatId: number, texto: string, ahora = Date.now()): Promise<void> {
   const enviar = (text: string) => llamar(env, 'sendMessage', { chat_id: chatId, text });
   const comando = normalizar(texto.split(/\s/)[0] ?? '');
 
   if (comando.startsWith('/')) {
-    if (comando === '/start') return void (await enviar(`Hola, soy ARC, tu Asistente de Recordatorios y Compromisos en STARK OS.\n\n${AYUDA}`));
+    if (comando === '/start') return void (await enviar(`Hola, soy ARC 🤖, tu Asistente de Recordatorios y Compromisos de STARK OS.\n\n${AYUDA}`));
     if (comando === '/ayuda' || comando === '/help') return void (await enviar(AYUDA));
     if (comando === '/cancelar') {
       await borrar(env);
-      return void (await enviar('Listo, descarté el pendiente a medio crear.'));
+      return void (await enviar('Listo, descarté lo que estabas anotando. Cuando quieras, escríbeme otro pendiente.'));
     }
     if (comando === '/nuevo') return avanzar(env, chatId, {}, ahora, null);
     if (comando === '/prueba') {
@@ -393,7 +421,7 @@ export async function atenderMensaje(env: Env, chatId: number, texto: string, ah
         detalle: 'Si ves este mensaje, el motor de avisos funciona.',
         evento: new Date(ahora + 60_000).toISOString(),
       });
-      return void (await enviar(`Listo. Te envío un aviso de prueba a las ${horaLima(f.programado!)}. Responde con los botones para probarlos.`));
+      return void (await enviar(`🧪 Listo. Te envío un aviso de prueba ${cuando(Date.parse(f.programado!), ahora)}.\nCuando llegue, prueba sus botones: ✓ Hecho, ⏰ En 1 hora o 🌅 Mañana 9:00.`));
     }
     if (comando === '/estado') {
       const ultimo = await ultimoLatido(env);
@@ -404,32 +432,21 @@ export async function atenderMensaje(env: Env, chatId: number, texto: string, ah
       const atrasado = !ultimo || ahora - Date.parse(ultimo) > LATIDO_MAX_MIN * 60_000;
       return void (await enviar(
         [
-          atrasado ? '⚠️ El motor de avisos no ha corrido en los últimos minutos.' : '✓ El motor de avisos está funcionando.',
-          ultimo ? `Última vuelta: ${horaLima(ultimo)}` : 'Aún no ha corrido.',
-          `Avisos programados: ${fila?.n ?? 0}`,
-          fila?.proximo ? `Próximo: ${horaLima(fila.proximo)}` : '',
+          atrasado
+            ? '⚠️ Los avisos no han funcionado en los últimos minutos. Si sigue así, te llegará una alerta por ntfy.'
+            : '✅ Los avisos funcionan con normalidad.',
+          ultimo ? `🔄 Última revisión: ${cuando(Date.parse(ultimo), ahora)} (${distancia(Date.parse(ultimo), ahora)})` : 'Aún no se ha hecho la primera revisión.',
+          `🔔 Avisos por enviar: ${fila?.n ?? 0}`,
+          fila?.proximo ? `⏭ El próximo sale ${cuando(Date.parse(fila.proximo), ahora)}` : '',
         ]
           .filter(Boolean)
           .join('\n'),
       ));
     }
-    if (comando === '/pendientes') {
-      type Fila = { titulo: string; evento: string | null; tema: Tema | null; repetir: Repetir | null; prioridad: Prioridad };
-      const abiertos = "origen = 'arc' AND estado IN ('pendiente', 'enviando', 'enviado', 'fallido')";
-      const proximos = await env.DB.prepare(
-        `SELECT titulo, evento, tema, repetir, prioridad FROM aviso WHERE ${abiertos} AND evento IS NOT NULL ORDER BY evento LIMIT 15`,
-      ).all<Fila>();
-      const bandeja = await env.DB.prepare(
-        `SELECT titulo, evento, tema, repetir, prioridad FROM aviso WHERE ${abiertos} AND evento IS NULL ORDER BY prioridad DESC, creado DESC LIMIT 10`,
-      ).all<Fila>();
-      const linea = (r: Fila) =>
-        `${r.tema ? TEMAS[r.tema].icono : '•'} ${r.evento ? `${Date.parse(r.evento) < ahora ? '⚠️ ' : ''}${horaLima(r.evento)} · ` : ''}${r.titulo}${
-          r.prioridad ? ` ${PRIORIDADES[r.prioridad].icono}` : ''
-        }${r.repetir ? ' ↻' : ''}`;
-      const partes: string[] = [];
-      if (proximos.results.length) partes.push(`Tus próximos pendientes:\n\n${proximos.results.map(linea).join('\n')}`);
-      if (bandeja.results.length) partes.push(`📥 Bandeja de entrada (sin fecha):\n\n${bandeja.results.map(linea).join('\n')}`);
-      return void (await enviar(partes.length ? partes.join('\n\n') : 'No tienes pendientes abiertos.'));
+    const modos: Record<string, Modo> = { '/pendientes': 'p', '/todo': 'p', '/hoy': 'h', '/semana': 's' };
+    if (modos[comando]) {
+      const vista = await lista(env, modos[comando], ahora);
+      return void (await llamar(env, 'sendMessage', { chat_id: chatId, text: vista.text, reply_markup: vista.reply_markup, link_preview_options: { is_disabled: true } }));
     }
     return void (await enviar(AYUDA));
   }
@@ -469,7 +486,7 @@ export async function atenderMensaje(env: Env, chatId: number, texto: string, ah
         return avanzar(env, chatId, b, ahora, null);
       }
       if (tema === 'trabajo') b.trabajo = true;
-      return avanzar(env, chatId, b, ahora, tema === 'trabajo' ? null : 'Elige el tema con los botones.');
+      return avanzar(env, chatId, b, ahora, tema === 'trabajo' ? null : 'Elige el área con los botones de arriba.');
     }
     case 'fecha':
     case 'fecha_otra': {
@@ -518,6 +535,6 @@ export async function atenderMensaje(env: Env, chatId: number, texto: string, ah
     }
     case 'resumen':
     case 'cambiar':
-      return avanzar(env, chatId, b, ahora, 'Tienes este pendiente por confirmar. Guárdalo, cámbialo o cancélalo (o escribe /cancelar para empezar otro).', undefined, paso);
+      return avanzar(env, chatId, b, ahora, 'Tienes un pendiente sin guardar. Tócale ✓ Guardar, ✏️ Cambiar algo o ✕ Descartar (o escribe /cancelar para empezar otro).', undefined, paso);
   }
 }

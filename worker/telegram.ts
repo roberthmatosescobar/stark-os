@@ -5,8 +5,8 @@
 // - El contenido de los mensajes no se registra en los logs.
 import type { Env } from './env';
 import { error, json } from './http/headers';
-import { ACCIONES, ETIQUETA_REPETIR, horaLima, responder, type Accion, type FilaAviso } from './avisos';
-import { PRIORIDADES, TEMAS, falta } from './arc-texto';
+import { ACCIONES, responder, type Accion, type FilaAviso } from './avisos';
+import { cuando, detalleFicha, duracion, lista, type Modo } from './arc-vista';
 import { atenderCallbackBorrador, atenderMensaje } from './arc-chat';
 
 export const telegramListo = (env: Env) => Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID);
@@ -41,30 +41,35 @@ function igualSeguro(a: string, b: string): boolean {
   return d === 0;
 }
 
-/** Texto del aviso: previo («⏳ En 15 min») o a la hora («🔔 Ahora»), con tema, observaciones y repetición. */
+/** Texto del aviso: previo («⏳ Faltan 15 min») o a la hora («🔔 ¡Es la hora!»), con todo el detalle del pendiente. */
 export function textoAviso(
-  f: Pick<FilaAviso, 'titulo' | 'detalle' | 'evento' | 'repetir' | 'tema'> & { prioridad?: FilaAviso['prioridad'] },
+  f: Pick<FilaAviso, 'titulo' | 'detalle' | 'evento' | 'repetir' | 'tema'> & { prioridad?: FilaAviso['prioridad']; subtareas?: { hechas: number; total: number } },
   tipo: 'previo' | 'evento',
   ahora = Date.now(),
 ): string {
-  const evento = f.evento ?? new Date(ahora).toISOString();
-  const lineas = [tipo === 'previo' ? `⏳ En ${falta(ahora, Date.parse(evento))} · ARC` : '🔔 ARC · Es la hora'];
-  if (f.tema) lineas.push(`${TEMAS[f.tema].icono} ${TEMAS[f.tema].nombre}`);
-  lineas.push(f.titulo);
-  if (f.prioridad) lineas.push(`${PRIORIDADES[f.prioridad].icono} ${PRIORIDADES[f.prioridad].nombre}`);
-  if (f.detalle) lineas.push(`📝 ${f.detalle}`);
-  lineas.push(`🗓 ${horaLima(evento)}`);
-  if (f.repetir) lineas.push(`↻ ${ETIQUETA_REPETIR[f.repetir][0].toUpperCase()}${ETIQUETA_REPETIR[f.repetir].slice(1)}, hasta que lo cierres`);
-  return lineas.join('\n');
+  const ev = f.evento ? Date.parse(f.evento) : ahora;
+  const resta = duracion(ev - ahora);
+  const cabecera = tipo === 'previo' ? `⏳ Recordatorio · ${/^1 (h|día)$/.test(resta) ? 'falta' : 'faltan'} ${resta}` : '🔔 ¡Es la hora!';
+  const lineas = [cabecera, '', `📌 ${f.titulo}`];
+  // La hora del compromiso, sin «hace 1 min»: en el aviso basta con decir cuándo es.
+  lineas.push(
+    ...detalleFicha({ ...f, evento: null }, ahora)
+      .filter((l) => !l.startsWith('📥'))
+      .concat(`🕘 ${cuando(ev, ahora).replace(/^./, (c) => c.toUpperCase())}`),
+  );
+  // Orden natural: tema y prioridad, cuándo, nota, subtareas, repetición.
+  const orden = (l: string) => (l.startsWith('🕘') ? 1 : l.startsWith('📝') ? 2 : l.startsWith('☑') ? 3 : l.startsWith('↻') ? 4 : 0);
+  const cuerpo = lineas.slice(3).sort((a, b) => orden(a) - orden(b));
+  return [...lineas.slice(0, 3), ...cuerpo, '', tipo === 'previo' ? 'Te vuelvo a avisar a la hora exacta.' : '¿Ya lo hiciste? Márcalo como hecho o posponlo.'].join('\n');
 }
 
 export function botones(f: Pick<FilaAviso, 'id' | 'repetir' | 'confirmar'>, tipo: 'previo' | 'evento' = 'evento') {
   if (!f.confirmar) return undefined;
   const b = (texto: string, accion: Accion) => ({ text: texto, callback_data: `a:${accion}:${f.id}` });
-  if (tipo === 'previo') return { inline_keyboard: [[b('✓ Hecho', 'hecho')]] };
-  const posponer = [b('Pospón 1 h', 'posponer1h'), b('Mañana 9:00', 'manana')];
+  if (tipo === 'previo') return { inline_keyboard: [[b(f.repetir ? '✓ Ya lo hice esta vez' : '✓ Ya lo hice', 'hecho')]] };
+  const posponer = [b('⏰ En 1 hora', 'posponer1h'), b('🌅 Mañana 9:00', 'manana')];
   return {
-    inline_keyboard: f.repetir ? [[b('✓ Hecho esta vez', 'hecho'), b('Cerrar seguimiento', 'cerrar')], posponer] : [[b('✓ Hecho', 'hecho')], posponer],
+    inline_keyboard: f.repetir ? [[b('✓ Hecho por esta vez', 'hecho')], [b('🛑 No repetir más', 'cerrar')], posponer] : [[b('✓ Hecho', 'hecho')], posponer],
   };
 }
 
@@ -73,22 +78,32 @@ export async function enviarTelegram(
   f: FilaAviso,
   tipo: 'previo' | 'evento',
 ): Promise<{ ok: true; mensaje: number } | { ok: false; error: string }> {
+  const subs = await env.DB.prepare('SELECT COUNT(*) AS total, COALESCE(SUM(hecho), 0) AS hechas FROM aviso_subtarea WHERE aviso_id = ?1')
+    .bind(f.id)
+    .first<{ total: number; hechas: number }>()
+    .catch(() => null);
   const r = await llamar<{ message_id: number }>(env, 'sendMessage', {
     chat_id: env.TELEGRAM_CHAT_ID,
-    text: textoAviso(f, tipo),
+    text: textoAviso({ ...f, subtareas: subs ?? undefined }, tipo),
     reply_markup: botones(f, tipo),
     link_preview_options: { is_disabled: true },
   });
   return r ? { ok: true, mensaje: r.message_id } : { ok: false, error: 'telegram' };
 }
 
-const RESPUESTA: Record<Accion, string> = {
-  hecho: '✓ Hecho',
-  cerrar: '✓ Seguimiento cerrado',
-  posponer1h: '⏰ Pospuesto 1 hora',
-  manana: '⏰ Pospuesto para mañana a las 9:00',
-  reabrir: '↺ Reabierto',
-};
+/** Qué pasó tras tocar un botón, dicho completo (va al pie del mensaje) y corto (va en la notificación). */
+function respuesta(accion: Accion, f: FilaAviso, ahora = Date.now()): { largo: string; corto: string } {
+  if (accion === 'cerrar') return { largo: '🛑 Listo, ya no te lo recordaré más.', corto: 'Listo, ya no se repite.' };
+  if (accion === 'posponer1h' || accion === 'manana') {
+    const cuandoTxt = f.programado ? cuando(Date.parse(f.programado), ahora) : '';
+    return { largo: `⏰ Pospuesto. Te lo recuerdo ${cuandoTxt}.`, corto: `Te lo recuerdo ${cuandoTxt}.` };
+  }
+  if (accion === 'hecho' && f.estado !== 'confirmado' && f.repetir && f.evento) {
+    const prox = cuando(Date.parse(f.evento), ahora);
+    return { largo: `✅ Hecho por esta vez. La próxima: ${prox}.`, corto: 'Hecho por esta vez.' };
+  }
+  return { largo: '✅ ¡Listo! Lo marqué como hecho.', corto: '¡Listo! Marcado como hecho.' };
+}
 
 const esPropietario = (env: Env, chat: any) => chat?.type === 'private' && String(chat.id) === String(env.TELEGRAM_CHAT_ID);
 
@@ -99,6 +114,26 @@ async function procesar(env: Env, update: any): Promise<void> {
     if (!esPropietario(env, chat)) return;
     const data = String(cq.data ?? '');
     if (data.startsWith('w:')) return atenderCallbackBorrador(env, cq);
+    // Listas: «✓ 3» marca el número 3 como hecho; «v:» cambia de vista. El mensaje se redibuja.
+    const lm = /^l:([phs]):([0-9a-f-]{36})$/.exec(data);
+    const vm = /^v:([phs])$/.exec(data);
+    if (lm || vm) {
+      const modo = (lm?.[1] ?? vm![1]) as Modo;
+      let nota: string | undefined;
+      let corto: string | undefined;
+      if (lm) {
+        const f = await responder(env, lm[2], 'hecho');
+        if (f) {
+          const r = respuesta('hecho', f);
+          nota = `${r.largo.replace('Lo marqué', `Marqué «${f.titulo}»`)}`;
+          corto = r.corto;
+        } else corto = 'Ese pendiente ya estaba cerrado.';
+      }
+      await llamar(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: corto });
+      const vista = await lista(env, modo, Date.now(), nota);
+      await llamar(env, 'editMessageText', { chat_id: chat.id, message_id: cq.message.message_id, text: vista.text, reply_markup: vista.reply_markup, link_preview_options: { is_disabled: true } });
+      return;
+    }
     const m = /^a:([a-z0-9]+):([0-9a-f-]{36})$/.exec(data);
     const accion = m?.[1] as Accion | undefined;
     if (!m || !accion || !ACCIONES.includes(accion)) {
@@ -106,15 +141,15 @@ async function procesar(env: Env, update: any): Promise<void> {
       return;
     }
     const f = await responder(env, m[2], accion);
-    await llamar(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: f ? RESPUESTA[accion] : 'Este pendiente ya estaba cerrado.' });
-    if (f && cq.message?.message_id) {
-      const sigueAbierto = accion === 'hecho' && f.repetir && f.ultimo_tipo === 'evento';
-      const pospuesto = accion === 'posponer1h' || accion === 'manana';
+    const r = f ? respuesta(accion, f) : null;
+    await llamar(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: r ? r.corto : 'Este pendiente ya estaba cerrado.' });
+    if (cq.message?.message_id) {
+      // Se quita la pregunta final del aviso y se deja escrito qué pasó; los botones desaparecen.
+      const base = String(cq.message.text ?? '').replace(/\n\n(¿Ya lo hiciste\?.*|Te vuelvo a avisar a la hora exacta\.)$/s, '');
       await llamar(env, 'editMessageText', {
         chat_id: chat.id,
         message_id: cq.message.message_id,
-        text: `${cq.message.text ?? ''}\n\n${RESPUESTA[accion]}${pospuesto ? ` · te aviso ${f.programado ? horaLima(f.programado) : ''}` : ''}`,
-        reply_markup: sigueAbierto ? botones(f) : undefined,
+        text: `${base}\n\n${r ? r.largo : 'ℹ️ Este pendiente ya estaba cerrado.'}`,
       });
     }
     return;
