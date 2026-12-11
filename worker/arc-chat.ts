@@ -27,6 +27,7 @@ import {
 } from './arc-texto';
 import { llamar } from './telegram';
 import { cuando, distancia, lista, type Modo } from './arc-vista';
+import { iniciar, textoInicio, textoReporte } from './pomodoro';
 
 export interface Borrador {
   titulo?: string;
@@ -391,13 +392,18 @@ const AYUDA = `👋 Así funciono:
 /semana · los próximos 7 días
 /pendientes · todo, incluido lo que no tiene fecha
 
+🍅 Pomodoro:
+/pomodoro · 25 min de enfoque (puedes escribir en qué: «/pomodoro Leer SEA-001»)
+/descanso · un descanso corto
+/reporte · tu tiempo de enfoque de hoy y de la semana
+
 ⚙️ Otros:
 /nuevo · anotar paso a paso
 /cancelar · descartar lo que estabas anotando
 /prueba · te envío un aviso de prueba en 1 minuto
 /estado · reviso que los avisos estén funcionando
 
-En STARK OS (JARVIS → ARC) puedes editar todo, añadir subtareas y ver tu calendario.`;
+En STARK OS (JARVIS → ARC) puedes editar todo, añadir subtareas, ver tu calendario, iniciar un Pomodoro desde cada pendiente y ver tus reportes.`;
 
 const SIN = new Set(['no', 'ninguna', 'ninguno', 'sin nota', 'sin observaciones', 'sin observacion', 'nada', '-']);
 
@@ -443,6 +449,14 @@ export async function atenderMensaje(env: Env, chatId: number, texto: string, ah
           .join('\n'),
       ));
     }
+    if (comando === '/pomodoro' || comando === '/descanso') {
+      const resto = texto.replace(/^\S+\s*/, '').trim();
+      const p = await iniciar(env, { tipo: comando === '/pomodoro' ? 'enfoque' : 'descanso', titulo: resto || null }, ahora);
+      if (typeof p === 'string') return void (await enviar(p));
+      const m = textoInicio(p, ahora);
+      return void (await llamar(env, 'sendMessage', { chat_id: chatId, ...m }));
+    }
+    if (comando === '/reporte') return void (await enviar(await textoReporte(env, ahora)));
     const modos: Record<string, Modo> = { '/pendientes': 'p', '/todo': 'p', '/hoy': 'h', '/semana': 's' };
     if (modos[comando]) {
       const vista = await lista(env, modos[comando], ahora);

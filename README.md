@@ -37,6 +37,14 @@ npm run test:e2e       # iPhone 13 Pro Max con passkey virtual (requiere Chrome)
 
 Los datos de prueba están marcados como **Fixture de prueba**.
 
+## Pomodoro y Reportes de ARC (0.12)
+
+- **🍅 Pomodoro** desde la cabecera de ARC o desde cada pendiente («▶ Iniciar Pomodoro»). El reloj vive en el servidor: se puede cerrar la app y, al terminar, el motor avisa por Telegram con botones (☕ Descanso · 🍅 Otro Pomodoro · ✓ Terminé este pendiente). Descanso largo cada N pomodoros. «Terminar ya» registra el tiempo real; «Descartar» no cuenta.
+- **Pomodoros estimados y hechos** por pendiente (🍅 hechos/estimados en la lista y en el detalle).
+- **📊 Reportes** por día, semana o mes: tiempo de enfoque, pomodoros y pendientes completados (con variación frente al período anterior), barras por día (con vista de tabla), reparto por área, en qué pendientes se fue el tiempo y **meta semanal** (por ejemplo, 26 h).
+- Telegram: `/pomodoro [en qué]`, `/descanso`, `/reporte`.
+- API privada: `/api/private/pomodoro` (estado), `/iniciar`, `/terminar`, `/ajustes` (PUT) y `/reporte?desde=&hasta=`. Migración `0015_pomodoro.sql`.
+
 ## ARC en STARK OS (0.11): lo mejor de Focus To-Do y Todoist
 
 Pantalla `/arc` (entrada desde JARVIS), privada con passkey:

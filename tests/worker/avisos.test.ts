@@ -501,3 +501,99 @@ describe('crear pendientes desde Telegram', () => {
     expect(a.prioridad).toBe(2);
   });
 });
+
+describe('Pomodoro y Reportes (0.12)', () => {
+  const pom = (ruta = '', datos?: unknown, method = 'POST') =>
+    llamar(`/api/private/pomodoro${ruta}`, datos === undefined ? {} : { method, body: JSON.stringify(datos) });
+  const hoyLima = () => new Date(Date.now() - 5 * 3_600_000).toISOString().slice(0, 10);
+  /** Adelanta el reloj: el bloque en curso empezó hace `min` minutos y ya terminó. */
+  const terminarYa = (min: number) => {
+    server.sql(`UPDATE pomodoro SET inicio = '${hace(min)}', fin_previsto = '${hace(0.05)}' WHERE estado = 'en_curso'`);
+    server.sql(`UPDATE aviso SET programado = '${hace(0.05)}', evento = '${hace(0.05)}' WHERE origen = 'sistema' AND estado = 'pendiente'`);
+  };
+
+  it('un Pomodoro sobre un pendiente: corre en el servidor, avisa por Telegram al terminar y cuenta en el pendiente', async () => {
+    const { body } = await crear({ origen: 'arc', titulo: 'Leer SEA-001 P', tema: 'estudios', evento: null });
+    const id = body.aviso.id;
+    let r = await pom('/iniciar', { tipo: 'enfoque', aviso_id: id });
+    expect(r.status).toBe(200);
+    expect(r.body.activo).toMatchObject({ tipo: 'enfoque', minutos: 25, aviso_id: id, titulo: 'Leer SEA-001 P', tema: 'estudios', estado: 'en_curso' });
+    expect(Date.parse(r.body.activo.fin_previsto) - Date.parse(r.body.activo.inicio)).toBe(25 * 60_000);
+    terminarYa(25);
+    await motor();
+    await esperar(() => enviosCon('🍅 ¡Pomodoro terminado!').length >= 1);
+    const m = enviosCon('🍅 ¡Pomodoro terminado!').at(-1);
+    expect(m.cuerpo.text).toContain('📌 Leer SEA-001 P');
+    expect(m.cuerpo.text).toContain('📘 Estudios');
+    expect(m.cuerpo.text).toMatch(/📊 Hoy llevas \d+ pomodoros? · /);
+    expect(datosBotones(m)).toEqual([`p:d:${id}`, `p:e:${id}`, `a:hecho:${id}`]);
+    r = await pom();
+    expect(r.body.activo).toBeNull();
+    expect(r.body.hoy.pomodoros).toBeGreaterThanOrEqual(1);
+    expect((await leer(id)).pomodoros_hechos).toBe(1);
+    // Desde Telegram: descanso y luego descartarlo.
+    await callback(`p:d:${id}`);
+    expect(ultimoBot().cuerpo.text).toContain('☕ Descanso en marcha');
+    expect((await pom()).body.activo).toMatchObject({ tipo: 'descanso', aviso_id: id });
+    await callback('p:x:-');
+    expect((await pom()).body.activo).toBeNull();
+    expect(server.ediciones.telegram.filter((t: any) => t.metodo === 'answerCallbackQuery').at(-1).cuerpo.text).toContain('Descartado');
+  });
+
+  it('terminar antes registra el tiempo real; menos de 1 minuto no cuenta; descartar no cuenta', async () => {
+    await pom('/iniciar', { tipo: 'enfoque', titulo: 'Enfoque libre Q', minutos: 50 });
+    let r = await pom('/terminar', { modo: 'registrar' });
+    expect(r.body.activo).toBeNull();
+    await pom('/iniciar', { tipo: 'enfoque', titulo: 'Enfoque libre Q2' });
+    server.sql(`UPDATE pomodoro SET inicio = '${hace(12)}' WHERE estado = 'en_curso'`);
+    r = await pom('/terminar', { modo: 'registrar' });
+    const rep = (await llamar(`/api/private/pomodoro/reporte?desde=${hoyLima()}&hasta=${hoyLima()}`)).body;
+    const q2 = rep.pendientes.find((p: any) => p.titulo === 'Enfoque libre Q2');
+    expect(q2.minutos).toBe(12);
+    expect(rep.pendientes.some((p: any) => p.titulo === 'Enfoque libre Q')).toBe(false);
+    // El aviso de fin de un bloque terminado antes no se envía.
+    const antes = enviosCon('Pomodoro terminado').length;
+    await motor();
+    expect(enviosCon('Pomodoro terminado').length).toBe(antes);
+    expect((await pom('/iniciar', { tipo: 'enfoque', minutos: 0 })).status).toBe(400);
+    expect((await pom('/iniciar', { tipo: 'siesta' })).status).toBe(400);
+  });
+
+  it('reporte por días y áreas, con meta semanal y comparación con el período anterior', async () => {
+    let r = await pom('/ajustes', { meta_semanal: 26 * 60, enfoque: 30 }, 'PUT');
+    expect(r.body.ajustes).toMatchObject({ meta_semanal: 1560, enfoque: 30 });
+    expect((await pom('/ajustes', { cada: 20 }, 'PUT')).status).toBe(400);
+    const rep = (await llamar(`/api/private/pomodoro/reporte?desde=${hoyLima()}&hasta=${hoyLima()}`)).body;
+    expect(rep.dias).toHaveLength(1);
+    expect(rep.total.minutos).toBe(rep.dias[0].minutos);
+    expect(rep.total.minutos).toBeGreaterThanOrEqual(37);
+    expect(rep.temas.find((t: any) => t.tema === 'estudios').minutos).toBeGreaterThanOrEqual(25);
+    expect(rep.anterior).toMatchObject({ minutos: 0, pomodoros: 0 });
+    expect(rep.meta_semanal).toBe(1560);
+    expect((await llamar('/api/private/pomodoro/reporte?desde=2026-12-10&hasta=2026-12-01')).status).toBe(400);
+    await pom('/ajustes', { enfoque: 25 }, 'PUT');
+  });
+
+  it('Telegram: /pomodoro con texto, ⏹ Terminar ya, y /reporte', async () => {
+    await webhook(mensaje('/pomodoro Preparar conferencia'));
+    let t = ultimoBot();
+    expect(t.cuerpo.text).toContain('🍅 Pomodoro en marcha · 25 min');
+    expect(t.cuerpo.text).toContain('📌 Preparar conferencia');
+    expect(datosBotones(t)).toEqual(['p:t:-', 'p:x:-']);
+    server.sql(`UPDATE pomodoro SET inicio = '${hace(10)}' WHERE estado = 'en_curso'`);
+    await callback('p:t:-');
+    expect(ultimoBot().cuerpo.text).toContain('⏹ Terminado. Registré 10 min.');
+    await webhook(mensaje('/reporte'));
+    t = ultimoBot();
+    expect(t.cuerpo.text).toContain('📊 Tu reporte de enfoque');
+    expect(t.cuerpo.text).toContain('🎯 Meta:');
+    expect(t.cuerpo.text).toContain('📘 Estudios:');
+  });
+
+  it('pomodoros estimados en el pendiente', async () => {
+    const { body } = await crear({ origen: 'arc', titulo: 'Estimar R', evento: null });
+    const r = await llamar(`/api/private/avisos/${body.aviso.id}`, { method: 'PATCH', body: JSON.stringify({ pomodoros: 4 }) });
+    expect(r.body.aviso).toMatchObject({ pomodoros: 4, pomodoros_hechos: 0 });
+    expect((await llamar(`/api/private/avisos/${body.aviso.id}`, { method: 'PATCH', body: JSON.stringify({ pomodoros: 99 }) })).status).toBe(400);
+  });
+});
