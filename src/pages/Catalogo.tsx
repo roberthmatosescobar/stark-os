@@ -80,7 +80,7 @@ export function Catalogo() {
               {i.fuentes.map((fu, k) => (
                 <span key={fu.url}>
                   {k > 0 && ' · '}
-                  <a href={fu.url} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">
+                  <a href={fu.url} target="_blank" rel="noopener noreferrer" className="text-accent underline decoration-accent/50 underline-offset-4 hover:decoration-accent">
                     {fu.titulo}
                   </a>
                   {fu.verificado && <span> (enlace verificado el {f(fu.verificado)})</span>}

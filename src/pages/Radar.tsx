@@ -94,6 +94,7 @@ export function Radar() {
               </div>
             ) : (
               <div className="mt-3 space-y-3">
+                <h2 className="sr-only">Notas del radar</h2>
                 {lista.map((a) => (
                   <FlipCard key={a.id} articulo={a} />
                 ))}

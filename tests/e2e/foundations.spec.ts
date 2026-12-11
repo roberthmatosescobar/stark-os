@@ -29,7 +29,7 @@ test('identidad: logo centrado, eslogan y barra inferior en el orden aprobado', 
 
   const logo = await page
     .getByRole('link', {
-      name: /STARK OS, Tu sistema personal de inteligencia/,
+      name: /STARK OS Tu sistema personal de inteligencia/,
     })
     .boundingBox();
   const viewport = page.viewportSize()!;

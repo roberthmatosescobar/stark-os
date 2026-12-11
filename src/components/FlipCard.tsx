@@ -110,7 +110,9 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
               <img
                 src={imagen}
                 alt=""
-                loading="lazy"
+                // La foto de la nota principal es lo primero que se ve: se pide de inmediato y con prioridad.
+                loading={grande ? 'eager' : 'lazy'}
+                fetchPriority={grande ? 'high' : 'auto'}
                 decoding="async"
                 onError={() => setImagenRota(true)}
                 className="aspect-[16/9] w-full rounded-t-2xl bg-bg object-cover"
@@ -232,7 +234,7 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
                 {a.relacionadas.map((r, i) => (
                   <span key={r.url}>
                     {i > 0 && ', '}
-                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">
+                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-accent underline decoration-accent/50 underline-offset-4 hover:decoration-accent">
                       {r.medio}
                     </a>
                   </span>

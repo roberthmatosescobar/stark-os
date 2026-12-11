@@ -171,13 +171,16 @@ export function Casos() {
         </p>
       )}
       {estado === 'ok' && datos && datos.casos.length > 0 && (
-        <ul className="mt-4 space-y-3">
+        <section aria-labelledby="lista-casos">
+          <h2 id="lista-casos" className="sr-only">Casos</h2>
+          <ul className="mt-4 space-y-3">
           {datos.casos.map((c) => (
             <li key={c.id}>
               <TarjetaCaso c={c} />
             </li>
           ))}
-        </ul>
+          </ul>
+        </section>
       )}
     </>
   );

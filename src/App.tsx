@@ -1,28 +1,33 @@
+import { lazy, Suspense } from 'react';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { useEnLinea } from './lib/offline';
 import { useRouter } from './lib/router';
 import { Inicio } from './pages/Inicio';
 import { NoEncontrado } from './pages/Modules';
-import { Caene } from './pages/Caene';
-import { Compartir } from './pages/Compartir';
-import { Guardados } from './pages/Guardados';
-import { Jarvis } from './pages/Jarvis';
-import { Academia, Explorar } from './pages/Academia';
-import { Catalogo } from './pages/Catalogo';
-import { Biblioteca } from './pages/Biblioteca';
-import { Radar } from './pages/Radar';
-import { Buscar } from './pages/Buscar';
-import { Seguimientos } from './pages/Seguimientos';
-import { Perfil } from './pages/Perfil';
-import { Privado } from './pages/Privado';
-import { Diagnostico } from './pages/Diagnostico';
-import { Casos } from './pages/Casos';
-import { Ideas } from './pages/Ideas';
-import { Arc } from './pages/Arc';
-import { Aula, Executive } from './pages/Executive';
 
-const routes: Record<string, () => React.JSX.Element> = {
+// Inicio se carga de entrada; el resto de páginas, al visitarlas (y el service worker las guarda para usarlas sin conexión).
+const Caene = lazy(() => import('./pages/Caene').then((m) => ({ default: m.Caene })));
+const Compartir = lazy(() => import('./pages/Compartir').then((m) => ({ default: m.Compartir })));
+const Guardados = lazy(() => import('./pages/Guardados').then((m) => ({ default: m.Guardados })));
+const Jarvis = lazy(() => import('./pages/Jarvis').then((m) => ({ default: m.Jarvis })));
+const Academia = lazy(() => import('./pages/Academia').then((m) => ({ default: m.Academia })));
+const Explorar = lazy(() => import('./pages/Academia').then((m) => ({ default: m.Explorar })));
+const Catalogo = lazy(() => import('./pages/Catalogo').then((m) => ({ default: m.Catalogo })));
+const Biblioteca = lazy(() => import('./pages/Biblioteca').then((m) => ({ default: m.Biblioteca })));
+const Radar = lazy(() => import('./pages/Radar').then((m) => ({ default: m.Radar })));
+const Buscar = lazy(() => import('./pages/Buscar').then((m) => ({ default: m.Buscar })));
+const Seguimientos = lazy(() => import('./pages/Seguimientos').then((m) => ({ default: m.Seguimientos })));
+const Perfil = lazy(() => import('./pages/Perfil').then((m) => ({ default: m.Perfil })));
+const Privado = lazy(() => import('./pages/Privado').then((m) => ({ default: m.Privado })));
+const Diagnostico = lazy(() => import('./pages/Diagnostico').then((m) => ({ default: m.Diagnostico })));
+const Casos = lazy(() => import('./pages/Casos').then((m) => ({ default: m.Casos })));
+const Ideas = lazy(() => import('./pages/Ideas').then((m) => ({ default: m.Ideas })));
+const Arc = lazy(() => import('./pages/Arc').then((m) => ({ default: m.Arc })));
+const Aula = lazy(() => import('./pages/Executive').then((m) => ({ default: m.Aula })));
+const Executive = lazy(() => import('./pages/Executive').then((m) => ({ default: m.Executive })));
+
+const routes: Record<string, React.ComponentType> = {
   '/': Inicio,
   '/radar': Radar,
   '/buscar': Buscar,
@@ -56,7 +61,9 @@ export function App() {
       <Header />
       <AvisoSinConexion />
       <main id="contenido" className="mx-auto max-w-xl px-4 pb-[calc(var(--nav-height)+var(--safe-bottom)+40px)]">
-        <Page key={ubicacion} />
+        <Suspense fallback={<p role="status" className="mt-8 text-center text-[15px] text-muted">Cargando…</p>}>
+          <Page key={ubicacion} />
+        </Suspense>
       </main>
       <BottomNav />
     </>
