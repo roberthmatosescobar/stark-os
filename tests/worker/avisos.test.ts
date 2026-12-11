@@ -533,7 +533,12 @@ describe('Pomodoro y Reportes (0.12)', () => {
     expect((await leer(id)).pomodoros_hechos).toBe(1);
     // Desde Telegram: descanso y luego descartarlo.
     await callback(`p:d:${id}`);
-    expect(ultimoBot().cuerpo.text).toContain('☕ Descanso en marcha');
+    // Otro mensaje del motor puede llegar después del callback: se busca el del descanso, no el último.
+    await esperar(() =>
+      server.ediciones.telegram.some(
+        (t: any) => (t.metodo === 'sendMessage' || t.metodo === 'editMessageText') && String(t.cuerpo.text).includes('☕ Descanso en marcha'),
+      ),
+    );
     expect((await pom()).body.activo).toMatchObject({ tipo: 'descanso', aviso_id: id });
     await callback('p:x:-');
     expect((await pom()).body.activo).toBeNull();
