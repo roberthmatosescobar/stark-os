@@ -28,7 +28,9 @@
     "RP_NAME": "STARK OS",
     "EDICION_URL": "https://raw.githubusercontent.com/roberthmatosescobar/stark-os/main/ediciones/ultima.json",
     "GITHUB_REPO": "roberthmatosescobar/stark-os",
-    "APP_URL": "https://stark-os.roberth-matos-1990.workers.dev"
+    "APP_URL": "https://stark-os.roberth-matos-1990.workers.dev",
+    // Repositorio privado de donde se leen las clases de la Executive Academy (carpeta academia/clases).
+    "CLASES_REPO": "roberthmatosescobar/stark-os-privado"
   },
   // Cron Triggers (4 de los 5 gratuitos), en UTC. Lima es UTC−5 todo el año.
   // «* * * * *»: motor de avisos de ARC y la Academia (1.440 vueltas al día, livianas).

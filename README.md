@@ -43,9 +43,11 @@ Programa de formación del fundador (comunicación, voz, argumentación, ventas 
 
 - **Centro de control:** clase actual y siguiente, estado de cada clase y **tiempo real de estudio** (solo Pomodoros hechos dentro del Aula; el tiempo planificado no cuenta).
 - **Ruta:** semana 1 (SEA-001 a SEA-008) y malla de 12 meses con sus hitos (metas, no logros).
-- **Importador:** las clases se importan desde la app como Markdown versionado, con vista previa, validación (encabezado, código, versión, agenda de 180 min) y control de versiones. **El contenido vive solo en D1** (tiene datos personales): nunca se versiona en este repositorio. Importar no marca actividades como hechas.
+- **Clases automáticas:** cada 30 minutos el Worker lee `academia/clases/*.md` del repositorio **privado** `stark-os-privado` con un token de solo lectura (secreto `GH_PRIVADO_TOKEN`) y guarda en D1 solo lo que cambió, validando encabezado, código, versión y agenda de 180 min. Una versión nueva pasa a ser la vigente. **El contenido vive solo en D1 y en el repositorio privado**; nunca en este repositorio. Que llegue una clase no marca actividades como hechas. «Revisar ahora» fuerza una revisión.
 - **Aula:** secciones navegables, Markdown seguro (sin HTML ni scripts), diagramas Mermaid dibujados con componentes propios, agenda con casillas, gráficos, tamaño del efecto, selector 15/30/60 s, simulador de decisión (intérprete aritmético mínimo), casillas persistentes, entregables con contador, prompts copiables para ChatGPT/Claude, estado de la clase (completada, en revisión, requiere refuerzo), apuntes privados por sección y ⏱️ Pomodoro asociado a la clase.
-- API privada: `/api/private/executive`, `/importar`, `/clase/:id`, `/clase/:id/progreso` y `/clase/:id/nota`. Migración `0016_executive.sql`.
+- API privada: `/api/private/executive`, `/sincronizar`, `/importar` (respaldo), `/clase/:id`, `/clase/:id/progreso` y `/clase/:id/nota`. Migración `0016_executive.sql`.
+
+**Pomodoro 0.13:** duración libre (1–180 min), series de hasta 12 pomodoros que se encadenan solos con sus descansos, **pausa** (el tiempo en pausa no cuenta y el aviso se reprograma), botones Pausa · Terminar ya y, en pausa, Continuar · Detener (también en Telegram), arco de avance rojo con marcas al estilo Focus To-Do, **reloj a pantalla completa** en negro con dígitos tipo flip (vertical 2 × 2, horizontal en fila, pantalla siempre encendida si el navegador lo permite), selección de tarea por área y ajustes con confirmación.
 
 ## Pomodoro y Reportes de ARC (0.12)
 

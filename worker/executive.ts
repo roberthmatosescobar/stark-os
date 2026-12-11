@@ -5,6 +5,8 @@
 import type { Env } from './env';
 import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
+import { estadoSync, sincronizarClases } from './executive-sync';
+import { MINUTOS_SQL } from './pomodoro';
 
 const MAX_BYTES = 512 * 1024;
 const iso = () => new Date().toISOString();
@@ -64,7 +66,7 @@ export function analizarClase(md: string): Vista | string {
 
 const LIBRE = (env: Env) =>
   env.DB.prepare(
-    `SELECT clase_id, COUNT(*) AS pomodoros, COALESCE(SUM((julianday(fin) - julianday(inicio)) * 1440), 0) AS minutos
+    `SELECT clase_id, COUNT(*) AS pomodoros, COALESCE(SUM(${MINUTOS_SQL}), 0) AS minutos
      FROM pomodoro WHERE clase_id IS NOT NULL AND tipo = 'enfoque' AND estado = 'completado' GROUP BY clase_id`,
   ).all<{ clase_id: string; pomodoros: number; minutos: number }>();
 
@@ -82,7 +84,7 @@ export async function rutasExecutive(request: Request, env: Env, path: string): 
     const estudio = await LIBRE(env);
     const inicioHoy = new Date(Date.parse(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(new Date())}T00:00:00-05:00`)).toISOString();
     const hoy = await env.DB.prepare(
-      `SELECT COALESCE(SUM((julianday(fin) - julianday(inicio)) * 1440), 0) AS m FROM pomodoro
+      `SELECT COALESCE(SUM(${MINUTOS_SQL}), 0) AS m FROM pomodoro
        WHERE clase_id IS NOT NULL AND tipo = 'enfoque' AND estado = 'completado' AND inicio >= ?1`,
     )
       .bind(inicioHoy)
@@ -96,9 +98,16 @@ export async function rutasExecutive(request: Request, env: Env, path: string): 
         progreso: porClase,
         estudio: Object.fromEntries(estudio.results.map((e) => [e.clase_id, { pomodoros: e.pomodoros, minutos: Math.round(e.minutos) }])),
         hoy: Math.round(hoy?.m ?? 0),
+        sync: await estadoSync(env),
+        sync_configurado: Boolean(env.GH_PRIVADO_TOKEN),
       },
       { surface: 'private' },
     );
+  }
+
+  if (path === '/api/private/executive/sincronizar' && request.method === 'POST') {
+    const r = await sincronizarClases(env);
+    return json({ ok: true, sync: r }, { surface: 'private' });
   }
 
   if (path === '/api/private/executive/importar' && request.method === 'POST') {

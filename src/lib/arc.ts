@@ -137,6 +137,10 @@ export interface Pomodoro {
   fin_previsto: string;
   estado: 'en_curso' | 'completado' | 'cancelado';
   clase_id?: string | null;
+  pausado?: string | null;
+  pausa_ms?: number;
+  serie_total?: number | null;
+  serie_n?: number | null;
 }
 export interface AjustesPomodoro {
   enfoque: number;
@@ -164,7 +168,9 @@ export interface Reporte {
 const pbase = '/api/private/pomodoro';
 export const pomodoroApi = {
   estado: () => api.get<EstadoPomodoro>(pbase),
-  iniciar: (datos: { tipo: 'enfoque' | 'descanso'; aviso_id?: string | null; clase_id?: string | null; minutos?: number; titulo?: string | null }) => api.post<EstadoPomodoro>(`${pbase}/iniciar`, datos),
+  iniciar: (datos: { tipo: 'enfoque' | 'descanso'; aviso_id?: string | null; clase_id?: string | null; minutos?: number; titulo?: string | null; serie?: number }) => api.post<EstadoPomodoro>(`${pbase}/iniciar`, datos),
+  pausar: () => api.post<EstadoPomodoro>(`${pbase}/pausar`, {}),
+  reanudar: () => api.post<EstadoPomodoro>(`${pbase}/reanudar`, {}),
   terminar: (modo: 'registrar' | 'descartar') => api.post<EstadoPomodoro>(`${pbase}/terminar`, { modo }),
   ajustes: (datos: Partial<AjustesPomodoro>) => api.request<EstadoPomodoro>(`${pbase}/ajustes`, 'PUT', datos),
   reporte: (desde: string, hasta: string) => api.get<Reporte>(`${pbase}/reporte?desde=${desde}&hasta=${hasta}`),

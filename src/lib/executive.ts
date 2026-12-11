@@ -19,6 +19,8 @@ export interface Resumen {
   progreso: Record<string, Record<string, string>>;
   estudio: Record<string, { pomodoros: number; minutos: number }>;
   hoy: number;
+  sync: { estado: 'sin_token' | 'ok' | 'error'; revisados: number; cargados: string[]; errores: { archivo: string; motivo: string }[]; momento: string } | null;
+  sync_configurado: boolean;
 }
 export interface VistaImportacion {
   id: string;
@@ -41,6 +43,7 @@ export const executiveApi = {
   vistaPrevia: (markdown: string) =>
     api.post<{ vista: VistaImportacion; conflicto: 'misma_version' | 'otra_version' | null; versiones: string[] }>(`${base}/importar`, { markdown }),
   importar: (markdown: string, reemplazar = false) => api.post<{ vista: VistaImportacion; importado: string }>(`${base}/importar`, { markdown, confirmar: true, reemplazar }),
+  sincronizar: () => api.post<{ sync: unknown }>(`${base}/sincronizar`, {}),
   progreso: (id: string, clave: string, valor: string | null) => api.request<{ ok: true }>(`${base}/clase/${id}/progreso`, 'PUT', { clave, valor }),
   nota: (id: string, seccion: string, texto: string) => api.request<{ ok: true }>(`${base}/clase/${id}/nota`, 'PUT', { seccion, texto }),
 };
@@ -74,7 +77,7 @@ export const SEMANA_1: { id: string; titulo: string; nota?: string }[] = [
 
 export type EstadoClase = 'por_crear' | 'disponible' | 'en_progreso' | 'completado' | 'en_revision' | 'requiere_refuerzo';
 export const ESTADO_CLASE: Record<EstadoClase, { texto: string; color: string }> = {
-  por_crear: { texto: 'Pendiente · por importar', color: 'var(--color-muted)' },
+  por_crear: { texto: 'Pendiente · en preparación', color: 'var(--color-muted)' },
   disponible: { texto: 'Disponible', color: 'var(--color-accent)' },
   en_progreso: { texto: 'En progreso', color: 'var(--arc-p2)' },
   completado: { texto: 'Completada', color: 'var(--arc-p1)' },

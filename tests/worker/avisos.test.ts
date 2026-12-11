@@ -579,7 +579,7 @@ describe('Pomodoro y Reportes (0.12)', () => {
     let t = ultimoBot();
     expect(t.cuerpo.text).toContain('⏱️ Pomodoro en marcha · 25 min');
     expect(t.cuerpo.text).toContain('📌 Preparar conferencia');
-    expect(datosBotones(t)).toEqual(['p:t:-', 'p:x:-']);
+    expect(datosBotones(t)).toEqual(['p:p:-', 'p:t:-', 'p:x:-']);
     server.sql(`UPDATE pomodoro SET inicio = '${hace(10)}' WHERE estado = 'en_curso'`);
     await callback('p:t:-');
     expect(ultimoBot().cuerpo.text).toContain('⏹ Terminado. Registré 10 min.');
@@ -588,6 +588,51 @@ describe('Pomodoro y Reportes (0.12)', () => {
     expect(t.cuerpo.text).toContain('📊 Tu reporte de enfoque');
     expect(t.cuerpo.text).toContain('🎯 Meta:');
     expect(t.cuerpo.text).toContain('📘 Estudios:');
+  });
+
+  it('pausa y continuar: el reloj se detiene, el aviso se reprograma y las pausas no cuentan como enfoque', async () => {
+    await pom('/iniciar', { tipo: 'enfoque', titulo: 'Pausa S' });
+    const ini = hace(15);
+    const finPrev = new Date(Date.now() + 10 * 60_000).toISOString();
+    server.sql(`UPDATE pomodoro SET inicio = '${ini}', fin_previsto = '${finPrev}' WHERE estado = 'en_curso'`);
+    let r = await pom('/pausar', {});
+    expect(r.body.activo.pausado).toBeTruthy();
+    const avisoViejo = r.body.activo.aviso_fin;
+    server.sql(`UPDATE pomodoro SET pausado = '${hace(5)}' WHERE estado = 'en_curso'`);
+    r = await pom('/reanudar', {});
+    expect(r.body.activo.pausado).toBeNull();
+    expect(r.body.activo.pausa_ms).toBeGreaterThanOrEqual(5 * 60_000 - 2000);
+    expect(Date.parse(r.body.activo.fin_previsto) - Date.parse(finPrev)).toBeGreaterThanOrEqual(5 * 60_000 - 2000);
+    expect(r.body.activo.aviso_fin).not.toBe(avisoViejo);
+    await pom('/terminar', { modo: 'registrar' });
+    const rep = (await llamar(`/api/private/pomodoro/reporte?desde=${hoyLima()}&hasta=${hoyLima()}`)).body;
+    expect(rep.pendientes.find((p: any) => p.titulo === 'Pausa S').minutos).toBe(10);
+    expect((await pom('/pausar', {})).status).toBe(400);
+  });
+
+  it('series: los bloques se encadenan solos (pomodoro → descanso → pomodoro) y Telegram lo cuenta', async () => {
+    let r = await pom('/iniciar', { tipo: 'enfoque', titulo: 'Serie T', minutos: 25, serie: 3 });
+    expect(r.body.activo).toMatchObject({ serie_total: 3, serie_n: 1, serie_minutos: 25 });
+    expect((await pom('/iniciar', { tipo: 'enfoque', serie: 20 })).status).toBe(400);
+    // Se adelanta el reloj: el primer pomodoro acaba de terminar.
+    server.sql(`UPDATE pomodoro SET inicio = '${hace(25.5)}', fin_previsto = '${hace(0.5)}' WHERE estado = 'en_curso'`);
+    server.sql(`UPDATE aviso SET programado = '${hace(0.5)}', evento = '${hace(0.5)}' WHERE origen = 'sistema' AND estado = 'pendiente'`);
+    r = await pom();
+    expect(r.body.activo).toMatchObject({ tipo: 'descanso', serie_n: 1, serie_total: 3, titulo: 'Serie T' });
+    await motor();
+    await esperar(() => enviosCon('Pomodoro 1 de 3 terminado').length >= 1);
+    const m = enviosCon('Pomodoro 1 de 3 terminado').at(-1);
+    expect(m.cuerpo.text).toContain('Ya empezó tu descanso de 5 min');
+    expect(m.cuerpo.text).toContain('Después sigue el pomodoro 2 de 3');
+    expect(datosBotones(m)).toEqual(['p:p:-', 'p:t:-']);
+    // Desde Telegram: pausar y continuar, y luego detener la serie.
+    await callback('p:p:-');
+    expect(ultimoBot().cuerpo.text).toContain('⏸ En pausa');
+    expect(datosBotones(ultimoBot())).toContain('p:r:-');
+    await callback('p:r:-');
+    expect(ultimoBot().cuerpo.text).toContain('☕ Descanso en marcha');
+    await callback('p:t:-');
+    expect((await pom()).body.activo).toBeNull();
   });
 
   it('pomodoros estimados en el pendiente', async () => {
@@ -655,6 +700,29 @@ Texto de la unidad con <script>alert(1)</script> que nunca se ejecuta.
     expect((await llamar('/api/private/executive/clase/SEA-099')).body.clase.version).toBe('1.1');
     const resumen = await llamar('/api/private/executive');
     expect(resumen.body.clases.filter((x: any) => x.id === 'SEA-099')).toHaveLength(1);
+  });
+
+  it('las clases llegan solas desde el repositorio privado: solo se trae lo que cambió', async () => {
+    server.ediciones.clases = [
+      { path: 'academia/clases/SEA-098_v1.0.md', sha: 'a1', contenido: clase('1.0').replace(/SEA-099/g, 'SEA-098').replace('Clase 099', 'Clase 098') },
+      { path: 'academia/clases/roto.md', sha: 'b1', contenido: 'no es una clase' },
+      { path: 'academia/clases/LEEME.txt', sha: 'c1', contenido: 'ignorado' },
+    ];
+    let r = await llamar('/api/private/executive/sincronizar', { method: 'POST', body: '{}' });
+    expect(r.body.sync).toMatchObject({ estado: 'ok', revisados: 2, cargados: ['SEA-098 v1.0'] });
+    expect(r.body.sync.errores).toEqual([{ archivo: 'roto.md', motivo: expect.stringContaining('primera línea') }]);
+    expect((await llamar('/api/private/executive/clase/SEA-098')).body.clase.version).toBe('1.0');
+    // Sin cambios: no se vuelve a cargar.
+    r = await llamar('/api/private/executive/sincronizar', { method: 'POST', body: '{}' });
+    expect(r.body.sync.cargados).toEqual([]);
+    // Nueva versión en el repositorio: pasa a ser la vigente.
+    server.ediciones.clases[0] = { path: 'academia/clases/SEA-098_v1.0.md', sha: 'a2', contenido: clase('1.1').replace(/SEA-099/g, 'SEA-098') };
+    r = await llamar('/api/private/executive/sincronizar', { method: 'POST', body: '{}' });
+    expect(r.body.sync.cargados).toEqual(['SEA-098 v1.1']);
+    const resumen = await llamar('/api/private/executive');
+    expect(resumen.body.sync_configurado).toBe(true);
+    expect(resumen.body.sync.estado).toBe('ok');
+    expect(resumen.body.clases.find((c: any) => c.id === 'SEA-098').version).toBe('1.1');
   });
 
   it('progreso y apuntes separados del contenido; el estudio real sale del Pomodoro', async () => {

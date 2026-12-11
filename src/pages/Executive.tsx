@@ -1,6 +1,6 @@
 // STARK Executive Academy (0.13): Centro de control, Ruta, importador y Aula.
 // Programa distinto de la STARK Academy de IA: aquí se forma la comunicación del fundador y accionista.
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../lib/api';
 import { Link } from '../lib/router';
 import { horasMin } from '../lib/arc';
@@ -13,7 +13,6 @@ import {
   seccionar,
   type ClaseCompleta,
   type Resumen,
-  type VistaImportacion,
 } from '../lib/executive';
 import { ClaseMarkdown } from '../components/ClaseMarkdown';
 import { BarraPomodoro, PantallaPomodoro, usePomodoro } from './ArcPomodoro';
@@ -37,7 +36,6 @@ export function Executive() {
   const [r, setR] = useState<Resumen | null>(null);
   const [estado, setEstado] = useState<'cargando' | 'ok' | 'sin_sesion' | 'error'>('cargando');
   const [error, setError] = useState('');
-  const [importando, setImportando] = useState(false);
   const cargar = useCallback(async () => {
     try {
       setR(await executiveApi.resumen());
@@ -92,7 +90,7 @@ export function Executive() {
                     {estadoDe(actual.id, r) === 'disponible' ? 'Empezar la clase →' : 'Continuar donde te quedaste →'}
                   </Link>
                 ) : (
-                  <p className="mt-2 text-[14px] text-muted">Aún no está importada. Usa «Importar clase» al final de esta página.</p>
+                  <p className="mt-2 text-[14px] text-muted">Todavía no llega. Aparecerá aquí sola en cuanto esté lista.</p>
                 )}
                 {siguiente && (
                   <p className="mt-3 text-[13px] text-muted">
@@ -173,113 +171,67 @@ export function Executive() {
             </ol>
           </section>
 
-          <section className="mt-6" aria-label="Importar clase">
-            {importando ? (
-              <Importador
-                cerrar={(hecho) => {
-                  setImportando(false);
-                  if (hecho) void cargar();
-                }}
-              />
-            ) : (
-              <button type="button" onClick={() => setImportando(true)} className="min-h-12 w-full rounded-2xl border border-white/15 font-semibold">
-                ⬆︎ Importar clase (.md)
-              </button>
-            )}
-            <p className="mt-2 text-[12px] text-muted">
-              Las clases se guardan solo en tu base de datos privada; no se publican en GitHub. Importar no marca ninguna actividad como hecha.
-            </p>
-          </section>
+          <Sincronizacion r={r} recargar={() => void cargar()} />
         </>
       )}
     </>
   );
 }
 
-function Importador({ cerrar }: { cerrar: (hecho: boolean) => void }) {
-  const [texto, setTexto] = useState('');
-  const [nombre, setNombre] = useState('');
-  const [vista, setVista] = useState<{ vista: VistaImportacion; conflicto: 'misma_version' | 'otra_version' | null; versiones: string[] } | null>(null);
-  const [error, setError] = useState('');
-  const [ocupado, setOcupado] = useState(false);
+const fechaHora = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-  async function elegir(e: ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    setVista(null);
-    setError('');
-    if (!f) return;
-    if (f.size > 512 * 1024) return setError('El archivo supera 512 KB.');
-    setNombre(f.name);
-    const t = await f.text();
-    setTexto(t);
+/** Las clases llegan solas desde el repositorio privado; aquí solo se ve el estado y se puede pedir una revisión inmediata. */
+function Sincronizacion({ r, recargar }: { r: Resumen; recargar: () => void }) {
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState('');
+  const s = r.sync;
+  async function ahora() {
     setOcupado(true);
+    setError('');
     try {
-      setVista(await executiveApi.vistaPrevia(t));
-    } catch (err) {
-      setError(mensajeDe(err));
+      await executiveApi.sincronizar();
+      recargar();
+    } catch (e) {
+      setError(mensajeDe(e));
     } finally {
       setOcupado(false);
     }
   }
-  async function confirmar() {
-    setOcupado(true);
-    setError('');
-    try {
-      await executiveApi.importar(texto, vista?.conflicto === 'misma_version');
-      cerrar(true);
-    } catch (err) {
-      setError(mensajeDe(err));
-    } finally {
-      setOcupado(false);
-    }
-  }
-  const v = vista?.vista;
-  const suma = v?.agenda.reduce((a, b) => a + b.minutos, 0) ?? 0;
   return (
-    <div className="rounded-2xl border border-white/15 bg-surface p-4">
-      <p className="font-semibold">Importar clase</p>
-      <p className="mt-1 text-[13px] text-muted">Elige el archivo Markdown de la clase (por ejemplo «SEA-002_v1.0.md»). Primero verás una vista previa; nada se guarda hasta que confirmes.</p>
-      <label className="mt-3 flex min-h-12 cursor-pointer items-center justify-center rounded-xl border border-dashed border-accent/50 text-[15px] font-semibold text-accent">
-        {nombre || 'Elegir archivo…'}
-        <input type="file" accept=".md,text/markdown,text/plain" onChange={(e) => void elegir(e)} className="sr-only" />
-      </label>
-      {ocupado && <p className="mt-2 text-[13px] text-muted">Revisando…</p>}
+    <section className="mt-6 rounded-2xl border border-white/10 bg-surface p-4" aria-label="Clases nuevas">
+      <p className="font-semibold">🔄 Clases nuevas</p>
+      {!r.sync_configurado ? (
+        <p className="mt-1 text-[14px] text-muted">
+          Falta la llave de lectura del repositorio privado. Cuando esté guardada, las clases nuevas aparecerán aquí solas.
+        </p>
+      ) : (
+        <>
+          <p className="mt-1 text-[14px] text-muted">
+            Llegan solas desde tu repositorio privado: STARK OS lo revisa cada 30 minutos. No tienes que importar nada.
+          </p>
+          {s && (
+            <p className="mt-2 text-[13px]">
+              {s.estado === 'ok' ? '✓' : '⚠️'} Última revisión: {fechaHora.format(new Date(s.momento)).replace(/\./g, '')}
+              {s.cargados.length > 0 && ` · llegaron ${s.cargados.join(', ')}`}
+            </p>
+          )}
+          {s?.errores.map((e) => (
+            <p key={e.archivo} className="mt-1 text-[13px] text-[var(--arc-p2)]">
+              {e.archivo}: {e.motivo}
+            </p>
+          ))}
+          <button type="button" disabled={ocupado} onClick={() => void ahora()} className="mt-3 min-h-11 w-full rounded-xl border border-white/15 font-semibold disabled:opacity-50">
+            {ocupado ? 'Revisando…' : 'Revisar ahora'}
+          </button>
+        </>
+      )}
       {error && (
-        <p role="alert" className="mt-2 text-[14px] text-[var(--arc-p3)]">
+        <p role="alert" className="mt-2 text-[13px] text-[var(--arc-p3)]">
           {error}
         </p>
       )}
-      {v && (
-        <div className="mt-3 rounded-xl bg-bg/60 p-3 text-[14px]">
-          <p className="font-semibold">
-            {v.id} · v{v.version} · {v.titulo}
-          </p>
-          <p className="mt-1 text-muted">
-            {v.semana ? `Semana ${v.semana} · ` : ''}
-            {v.duracion} min · {v.secciones.length} secciones · agenda de {v.agenda.length} bloques que suman {suma} min
-          </p>
-          {v.advertencias.length > 0 && (
-            <ul className="mt-2 list-disc pl-5 text-[13px] text-[var(--arc-p2)]">
-              {v.advertencias.map((a) => (
-                <li key={a}>{a}</li>
-              ))}
-            </ul>
-          )}
-          {vista?.conflicto === 'misma_version' && <p className="mt-2 text-[13px] text-[var(--arc-p2)]">Ya tienes esta misma versión. Si confirmas, se reemplaza el texto; tu progreso y tus apuntes se conservan.</p>}
-          {vista?.conflicto === 'otra_version' && (
-            <p className="mt-2 text-[13px] text-muted">Ya tienes {vista.versiones.map((x) => `v${x}`).join(', ')}. Esta versión pasará a ser la vigente; las anteriores se conservan.</p>
-          )}
-        </div>
-      )}
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => cerrar(false)} className="min-h-11 rounded-xl border border-white/15 font-semibold">
-          Cancelar
-        </button>
-        <button type="button" disabled={!v || ocupado} onClick={() => void confirmar()} className="min-h-11 rounded-xl bg-accent font-semibold text-bg disabled:opacity-40">
-          {vista?.conflicto === 'misma_version' ? 'Reemplazar' : 'Importar'}
-        </button>
-      </div>
-    </div>
+      <p className="mt-2 text-[12px] text-muted">Las clases se guardan solo en tu base de datos privada; no se publican en GitHub. Que llegue una clase no marca ninguna actividad como hecha.</p>
+    </section>
   );
 }
 

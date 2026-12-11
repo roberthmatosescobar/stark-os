@@ -35,3 +35,22 @@ CREATE TABLE ea_nota (
 -- Los bloques de Pomodoro pueden pertenecer a una clase: así se mide el tiempo real de estudio.
 ALTER TABLE pomodoro ADD COLUMN clase_id TEXT;
 CREATE INDEX pomodoro_clase ON pomodoro(clase_id);
+
+-- Sincronización automática: las clases se leen del repositorio privado (stark-os-privado/academia/clases).
+-- Se guarda el sha de cada archivo para traer solo lo que cambió.
+CREATE TABLE ea_fuente (
+  archivo TEXT PRIMARY KEY,
+  sha TEXT NOT NULL,
+  clase_id TEXT,
+  version TEXT,
+  resultado TEXT NOT NULL,                -- 'ok' o el motivo por el que no se cargó
+  actualizado TEXT NOT NULL
+);
+
+-- Pomodoro 0.13: pausa y series de varios pomodoros seguidos.
+ALTER TABLE pomodoro ADD COLUMN pausado TEXT;               -- desde cuándo está en pausa (NULL = corriendo)
+ALTER TABLE pomodoro ADD COLUMN pausa_ms INTEGER NOT NULL DEFAULT 0; -- pausas acumuladas (no cuentan como enfoque)
+ALTER TABLE pomodoro ADD COLUMN serie_id TEXT;
+ALTER TABLE pomodoro ADD COLUMN serie_total INTEGER;        -- cuántos pomodoros tiene la serie
+ALTER TABLE pomodoro ADD COLUMN serie_n INTEGER;            -- número del pomodoro (en un descanso: el que acaba de terminar)
+ALTER TABLE pomodoro ADD COLUMN serie_minutos INTEGER;      -- duración de cada pomodoro de la serie

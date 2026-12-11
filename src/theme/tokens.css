@@ -85,6 +85,23 @@ body {
   transform-origin: 24px 24px;
   animation: jarvis-spin 9s linear infinite reverse;
 }
+/* Reloj a pantalla completa del Pomodoro: cada dígito «se voltea» al cambiar. */
+@keyframes flip-digito {
+  from {
+    transform: perspective(600px) rotateX(75deg);
+    opacity: 0.35;
+  }
+  to {
+    transform: perspective(600px) rotateX(0);
+    opacity: 1;
+  }
+}
+.flip-digito {
+  display: inline-block;
+  animation: flip-digito 0.32s ease-out;
+  transform-origin: 50% 50%;
+}
+
 @keyframes jarvis-spin {
   to { transform: rotate(360deg); }
 }
