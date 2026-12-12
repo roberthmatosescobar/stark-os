@@ -94,8 +94,8 @@ export function LabVoz() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <Link to="/explorar/executive" className="text-[14px] text-accent">
-          ← Executive Academy
+        <Link to={claseUrl ? `/explorar/executive/aula?clase=${claseUrl}` : '/explorar/executive'} className="text-[14px] text-accent">
+          {claseUrl ? `← Volver a ${claseUrl}` : '← Executive Academy'}
         </Link>
         <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">Laboratorio de voz</h1>
         <p className="mt-1 max-w-[68ch] text-[15px] text-muted">
@@ -129,7 +129,12 @@ export function LabVoz() {
             onChange={(e) => setEjercicio(e.target.value)}
             className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-surface px-3 text-[15px]"
           >
-            {ejercicioUrl && !EJERCICIOS[ejercicioUrl] && <option value={ejercicioUrl}>{ejercicioUrl}</option>}
+            {ejercicioUrl && !EJERCICIOS[ejercicioUrl] && (
+              <option value={ejercicioUrl}>
+                {claseUrl ? `${claseUrl} · ` : ''}
+                {ejercicioUrl}
+              </option>
+            )}
             {Object.entries(EJERCICIOS).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}

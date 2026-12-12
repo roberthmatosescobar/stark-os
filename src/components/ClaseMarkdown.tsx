@@ -6,12 +6,15 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { marked, type Token, type Tokens } from 'marked';
 import { claveDe } from '../lib/executive';
+import { Link } from '../lib/router';
 
 export interface Contexto {
   claseId: string;
   seccion: string;
   progreso: Record<string, string>;
   marcar: (clave: string, valor: string | null) => void;
+  /** Grabaciones guardadas en el laboratorio de voz, por ejercicio (para el botón «Grabar»). */
+  practicas?: Record<string, number>;
 }
 
 // ── En línea ──────────────────────────────────────────────────────────────────
@@ -159,6 +162,12 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
             {enLinea(p.tokens)}
           </p>,
         );
+        continue;
+      }
+      // «**Grabar:** nombre del ejercicio» → botón que abre el laboratorio de voz con la clase y el ejercicio elegidos.
+      const grabar = /^\*\*Grabar:\*\*\s*(.{2,120})$/.exec(p.raw.trim());
+      if (grabar) {
+        salida.push(<BotonGrabar key={k} claseId={ctx.claseId} nombre={grabar[1].trim()} practicas={ctx.practicas} />);
         continue;
       }
       const ref = /^\*\*SEA-R\d{3}:/.test(p.raw.trim());
@@ -359,6 +368,30 @@ export function CabeceraSeccion({ titulo, franja }: { titulo: string; franja: st
       </div>
       {chips}
     </header>
+  );
+}
+
+/** La línea base de SEA-001 es un ejercicio común a todas las clases; el resto se guarda con su nombre. */
+export const ejercicioDe = (nombre: string) => (/^l[ií]nea base$/i.test(nombre.trim()) ? 'linea_base' : nombre.trim());
+
+function BotonGrabar({ claseId, nombre, practicas }: { claseId: string; nombre: string; practicas?: Record<string, number> }) {
+  const ejercicio = ejercicioDe(nombre);
+  const veces = practicas?.[ejercicio] ?? 0;
+  return (
+    <Link
+      to={`/explorar/executive/laboratorio?clase=${encodeURIComponent(claseId)}&ejercicio=${encodeURIComponent(ejercicio)}`}
+      className="mt-4 flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-accent/50 bg-accent/10 px-4 py-3"
+    >
+      <span>
+        <span className="block font-semibold text-accent">🎙️ Grabar este ejercicio</span>
+        <span className="block text-[13px] text-muted">
+          {nombre} · {veces === 0 ? 'aún sin grabaciones' : `${veces} ${veces === 1 ? 'grabación' : 'grabaciones'} en el laboratorio`}
+        </span>
+      </span>
+      <span aria-hidden="true" className="text-accent">
+        →
+      </span>
+    </Link>
   );
 }
 

@@ -221,6 +221,10 @@ export async function startServer(port) {
   const root = new URL('..', import.meta.url).pathname;
   writeFileSync(join(root, '.dev.vars'), `ENROLL_CODE=${TEST_ENROLL_CODE}\nGH_DISPATCH_TOKEN=token-de-prueba\nGEMINI_API_KEY=clave-de-prueba\nTELEGRAM_BOT_TOKEN=${TEST_TELEGRAM_TOKEN}\nTELEGRAM_CHAT_ID=${TEST_TELEGRAM_CHAT}\nNTFY_TOPIC=tema-de-prueba-fixture-0001\nGH_PRIVADO_TOKEN=token-privado-de-prueba\n`);
   const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' };
+  // Cerca de la medianoche de Lima (UTC−5), el Worker corre con el reloj atrasado hasta las 23:45 del día anterior:
+  // las pruebas mueven bloques hasta 50 minutos al pasado y luego miran el día de hoy. Las pruebas usan el mismo desfase.
+  const minutosLima = Math.floor(((Date.now() - 5 * 3_600_000) % 86_400_000) / 60_000);
+  const desfase = minutosLima < 70 ? -(minutosLima + 15) * 60_000 : 0;
   // Configuración de pruebas: la misma, sin el enlace de Workers AI (en local exige conectarse a Cloudflare).
   const config = 'wrangler.pruebas.jsonc';
   writeFileSync(
@@ -263,6 +267,8 @@ export async function startServer(port) {
       `NTFY_URL:http://127.0.0.1:${port + 1000}/ntfy`,
       '--var',
       `WHISPER_API:http://127.0.0.1:${port + 1000}`,
+      '--var',
+      `DESFASE_RELOJ_MS:${desfase}`,
     ],
     {
       cwd: root,
@@ -318,6 +324,10 @@ export async function startServer(port) {
 
   return {
     url,
+    /** Ms que el reloj del Worker va corrido respecto del real (0 casi siempre). */
+    desfase,
+    /** La hora del Worker, para que las pruebas calculen fechas igual que él. */
+    ahora: () => Date.now() + desfase,
     crearSesion,
     sql,
     ediciones: ediciones.estado,

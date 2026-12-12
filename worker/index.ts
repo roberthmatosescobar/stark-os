@@ -15,6 +15,7 @@ import { rutasExecutive } from './executive';
 import { sincronizarClases } from './executive-sync';
 import { rutaTelegram } from './telegram';
 import { rutasVoz } from './voz';
+import { relojDePruebas } from './lib/reloj';
 
 async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'public', 'Método no permitido.');
@@ -83,6 +84,7 @@ const CRON_MOTOR = '* * * * *';
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    relojDePruebas(env);
     const path = new URL(request.url).pathname;
     try {
       if (path.startsWith('/api/public/')) return await handlePublic(request, env, ctx, path);
@@ -106,6 +108,7 @@ export default {
   // «* * * * *»: motor de avisos (ARC y Academia). «*/30»: revisa si hay edición nueva y la pasa a D1 (y el domingo
   // prepara los informes CAENE). Los otros dos lanzan las seis ediciones (ver wrangler.jsonc).
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    relojDePruebas(env);
     if (controller.cron === CRON_MOTOR) {
       ctx.waitUntil(
         ejecutarMotor(env)
