@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-12T13:22:37.477Z",
+ "generado": "2026-12-12T16:53:15.097Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -38,15 +38,15 @@
    "nombre": "El Comercio",
    "ok": true,
    "notas": 100,
-   "vigentes": 10,
+   "vigentes": 8,
    "error": null
   },
   {
    "id": "elcomercio-tec",
    "nombre": "El Comercio Tecnología",
    "ok": true,
-   "notas": 17,
-   "vigentes": 9,
+   "notas": 13,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -54,15 +54,15 @@
    "nombre": "Gestión",
    "ok": true,
    "notas": 100,
-   "vigentes": 47,
+   "vigentes": 46,
    "error": null
   },
   {
    "id": "gestion-economia",
    "nombre": "Gestión Economía",
    "ok": true,
-   "notas": 64,
-   "vigentes": 40,
+   "notas": 62,
+   "vigentes": 37,
    "error": null
   },
   {
@@ -70,7 +70,7 @@
    "nombre": "Infobae Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 10,
+   "vigentes": 13,
    "error": null
   },
   {
@@ -94,7 +94,7 @@
    "nombre": "El Comercio · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 28,
+   "vigentes": 29,
    "error": null
   },
   {
@@ -118,7 +118,7 @@
    "nombre": "RPP · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 5,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -142,15 +142,15 @@
    "nombre": "Bloomberg Línea",
    "ok": true,
    "notas": 100,
-   "vigentes": 41,
+   "vigentes": 42,
    "error": null
   },
   {
    "id": "elpais-america",
    "nombre": "El País América",
    "ok": true,
-   "notas": 107,
-   "vigentes": 17,
+   "notas": 109,
+   "vigentes": 16,
    "error": null
   },
   {
@@ -174,7 +174,7 @@
    "nombre": "iProUP",
    "ok": true,
    "notas": 100,
-   "vigentes": 13,
+   "vigentes": 12,
    "error": null
   },
   {
@@ -190,7 +190,7 @@
    "nombre": "Primicias",
    "ok": true,
    "notas": 100,
-   "vigentes": 1,
+   "vigentes": 3,
    "error": null
   },
   {
@@ -230,7 +230,7 @@
    "nombre": "Reuters",
    "ok": true,
    "notas": 100,
-   "vigentes": 31,
+   "vigentes": 33,
    "error": null
   },
   {
@@ -318,7 +318,7 @@
    "nombre": "Sifted",
    "ok": true,
    "notas": 100,
-   "vigentes": 13,
+   "vigentes": 12,
    "error": null
   },
   {
@@ -622,7 +622,7 @@
    "nombre": "Indecopi",
    "ok": true,
    "notas": 100,
-   "vigentes": 2,
+   "vigentes": 3,
    "error": null
   },
   {
@@ -646,7 +646,7 @@
    "nombre": "Semana Económica",
    "ok": true,
    "notas": 100,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -670,7 +670,7 @@
    "nombre": "Forbes Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 6,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -686,7 +686,7 @@
    "nombre": "La República (Colombia)",
    "ok": true,
    "notas": 60,
-   "vigentes": 21,
+   "vigentes": 19,
    "error": null
   },
   {
@@ -718,7 +718,7 @@
    "nombre": "CAF · Banco de Desarrollo de América Latina",
    "ok": true,
    "notas": 100,
-   "vigentes": 4,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -726,7 +726,7 @@
    "nombre": "Exame",
    "ok": true,
    "notas": 25,
-   "vigentes": 8,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -734,7 +734,7 @@
    "nombre": "InfoMoney",
    "ok": true,
    "notas": 10,
-   "vigentes": 2,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -790,7 +790,7 @@
    "nombre": "Reuters · Negocios",
    "ok": true,
    "notas": 100,
-   "vigentes": 34,
+   "vigentes": 30,
    "error": null
   },
   {
@@ -806,7 +806,7 @@
    "nombre": "Fortune",
    "ok": true,
    "notas": 10,
-   "vigentes": 3,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -846,7 +846,7 @@
    "nombre": "Andreessen Horowitz (a16z)",
    "ok": true,
    "notas": 100,
-   "vigentes": 64,
+   "vigentes": 60,
    "error": null
   },
   {
@@ -862,7 +862,7 @@
    "nombre": "Gartner · Newsroom",
    "ok": true,
    "notas": 100,
-   "vigentes": 6,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -885,7 +885,7 @@
    "id": "import-ai",
    "nombre": "Import AI (Jack Clark)",
    "ok": true,
-   "notas": 44,
+   "notas": 42,
    "vigentes": 1,
    "error": null
   },
@@ -966,7 +966,7 @@
    "nombre": "IEEE Spectrum · IA",
    "ok": true,
    "notas": 30,
-   "vigentes": 4,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -974,7 +974,7 @@
    "nombre": "IEEE Spectrum · Robótica",
    "ok": true,
    "notas": 30,
-   "vigentes": 2,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -982,7 +982,7 @@
    "nombre": "The Robot Report",
    "ok": true,
    "notas": 15,
-   "vigentes": 13,
+   "vigentes": 12,
    "error": null
   },
   {
