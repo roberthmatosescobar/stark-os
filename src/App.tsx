@@ -26,6 +26,7 @@ const Ideas = lazy(() => import('./pages/Ideas').then((m) => ({ default: m.Ideas
 const Arc = lazy(() => import('./pages/Arc').then((m) => ({ default: m.Arc })));
 const Aula = lazy(() => import('./pages/Executive').then((m) => ({ default: m.Aula })));
 const Executive = lazy(() => import('./pages/Executive').then((m) => ({ default: m.Executive })));
+const LabVoz = lazy(() => import('./pages/LabVoz').then((m) => ({ default: m.LabVoz })));
 
 const routes: Record<string, React.ComponentType> = {
   '/': Inicio,
@@ -41,6 +42,7 @@ const routes: Record<string, React.ComponentType> = {
   '/explorar/academia': Academia,
   '/explorar/executive': Executive,
   '/explorar/executive/aula': Aula,
+  '/explorar/executive/laboratorio': LabVoz,
   '/explorar/catalogo': Catalogo,
   '/explorar/biblioteca': Biblioteca,
   '/explorar/casos': Casos,

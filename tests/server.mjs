@@ -39,6 +39,9 @@ function servirEdiciones(port) {
     telegramModo: 'ok',
     ntfy: [],
     clases: [],
+    whisper: [],
+    whisperTexto: 'Bueno, mi propuesta es aprobar el piloto. Este, o sea, tenemos tres razones, ¿no?',
+    whisperModo: 'ok',
   };
   const srv = createServer((req, res) => {
     if (req.url === '/biblioteca.json') {
@@ -157,6 +160,19 @@ function servirEdiciones(port) {
       const c = estado.clases.find((x) => x.path === ruta);
       return c ? res.writeHead(200, { 'Content-Type': 'text/plain' }).end(c.contenido) : res.writeHead(404).end('{}');
     }
+    // Whisper simulado (laboratorio de voz): devuelve un texto fijo y registra el tamaño del audio recibido.
+    if (req.method === 'POST' && req.url === '/whisper') {
+      let cuerpo = '';
+      req
+        .on('data', (d) => (cuerpo += d))
+        .on('end', () => {
+          const d = JSON.parse(cuerpo || '{}');
+          estado.whisper.push({ language: d.language, bytes: Math.floor(((d.audio ?? '').length * 3) / 4) });
+          if (estado.whisperModo === 'cuota') return res.writeHead(429).end('{}');
+          res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ text: estado.whisperTexto }));
+        });
+      return;
+    }
     // ntfy simulado.
     if (req.method === 'POST' && req.url === '/ntfy') {
       let cuerpo = '';
@@ -205,7 +221,16 @@ export async function startServer(port) {
   const root = new URL('..', import.meta.url).pathname;
   writeFileSync(join(root, '.dev.vars'), `ENROLL_CODE=${TEST_ENROLL_CODE}\nGH_DISPATCH_TOKEN=token-de-prueba\nGEMINI_API_KEY=clave-de-prueba\nTELEGRAM_BOT_TOKEN=${TEST_TELEGRAM_TOKEN}\nTELEGRAM_CHAT_ID=${TEST_TELEGRAM_CHAT}\nNTFY_TOPIC=tema-de-prueba-fixture-0001\nGH_PRIVADO_TOKEN=token-privado-de-prueba\n`);
   const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' };
-  execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'stark-os-db', '--local', '--persist-to', persist], {
+  // Configuración de pruebas: la misma, sin el enlace de Workers AI (en local exige conectarse a Cloudflare).
+  const config = 'wrangler.pruebas.jsonc';
+  writeFileSync(
+    join(root, config),
+    readFileSync(join(root, 'wrangler.jsonc'), 'utf8')
+      .split('\n')
+      .filter((l) => !/^\s*"ai":/.test(l))
+      .join('\n'),
+  );
+  execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'stark-os-db', '--local', '--persist-to', persist, '-c', config], {
     cwd: root,
     env,
     stdio: 'ignore',
@@ -215,6 +240,8 @@ export async function startServer(port) {
     [
       'wrangler',
       'dev',
+      '-c',
+      config,
       '--port',
       String(port),
       '--ip',
@@ -234,6 +261,8 @@ export async function startServer(port) {
       `TELEGRAM_API:http://127.0.0.1:${port + 1000}`,
       '--var',
       `NTFY_URL:http://127.0.0.1:${port + 1000}/ntfy`,
+      '--var',
+      `WHISPER_API:http://127.0.0.1:${port + 1000}`,
     ],
     {
       cwd: root,
@@ -267,6 +296,8 @@ export async function startServer(port) {
         '--local',
         '--persist-to',
         persist,
+        '-c',
+        config,
         '--command',
         `INSERT INTO session (id_hash, created_at, expires_at, last_seen_at, method) VALUES ('${hash}', '${ahora.toISOString()}', '${vence}', '${ahora.toISOString()}', 'passkey')`,
       ],
@@ -279,7 +310,7 @@ export async function startServer(port) {
   function sql(comando) {
     const salida = execFileSync(
       'npx',
-      ['wrangler', 'd1', 'execute', 'stark-os-db', '--local', '--persist-to', persist, '--json', '--command', comando],
+      ['wrangler', 'd1', 'execute', 'stark-os-db', '--local', '--persist-to', persist, '-c', config, '--json', '--command', comando],
       { cwd: root, encoding: 'utf8' },
     );
     return JSON.parse(salida)[0]?.results ?? [];
