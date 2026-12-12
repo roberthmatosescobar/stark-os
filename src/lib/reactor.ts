@@ -36,7 +36,21 @@ export interface Movimiento {
   origen: string;
   compromiso_id: string | null;
   periodo: string | null;
+  etiqueta_id: string | null;
   creado: string;
+}
+export interface Etiqueta {
+  id: string;
+  nombre: string;
+  archivada: number;
+}
+export interface ResumenEtiqueta {
+  etiqueta_id: string;
+  nombre: string;
+  total: number;
+  gastos: number;
+  mes_anterior: number;
+  por_categoria: { categoria_id: string | null; total: number }[];
 }
 export interface Compromiso {
   id: string;
@@ -47,6 +61,7 @@ export interface Compromiso {
   hasta: string | null;
   categoria_id: string | null;
   activo: number;
+  etiqueta_id: string | null;
   proxima: string | null;
   pendientes: number;
   pagadas: number;
@@ -80,6 +95,7 @@ export interface Resumen {
   ritmo: number;
   sobres: Sobre[];
   semanas: { n: number; desde: string; hasta: string; total: number; futura: boolean }[];
+  etiquetas: ResumenEtiqueta[];
   tengo: number;
   debo: number;
   por_cobrar: number;
@@ -102,6 +118,8 @@ export interface Estado {
   compromisos: Compromiso[];
   atajos: Atajo[];
   por_cobrar: PorCobrar[];
+  etiquetas: Etiqueta[];
+  salida: string | null;
   resumen: Resumen;
   recientes: Movimiento[];
 }
@@ -306,6 +324,8 @@ export const reactorApi = {
   editarCategoria: (id: string, b: unknown) => api.request(`${BASE}/categorias/${id}`, 'PATCH', b),
   compromiso: (b: unknown) => api.post(`${BASE}/compromisos`, b),
   editarCompromiso: (id: string, b: unknown) => api.request(`${BASE}/compromisos/${id}`, 'PATCH', b),
+  etiqueta: (nombre: string) => api.post<{ id: string }>(`${BASE}/etiquetas`, { nombre }),
+  editarEtiqueta: (id: string, b: unknown) => api.request(`${BASE}/etiquetas/${id}`, 'PATCH', b),
   porCobrar: (b: unknown) => api.post(`${BASE}/por-cobrar`, b),
   editarPorCobrar: (id: string, b: unknown) => api.request(`${BASE}/por-cobrar/${id}`, 'PATCH', b),
   config: (b: unknown) => api.request(`${BASE}/config`, 'PATCH', b),

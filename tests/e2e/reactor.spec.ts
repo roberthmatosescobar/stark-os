@@ -10,7 +10,9 @@ const ID = {
   alimentos: '33333333-3333-4333-8333-333333333333',
   pasajes: '44444444-4444-4444-8444-444444444444',
   junta: '55555555-5555-4555-8555-555555555555',
+  benji: '77777777-7777-4777-8777-777777777777',
 };
+const modo: { salida: string | null } = { salida: null };
 const hoy = new Date(Date.now() - 5 * 3_600_000).toISOString().slice(0, 10);
 const mes = hoy.slice(0, 7);
 
@@ -33,6 +35,8 @@ function estadoConfigurado() {
       { id: ID.pasajes, nombre: 'Pasajes', limite_mes: 18_000, archivada: 0 },
     ],
     compromisos: [{ id: ID.junta, nombre: 'Junta quincenal', monto: 15_000, dias: [1, 16], desde: `${mes}-01`, hasta: null, categoria_id: null, activo: 1, proxima: `${mes}-16`, pendientes: 1, pagadas: 1, ultimo_pago: pago }],
+    etiquetas: [{ id: ID.benji, nombre: 'Benji', archivada: 0 }],
+    salida: modo.salida,
     por_cobrar: [{ id: '66666666-6666-4666-8666-666666666666', concepto: 'CAENE · resto del sueldo', monto: 80_000, fecha_esperada: null, cobrado_total: 0 }],
     atajos: [
       { nombre: 'Pasajes', categoria_id: ID.pasajes },
@@ -53,6 +57,7 @@ function estadoConfigurado() {
         { n: 3, desde: `${mes}-15`, hasta: `${mes}-21`, total: 0, futura: `${mes}-15` > hoy },
         { n: 4, desde: `${mes}-22`, hasta: `${mes}-28`, total: 0, futura: `${mes}-22` > hoy },
       ],
+      etiquetas: [{ etiqueta_id: ID.benji, nombre: 'Benji', total: 13_800, gastos: 2, mes_anterior: 15_000, por_categoria: [{ categoria_id: null, total: 12_000 }, { categoria_id: ID.pasajes, total: 1_800 }] }],
       tengo: 263_150,
       debo: 0,
       por_cobrar: 80_000,
@@ -65,6 +70,7 @@ const red = { caida: false };
 async function api(page: Page, opciones: { configurado: boolean }) {
   const enviados: { ruta: string; cuerpo: Record<string, any> }[] = [];
   red.caida = false;
+  modo.salida = null;
   let configurado = opciones.configurado;
   await page.route('**/api/private/reactor**', async (route) => {
     const req = route.request();
@@ -73,19 +79,24 @@ async function api(page: Page, opciones: { configurado: boolean }) {
     if (red.caida) return route.abort('internetdisconnected');
     if (req.method() !== 'GET') enviados.push({ ruta, cuerpo: req.postDataJSON() ?? {} });
     if (ruta === '/' && req.method() === 'GET')
-      return route.fulfill({ json: configurado ? estadoConfigurado() : { ...estadoConfigurado(), configurado: false, cuentas: [], categorias: [], compromisos: [], atajos: [], por_cobrar: [], recientes: [] } });
+      return route.fulfill({ json: configurado ? estadoConfigurado() : { ...estadoConfigurado(), configurado: false, cuentas: [], categorias: [], compromisos: [], atajos: [], por_cobrar: [], etiquetas: [], salida: null, recientes: [] } });
     if (ruta === '/configurar') {
       configurado = true;
       return route.fulfill({ status: 201, json: { ok: true } });
     }
     if (ruta === '/movimientos' && req.method() === 'GET') {
       const q = url.searchParams;
-      const lista = q.get('compromiso_id') ? [pago] : movs.filter((m) => (!q.get('categoria_id') || m.categoria_id === q.get('categoria_id')) && (!q.get('desde') || m.fecha >= q.get('desde')!));
+      const lista = q.get('compromiso_id') ? [pago] : q.get('etiqueta_id') ? [{ ...movs[1], etiqueta_id: ID.benji, concepto: 'Taxi con Benji' }] : movs.filter((m) => (!q.get('categoria_id') || m.categoria_id === q.get('categoria_id')) && (!q.get('desde') || m.fecha >= q.get('desde')!));
       return route.fulfill({ json: { ok: true, movimientos: lista } });
     }
     if (ruta === '/movimientos' && req.method() === 'POST') {
       const b = req.postDataJSON();
       return route.fulfill({ status: 201, json: { ok: true, movimiento: { ...movs[0], ...b, id: 'b1111111-1111-4111-8111-111111111111' }, repetido: false } });
+    }
+    if (ruta === '/config' && req.method() === 'PATCH') {
+      const b = req.postDataJSON();
+      if ('salida' in b) modo.salida = b.salida;
+      return route.fulfill({ json: { ok: true } });
     }
     if (ruta === '/alcanza')
       return route.fulfill({ json: { ok: true, resultado: { monto: 30_000, alcanza: true, disponible_despues: 218_150, por_dia_despues: 21_815, por_dia_antes: 24_815, sobre: { nombre: 'Pasajes', queda_despues: -27_000, limite: 18_000 } } } });
@@ -210,4 +221,26 @@ test('por cobrar: se ve aparte del Disponible y «Ya me pagaron» registra un co
   expect(c.ruta).toBe('/por-cobrar/66666666-6666-4666-8666-666666666666/cobrar');
   expect(c.cuerpo).toMatchObject({ monto: 50_000, cuenta_id: ID.diario });
   expect(c.cuerpo.cliente_id).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+test('etiquetas: «Estoy con Benji» etiqueta solo los gastos y «Para quién» muestra el total del mes por categoría', async ({ page }) => {
+  const enviados = await api(page, { configurado: true });
+  await page.goto('/reactor');
+  await page.getByRole('button', { name: 'Estoy con Benji' }).click();
+  await expect(page.getByText('● Estás con Benji')).toBeVisible();
+  expect(enviados.find((e) => e.ruta === '/config')!.cuerpo).toEqual({ salida: ID.benji });
+  await page.getByRole('button', { name: 'Pasajes', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Benji', pressed: true })).toBeVisible();
+  await page.getByLabel('Monto en soles').fill('18');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Deshacer' })).toBeVisible();
+  expect(enviados.find((e) => e.ruta === '/movimientos')!.cuerpo).toMatchObject({ monto: 1_800, categoria_id: ID.pasajes, etiqueta_id: ID.benji });
+  await page.getByRole('button', { name: /^Benji\s/ }).click();
+  const hoja = page.getByRole('dialog', { name: /Benji ·/ });
+  await expect(hoja.getByText('S/ 138')).toBeVisible();
+  await expect(hoja.getByText('▼ S/ 12 menos que el mes pasado')).toBeVisible();
+  await expect(hoja.getByText('Taxi con Benji')).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar' }).click();
+  await page.getByRole('button', { name: 'Terminar' }).click();
+  await expect(page.getByRole('button', { name: 'Estoy con Benji' })).toBeVisible();
 });

@@ -29,6 +29,7 @@ export interface Compromiso {
   hasta: string | null;
   categoria_id: string | null;
   activo: number;
+  etiqueta_id?: string | null;
 }
 export interface Movimiento {
   id: string;
@@ -42,6 +43,12 @@ export interface Movimiento {
   medio: string | null;
   compromiso_id: string | null;
   periodo: string | null;
+  etiqueta_id?: string | null;
+}
+export interface Etiqueta {
+  id: string;
+  nombre: string;
+  archivada: number;
 }
 
 const LIMA_MS = -5 * 3_600_000;
@@ -146,6 +153,7 @@ export interface Entrada {
   categorias: Categoria[];
   compromisos: Compromiso[];
   movimientos: Movimiento[];
+  etiquetas?: Etiqueta[];
   hoy: string;
   corteManual: string | null;
 }
@@ -187,6 +195,24 @@ export function resumen(e: Entrada) {
     return { n: i + 1, desde, hasta, total, futura: desde > hoy };
   });
 
+  // «Para quién»: lo gastado este mes con cada etiqueta, por categoría, y el mes anterior para comparar.
+  const mesAnterior = sumarDias(`${mes}-01`, -1).slice(0, 7);
+  const etiquetas = (e.etiquetas ?? [])
+    .filter((t) => !t.archivada)
+    .map((t) => {
+      const delMesT = delMes.filter((m) => m.tipo === 'gasto' && m.etiqueta_id === t.id);
+      const porCat = new Map<string, number>();
+      for (const m of delMesT) porCat.set(m.categoria_id ?? '', (porCat.get(m.categoria_id ?? '') ?? 0) + m.monto);
+      return {
+        etiqueta_id: t.id,
+        nombre: t.nombre,
+        total: delMesT.reduce((a, m) => a + m.monto, 0),
+        gastos: delMesT.length,
+        mes_anterior: e.movimientos.filter((m) => m.tipo === 'gasto' && m.etiqueta_id === t.id && m.fecha.startsWith(mesAnterior)).reduce((a, m) => a + m.monto, 0),
+        por_categoria: [...porCat.entries()].map(([categoria_id, total]) => ({ categoria_id: categoria_id || null, total })).sort((a, b) => b.total - a.total),
+      };
+    });
+
   const tengo = activas.filter((c) => c.tipo !== 'credito').reduce((a, c) => a + s[c.id], 0);
   const debo = activas.filter((c) => c.tipo === 'credito').reduce((a, c) => a + Math.max(0, s[c.id]), 0);
 
@@ -202,6 +228,7 @@ export function resumen(e: Entrada) {
     ritmo,
     sobres,
     semanas,
+    etiquetas,
     tengo,
     debo,
     saldos: s,

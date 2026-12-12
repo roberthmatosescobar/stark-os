@@ -253,6 +253,45 @@ describe('REACTOR', () => {
     expect((await estado()).resumen.por_cobrar).toBe(0);
   });
 
+  it('etiquetas: Benji suma su pago fijo y los gastos etiquetados de cualquier categoría, sin duplicar el total del mes', async () => {
+    const t = await enviar('/api/private/reactor/etiquetas', 'POST', { nombre: 'Benji' });
+    expect(t.status).toBe(201);
+    expect((await enviar('/api/private/reactor/etiquetas', 'POST', { nombre: 'benji' })).body).toMatchObject({ id: t.body.id, existente: true });
+    // Modo salida: se guarda y se apaga.
+    await enviar('/api/private/reactor/config', 'PATCH', { salida: t.body.id });
+    expect((await estado()).salida).toBe(t.body.id);
+    expect((await enviar('/api/private/reactor/config', 'PATCH', { salida: uid() })).status).toBe(400);
+    await enviar('/api/private/reactor/config', 'PATCH', { salida: null });
+    expect((await estado()).salida).toBeNull();
+    const antes = await estado();
+    const gastoTotal = (e: any) => e.resumen.sobres.reduce((a: number, s: any) => a + s.gastado, 0);
+    // Un taxi y un gusto con Benji: cuentan en Pasajes/Alimentos y también en Benji.
+    await enviar('/api/private/reactor/movimientos', 'POST', { cliente_id: uid(), fecha: hoy, tipo: 'gasto', monto: 1_800, cuenta_id: ids.Efectivo, categoria_id: ids.Pasajes, concepto: 'Taxi', etiqueta_id: t.body.id });
+    await enviar('/api/private/reactor/movimientos', 'POST', { cliente_id: uid(), fecha: hoy, tipo: 'gasto', monto: 2_500, cuenta_id: ids.Efectivo, categoria_id: ids.Alimentos, concepto: 'Helado', etiqueta_id: t.body.id });
+    const e1 = await estado();
+    expect(gastoTotal(e1)).toBe(gastoTotal(antes) + 4_300);
+    expect(e1.resumen.disponible).toBe(antes.resumen.disponible - 4_300);
+    // El pago fijo de Benji: al etiquetarlo, sus pagos anteriores (S/ 120 de la prueba previa) entran al total.
+    const benji = e1.compromisos.find((c: any) => c.nombre === 'Benji');
+    expect((await enviar(`/api/private/reactor/compromisos/${benji.id}`, 'PATCH', { etiqueta_id: t.body.id })).status).toBe(200);
+    const e2 = await estado();
+    const resumenBenji = e2.resumen.etiquetas.find((x: any) => x.nombre === 'Benji');
+    expect(resumenBenji).toMatchObject({ total: 1_800 + 2_500 + 12_000, gastos: 3 });
+    expect(resumenBenji.por_categoria).toEqual([
+      { categoria_id: ids.Benji, total: 12_000 },
+      { categoria_id: ids.Alimentos, total: 2_500 },
+      { categoria_id: ids.Pasajes, total: 1_800 },
+    ]);
+    // La lista de lo gastado con Benji.
+    expect((await llamar(`/api/private/reactor/movimientos?etiqueta_id=${t.body.id}`)).body.movimientos).toHaveLength(3);
+    // Quitar la etiqueta de un gasto lo saca del total de Benji.
+    const taxi = e2.recientes.find((m: any) => m.concepto === 'Taxi');
+    await enviar(`/api/private/reactor/movimientos/${taxi.id}`, 'PATCH', { etiqueta_id: null });
+    expect((await estado()).resumen.etiquetas[0].total).toBe(2_500 + 12_000);
+    // Un ingreso no se etiqueta; una etiqueta inexistente se rechaza.
+    expect((await enviar('/api/private/reactor/movimientos', 'POST', { cliente_id: uid(), fecha: hoy, tipo: 'gasto', monto: 100, cuenta_id: ids.Efectivo, categoria_id: ids.Pasajes, etiqueta_id: uid() })).status).toBe(400);
+  });
+
   it('el respaldo completo se restaura igual, muestra un resumen antes y guarda una copia de lo anterior', async () => {
     const antes = await estado();
     const { respaldo } = (await llamar('/api/private/reactor/respaldo')).body;
@@ -262,7 +301,7 @@ describe('REACTOR', () => {
     expect((await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo: { esquema: 'otro' } })).status).toBe(400);
     expect((await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo: { ...respaldo, version: 9 } })).status).toBe(400);
     const vista = await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo });
-    expect(vista.body.vista).toMatchObject({ cuentas: 5, categorias: 4, compromisos: 2, por_cobrar: 2 });
+    expect(vista.body.vista).toMatchObject({ cuentas: 5, categorias: 4, compromisos: 2, por_cobrar: 2, etiquetas: 1 });
     expect(vista.body.restaurado).toBeUndefined();
     const hecho = await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo, confirmar: true });
     expect(hecho.body.restaurado).toBe(true);
