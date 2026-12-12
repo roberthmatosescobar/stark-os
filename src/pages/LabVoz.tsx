@@ -3,6 +3,8 @@ import { Link } from '../lib/router';
 import { api, ApiError } from '../lib/api';
 import { medir, velocidad, PAUSA_LARGA_MS, type Medicion } from '../lib/voz-analisis';
 import { aMono16k, aWav, audiosLocales, formatoGrabacion, nuevoContexto } from '../lib/voz-audio';
+import { ficha } from '../lib/voz-referencias';
+import { buscarMuletillas } from '../../worker/voz-texto';
 
 /**
  * Laboratorio de voz (0.16). Graba en el iPhone, mide pausas, tiempo hablando y volumen en el propio teléfono,
@@ -27,6 +29,7 @@ interface Grabacion {
   muletillas: Record<string, number> | null;
   nota: string | null;
   es_base: boolean;
+  tramos: { inicio: number; fin: number }[] | null;
 }
 
 interface Transcripcion {
@@ -36,7 +39,7 @@ interface Transcripcion {
 }
 
 const EJERCICIOS: Record<string, string> = {
-  linea_base: 'Línea base (pregunta fija, 60 s)',
+  linea_base: 'Línea base (pregunta fija, 2 min)',
   libre: 'Práctica libre',
 };
 const nombreEjercicio = (e: string) => EJERCICIOS[e] ?? e;
@@ -135,12 +138,13 @@ export function LabVoz() {
           </select>
           {ejercicio === 'linea_base' && (
             <p className="mt-2 max-w-[68ch] text-[13px] text-muted">
-              Responde siempre la misma pregunta de tu línea base de SEA-001, sin preparación, durante unos 60 segundos. Así la comparación es justa: cambia tu forma de hablar, no la tarea.
+              Responde siempre la misma pregunta de tu línea base de SEA-001, sin preparación, durante unos 2 minutos. Así la comparación es justa: cambia tu forma de hablar, no la tarea.
             </p>
           )}
 
           <Grabador ejercicio={ejercicio} claseId={claseUrl} base={base} onGuardado={cargar} />
           <Historial lista={lista} onCambio={cargar} />
+          <Almacenamiento lista={lista} onCambio={cargar} />
           <ComoSeMide />
         </>
       )}
@@ -161,6 +165,7 @@ function Grabador({ ejercicio, claseId, base, onGuardado }: { ejercicio: string;
   const [nota, setNota] = useState('');
   const [guardando, setGuardando] = useState(false);
   const detener = useRef<() => void>(() => {});
+  const reproductor = useRef<HTMLAudioElement | null>(null);
   const limpiar = useRef<() => void>(() => {});
 
   useEffect(() => () => limpiar.current(), []);
@@ -280,11 +285,14 @@ function Grabador({ ejercicio, claseId, base, onGuardado }: { ejercicio: string;
         pausas: medicion.pausas,
         pausas_largas: medicion.pausas_largas,
         pausa_media_ms: medicion.pausa_media_ms,
+        tramos: medicion.tramos,
         volumen_db: medicion.volumen_db,
         texto: trans?.texto ?? null,
         nota,
       });
       if (audio) await audiosLocales.guardar(grabacion.id, audio.blob);
+      // Que iOS no borre los audios si el teléfono se queda con poco espacio (en apps de la pantalla de inicio se concede sin preguntar).
+      void navigator.storage?.persist?.().catch(() => false);
       setAviso(grabacion.es_base ? 'Guardada. Es tu línea base para este ejercicio.' : 'Guardada en tu historial.');
       setFase('lista');
       setMedicion(null);
@@ -337,9 +345,9 @@ function Grabador({ ejercicio, claseId, base, onGuardado }: { ejercicio: string;
 
       {fase === 'resultado' && medicion && actual && (
         <>
-          {audio && <audio controls src={audio.url} className="mt-3 w-full" />}
+          {audio && <audio ref={reproductor} controls src={audio.url} className="mt-3 w-full" />}
           <LineaPausas m={medicion} />
-          <Comparacion actual={actual} base={base} />
+          <Comparacion actual={actual} base={base} ctx={{ ejercicio, tramos: medicion.tramos, texto: trans?.texto ?? null, audio: reproductor }} />
           <div className="mt-4">
             <h3 className="font-semibold">Transcripción</h3>
             {!trans && !transAviso && (
@@ -354,9 +362,9 @@ function Grabador({ ejercicio, claseId, base, onGuardado }: { ejercicio: string;
             )}
             {trans && (
               <>
-                <p className="mt-1 max-w-[68ch] text-[15px] leading-relaxed" data-testid="voz-texto">
-                  {trans.texto || '(Whisper no reconoció palabras)'}
-                </p>
+                <div data-testid="voz-texto">
+                  {trans.texto ? <TextoResaltado texto={trans.texto} className="mt-1 text-[15px]" /> : <p className="mt-1 text-[15px]">(Whisper no reconoció palabras)</p>}
+                </div>
                 <Muletillas m={trans.muletillas} />
               </>
             )}
@@ -420,37 +428,178 @@ function LineaPausas({ m }: { m: Medicion }) {
   );
 }
 
-/** Tus cifras de hoy junto a tu línea base. Sin juicios: «más» o «menos», tú decides qué significa. */
-function Comparacion({ actual, base }: { actual: Datos; base: Grabacion | null }) {
+/** Lo que una ficha necesita además de las cifras: el ejercicio, los momentos de pausa, el texto y el reproductor. */
+interface Contexto {
+  ejercicio: string;
+  tramos: { inicio: number; fin: number }[] | null;
+  texto: string | null;
+  audio: React.RefObject<HTMLAudioElement | null>;
+}
+
+/** Tus cifras de hoy junto a tu línea base. Sin juicios: «más» o «menos». Toca una cifra para ver su ficha. */
+function Comparacion({ actual, base, ctx }: { actual: Datos; base: Grabacion | null; ctx: Contexto }) {
+  const [abierta, setAbierta] = useState<string | null>(null);
+  const datosFicha = { ...actual, ejercicio: ctx.ejercicio };
+  const f = abierta ? ficha(abierta, datosFicha) : null;
   return (
     <div className="mt-4">
       <h3 className="font-semibold">{base ? 'Hoy frente a tu línea base' : 'Tus cifras'}</h3>
-      {base && <p className="text-[12px] text-muted">Línea base del {fecha(base.creado)}</p>}
+      <p className="text-[12px] text-muted">
+        {base && `Línea base del ${fecha(base.creado)} · `}Toca una cifra para ver qué significa y con qué compararla.
+      </p>
       <ul className="mt-2 grid grid-cols-2 gap-2" data-testid="voz-cifras">
         {INDICADORES.map((ind) => {
           const hoy = ind.valor(actual);
           const ref = base ? ind.valor(base) : null;
           const dif = hoy !== null && ref !== null ? hoy - ref : null;
+          const activa = abierta === ind.etiqueta;
           return (
-            <li key={ind.etiqueta} className="rounded-xl bg-bg/50 p-3">
-              <p className="text-[12px] text-muted">
-                {ind.etiqueta}
-                {ind.ayuda && <span className="block text-[11px]">{ind.ayuda}</span>}
-              </p>
-              <p className="font-display text-[19px] font-semibold tabular-nums">{hoy === null ? '—' : ind.formato(hoy)}</p>
-              {base && (
-                <p className="text-[12px] text-muted tabular-nums">
-                  Base: {ref === null ? '—' : ind.formato(ref)}
-                  {dif !== null && dif !== 0 && <span className="ml-1">({dif > 0 ? 'más' : 'menos'})</span>}
-                  {dif === 0 && <span className="ml-1">(igual)</span>}
-                </p>
-              )}
+            <li key={ind.etiqueta}>
+              <button
+                type="button"
+                aria-expanded={activa}
+                aria-controls="voz-ficha"
+                onClick={() => setAbierta(activa ? null : ind.etiqueta)}
+                className={`h-full w-full rounded-xl p-3 text-left transition-colors ${activa ? 'bg-accent/15 ring-1 ring-accent' : 'bg-bg/50 hover:bg-bg/70'}`}
+              >
+                <span className="flex items-start justify-between gap-1 text-[12px] text-muted">
+                  <span>
+                    {ind.etiqueta}
+                    {ind.ayuda && <span className="block text-[11px]">{ind.ayuda}</span>}
+                  </span>
+                  <span aria-hidden="true" className="text-accent">
+                    ⓘ
+                  </span>
+                </span>
+                <span className="block font-display text-[19px] font-semibold tabular-nums">{hoy === null ? '—' : ind.formato(hoy)}</span>
+                {base && (
+                  <span className="block text-[12px] text-muted tabular-nums">
+                    Base: {ref === null ? '—' : ind.formato(ref)}
+                    {dif !== null && dif !== 0 && <span className="ml-1">({dif > 0 ? 'más' : 'menos'})</span>}
+                    {dif === 0 && <span className="ml-1">(igual)</span>}
+                  </span>
+                )}
+              </button>
             </li>
           );
         })}
       </ul>
+      {f && abierta && <FichaDetalle f={f} etiqueta={abierta} datos={actual} ctx={ctx} onCerrar={() => setAbierta(null)} />}
     </div>
   );
+}
+
+function FichaDetalle({ f, etiqueta, datos, ctx, onCerrar }: { f: NonNullable<ReturnType<typeof ficha>>; etiqueta: string; datos: Datos; ctx: Contexto; onCerrar: () => void }) {
+  const esPausa = etiqueta.startsWith('Pausa');
+  const caja = useRef<HTMLElement | null>(null);
+  // Al abrir una ficha, que quede a la vista aunque la cifra tocada esté arriba.
+  useEffect(() => {
+    caja.current?.scrollIntoView({ block: 'nearest' });
+  }, [etiqueta]);
+  const largas = (ctx.tramos ?? []).filter((p) => p.fin - p.inicio >= PAUSA_LARGA_MS);
+  function escuchar(ms: number) {
+    const a = ctx.audio.current;
+    if (!a) return;
+    a.currentTime = Math.max(0, ms / 1000 - 2);
+    void a.play().catch(() => undefined);
+  }
+  return (
+    <section ref={caja} id="voz-ficha" aria-label={`Ficha: ${f.titulo}`} className="mt-3 rounded-2xl border border-accent/40 bg-bg/60 p-4" data-testid="voz-ficha">
+      <div className="flex items-start justify-between gap-3">
+        <h4 className="font-display text-[18px] font-semibold">{f.titulo}</h4>
+        <button type="button" onClick={onCerrar} className="min-h-9 rounded-full px-3 text-[14px] text-muted" aria-label="Cerrar ficha">
+          ✕
+        </button>
+      </div>
+      <p className="mt-1 max-w-[68ch] text-[14px] text-muted">{f.queEs}</p>
+
+      <h5 className="mt-3 text-[12px] font-semibold uppercase tracking-wide text-muted">Tu dato</h5>
+      <ul className="mt-1 space-y-0.5 text-[15px]">
+        {f.tuDato.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+      {f.lectura && <p className="mt-2 rounded-xl bg-accent/10 p-3 text-[14px]">{f.lectura}</p>}
+
+      {etiqueta === 'Muletillas' && datos.muletillas && Object.keys(datos.muletillas).length > 0 && (
+        <>
+          <h5 className="mt-3 text-[12px] font-semibold uppercase tracking-wide text-muted">Cuáles fueron</h5>
+          <Muletillas m={datos.muletillas} />
+          {ctx.texto && <TextoResaltado texto={ctx.texto} className="mt-2 text-[14px]" />}
+        </>
+      )}
+
+      {esPausa && largas.length > 0 && (
+        <>
+          <h5 className="mt-3 text-[12px] font-semibold uppercase tracking-wide text-muted">Pausas de 1 s o más</h5>
+          <ul className="mt-1 grid gap-1.5">
+            {largas.map((p) => (
+              <li key={p.inicio} className="flex items-center justify-between gap-2 rounded-xl bg-bg/50 px-3 py-2 text-[14px]">
+                <span className="tabular-nums">
+                  En el {mmss(p.inicio)} · {seg(p.fin - p.inicio)}
+                </span>
+                {ctx.audio.current && (
+                  <button type="button" onClick={() => escuchar(p.inicio)} className="min-h-9 rounded-full border border-accent/60 px-3 text-[13px] font-semibold text-accent">
+                    ▶ Escuchar
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <h5 className="mt-3 text-[12px] font-semibold uppercase tracking-wide text-muted">Con qué compararlo</h5>
+      {f.referencias.length > 0 ? (
+        <ul className="mt-1 grid gap-1.5">
+          {f.referencias.map((r) => (
+            <li key={r.contexto} className="rounded-xl bg-bg/50 px-3 py-2">
+              <span className="flex items-baseline justify-between gap-3 text-[14px]">
+                <span>{r.contexto}</span>
+                <strong className="shrink-0 tabular-nums">{r.valor}</strong>
+              </span>
+              <a href={r.url} target="_blank" rel="noopener noreferrer" className="mt-0.5 block text-[12px] text-accent underline decoration-accent/50 underline-offset-2">
+                {r.fuente}
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-1 text-[14px]">{f.sinReferencia}</p>
+      )}
+      {f.cuidado && <p className="mt-2 text-[13px] text-muted">⚠️ {f.cuidado}</p>}
+      {f.referencias.length > 0 && <p className="mt-2 text-[13px] text-muted">Tu comparación principal es tu propia línea base: mismo ejercicio, mismo teléfono.</p>}
+
+      {f.practica.length > 0 && (
+        <>
+          <h5 className="mt-3 text-[12px] font-semibold uppercase tracking-wide text-muted">Qué practicar</h5>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-[14px]">
+            {f.practica.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** La transcripción con cada muletilla resaltada. */
+function TextoResaltado({ texto, className = '' }: { texto: string; className?: string }) {
+  const partes: React.ReactNode[] = [];
+  let desde = 0;
+  for (const h of buscarMuletillas(texto)) {
+    if (h.inicio < desde) continue;
+    partes.push(texto.slice(desde, h.inicio));
+    partes.push(
+      <mark key={h.inicio} className="rounded bg-[#cf8c22]/30 px-0.5 text-ink" title={`Muletilla: ${h.muletilla}`}>
+        {texto.slice(h.inicio, h.fin)}
+      </mark>,
+    );
+    desde = h.fin;
+  }
+  partes.push(texto.slice(desde));
+  return <p className={`max-w-[68ch] leading-relaxed ${className}`}>{partes}</p>;
 }
 
 function Muletillas({ m }: { m: Record<string, number> }) {
@@ -528,7 +677,7 @@ function Historial({ lista, onCambio }: { lista: Grabacion[]; onCambio: () => vo
       ) : (
         <ul className="mt-2 grid gap-2">
           {lista.map((g) => (
-            <FilaHistorial key={g.id} g={g} onCambio={onCambio} />
+            <FilaHistorial key={g.id} g={g} base={g.es_base ? null : (lista.find((b) => b.es_base && b.ejercicio === g.ejercicio) ?? null)} onCambio={onCambio} />
           ))}
         </ul>
       )}
@@ -536,15 +685,21 @@ function Historial({ lista, onCambio }: { lista: Grabacion[]; onCambio: () => vo
   );
 }
 
-function FilaHistorial({ g, onCambio }: { g: Grabacion; onCambio: () => void }) {
+function FilaHistorial({ g, base, onCambio }: { g: Grabacion; base: Grabacion | null; onCambio: () => void }) {
   const [abierta, setAbierta] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
+  const [blob, setBlob] = useState<Blob | null>(null);
   const [aviso, setAviso] = useState('');
+  const reproductor = useRef<HTMLAudioElement | null>(null);
   const v = velocidad(g.palabras, g);
   useEffect(() => {
     if (!abierta) return;
     let u: string | null = null;
-    void audiosLocales.leer(g.id).then((b) => b && setUrl((u = URL.createObjectURL(b))));
+    void audiosLocales.leer(g.id).then((b) => {
+      if (!b) return;
+      setBlob(b);
+      setUrl((u = URL.createObjectURL(b)));
+    });
     return () => {
       if (u) URL.revokeObjectURL(u);
     };
@@ -577,15 +732,24 @@ function FilaHistorial({ g, onCambio }: { g: Grabacion; onCambio: () => void }) 
       </button>
       {abierta && (
         <div className="border-t border-white/10 p-4">
-          {url ? <audio controls src={url} className="w-full" /> : <p className="text-[13px] text-muted">El audio se guarda solo en el teléfono donde grabaste.</p>}
-          <Comparacion actual={g} base={null} />
-          {g.texto && <p className="mt-3 max-w-[68ch] text-[14px] leading-relaxed">{g.texto}</p>}
+          {url ? (
+            <audio ref={reproductor} controls src={url} className="w-full" />
+          ) : (
+            <p className="text-[13px] text-muted">El audio no está en este teléfono: se guarda solo donde grabaste, y los de más de 30 días pueden haberse liberado. Las cifras y el texto siguen aquí.</p>
+          )}
+          <Comparacion actual={g} base={base} ctx={{ ejercicio: g.ejercicio, tramos: g.tramos, texto: g.texto, audio: reproductor }} />
+          {g.texto && <TextoResaltado texto={g.texto} className="mt-3 text-[14px]" />}
           {g.muletillas && <Muletillas m={g.muletillas} />}
           {g.nota && <p className="mt-3 rounded-xl bg-bg/50 p-3 text-[14px]">📝 {g.nota}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             {!g.es_base && (
               <button type="button" onClick={() => void accion(() => api.request(`/api/private/voz/${g.id}`, 'PATCH', { es_base: true }))} className="min-h-11 rounded-full border border-accent/60 px-4 text-[14px] font-semibold text-accent">
                 Usar como línea base
+              </button>
+            )}
+            {blob && (
+              <button type="button" onClick={() => void exportarAudio(blob, g.creado)} className="min-h-11 rounded-full border border-white/20 px-4 text-[14px]">
+                Guardar audio en Archivos
               </button>
             )}
             <button
@@ -610,6 +774,98 @@ function FilaHistorial({ g, onCambio }: { g: Grabacion; onCambio: () => void }) 
         </div>
       )}
     </li>
+  );
+}
+
+/** Comparte o descarga el audio para guardarlo en Archivos o en iCloud. */
+async function exportarAudio(blob: Blob, creado: string) {
+  const ext = blob.type.includes('webm') ? 'webm' : 'm4a';
+  const nombre = `STARK voz ${creado.slice(0, 10)} ${creado.slice(11, 16).replace(':', '-')}.${ext}`;
+  const archivo = new File([blob], nombre, { type: blob.type || 'audio/mp4' });
+  if (navigator.canShare?.({ files: [archivo] })) {
+    await navigator.share({ files: [archivo] }).catch(() => undefined);
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(archivo);
+  a.download = nombre;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+
+const DIAS_CONSERVAR = 30;
+
+/** Cuánto ocupan los audios en este teléfono, y liberar espacio sin perder cifras ni líneas base. */
+function Almacenamiento({ lista, onCambio }: { lista: Grabacion[]; onCambio: () => void }) {
+  const [audios, setAudios] = useState<{ id: string; bytes: number }[] | null>(null);
+  const [persistente, setPersistente] = useState<boolean | null>(null);
+  const [disponible, setDisponible] = useState<number | null>(null);
+  const [aviso, setAviso] = useState('');
+  const medirUso = useCallback(async () => {
+    setAudios(await audiosLocales.listar());
+    setPersistente((await navigator.storage?.persisted?.().catch(() => null)) ?? null);
+    const e = await navigator.storage?.estimate?.().catch(() => null);
+    setDisponible(e?.quota !== undefined && e.usage !== undefined ? e.quota - e.usage : null);
+  }, []);
+  useEffect(() => void medirUso(), [medirUso, lista]);
+
+  const limite = Date.now() - DIAS_CONSERVAR * 86_400_000;
+  const bases = new Set(lista.filter((g) => g.es_base).map((g) => g.id));
+  const fechas = new Map(lista.map((g) => [g.id, Date.parse(g.creado)]));
+  // Se liberan los audios viejos que no son línea base, y los que ya no tienen grabación en el historial.
+  const liberables = (audios ?? []).filter((a) => !bases.has(a.id) && (fechas.get(a.id) ?? 0) < limite);
+  const total = (audios ?? []).reduce((s, a) => s + a.bytes, 0);
+  const mb = (b: number) => `${(b / 1_048_576).toFixed(1).replace('.', ',')} MB`;
+
+  async function liberar() {
+    if (!window.confirm(`¿Borrar ${liberables.length} ${liberables.length === 1 ? 'audio' : 'audios'} de este teléfono (${mb(liberables.reduce((s, a) => s + a.bytes, 0))})? Se conservan las cifras, el texto y los audios de tus líneas base.`)) return;
+    for (const a of liberables) await audiosLocales.borrar(a.id);
+    setAviso('Listo: espacio liberado.');
+    await medirUso();
+    onCambio();
+  }
+
+  async function pedirPersistencia() {
+    const ok = await navigator.storage?.persist?.().catch(() => false);
+    setPersistente(Boolean(ok));
+    setAviso(ok ? 'Listo: iOS no borrará estos audios aunque el teléfono se quede con poco espacio.' : 'iOS no concedió el almacenamiento persistente. Guarda en Archivos los audios que quieras conservar.');
+  }
+
+  if (audios === null) return null;
+  return (
+    <section aria-labelledby="almacenamiento" className="mt-6 rounded-2xl border border-white/10 bg-surface p-4">
+      <h2 id="almacenamiento" className="font-semibold">
+        Audios en este teléfono
+      </h2>
+      <p className="mt-1 text-[15px]" data-testid="voz-uso">
+        {audios.length} {audios.length === 1 ? 'audio' : 'audios'} · {mb(total)}
+        {disponible !== null && <span className="text-muted"> · espacio disponible para la app: {mb(disponible)}</span>}
+      </p>
+      <p className="mt-1 max-w-[68ch] text-[13px] text-muted">
+        El audio vive solo en este iPhone; las cifras, el texto y tus notas están en tu cuenta. Si borras el ícono de STARK OS o cambias de teléfono, los audios se pierden: guarda en Archivos los que quieras conservar.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {persistente === false && (
+          <button type="button" onClick={() => void pedirPersistencia()} className="min-h-11 rounded-full border border-accent/60 px-4 text-[14px] font-semibold text-accent">
+            Proteger mis audios
+          </button>
+        )}
+        {persistente && <span className="inline-flex min-h-11 items-center text-[14px] text-muted">🔒 Protegidos: iOS no los borra por falta de espacio.</span>}
+        <button
+          type="button"
+          disabled={liberables.length === 0}
+          onClick={() => void liberar()}
+          className="min-h-11 rounded-full border border-white/20 px-4 text-[14px] disabled:opacity-50"
+        >
+          Liberar audios de más de {DIAS_CONSERVAR} días{liberables.length ? ` (${liberables.length})` : ''}
+        </button>
+      </div>
+      {aviso && (
+        <p role="status" className="mt-2 text-[14px]">
+          {aviso}
+        </p>
+      )}
+    </section>
   );
 }
 

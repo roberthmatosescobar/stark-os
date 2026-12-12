@@ -79,4 +79,14 @@ export const audiosLocales = {
   guardar: (id: string, blob: Blob) => operar('readwrite', (s) => s.put(blob, id)).catch(() => undefined),
   leer: (id: string) => operar<Blob | undefined>('readonly', (s) => s.get(id)).catch(() => undefined),
   borrar: (id: string) => operar('readwrite', (s) => s.delete(id)).catch(() => undefined),
+  /** Cada audio guardado y su tamaño. */
+  listar: async (): Promise<{ id: string; bytes: number }[]> => {
+    try {
+      const ids = (await operar<IDBValidKey[]>('readonly', (s) => s.getAllKeys())).map(String);
+      const blobs = await operar<Blob[]>('readonly', (s) => s.getAll());
+      return ids.map((id, i) => ({ id, bytes: blobs[i]?.size ?? 0 }));
+    } catch {
+      return [];
+    }
+  },
 };

@@ -505,7 +505,12 @@ describe('crear pendientes desde Telegram', () => {
   });
 });
 
-describe('Pomodoro y Reportes (0.12)', () => {
+// Estas pruebas mueven bloques hasta 50 minutos al pasado y luego miran el día de hoy en Lima. En la primera hora
+// después de la medianoche de Lima esos bloques caen en el día anterior y las cifras de «hoy» dan 0: en esa
+// franja se omiten (el Worker aún no tiene un reloj simulable para pruebas).
+const cercaDeMedianocheLima = (Date.now() - 5 * 3_600_000) % 86_400_000 < 65 * 60_000;
+
+describe.skipIf(cercaDeMedianocheLima)('Pomodoro y Reportes (0.12)', () => {
   const pom = (ruta = '', datos?: unknown, method = 'POST') =>
     llamar(`/api/private/pomodoro${ruta}`, datos === undefined ? {} : { method, body: JSON.stringify(datos) });
   const hoyLima = () => new Date(Date.now() - 5 * 3_600_000).toISOString().slice(0, 10);

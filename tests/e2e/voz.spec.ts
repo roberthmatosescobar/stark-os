@@ -70,6 +70,7 @@ test.describe('laboratorio de voz', () => {
     await page.goto('/explorar/executive/laboratorio');
     await expect(page.getByRole('heading', { name: 'Laboratorio de voz' })).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Ejercicio' })).toHaveValue('linea_base');
+    await expect(page.getByRole('combobox', { name: 'Ejercicio' })).toContainText('2 min');
     await page.getByRole('button', { name: 'Empezar a grabar' }).click();
     await expect(page.getByRole('meter', { name: 'Nivel del micrófono' })).toBeVisible();
     await page.waitForTimeout(4500);
@@ -84,7 +85,20 @@ test.describe('laboratorio de voz', () => {
     await expect(cifras).toContainText('Base: 4,0 s');
     await expect(cifras).toContainText('pal/min');
 
+    // Fichas: cada cifra se abre con su explicación, tu dato y referencias publicadas con su fuente.
+    await cifras.getByRole('button', { name: /Velocidad/ }).click();
+    const ficha = page.getByTestId('voz-ficha');
+    await expect(ficha).toContainText('Con qué compararlo');
+    await expect(ficha).toContainText('Schwab (2015)');
+    await expect(ficha.getByRole('link', { name: /Schwab/ }).first()).toHaveAttribute('href', /redalyc/);
+    await cifras.getByRole('button', { name: /Muletillas/ }).click();
+    await expect(ficha).toContainText('Cuáles fueron');
+    await expect(ficha.locator('mark')).toHaveText(['¿no?']);
+    await cifras.getByRole('button', { name: /Volumen/ }).click();
+    await expect(ficha).toContainText('No existe un valor «correcto» en dBFS');
     if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/laboratorio-voz.png`, fullPage: true });
+    await page.getByRole('button', { name: 'Cerrar ficha' }).click();
+    await expect(ficha).toHaveCount(0);
     await page.getByLabel('¿Qué notaste al escucharte?').fill('Más pausas antes de la cifra.');
     await page.getByRole('button', { name: 'Guardar' }).click();
     await expect(page.getByText('Guardada en tu historial.')).toBeVisible();
@@ -92,6 +106,9 @@ test.describe('laboratorio de voz', () => {
     expect(guardado.duracion_ms).toBeGreaterThan(1000);
     expect(guardado.habla_ms).toBeLessThanOrEqual(guardado.duracion_ms);
     expect(guardado.pausas).toBeGreaterThanOrEqual(guardado.pausas_largas);
+    expect(guardado.tramos).toHaveLength(guardado.pausas);
+    // El audio queda en este teléfono: el panel de almacenamiento lo cuenta.
+    await expect(page.getByTestId('voz-uso')).toContainText('1 audio');
     expect(errores).toEqual([]);
   });
 });
