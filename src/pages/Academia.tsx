@@ -60,21 +60,26 @@ export function Explorar() {
         <Link to="/explorar/ia" className="block rounded-2xl border border-accent/40 bg-card/70 p-5 hover:border-accent">
           <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">STARK Academy · Programa 2027</p>
           <h3 className="mt-1 font-display text-[22px] font-semibold leading-snug">Líder en estrategia y transformación con IA</h3>
-          <p className="mt-2 text-[15px] text-muted">6 meses · 7 clases de 180 minutos por semana · desde el 14 de diciembre</p>
+          <p className="mt-2 text-[15px] text-muted">
+            Aprende cómo funciona la IA, dónde aporta valor y dónde no, y cómo liderar su adopción en CAENE con evidencia, gobernanza y números.
+          </p>
           <p className="mt-3 text-[15px] font-semibold text-accent">Ir al Aula →</p>
         </Link>
-        <Link to="/explorar/executive" className={`${tarjeta} mt-2.5 p-5`}>
-          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">STARK Executive Academy</p>
-          <h3 className="mt-1 font-display text-[22px] font-semibold leading-snug">Comunicación, voz y negociación del fundador</h3>
-          <p className="mt-2 text-[15px] text-muted">Clases de 180 minutos con laboratorio de voz y casos de CAENE.</p>
-          <p className="mt-3 text-[15px] font-semibold text-accent">Ir al Aula →</p>
-        </Link>
-        <Link to="/explorar/ia/laboratorio" className={`${tarjeta} mt-2.5`}>
-          <h3 className="text-[16px] font-medium">Laboratorio de IA</h3>
+        <Link to="/explorar/ia/laboratorio" className={`${tarjeta} ml-4 mt-2 border-l-2 border-l-accent/50`}>
+          <h3 className="text-[16px] font-medium">🧪 Laboratorio de IA</h3>
           <p className="mt-0.5 text-[14px] text-muted">Prompts, respuestas de cada modelo y tu evaluación con rúbrica.</p>
         </Link>
-        <Link to="/explorar/executive/laboratorio" className={`${tarjeta} mt-2.5`}>
-          <h3 className="text-[16px] font-medium">Laboratorio de voz</h3>
+
+        <Link to="/explorar/executive" className={`${tarjeta} mt-5 p-5`}>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">STARK Executive Academy</p>
+          <h3 className="mt-1 font-display text-[22px] font-semibold leading-snug">Comunicación, voz y negociación del fundador</h3>
+          <p className="mt-2 text-[15px] text-muted">
+            Entrena tu voz, tu presencia y tu forma de argumentar, vender y negociar como cofundador y accionista, con casos reales de CAENE.
+          </p>
+          <p className="mt-3 text-[15px] font-semibold text-accent">Ir al Aula →</p>
+        </Link>
+        <Link to="/explorar/executive/laboratorio" className={`${tarjeta} ml-4 mt-2 border-l-2 border-l-accent/50`}>
+          <h3 className="text-[16px] font-medium">🎙️ Laboratorio de voz</h3>
           <p className="mt-0.5 text-[14px] text-muted">Graba, mide tu velocidad y tus pausas, y compara con tu línea base.</p>
         </Link>
       </Grupo>
