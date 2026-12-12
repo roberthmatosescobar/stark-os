@@ -112,3 +112,44 @@ test.describe('laboratorio de voz', () => {
     expect(errores).toEqual([]);
   });
 });
+
+// 0.17: en el Aula, «**Grabar:** ejercicio» se convierte en un botón que abre el laboratorio con la clase y el ejercicio.
+test.describe('botón Grabar en las clases', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('lleva al laboratorio con la clase y el ejercicio, y cuenta las grabaciones', async ({ page }) => {
+    const markdown = [
+      '# STARK Executive Academy — SEA-099 v1.0',
+      '',
+      '# UNIDAD 6. Laboratorio',
+      '',
+      '## 6.2. Tres velocidades — 5 minutos',
+      '',
+      'Lee el párrafo tres veces.',
+      '',
+      '**Grabar:** 6.2 Tres velocidades',
+    ].join('\n');
+    await page.route('**/api/private/executive/clase/SEA-099', (route) =>
+      route.fulfill({
+        json: {
+          ok: true,
+          clase: { id: 'SEA-099', version: '1.0', titulo: 'Clase de prueba', semana: 1, duracion: 180, bytes: markdown.length, importado: '2026-12-12T00:00:00Z', markdown },
+          progreso: {},
+          notas: [],
+          estudio: { pomodoros: 0, minutos: 0 },
+        },
+      }),
+    );
+    await page.route('**/api/private/voz', (route) =>
+      route.fulfill({ json: { ok: true, grabaciones: [{ ejercicio: '6.2 Tres velocidades', clase_id: 'SEA-099' }, { ejercicio: '6.2 Tres velocidades', clase_id: 'SEA-099' }, { ejercicio: 'otro', clase_id: 'SEA-001' }] } }),
+    );
+    await page.route('**/api/private/pomodoro**', (route) => route.fulfill({ json: { ok: true, activo: null, hoy: { pomodoros: 0, minutos: 0 }, ajustes: {} } }));
+    await page.goto('/explorar/executive/aula?clase=SEA-099');
+    const seccion = page.getByRole('combobox').first();
+    const valor = await seccion.evaluate((s: HTMLSelectElement) => [...s.options].find((o) => o.text.includes('UNIDAD 6'))?.value);
+    if (valor) await seccion.selectOption(valor);
+    const boton = page.getByRole('link', { name: /Grabar este ejercicio/ });
+    await expect(boton).toContainText('6.2 Tres velocidades · 2 grabaciones en el laboratorio');
+    await expect(boton).toHaveAttribute('href', '/explorar/executive/laboratorio?clase=SEA-099&ejercicio=6.2%20Tres%20velocidades');
+  });
+});

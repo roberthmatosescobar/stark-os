@@ -1,7 +1,7 @@
 // STARK Executive Academy (0.13): Centro de control, Ruta, importador y Aula.
 // Programa distinto de la STARK Academy de IA: aquí se forma la comunicación del fundador y accionista.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { Link } from '../lib/router';
 import { horasMin } from '../lib/arc';
 import {
@@ -259,6 +259,7 @@ export function Aula() {
   const [error, setError] = useState('');
   const [sec, setSec] = useState(0);
   const [pantalla, setPantalla] = useState(false);
+  const [practicas, setPracticas] = useState<Record<string, number>>({});
   const pomodoro = usePomodoro();
   const arriba = useRef<HTMLDivElement>(null);
 
@@ -276,6 +277,17 @@ export function Aula() {
       else (setError(mensajeDe(e)), setEstado('error'));
       return null;
     }
+  }, [id]);
+  // Grabaciones del laboratorio de voz de esta clase (y de la línea base, común a todas), para el botón «Grabar».
+  useEffect(() => {
+    api
+      .get<{ grabaciones: { ejercicio: string; clase_id: string | null }[] }>('/api/private/voz')
+      .then(({ grabaciones }) => {
+        const n: Record<string, number> = {};
+        for (const g of grabaciones) if (g.clase_id === id || g.ejercicio === 'linea_base') n[g.ejercicio] = (n[g.ejercicio] ?? 0) + 1;
+        setPracticas(n);
+      })
+      .catch(() => undefined);
   }, [id]);
   useEffect(() => {
     void cargar().then((d) => {
@@ -372,7 +384,7 @@ export function Aula() {
             ⏱️ Estudiar esta sección con Pomodoro
           </button>
         )}
-        <ClaseMarkdown key={actual.indice} markdown={actual.markdown} entregables={esEntregables} ctx={{ claseId: id, seccion: actual.titulo, progreso, marcar }} />
+        <ClaseMarkdown key={actual.indice} markdown={actual.markdown} entregables={esEntregables} ctx={{ claseId: id, seccion: actual.titulo, progreso, marcar, practicas }} />
 
         {esEntregables && (
           <div className="mt-5 rounded-2xl border border-white/10 bg-surface p-3">

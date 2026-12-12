@@ -5,6 +5,8 @@ import { createHash } from 'node:crypto';
 import { startServer, TEST_TELEGRAM_CHAT, TEST_TELEGRAM_TOKEN } from '../server.mjs';
 
 let server: any;
+/** La hora del Worker (igual a la real salvo cerca de la medianoche de Lima: ver tests/server.mjs). */
+const ahora = (): number => server.ahora();
 let cookie = '';
 
 const llamar = (path: string, init: RequestInit = {}, conSesion = true) =>
@@ -51,7 +53,7 @@ const mensaje = (texto: string, chat = TEST_TELEGRAM_CHAT) => ({
   message: { message_id: 8, text: texto, chat: { id: Number(chat), type: 'private' } },
 });
 
-const hace = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+const hace = (min: number) => new Date(ahora() - min * 60_000).toISOString();
 const crear = (datos: Record<string, unknown>) => llamar('/api/private/avisos', { method: 'POST', body: JSON.stringify(datos) });
 const leer = async (id: string) => (await llamar('/api/private/avisos')).body.avisos.find((a: any) => a.id === id);
 const enviosCon = (texto: string) =>
@@ -74,7 +76,7 @@ const callback = (data: string) =>
   });
 /** Fecha de Lima dentro de n días, y su texto dd/mm/aaaa. */
 function fechaLima(n: number) {
-  const d = new Date(Date.now() - 5 * 3_600_000 + n * 86_400_000);
+  const d = new Date(ahora() - 5 * 3_600_000 + n * 86_400_000);
   const f = { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
   return { ...f, texto: `${String(f.d).padStart(2, '0')}/${String(f.m).padStart(2, '0')}/${f.y}` };
 }
@@ -103,7 +105,7 @@ describe('motor de avisos', () => {
     expect((await crear({ origen: 'sistema', titulo: 'Reunión', evento: hace(0) })).status).toBe(400);
     expect((await crear({ origen: 'arc', titulo: 'Reunión', evento: hace(0), repetir: 'cada hora' })).status).toBe(400);
     expect((await crear({ origen: 'arc', titulo: 'Reunión', evento: hace(60 * 48) })).status).toBe(400);
-    const ok = await crear({ origen: 'arc', titulo: 'Reunión con socios', evento: new Date(Date.now() + 3_600_000).toISOString() });
+    const ok = await crear({ origen: 'arc', titulo: 'Reunión con socios', evento: new Date(ahora() + 3_600_000).toISOString() });
     expect(ok.status).toBe(201);
     expect(ok.headers.get('cache-control')).toContain('no-store');
     expect(ok.body.aviso).toMatchObject({ canal: 'telegram', estado: 'pendiente', confirmar: true });
@@ -151,7 +153,7 @@ describe('motor de avisos', () => {
     expect(await webhook(boton(body.aviso.id, 'posponer1h'))).toBe(200);
     const a = await leer(body.aviso.id);
     expect(a.estado).toBe('pendiente');
-    expect(Math.abs(Date.parse(a.programado) - (Date.now() + 3_600_000))).toBeLessThan(120_000);
+    expect(Math.abs(Date.parse(a.programado) - (ahora() + 3_600_000))).toBeLessThan(120_000);
   });
 
   it('un seguimiento vuelve hasta que lo cierras, y «hecho esta vez» no lo cierra', async () => {
@@ -205,7 +207,7 @@ describe('motor de avisos', () => {
       await esperar(async () => (await leer(body.aviso.id)).intentos === 1);
       let a = await leer(body.aviso.id);
       expect(a.estado).toBe('pendiente');
-      expect(Date.parse(a.programado)).toBeGreaterThan(Date.now());
+      expect(Date.parse(a.programado)).toBeGreaterThan(ahora());
       server.sql(`UPDATE aviso SET intentos = 4, programado = '${hace(1)}' WHERE id = '${body.aviso.id}'`);
       await motor();
       await esperar(async () => (await leer(body.aviso.id)).estado === 'fallido');
@@ -244,12 +246,12 @@ describe('motor de avisos', () => {
 
 describe('temas y avisos previos', () => {
   it('llega primero el aviso previo (solo con «Hecho») y luego el de la hora', async () => {
-    const ev0 = new Date(Date.now() + 30 * 60_000).toISOString();
+    const ev0 = new Date(ahora() + 30 * 60_000).toISOString();
     const { body } = await crear({ origen: 'arc', tema: 'ele', titulo: 'Reunión previa I', evento: ev0, previos: [15] });
     expect(body.aviso).toMatchObject({ tema: 'ele', previos: [15] });
     expect(Date.parse(body.aviso.programado)).toBe(Date.parse(ev0) - 15 * 60_000);
     // Se adelanta el reloj: el aviso previo (15 min antes) vence ahora.
-    const ev = new Date(Date.now() + 14 * 60_000).toISOString();
+    const ev = new Date(ahora() + 14 * 60_000).toISOString();
     server.sql(`UPDATE aviso SET evento = '${ev}', programado = '${hace(1)}' WHERE id = '${body.aviso.id}'`);
     await motor();
     await esperar(() => enviosCon('Reunión previa I').length === 1);
@@ -265,8 +267,8 @@ describe('temas y avisos previos', () => {
   });
 
   it('en una serie, «Hecho» desde el aviso previo salta a la siguiente ocurrencia', async () => {
-    const { body } = await crear({ origen: 'arc', tema: 'personal', titulo: 'Serie previa J', evento: new Date(Date.now() + 30 * 60_000).toISOString(), previos: [15], repetir: 'diario' });
-    const ev = new Date(Date.now() + 14 * 60_000).toISOString();
+    const { body } = await crear({ origen: 'arc', tema: 'personal', titulo: 'Serie previa J', evento: new Date(ahora() + 30 * 60_000).toISOString(), previos: [15], repetir: 'diario' });
+    const ev = new Date(ahora() + 14 * 60_000).toISOString();
     server.sql(`UPDATE aviso SET evento = '${ev}', programado = '${hace(1)}' WHERE id = '${body.aviso.id}'`);
     await motor();
     await esperar(() => enviosCon('Serie previa J').length === 1);
@@ -416,7 +418,7 @@ describe('crear pendientes desde Telegram', () => {
   });
 
   it('completar desde la app lo pasa a Completados y «reabrir» lo devuelve', async () => {
-    const { body } = await crear({ origen: 'arc', titulo: 'Completar L', evento: new Date(Date.now() + 7_200_000).toISOString() });
+    const { body } = await crear({ origen: 'arc', titulo: 'Completar L', evento: new Date(ahora() + 7_200_000).toISOString() });
     const id = body.aviso.id;
     let r = await accion(id, 'hecho');
     expect(r.body.aviso.estado).toBe('confirmado');
@@ -505,15 +507,15 @@ describe('crear pendientes desde Telegram', () => {
   });
 });
 
-// Estas pruebas mueven bloques hasta 50 minutos al pasado y luego miran el día de hoy en Lima. En la primera hora
-// después de la medianoche de Lima esos bloques caen en el día anterior y las cifras de «hoy» dan 0: en esa
-// franja se omiten (el Worker aún no tiene un reloj simulable para pruebas).
-const cercaDeMedianocheLima = (Date.now() - 5 * 3_600_000) % 86_400_000 < 65 * 60_000;
+describe('Pomodoro y Reportes (0.12)', () => {
+  it('el reloj del Worker y el de las pruebas coinciden (también cerca de la medianoche de Lima)', async () => {
+    const salud = await fetch(`${server.url}/api/public/health`).then((r) => r.json());
+    expect(Math.abs(Date.parse(salud.time) - ahora())).toBeLessThan(60_000);
+  });
 
-describe.skipIf(cercaDeMedianocheLima)('Pomodoro y Reportes (0.12)', () => {
   const pom = (ruta = '', datos?: unknown, method = 'POST') =>
     llamar(`/api/private/pomodoro${ruta}`, datos === undefined ? {} : { method, body: JSON.stringify(datos) });
-  const hoyLima = () => new Date(Date.now() - 5 * 3_600_000).toISOString().slice(0, 10);
+  const hoyLima = () => new Date(ahora() - 5 * 3_600_000).toISOString().slice(0, 10);
   /** Adelanta el reloj: el bloque en curso empezó hace `min` minutos y ya terminó. */
   const terminarYa = (min: number) => {
     server.sql(`UPDATE pomodoro SET inicio = '${hace(min)}', fin_previsto = '${hace(0.05)}' WHERE estado = 'en_curso'`);
@@ -618,7 +620,7 @@ describe.skipIf(cercaDeMedianocheLima)('Pomodoro y Reportes (0.12)', () => {
   it('pausa y continuar: el reloj se detiene, el aviso se reprograma y las pausas no cuentan como enfoque', async () => {
     await pom('/iniciar', { tipo: 'enfoque', titulo: 'Pausa S' });
     const ini = hace(15);
-    const finPrev = new Date(Date.now() + 10 * 60_000).toISOString();
+    const finPrev = new Date(ahora() + 10 * 60_000).toISOString();
     server.sql(`UPDATE pomodoro SET inicio = '${ini}', fin_previsto = '${finPrev}' WHERE estado = 'en_curso'`);
     let r = await pom('/pausar', {});
     expect(r.body.activo.pausado).toBeTruthy();

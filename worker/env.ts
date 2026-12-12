@@ -38,4 +38,6 @@ export interface Env {
   AI?: Ai;
   /** Solo para pruebas locales: Whisper simulado. */
   WHISPER_API?: string;
+  /** Solo para pruebas locales: desfase del reloj del Worker, en ms (ver lib/reloj.ts). */
+  DESFASE_RELOJ_MS?: string;
 }
