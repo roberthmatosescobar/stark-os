@@ -41,22 +41,36 @@ interface Datos {
   categorias: Categoria[];
   compromisos: Compromiso[];
   movimientos: (Movimiento & Record<string, unknown>)[];
+  porCobrar: PorCobrar[];
   config: Record<string, string>;
 }
 
+interface PorCobrar {
+  id: string;
+  creado: string;
+  concepto: string;
+  monto: number;
+  fecha_esperada: string | null;
+  estado: string;
+  cobrado_total: number;
+  actualizado: string;
+}
+
 async function cargar(env: Env): Promise<Datos> {
-  const [cu, ca, co, mo, cf] = await env.DB.batch([
+  const [cu, ca, co, mo, cf, pc] = await env.DB.batch([
     env.DB.prepare('SELECT * FROM reactor_cuenta ORDER BY archivada, orden, creado'),
     env.DB.prepare('SELECT * FROM reactor_categoria ORDER BY archivada, orden, creado'),
     env.DB.prepare('SELECT * FROM reactor_compromiso ORDER BY activo DESC, creado'),
     env.DB.prepare('SELECT * FROM reactor_movimiento ORDER BY fecha DESC, creado DESC'),
     env.DB.prepare('SELECT clave, valor FROM reactor_config'),
+    env.DB.prepare('SELECT * FROM reactor_por_cobrar ORDER BY creado'),
   ]);
   return {
     cuentas: cu.results as unknown as Cuenta[],
     categorias: ca.results as unknown as Categoria[],
     compromisos: co.results as unknown as Compromiso[],
     movimientos: mo.results as unknown as Datos['movimientos'],
+    porCobrar: pc.results as unknown as PorCobrar[],
     config: Object.fromEntries((cf.results as { clave: string; valor: string }[]).map((r) => [r.clave, r.valor])),
   };
 }
@@ -110,7 +124,11 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
       categorias: d.categorias,
       compromisos: vistaCompromisos(d, r),
       atajos: leerAtajos(d.config.atajos),
-      resumen: { ...r, saldos: undefined },
+      // Lo que esperas cobrar: se muestra aparte y no suma al Disponible hasta que lo cobras.
+      por_cobrar: d.porCobrar
+        .filter((p) => p.estado === 'pendiente')
+        .sort((a, b) => (a.fecha_esperada ?? '9999').localeCompare(b.fecha_esperada ?? '9999')),
+      resumen: { ...r, saldos: undefined, por_cobrar: d.porCobrar.filter((p) => p.estado === 'pendiente').reduce((a, p) => a + p.monto, 0) },
       recientes: d.movimientos.slice(0, 12),
     });
   }
@@ -272,6 +290,81 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
     return ok({ movimiento: r.fila, repetido: r.repetido }, r.repetido ? 200 : 201);
   }
 
+  // ── Por cobrar ──────────────────────────────────────────────────────────────────
+  if (sub === '/por-cobrar' && metodo === 'POST') {
+    const b = await cuerpo();
+    const concepto = texto(b.concepto, 80);
+    if (!concepto) return invalido('Escribe de quién o por qué esperas el dinero.');
+    const monto = centimos(b.monto);
+    if (monto === null) return invalido('Escribe cuánto esperas cobrar.');
+    const fecha = b.fecha_esperada ? (esFecha(b.fecha_esperada) ? b.fecha_esperada : undefined) : null;
+    if (fecha === undefined) return invalido('La fecha esperada no es válida.');
+    const id = crypto.randomUUID();
+    const ahora = iso();
+    await env.DB.prepare("INSERT INTO reactor_por_cobrar (id, creado, concepto, monto, fecha_esperada, estado, cobrado_total, actualizado) VALUES (?1, ?2, ?3, ?4, ?5, 'pendiente', 0, ?2)")
+      .bind(id, ahora, concepto, monto, fecha)
+      .run();
+    return ok({ id }, 201);
+  }
+  m = new RegExp(`^/por-cobrar/(${ID})(/cobrar)?$`).exec(sub);
+  if (m) {
+    const p = await env.DB.prepare('SELECT * FROM reactor_por_cobrar WHERE id = ?1').bind(m[1]).first<PorCobrar>();
+    if (!p) return error(404, 'not_found', 'private', 'No existe ese monto por cobrar.');
+    const b = await cuerpo();
+    if (!m[2] && metodo === 'PATCH') {
+      const n = { ...p };
+      if ('concepto' in b) n.concepto = texto(b.concepto, 80) ?? p.concepto;
+      if ('monto' in b) {
+        const v = centimos(b.monto);
+        if (v === null) return invalido('El monto no es válido.');
+        n.monto = v;
+      }
+      if ('fecha_esperada' in b) {
+        if (b.fecha_esperada === null || b.fecha_esperada === '') n.fecha_esperada = null;
+        else if (esFecha(b.fecha_esperada)) n.fecha_esperada = b.fecha_esperada;
+        else return invalido('La fecha esperada no es válida.');
+      }
+      if (b.anular === true) n.estado = 'anulado';
+      if (b.anular === false && p.estado === 'anulado') n.estado = 'pendiente';
+      await env.DB.prepare('UPDATE reactor_por_cobrar SET concepto = ?2, monto = ?3, fecha_esperada = ?4, estado = ?5, actualizado = ?6 WHERE id = ?1')
+        .bind(p.id, n.concepto, n.monto, n.fecha_esperada, n.estado, iso())
+        .run();
+      return ok({});
+    }
+    if (m[2] && metodo === 'POST') {
+      // Un reenvío del mismo cobro (sin señal, doble toque) devuelve el registro original.
+      const previo = typeof b.cliente_id === 'string' ? await env.DB.prepare('SELECT * FROM reactor_movimiento WHERE cliente_id = ?1').bind(b.cliente_id).first() : null;
+      if (previo) return ok({ movimiento: previo, repetido: true });
+      if (p.estado !== 'pendiente') return invalido('Ese monto ya no está pendiente.');
+      const monto = centimos(b.monto) ?? p.monto;
+      if (monto > p.monto) return invalido(`Solo quedan ${(p.monto / 100).toFixed(2)} soles por cobrar de este monto.`);
+      const r = await registrar(env, {
+        cliente_id: b.cliente_id,
+        fecha: esFecha(b.fecha) ? b.fecha : hoyLima(),
+        tipo: 'ingreso',
+        monto,
+        cuenta_id: b.cuenta_id,
+        categoria_id: null,
+        concepto: p.concepto,
+        medio: b.medio,
+        origen: 'por_cobrar',
+        compromiso_id: null,
+        periodo: null,
+        por_cobrar_id: p.id,
+      });
+      if (typeof r === 'string') return invalido(r);
+      // Un reenvío del mismo cobro no descuenta otra vez lo pendiente.
+      if (!r.repetido) {
+        const queda = p.monto - monto;
+        await env.DB.prepare('UPDATE reactor_por_cobrar SET monto = ?2, estado = ?3, cobrado_total = cobrado_total + ?4, actualizado = ?5 WHERE id = ?1')
+          .bind(p.id, queda > 0 ? queda : p.monto, queda > 0 ? 'pendiente' : 'cobrado', monto, iso())
+          .run();
+      }
+      return ok({ movimiento: r.fila, repetido: r.repetido }, r.repetido ? 200 : 201);
+    }
+    return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
+  }
+
   // ── Movimientos ─────────────────────────────────────────────────────────────────
   if (sub === '/movimientos' && metodo === 'GET') {
     const q = new URL(request.url).searchParams;
@@ -301,13 +394,22 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
   }
   m = new RegExp(`^/movimientos/(${ID})$`).exec(sub);
   if (m && (metodo === 'PATCH' || metodo === 'DELETE')) {
-    const fila = await env.DB.prepare('SELECT * FROM reactor_movimiento WHERE id = ?1').bind(m[1]).first<Movimiento & { cliente_id: string; origen: string }>();
+    const fila = await env.DB.prepare('SELECT * FROM reactor_movimiento WHERE id = ?1').bind(m[1]).first<Movimiento & { cliente_id: string; origen: string; por_cobrar_id: string | null }>();
     if (!fila) return error(404, 'not_found', 'private', 'El movimiento no existe.');
     if (metodo === 'DELETE') {
-      await env.DB.prepare('DELETE FROM reactor_movimiento WHERE id = ?1').bind(fila.id).run();
+      const st = [env.DB.prepare('DELETE FROM reactor_movimiento WHERE id = ?1').bind(fila.id)];
+      // Borrar un cobro devuelve ese monto a «Por cobrar».
+      if (fila.por_cobrar_id)
+        st.push(
+          env.DB.prepare(
+            "UPDATE reactor_por_cobrar SET monto = CASE WHEN estado = 'pendiente' THEN monto + ?2 ELSE ?2 END, estado = 'pendiente', cobrado_total = MAX(0, cobrado_total - ?2), actualizado = ?3 WHERE id = ?1",
+          ).bind(fila.por_cobrar_id, fila.monto, iso()),
+        );
+      await env.DB.batch(st);
       return ok({ eliminado: fila });
     }
     const b = await cuerpo();
+    if (fila.por_cobrar_id && 'monto' in b && b.monto !== fila.monto) return invalido('Para corregir el monto de un cobro, bórralo y regístralo de nuevo con «Ya me pagaron».');
     const v = await validarMovimiento(env, { ...fila, ...b, tipo: fila.tipo, compromiso_id: fila.compromiso_id, periodo: fila.periodo });
     if (typeof v === 'string') return invalido(v);
     await env.DB.prepare(
@@ -358,13 +460,14 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
     const b = await cuerpo();
     const v = validarRespaldo(b.respaldo);
     if (typeof v === 'string') return invalido(v);
-    const vista = { cuentas: v.cuentas.length, categorias: v.categorias.length, compromisos: v.compromisos.length, movimientos: v.movimientos.length, exportado: v.exportado };
+    const vista = { cuentas: v.cuentas.length, categorias: v.categorias.length, compromisos: v.compromisos.length, movimientos: v.movimientos.length, por_cobrar: v.por_cobrar.length, exportado: v.exportado };
     if (b.confirmar !== true) return ok({ vista });
     const actual = armarRespaldo(await cargar(env));
     const st: D1PreparedStatement[] = [
       env.DB.prepare('INSERT INTO reactor_copia (id, creado, motivo, datos) VALUES (?1, ?2, ?3, ?4)').bind(crypto.randomUUID(), iso(), 'antes de restaurar', JSON.stringify(actual)),
       env.DB.prepare('DELETE FROM reactor_copia WHERE id NOT IN (SELECT id FROM reactor_copia ORDER BY creado DESC LIMIT 3)'),
       env.DB.prepare('DELETE FROM reactor_movimiento'),
+      env.DB.prepare('DELETE FROM reactor_por_cobrar'),
       env.DB.prepare('DELETE FROM reactor_compromiso'),
       env.DB.prepare('DELETE FROM reactor_categoria'),
       env.DB.prepare('DELETE FROM reactor_cuenta'),
@@ -379,8 +482,14 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
     for (const x of v.movimientos)
       st.push(
         env.DB.prepare(
-          'INSERT INTO reactor_movimiento (id, cliente_id, creado, actualizado, fecha, tipo, monto, cuenta_id, destino_id, categoria_id, concepto, medio, origen, compromiso_id, periodo) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)',
-        ).bind(x.id, x.cliente_id, x.creado, x.actualizado, x.fecha, x.tipo, x.monto, x.cuenta_id, x.destino_id, x.categoria_id, x.concepto, x.medio, x.origen, x.compromiso_id, x.periodo),
+          'INSERT INTO reactor_movimiento (id, cliente_id, creado, actualizado, fecha, tipo, monto, cuenta_id, destino_id, categoria_id, concepto, medio, origen, compromiso_id, periodo, por_cobrar_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)',
+        ).bind(x.id, x.cliente_id, x.creado, x.actualizado, x.fecha, x.tipo, x.monto, x.cuenta_id, x.destino_id, x.categoria_id, x.concepto, x.medio, x.origen, x.compromiso_id, x.periodo, x.por_cobrar_id ?? null),
+      );
+    for (const p of v.por_cobrar)
+      st.push(
+        env.DB.prepare('INSERT INTO reactor_por_cobrar (id, creado, concepto, monto, fecha_esperada, estado, cobrado_total, actualizado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(
+          p.id, p.creado, p.concepto, p.monto, p.fecha_esperada, p.estado, p.cobrado_total, p.actualizado,
+        ),
       );
     for (const [clave, valor] of Object.entries(v.config)) st.push(env.DB.prepare('INSERT INTO reactor_config (clave, valor) VALUES (?1, ?2)').bind(clave, valor));
     await env.DB.batch(st); // atómico: o se restaura todo o nada
@@ -483,10 +592,10 @@ async function registrar(env: Env, b: Record<string, unknown>) {
   const id = crypto.randomUUID();
   const ahora = iso();
   await env.DB.prepare(
-    `INSERT INTO reactor_movimiento (id, cliente_id, creado, actualizado, fecha, tipo, monto, cuenta_id, destino_id, categoria_id, concepto, medio, origen, compromiso_id, periodo)
-     VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14) ON CONFLICT (cliente_id) DO NOTHING`,
+    `INSERT INTO reactor_movimiento (id, cliente_id, creado, actualizado, fecha, tipo, monto, cuenta_id, destino_id, categoria_id, concepto, medio, origen, compromiso_id, periodo, por_cobrar_id)
+     VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15) ON CONFLICT (cliente_id) DO NOTHING`,
   )
-    .bind(id, cliente, ahora, v.fecha, v.tipo, v.monto, v.cuenta_id, v.destino_id, v.categoria_id, v.concepto, v.medio, b.origen ?? 'manual', b.compromiso_id ?? null, b.periodo ?? null)
+    .bind(id, cliente, ahora, v.fecha, v.tipo, v.monto, v.cuenta_id, v.destino_id, v.categoria_id, v.concepto, v.medio, b.origen ?? 'manual', b.compromiso_id ?? null, b.periodo ?? null, b.por_cobrar_id ?? null)
     .run();
   const fila = await env.DB.prepare('SELECT * FROM reactor_movimiento WHERE cliente_id = ?1').bind(cliente).first();
   return { fila, repetido: (fila as { id: string }).id !== id };
@@ -503,6 +612,7 @@ function armarRespaldo(d: Datos) {
     categorias: d.categorias,
     compromisos: d.compromisos,
     movimientos: d.movimientos,
+    por_cobrar: d.porCobrar,
     config: d.config,
   };
 }
@@ -512,7 +622,8 @@ interface Respaldo {
   cuentas: (Cuenta & { creado: string })[];
   categorias: (Categoria & { creado: string })[];
   compromisos: (Compromiso & { creado: string })[];
-  movimientos: (Movimiento & { cliente_id: string; creado: string; actualizado: string; origen: string })[];
+  movimientos: (Movimiento & { cliente_id: string; creado: string; actualizado: string; origen: string; por_cobrar_id?: string | null })[];
+  por_cobrar: PorCobrar[];
   config: Record<string, string>;
 }
 
@@ -546,6 +657,11 @@ export function validarRespaldo(r: unknown): Respaldo | string {
     )
   )
     return 'Hay un movimiento con datos incompletos o de una cuenta que no está en el respaldo.';
+  // «por_cobrar» llegó en 0.20.1: los respaldos anteriores no lo traen y se restauran igual.
+  const porCobrar = (Array.isArray(x.por_cobrar) ? x.por_cobrar : []) as PorCobrar[];
+  if (!porCobrar.every((p) => str(p.id) && str(p.creado) && str(p.concepto) && int(p.monto) && p.monto > 0 && strN(p.fecha_esperada) && ['pendiente', 'cobrado', 'anulado'].includes(p.estado) && int(p.cobrado_total) && str(p.actualizado)))
+    return 'Hay un monto por cobrar con datos incompletos.';
+  if (!movimientos.every((m) => m.por_cobrar_id === undefined || strN(m.por_cobrar_id))) return 'Hay un movimiento con datos incompletos.';
   const config = x.config && typeof x.config === 'object' ? Object.fromEntries(Object.entries(x.config as Record<string, unknown>).filter(([, v]) => typeof v === 'string')) as Record<string, string> : {};
-  return { exportado: str(x.exportado) ? (x.exportado as string) : '', cuentas, categorias, compromisos, movimientos, config };
+  return { exportado: str(x.exportado) ? (x.exportado as string) : '', cuentas, categorias, compromisos, movimientos, por_cobrar: porCobrar, config };
 }

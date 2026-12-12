@@ -176,6 +176,7 @@ function DisponibleDeHoy() {
           <p className="text-[14px] text-muted">
             {soles(r.por_dia, oculto)} por día · {r.dias} {r.dias === 1 ? 'día' : 'días'}
           </p>
+          {r.por_cobrar > 0 && <p className="text-[13px] text-muted">Por cobrar: {soles(r.por_cobrar, oculto)} (aún no suma)</p>}
           {alertas.length > 0 && (
             <p className="mt-1 text-[13px]" style={{ color: 'var(--arc-p3)' }}>
               ◆ {alertas.map((s) => s.nombre).join(', ')}: {alertas.length === 1 ? 'te estás adelantando' : 'te estás adelantando en estos sobres'}

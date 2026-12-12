@@ -28,6 +28,7 @@ import {
   type Estado,
   type Medio,
   type Movimiento,
+  type PorCobrar,
   type TipoCuenta,
   type TipoMovimiento,
 } from '../lib/reactor';
@@ -52,7 +53,8 @@ type Hoja =
   | { tipo: 'nuevo_compromiso' }
   | { tipo: 'movimiento'; mov: Movimiento }
   | { tipo: 'cuenta'; cuenta?: Cuenta }
-  | { tipo: 'categoria'; categoria?: Categoria };
+  | { tipo: 'categoria'; categoria?: Categoria }
+  | { tipo: 'por_cobrar'; item?: PorCobrar };
 
 interface Ctx {
   e: Estado;
@@ -169,6 +171,7 @@ export function Reactor() {
       {hoja?.tipo === 'movimiento' && <HojaMovimiento ctx={ctx} cerrar={cerrar} mov={hoja.mov} />}
       {hoja?.tipo === 'cuenta' && <HojaCuenta ctx={ctx} cerrar={cerrar} cuenta={hoja.cuenta} />}
       {hoja?.tipo === 'categoria' && <HojaCategoria ctx={ctx} cerrar={cerrar} categoria={hoja.categoria} />}
+      {hoja?.tipo === 'por_cobrar' && <HojaPorCobrar ctx={ctx} cerrar={cerrar} item={hoja.item} />}
 
       {aviso && (
         <div role="status" className="fixed inset-x-0 bottom-[calc(var(--nav-height)+var(--safe-bottom)+12px)] z-30 mx-auto flex max-w-xl items-center gap-3 px-4">
@@ -319,6 +322,7 @@ function VistaHoy({ e, oculto, abrir }: Ctx) {
         <Dato titulo="Tengo" valor={soles(r.tengo, oculto)} grande />
         <Dato titulo="Debo" valor={soles(r.debo, oculto)} grande />
       </div>
+      <FilaPorCobrar e={e} oculto={oculto} abrir={abrir} />
 
       <Seccion titulo="Gasto del día a día" extra="toca una semana">
         <div className="flex h-36 items-end gap-3" role="group" aria-label="Gasto por semana del mes">
@@ -563,6 +567,31 @@ function VistaPatrimonio({ e, oculto, abrir }: Ctx) {
           </button>
         </div>
         <p className="mt-2 text-[12px] text-muted">Pagar la tarjeta es «Mover entre cuentas» hacia la tarjeta: baja tu caja y tu deuda, sin contarse como gasto otra vez.</p>
+      </Seccion>
+      <Seccion titulo="Por cobrar" extra="no suma a tu Disponible">
+        {e.por_cobrar.length ? (
+          <ul className="divide-y divide-white/5">
+            {e.por_cobrar.map((p) => (
+              <li key={p.id}>
+                <button type="button" onClick={() => abrir({ tipo: 'por_cobrar', item: p })} className="flex w-full items-center justify-between gap-3 py-2.5 text-left">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[15px] font-semibold">{p.concepto}</span>
+                    <span className="block text-[12px] text-muted">
+                      {p.fecha_esperada ? `Esperado el ${diaMes(p.fecha_esperada)}` : 'Sin fecha'}
+                      {p.cobrado_total > 0 ? ` · ya cobraste ${soles(p.cobrado_total, oculto)}` : ''}
+                    </span>
+                  </span>
+                  <span className="text-[15px] tabular-nums">{soles(p.monto, oculto)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[14px] text-muted">Nada pendiente de cobrar.</p>
+        )}
+        <button type="button" onClick={() => abrir({ tipo: 'por_cobrar' })} className="mt-3 min-h-11 w-full rounded-xl border border-accent/50 font-semibold text-accent">
+          + Agregar lo que esperas cobrar
+        </button>
       </Seccion>
     </div>
   );
@@ -1601,6 +1630,163 @@ function HojaCategoria({ ctx, cerrar, categoria }: { ctx: Ctx; cerrar: () => voi
           Archivar categoría
         </button>
       )}
+    </HojaBase>
+  );
+}
+
+function FilaPorCobrar({ e, oculto, abrir }: Pick<Ctx, 'e' | 'oculto' | 'abrir'>) {
+  const n = e.por_cobrar.length;
+  return (
+    <button
+      type="button"
+      onClick={() => abrir(n === 1 ? { tipo: 'por_cobrar', item: e.por_cobrar[0] } : n ? { tipo: 'por_cobrar', item: undefined } : { tipo: 'por_cobrar' })}
+      className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-surface px-4 text-left"
+    >
+      <span>
+        <span className="block text-[12px] text-muted">Por cobrar · no suma a tu Disponible</span>
+        <span className="block text-[17px] font-bold tabular-nums">{n ? soles(e.resumen.por_cobrar, oculto) : 'Nada pendiente'}</span>
+      </span>
+      <span className="text-[13px] text-accent">{n ? `${n} ${n === 1 ? 'monto' : 'montos'} ›` : '+ Agregar'}</span>
+    </button>
+  );
+}
+
+function HojaPorCobrar({ ctx, cerrar, item }: { ctx: Ctx; cerrar: () => void; item?: PorCobrar }) {
+  const { e } = ctx;
+  // Sin un monto elegido y con varios pendientes: la lista para elegir cuál.
+  const [elegido, setElegido] = useState<PorCobrar | undefined>(item);
+  const [nuevo, setNuevo] = useState(!item && !e.por_cobrar.length);
+  const [concepto, setConcepto] = useState('');
+  const [monto, setMonto] = useState('');
+  const [fechaEsp, setFechaEsp] = useState('');
+  const [cobrado, setCobrado] = useState('');
+  const [cuenta, setCuenta] = useState(e.cuentas.find((c) => !c.archivada && c.tipo === 'banco')?.id ?? '');
+  const [fecha, setFecha] = useState(hoyLima());
+  const [error, setError] = useState('');
+  const o = ctx.oculto;
+  const crear = async () => {
+    setError('');
+    const c = aCentimos(monto);
+    if (!c) return setError('Escribe cuánto esperas cobrar.');
+    try {
+      await reactorApi.porCobrar({ concepto, monto: c, fecha_esperada: fechaEsp || null });
+      cerrar();
+      await ctx.recargar();
+      ctx.avisar(`Por cobrar: ${soles(c)}. No suma a tu Disponible hasta que lo cobres.`);
+    } catch (err) {
+      setError(mensajeDe(err));
+    }
+  };
+  const cobrar = async (p: PorCobrar) => {
+    setError('');
+    const c = cobrado.trim() ? aCentimos(cobrado) : p.monto;
+    if (!c) return setError('Escribe cuánto te pagaron.');
+    try {
+      const r = await enviarMovimiento(`${BASE}/por-cobrar/${p.id}/cobrar`, { monto: c, cuenta_id: cuenta, fecha, concepto: p.concepto, origen: 'por_cobrar' });
+      cerrar();
+      if (r.enCola) ctx.avisar('Sin señal: el cobro quedó guardado en tu iPhone.');
+      else {
+        await ctx.recargar();
+        ctx.avisar(`+ ${soles(c)} · ${e.cuentas.find((x) => x.id === cuenta)?.nombre ?? ''}${c < p.monto ? ` · quedan ${soles(p.monto - c)} por cobrar` : ''}`);
+      }
+    } catch (err) {
+      setError(mensajeDe(err));
+    }
+  };
+  const err = error && (
+    <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
+      {error}
+    </p>
+  );
+  if (nuevo)
+    return (
+      <HojaBase titulo="Lo que esperas cobrar" cerrar={cerrar}>
+        <p className="mt-1 text-[14px] text-muted">Se ve aparte y no suma a tu Disponible: entra cuando tocas «Ya me pagaron».</p>
+        <label className="mt-3 block">
+          <span className="etiqueta">De quién o por qué</span>
+          <input value={concepto} onChange={(ev) => setConcepto(ev.target.value)} placeholder="CAENE · resto del sueldo" className="campo" maxLength={80} />
+        </label>
+        <label className="mt-3 block">
+          <span className="etiqueta">Monto (S/)</span>
+          <input inputMode="decimal" value={monto} onChange={(ev) => setMonto(ev.target.value)} placeholder="0.00" className="campo" />
+        </label>
+        <label className="mt-3 block">
+          <span className="etiqueta">Fecha esperada (opcional)</span>
+          <input type="date" value={fechaEsp} onChange={(ev) => setFechaEsp(ev.target.value)} className="campo" />
+        </label>
+        {err}
+        <button type="button" disabled={!concepto.trim()} onClick={() => void crear()} className="mt-4 min-h-12 w-full rounded-2xl bg-accent font-bold text-bg disabled:opacity-40">
+          Guardar
+        </button>
+      </HojaBase>
+    );
+  if (!elegido)
+    return (
+      <HojaBase titulo="Por cobrar" cerrar={cerrar}>
+        <ul className="mt-2 divide-y divide-white/5">
+          {e.por_cobrar.map((p) => (
+            <li key={p.id}>
+              <button type="button" onClick={() => setElegido(p)} className="flex w-full justify-between gap-3 py-3 text-left">
+                <span>
+                  <span className="block text-[15px] font-semibold">{p.concepto}</span>
+                  <span className="block text-[12px] text-muted">{p.fecha_esperada ? `Esperado el ${diaMes(p.fecha_esperada)}` : 'Sin fecha'}</span>
+                </span>
+                <span className="tabular-nums">{soles(p.monto, o)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={() => setNuevo(true)} className="mt-3 min-h-11 w-full rounded-xl border border-accent/50 font-semibold text-accent">
+          + Agregar otro
+        </button>
+      </HojaBase>
+    );
+  return (
+    <HojaBase titulo={elegido.concepto} cerrar={cerrar}>
+      <p className="mt-1 text-[30px] font-extrabold tabular-nums">{soles(elegido.monto, o)}</p>
+      <p className="text-[13px] text-muted">
+        {elegido.fecha_esperada ? `Esperado el ${diaMes(elegido.fecha_esperada)}` : 'Sin fecha esperada'}
+        {elegido.cobrado_total > 0 ? ` · ya cobraste ${soles(elegido.cobrado_total, o)}` : ''}
+      </p>
+      <div className="mt-4 rounded-2xl border border-accent/40 p-4">
+        <p className="text-[15px] font-semibold">Ya me pagaron</p>
+        <label className="mt-2 block">
+          <span className="etiqueta">Cuánto (vacío = todo)</span>
+          <input inputMode="decimal" value={cobrado} onChange={(ev) => setCobrado(ev.target.value)} placeholder={(elegido.monto / 100).toFixed(2)} className="campo" aria-label="Monto cobrado" />
+        </label>
+        <label className="mt-2 block">
+          <span className="etiqueta">Entró a</span>
+          <select value={cuenta} onChange={(ev) => setCuenta(ev.target.value)} className="campo">
+            {e.cuentas
+              .filter((c) => !c.archivada && c.tipo !== 'credito')
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
+                </option>
+              ))}
+          </select>
+        </label>
+        <label className="mt-2 block">
+          <span className="etiqueta">Fecha</span>
+          <input type="date" value={fecha} max={hoyLima()} onChange={(ev) => setFecha(ev.target.value)} className="campo" />
+        </label>
+        <button type="button" onClick={() => void cobrar(elegido)} className="mt-3 min-h-12 w-full rounded-2xl bg-accent font-bold text-bg">
+          Registrar el cobro
+        </button>
+        <p className="mt-2 text-[12px] text-muted">Si te pagaron solo una parte, el resto sigue aquí por cobrar.</p>
+      </div>
+      {err}
+      <button
+        type="button"
+        onClick={() =>
+          void reactorApi
+            .editarPorCobrar(elegido.id, { anular: true })
+            .then(() => (cerrar(), ctx.recargar(), ctx.avisar('Ya no aparece en Por cobrar.', async () => void (await reactorApi.editarPorCobrar(elegido.id, { anular: false })))))
+        }
+        className="mt-3 min-h-11 w-full rounded-xl text-[14px] text-muted"
+      >
+        Ya no lo voy a cobrar
+      </button>
     </HojaBase>
   );
 }
