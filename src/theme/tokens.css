@@ -150,3 +150,28 @@ body {
     --arc-p1: #2a7341;
   }
 }
+
+/* REACTOR (0.20): campos de formulario y etiquetas de las hojas. */
+.campo {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--color-white) 15%, transparent);
+  background: var(--color-bg);
+  padding: 8px 12px;
+  font-size: 16px;
+  color: var(--color-ink);
+}
+.campo::placeholder {
+  color: var(--color-muted);
+}
+.etiqueta {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}

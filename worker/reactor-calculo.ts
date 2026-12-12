@@ -1,0 +1,225 @@
+// REACTOR · cálculos (0.20). Funciones puras: el Worker, las pruebas y el respaldo usan exactamente las mismas.
+// Todo en céntimos enteros de sol. Fechas de calendario en hora de Lima (UTC−5, sin horario de verano).
+
+export type TipoCuenta = 'banco' | 'efectivo' | 'ahorro' | 'credito';
+export type TipoMovimiento = 'gasto' | 'ingreso' | 'transferencia';
+
+export interface Cuenta {
+  id: string;
+  nombre: string;
+  tipo: TipoCuenta;
+  saldo_inicial: number;
+  en_disponible: number;
+  orden: number;
+  archivada: number;
+}
+export interface Categoria {
+  id: string;
+  nombre: string;
+  limite_mes: number | null;
+  orden: number;
+  archivada: number;
+}
+export interface Compromiso {
+  id: string;
+  nombre: string;
+  monto: number | null;
+  dias: string; // JSON
+  desde: string;
+  hasta: string | null;
+  categoria_id: string | null;
+  activo: number;
+}
+export interface Movimiento {
+  id: string;
+  fecha: string;
+  tipo: TipoMovimiento;
+  monto: number;
+  cuenta_id: string;
+  destino_id: string | null;
+  categoria_id: string | null;
+  concepto: string;
+  medio: string | null;
+  compromiso_id: string | null;
+  periodo: string | null;
+}
+
+const LIMA_MS = -5 * 3_600_000;
+const DIA_MS = 86_400_000;
+
+/** Fecha de hoy en Lima, YYYY-MM-DD. */
+export const hoyLima = (ahora = Date.now()) => new Date(ahora + LIMA_MS).toISOString().slice(0, 10);
+const aMs = (f: string) => Date.parse(`${f}T00:00:00Z`);
+const deMs = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+export const sumarDias = (f: string, n: number) => deMs(aMs(f) + n * DIA_MS);
+export const diasEntre = (a: string, b: string) => Math.round((aMs(b) - aMs(a)) / DIA_MS);
+export const diasDelMes = (f: string) => new Date(Date.UTC(Number(f.slice(0, 4)), Number(f.slice(5, 7)), 0)).getUTCDate();
+export const finDeMes = (f: string) => `${f.slice(0, 8)}${String(diasDelMes(f)).padStart(2, '0')}`;
+export const esFecha = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && deMs(aMs(v)) === v;
+
+/** Días del compromiso: [15] mensual o [15, 30] quincenal. 31 o un día que el mes no tiene = último día del mes. */
+export function diasDe(c: Pick<Compromiso, 'dias'>): number[] {
+  try {
+    const d = JSON.parse(c.dias);
+    return Array.isArray(d) ? d.filter((n) => Number.isInteger(n) && n >= 1 && n <= 31) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Fechas de las cuotas entre `desde` y `hasta` (ambas incluidas), dentro de la vigencia del compromiso. */
+export function ocurrencias(c: Compromiso, desde: string, hasta: string): string[] {
+  const ini = desde > c.desde ? desde : c.desde;
+  const fin = c.hasta && c.hasta < hasta ? c.hasta : hasta;
+  if (ini > fin) return [];
+  const dias = diasDe(c);
+  const out: string[] = [];
+  let mes = `${ini.slice(0, 7)}-01`;
+  while (mes <= fin) {
+    const ultimo = diasDelMes(mes);
+    for (const d of new Set(dias.map((x) => Math.min(x, ultimo)))) {
+      const f = `${mes.slice(0, 8)}${String(d).padStart(2, '0')}`;
+      if (f >= ini && f <= fin) out.push(f);
+    }
+    mes = sumarDias(finDeMes(mes), 1);
+  }
+  return out.sort();
+}
+
+/** Saldo de cada cuenta. En una tarjeta de crédito el saldo es lo que debes (positivo). */
+export function saldos(cuentas: Cuenta[], movs: Movimiento[]): Record<string, number> {
+  const s: Record<string, number> = {};
+  const tipo: Record<string, TipoCuenta> = {};
+  for (const c of cuentas) {
+    s[c.id] = c.saldo_inicial;
+    tipo[c.id] = c.tipo;
+  }
+  // En una cuenta normal entra (+) o sale (−) dinero; en una tarjeta, comprar sube la deuda y pagar la baja.
+  const mover = (id: string | null, salida: boolean, monto: number) => {
+    if (!id || !(id in s)) return;
+    const credito = tipo[id] === 'credito';
+    s[id] += (salida !== credito ? -1 : 1) * monto;
+  };
+  for (const m of movs) {
+    if (m.tipo === 'gasto') mover(m.cuenta_id, true, m.monto);
+    else if (m.tipo === 'ingreso') mover(m.cuenta_id, false, m.monto);
+    else {
+      mover(m.cuenta_id, true, m.monto);
+      mover(m.destino_id, false, m.monto);
+    }
+  }
+  return s;
+}
+
+export interface Pendiente {
+  compromiso_id: string;
+  nombre: string;
+  fecha: string;
+  monto: number | null;
+  vencido: boolean;
+}
+
+/** Cuotas sin pagar desde el inicio de cada compromiso hasta `corte`. Una cuota está pagada si hay un movimiento con su periodo. */
+export function pendientes(compromisos: Compromiso[], movs: Movimiento[], hoy: string, corte: string): Pendiente[] {
+  const pagadas = new Set(movs.filter((m) => m.compromiso_id && m.periodo).map((m) => `${m.compromiso_id}|${m.periodo}`));
+  const out: Pendiente[] = [];
+  for (const c of compromisos) {
+    if (!c.activo) continue;
+    for (const f of ocurrencias(c, c.desde, corte)) {
+      if (!pagadas.has(`${c.id}|${f}`)) out.push({ compromiso_id: c.id, nombre: c.nombre, fecha: f, monto: c.monto, vencido: f < hoy });
+    }
+  }
+  return out.sort((a, b) => (a.fecha === b.fecha ? a.nombre.localeCompare(b.nombre) : a.fecha < b.fecha ? -1 : 1));
+}
+
+export type EstadoSobre = 'va_bien' | 'atento' | 'adelantado' | 'agotado';
+/** Semáforo: lo gastado del sobre frente a lo que va del mes. 15 puntos de margen antes de avisar que te adelantas. */
+export function estadoSobre(pct: number, ritmo: number): EstadoSobre {
+  if (pct >= 100) return 'agotado';
+  if (pct <= ritmo) return 'va_bien';
+  if (pct <= ritmo + 15) return 'atento';
+  return 'adelantado';
+}
+
+export interface Entrada {
+  cuentas: Cuenta[];
+  categorias: Categoria[];
+  compromisos: Compromiso[];
+  movimientos: Movimiento[];
+  hoy: string;
+  corteManual: string | null;
+}
+
+export function resumen(e: Entrada) {
+  const { hoy } = e;
+  const corte = e.corteManual && e.corteManual >= hoy ? e.corteManual : finDeMes(hoy);
+  const s = saldos(e.cuentas, e.movimientos);
+  const activas = e.cuentas.filter((c) => !c.archivada);
+  const paraGastar = activas.filter((c) => (c.tipo === 'banco' || c.tipo === 'efectivo') && c.en_disponible);
+  const tarjetasReservadas = activas.filter((c) => c.tipo === 'credito' && c.en_disponible);
+  const efectivo = paraGastar.reduce((a, c) => a + s[c.id], 0);
+  const reservaTarjetas = tarjetasReservadas.reduce((a, c) => a + Math.max(0, s[c.id]), 0);
+  const pend = pendientes(e.compromisos, e.movimientos, hoy, corte);
+  const pendientesConocidos = pend.reduce((a, p) => a + (p.monto ?? 0), 0);
+  const porConfirmar = pend.filter((p) => p.monto === null);
+  const disponible = efectivo - pendientesConocidos - reservaTarjetas;
+  const dias = diasEntre(hoy, corte) + 1;
+
+  const mes = hoy.slice(0, 7);
+  const delMes = e.movimientos.filter((m) => m.fecha.startsWith(mes));
+  const gastadoEn = (cat: string) => delMes.filter((m) => m.tipo === 'gasto' && m.categoria_id === cat).reduce((a, m) => a + m.monto, 0);
+  const ritmo = Math.round((Number(hoy.slice(8, 10)) / diasDelMes(hoy)) * 100);
+  const sobres = e.categorias
+    .filter((c) => !c.archivada && c.limite_mes)
+    .map((c) => {
+      const gastado = gastadoEn(c.id);
+      const pct = Math.round((gastado / (c.limite_mes as number)) * 100);
+      return { categoria_id: c.id, nombre: c.nombre, limite: c.limite_mes as number, gastado, queda: (c.limite_mes as number) - gastado, pct, estado: estadoSobre(pct, ritmo) };
+    });
+
+  // Gasto del día a día por semana del mes (1–7, 8–14, 15–21, 22–fin). Las cuotas de compromisos van aparte.
+  const ultimo = diasDelMes(hoy);
+  const semanas = [1, 8, 15, 22].map((ini, i) => {
+    const fin = i === 3 ? ultimo : ini + 6;
+    const desde = `${mes}-${String(ini).padStart(2, '0')}`;
+    const hasta = `${mes}-${String(fin).padStart(2, '0')}`;
+    const total = delMes.filter((m) => m.tipo === 'gasto' && !m.compromiso_id && m.fecha >= desde && m.fecha <= hasta).reduce((a, m) => a + m.monto, 0);
+    return { n: i + 1, desde, hasta, total, futura: desde > hoy };
+  });
+
+  const tengo = activas.filter((c) => c.tipo !== 'credito').reduce((a, c) => a + s[c.id], 0);
+  const debo = activas.filter((c) => c.tipo === 'credito').reduce((a, c) => a + Math.max(0, s[c.id]), 0);
+
+  return {
+    hoy,
+    corte,
+    corte_manual: corte === e.corteManual,
+    dias,
+    disponible,
+    por_dia: disponible > 0 ? Math.floor(disponible / dias) : 0,
+    calculo: { efectivo, pendientes: pendientesConocidos, reserva_tarjetas: reservaTarjetas, por_confirmar: porConfirmar.length },
+    pendientes: pend,
+    ritmo,
+    sobres,
+    semanas,
+    tengo,
+    debo,
+    saldos: s,
+  };
+}
+
+export type Resumen = ReturnType<typeof resumen>;
+
+/** «¿Me alcanza?»: el efecto de un gasto antes de hacerlo. No guarda nada. */
+export function alcanza(r: Resumen, monto: number, categoriaId: string | null) {
+  const disponible = r.disponible - monto;
+  const sobre = categoriaId ? r.sobres.find((s) => s.categoria_id === categoriaId) ?? null : null;
+  return {
+    monto,
+    alcanza: disponible >= 0,
+    disponible_despues: disponible,
+    por_dia_despues: disponible > 0 ? Math.floor(disponible / r.dias) : 0,
+    por_dia_antes: r.por_dia,
+    sobre: sobre ? { nombre: sobre.nombre, queda_despues: sobre.queda - monto, limite: sobre.limite } : null,
+  };
+}

@@ -1,0 +1,195 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// REACTOR (0.20): configuración guiada, atajos de gasto hormiga, registro sin señal, detalle al tocar y la tarjeta en Hoy.
+// Con la API interceptada y cifras de prueba.
+test.use({ serviceWorkers: 'block' });
+
+const ID = {
+  diario: '11111111-1111-4111-8111-111111111111',
+  ingresos: '22222222-2222-4222-8222-222222222222',
+  alimentos: '33333333-3333-4333-8333-333333333333',
+  pasajes: '44444444-4444-4444-8444-444444444444',
+  junta: '55555555-5555-4555-8555-555555555555',
+};
+const hoy = new Date(Date.now() - 5 * 3_600_000).toISOString().slice(0, 10);
+const mes = hoy.slice(0, 7);
+
+const movs = [
+  { id: 'a1111111-1111-4111-8111-111111111111', cliente_id: 'c1', fecha: `${mes}-01`, tipo: 'gasto', monto: 1_500, cuenta_id: ID.diario, destino_id: null, categoria_id: ID.alimentos, concepto: 'Almuerzo', medio: 'yape', origen: 'atajo', compromiso_id: null, periodo: null, creado: `${mes}-01T17:00:00Z` },
+  { id: 'a2222222-2222-4222-8222-222222222222', cliente_id: 'c2', fecha: `${mes}-02`, tipo: 'gasto', monto: 350, cuenta_id: ID.diario, destino_id: null, categoria_id: ID.pasajes, concepto: 'Pasaje', medio: 'efectivo', origen: 'atajo', compromiso_id: null, periodo: null, creado: `${mes}-02T13:00:00Z` },
+];
+const pago = { ...movs[0], id: 'a3333333-3333-4333-8333-333333333333', cliente_id: 'c3', fecha: `${mes}-02`, monto: 15_000, categoria_id: null, concepto: 'Junta quincenal', medio: 'transferencia', origen: 'compromiso', compromiso_id: ID.junta, periodo: `${mes}-01` };
+
+function estadoConfigurado() {
+  return {
+    ok: true,
+    configurado: true,
+    cuentas: [
+      { id: ID.diario, nombre: 'BCP · Gasto diario', tipo: 'banco', saldo_inicial: 90_000, saldo: 88_150, en_disponible: 1, archivada: 0 },
+      { id: ID.ingresos, nombre: 'BCP · Ingresos', tipo: 'banco', saldo_inicial: 190_000, saldo: 175_000, en_disponible: 1, archivada: 0 },
+    ],
+    categorias: [
+      { id: ID.alimentos, nombre: 'Alimentos', limite_mes: 45_000, archivada: 0 },
+      { id: ID.pasajes, nombre: 'Pasajes', limite_mes: 18_000, archivada: 0 },
+    ],
+    compromisos: [{ id: ID.junta, nombre: 'Junta quincenal', monto: 15_000, dias: [1, 16], desde: `${mes}-01`, hasta: null, categoria_id: null, activo: 1, proxima: `${mes}-16`, pendientes: 1, pagadas: 1, ultimo_pago: pago }],
+    atajos: [
+      { nombre: 'Pasajes', categoria_id: ID.pasajes },
+      { nombre: 'Almuerzos', categoria_id: ID.alimentos },
+    ],
+    resumen: {
+      hoy, corte: `${mes}-28`, corte_manual: false, dias: 10, disponible: 248_150, por_dia: 24_815,
+      calculo: { efectivo: 263_150, pendientes: 15_000, reserva_tarjetas: 0, por_confirmar: 0 },
+      pendientes: [{ compromiso_id: ID.junta, nombre: 'Junta quincenal', fecha: `${mes}-16`, monto: 15_000, vencido: false }],
+      ritmo: 40,
+      sobres: [
+        { categoria_id: ID.alimentos, nombre: 'Alimentos', limite: 45_000, gastado: 1_500, queda: 43_500, pct: 3, estado: 'va_bien' },
+        { categoria_id: ID.pasajes, nombre: 'Pasajes', limite: 18_000, gastado: 15_000, queda: 3_000, pct: 83, estado: 'adelantado' },
+      ],
+      semanas: [
+        { n: 1, desde: `${mes}-01`, hasta: `${mes}-07`, total: 1_850, futura: false },
+        { n: 2, desde: `${mes}-08`, hasta: `${mes}-14`, total: 0, futura: `${mes}-08` > hoy },
+        { n: 3, desde: `${mes}-15`, hasta: `${mes}-21`, total: 0, futura: `${mes}-15` > hoy },
+        { n: 4, desde: `${mes}-22`, hasta: `${mes}-28`, total: 0, futura: `${mes}-22` > hoy },
+      ],
+      tengo: 263_150,
+      debo: 0,
+    },
+    recientes: movs,
+  };
+}
+
+const red = { caida: false };
+async function api(page: Page, opciones: { configurado: boolean }) {
+  const enviados: { ruta: string; cuerpo: Record<string, any> }[] = [];
+  red.caida = false;
+  let configurado = opciones.configurado;
+  await page.route('**/api/private/reactor**', async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const ruta = url.pathname.replace('/api/private/reactor', '') || '/';
+    if (red.caida) return route.abort('internetdisconnected');
+    if (req.method() !== 'GET') enviados.push({ ruta, cuerpo: req.postDataJSON() ?? {} });
+    if (ruta === '/' && req.method() === 'GET')
+      return route.fulfill({ json: configurado ? estadoConfigurado() : { ...estadoConfigurado(), configurado: false, cuentas: [], categorias: [], compromisos: [], atajos: [], recientes: [] } });
+    if (ruta === '/configurar') {
+      configurado = true;
+      return route.fulfill({ status: 201, json: { ok: true } });
+    }
+    if (ruta === '/movimientos' && req.method() === 'GET') {
+      const q = url.searchParams;
+      const lista = q.get('compromiso_id') ? [pago] : movs.filter((m) => (!q.get('categoria_id') || m.categoria_id === q.get('categoria_id')) && (!q.get('desde') || m.fecha >= q.get('desde')!));
+      return route.fulfill({ json: { ok: true, movimientos: lista } });
+    }
+    if (ruta === '/movimientos' && req.method() === 'POST') {
+      const b = req.postDataJSON();
+      return route.fulfill({ status: 201, json: { ok: true, movimiento: { ...movs[0], ...b, id: 'b1111111-1111-4111-8111-111111111111' }, repetido: false } });
+    }
+    if (ruta === '/alcanza')
+      return route.fulfill({ json: { ok: true, resultado: { monto: 30_000, alcanza: true, disponible_despues: 218_150, por_dia_despues: 21_815, por_dia_antes: 24_815, sobre: { nombre: 'Pasajes', queda_despues: -27_000, limite: 18_000 } } } });
+    return route.fulfill({ json: { ok: true } });
+  });
+  return enviados;
+}
+
+test('la configuración guiada guarda saldos reales en céntimos, sin cifras de ejemplo', async ({ page }) => {
+  const errores: string[] = [];
+  page.on('pageerror', (e) => errores.push(String(e)));
+  const enviados = await api(page, { configurado: false });
+  await page.goto('/reactor');
+  await expect(page.getByText('Tus cuentas y saldos de hoy')).toBeVisible();
+  await page.getByLabel('Saldo de BCP · Gasto diario (Yape)').fill('900');
+  await page.getByLabel('Saldo de BCP · Ingresos y compromisos').fill('1,500.50');
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(page.getByText('Tus categorías y sobres')).toBeVisible();
+  await page.getByLabel('Límite de Alimentos').fill('450');
+  await page.getByRole('button', { name: 'Empezar a usar REACTOR' }).click();
+  await expect(page.getByText('Revisa el saldo de BCP · Ingresos y compromisos.')).toBeVisible();
+  await page.getByRole('button', { name: 'Atrás' }).click();
+  await page.getByLabel('Saldo de BCP · Ingresos y compromisos').fill('1500.50');
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('button', { name: 'Empezar a usar REACTOR' }).click();
+  await expect(page.getByText('Disponible para gastar')).toBeVisible();
+  const conf = enviados.find((e) => e.ruta === '/configurar')!.cuerpo;
+  expect(conf.cuentas).toEqual([
+    { nombre: 'BCP · Ingresos y compromisos', tipo: 'banco', saldo_inicial: 150_050 },
+    { nombre: 'BCP · Gasto diario (Yape)', tipo: 'banco', saldo_inicial: 90_000 },
+    { nombre: 'Efectivo', tipo: 'efectivo', saldo_inicial: 0 },
+    { nombre: 'Ahorro', tipo: 'ahorro', saldo_inicial: 0 },
+  ]);
+  expect(conf.categorias[0]).toEqual({ nombre: 'Alimentos', limite_mes: 45_000 });
+  expect(conf.categorias.find((c: any) => c.nombre === 'Benji')).toEqual({ nombre: 'Benji', limite_mes: null });
+  expect(conf.atajos.map((a: any) => a.nombre)).toEqual(['Pasajes', 'Almuerzos', 'Gustos', 'Extras', 'Taxis']);
+  expect(errores).toEqual([]);
+});
+
+test('un atajo registra el gasto hormiga en dos toques, y sin señal queda guardado y se envía al volver', async ({ page }) => {
+  const errores: string[] = [];
+  page.on('pageerror', (e) => errores.push(String(e)));
+  const enviados = await api(page, { configurado: true });
+  await page.goto('/reactor');
+  await expect(page.getByText('S/ 2,481.50')).toBeVisible();
+  await expect(page.getByText('◆ Te estás adelantando · 83%')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Almuerzos', exact: true }).click();
+  await page.getByLabel('Monto en soles').fill('15.50');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Deshacer' })).toBeVisible();
+  const g = enviados.find((e) => e.ruta === '/movimientos')!.cuerpo;
+  expect(g).toMatchObject({ tipo: 'gasto', monto: 1_550, categoria_id: ID.alimentos, concepto: 'Almuerzos', origen: 'atajo', cuenta_id: ID.diario });
+  expect(g.cliente_id).toMatch(/^[0-9a-f-]{36}$/);
+
+  // Sin señal: el registro queda en el iPhone y se reenvía con el mismo identificador.
+  red.caida = true;
+  await page.getByRole('button', { name: 'Pasajes', exact: true }).click();
+  await page.getByLabel('Monto en soles').fill('3.50');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByText('1 registro guardado en tu iPhone sin señal')).toBeVisible();
+  red.caida = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.getByText('1 registro guardado en tu iPhone sin señal')).toBeHidden();
+  const reenviado = enviados.filter((e) => e.ruta === '/movimientos').at(-1)!.cuerpo;
+  expect(reenviado).toMatchObject({ monto: 350, origen: 'sin_senal', categoria_id: ID.pasajes });
+  expect(errores).toEqual([]);
+});
+
+test('cada cifra se abre: semana día por día, historial de la junta, cálculo del Disponible y ¿Me alcanza?', async ({ page }) => {
+  await api(page, { configurado: true });
+  await page.goto('/reactor');
+  await page.getByRole('button', { name: /Semana 1:/ }).click();
+  await expect(page.getByRole('dialog', { name: /Semana 1/ })).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('En qué se fue')).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('Almuerzo')).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar' }).click();
+
+  await page.getByRole('button', { name: /Junta quincenal/ }).first().click();
+  const hoja = page.getByRole('dialog', { name: 'Junta quincenal' });
+  await expect(hoja.getByText('Historial de pagos')).toBeVisible();
+  await expect(hoja.getByText(`Cuota del ${Number('01')} `, { exact: false })).toBeVisible();
+  await expect(hoja.getByText(/1 día tarde/)).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar' }).click();
+
+  await page.getByRole('button', { name: /Disponible para gastar/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Así se calcula tu Disponible' }).getByText('= Disponible')).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar' }).click();
+
+  await page.getByRole('button', { name: '¿Me alcanza?' }).click();
+  await page.getByLabel('Monto de la compra').fill('300');
+  await page.getByLabel('Sobre que usarías').selectOption({ label: 'Pasajes' });
+  await page.getByRole('button', { name: 'Calcular' }).click();
+  await expect(page.getByText('● Sí te alcanza')).toBeVisible();
+  await expect(page.getByText('te pasarías S/ 270')).toBeVisible();
+});
+
+test('en Hoy de STARK OS los montos de REACTOR empiezan ocultos y se muestran con un toque', async ({ page }) => {
+  await api(page, { configurado: true });
+  await page.route('**/api/private/arc**', (route) => route.fulfill({ json: { ok: true, avisos: [] } }));
+  await page.route('**/api/private/executive/resumen', (route) => route.fulfill({ status: 401, json: { ok: false } }));
+  await page.goto('/');
+  const tarjeta = page.getByRole('region', { name: 'REACTOR · Finanzas' });
+  await expect(tarjeta.getByText('S/ ••••').first()).toBeVisible();
+  await expect(tarjeta.getByText('S/ 2,481.50')).toHaveCount(0);
+  await tarjeta.getByRole('button', { name: 'Mostrar' }).click();
+  await expect(tarjeta.getByText('S/ 2,481.50')).toBeVisible();
+  await expect(tarjeta.getByText(/Pasajes: te estás adelantando/)).toBeVisible();
+});

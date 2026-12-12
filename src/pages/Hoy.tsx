@@ -1,4 +1,4 @@
-// 0.18 Hoy: la primera pantalla. Lo que toca hoy (ARC), la clase en curso y tres titulares.
+// 0.18 Hoy: la primera pantalla. Lo que toca hoy (ARC), las clases en curso, tu Disponible (REACTOR) y tres titulares.
 // Las noticias completas están en Inteligencia; aquí solo un resumen para no empezar el día con ruido.
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useRouter } from '../lib/router';
@@ -7,6 +7,8 @@ import { arcApi, abierto, cuando, diaLima, etiquetaLarga, porHora, TEMAS, vencid
 import { ESTADO_CLASE, PROGRAMAS, estadoDe, executiveApi, type Programa, type Resumen } from '../lib/executive';
 import { usePublico } from '../components/EstadoEdicion';
 import type { RespuestaEdicion } from '../lib/noticias';
+import { api } from '../lib/api';
+import { BASE, diaMes, soles, useOculto, type Estado } from '../lib/reactor';
 
 type Carga<T> = { estado: 'cargando' | 'ok' | 'sin_sesion' | 'error'; datos: T | null };
 
@@ -147,6 +149,59 @@ function ClaseDeHoy({ p, r }: { p: Programa; r: Resumen }) {
   );
 }
 
+/** REACTOR (0.20): cuánto puedes gastar hoy. Fuera de REACTOR los montos empiezan ocultos: se ven con un toque. */
+function DisponibleDeHoy() {
+  const { estado, datos: e } = useCarga<Estado>(() => api.get<Estado>(BASE));
+  const [oculto, alternar] = useOculto(true);
+  if (estado !== 'ok' || !e) return null;
+  const r = e.resumen;
+  const alertas = r.sobres.filter((s) => s.estado === 'adelantado' || s.estado === 'agotado');
+  return (
+    <Tarjeta
+      titulo="REACTOR · Finanzas"
+      accion={
+        e.configurado ? (
+          <button type="button" onClick={alternar} aria-pressed={oculto} className="min-h-10 text-[14px] font-medium text-accent">
+            {oculto ? 'Mostrar' : 'Ocultar'}
+          </button>
+        ) : undefined
+      }
+    >
+      {e.configurado ? (
+        <>
+          <p className="mt-2 text-[13px] text-muted">{r.disponible < 0 ? 'Te falta para cubrir tus pagos' : `Disponible hasta el ${diaMes(r.corte)}`}</p>
+          <p className="text-[30px] font-extrabold tabular-nums" style={r.disponible < 0 && !oculto ? { color: 'var(--arc-p3)' } : undefined}>
+            {soles(Math.abs(r.disponible), oculto)}
+          </p>
+          <p className="text-[14px] text-muted">
+            {soles(r.por_dia, oculto)} por día · {r.dias} {r.dias === 1 ? 'día' : 'días'}
+          </p>
+          {alertas.length > 0 && (
+            <p className="mt-1 text-[13px]" style={{ color: 'var(--arc-p3)' }}>
+              ◆ {alertas.map((s) => s.nombre).join(', ')}: {alertas.length === 1 ? 'te estás adelantando' : 'te estás adelantando en estos sobres'}
+            </p>
+          )}
+          <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
+            <Link to="/reactor?registrar=1" className="flex min-h-12 items-center justify-center rounded-full bg-accent font-semibold text-bg">
+              Registrar gasto
+            </Link>
+            <Link to="/reactor" className="flex min-h-12 items-center rounded-full border border-accent/50 px-4 font-semibold text-accent">
+              Abrir
+            </Link>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="mt-2 text-[15px] text-muted">Configura tus cuentas para ver cuánto puedes gastar hoy.</p>
+          <Link to="/reactor" className="mt-3 flex min-h-12 items-center justify-center rounded-full border border-accent/50 font-semibold text-accent">
+            Configurar REACTOR
+          </Link>
+        </>
+      )}
+    </Tarjeta>
+  );
+}
+
 function Titulares() {
   const { datos, estado } = usePublico<RespuestaEdicion>('/api/public/edicion');
   const portada = (datos?.portada ?? []).slice(0, 3);
@@ -191,6 +246,7 @@ export function Hoy() {
       </header>
       <Pendientes />
       <ClasesDeHoy />
+      <DisponibleDeHoy />
       <Titulares />
     </>
   );

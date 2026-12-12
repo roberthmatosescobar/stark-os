@@ -1,0 +1,240 @@
+// REACTOR (0.20): finanzas personales. Las pruebas de aceptación del plan, con cifras de prueba.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+// @ts-expect-error módulo JS de pruebas
+import { startServer } from '../server.mjs';
+import { estadoSobre, finDeMes, hoyLima, ocurrencias, sumarDias, type Compromiso } from '../../worker/reactor-calculo';
+
+let server: { url: string; stop: () => void; crearSesion: () => string };
+let cookie = '';
+
+const llamar = (path: string, init: RequestInit = {}, conSesion = true) =>
+  fetch(server.url + path, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', Origin: server.url, ...(conSesion ? { Cookie: cookie } : {}), ...(init.headers ?? {}) },
+  }).then(async (r) => ({ status: r.status, body: (await r.json().catch(() => null)) as any }));
+const enviar = (path: string, method: string, body: unknown, extra: RequestInit = {}) => llamar(path, { method, body: JSON.stringify(body), ...extra });
+const estado = async () => (await llamar('/api/private/reactor')).body;
+const uid = () => crypto.randomUUID();
+
+const hoy = hoyLima();
+let ids: Record<string, string> = {};
+
+beforeAll(async () => {
+  server = await startServer(8805);
+  cookie = server.crearSesion();
+}, 120_000);
+afterAll(() => server?.stop());
+
+describe('cálculos puros', () => {
+  const c = (dias: number[], desde: string, hasta: string | null = null): Compromiso => ({
+    id: 'x', nombre: 'x', monto: 100, dias: JSON.stringify(dias), desde, hasta, categoria_id: null, activo: 1,
+  });
+  it('una cuota el día 31 cae el último día de cada mes; la quincenal tiene dos por mes y respeta el cierre', () => {
+    expect(ocurrencias(c([31], '2027-01-01'), '2027-01-01', '2027-03-31')).toEqual(['2027-01-31', '2027-02-28', '2027-03-31']);
+    expect(ocurrencias(c([15, 30], '2027-02-01', '2027-06-15'), '2027-05-01', '2027-07-31')).toEqual(['2027-05-15', '2027-05-30', '2027-06-15']);
+    expect(ocurrencias(c([15, 30], '2027-02-01'), '2027-02-01', '2027-02-28')).toEqual(['2027-02-15', '2027-02-28']);
+  });
+  it('semáforo de sobres: frente a lo que va del mes, con 15 puntos de margen', () => {
+    expect(estadoSobre(30, 40)).toBe('va_bien');
+    expect(estadoSobre(50, 40)).toBe('atento');
+    expect(estadoSobre(78, 39)).toBe('adelantado');
+    expect(estadoSobre(100, 90)).toBe('agotado');
+  });
+});
+
+describe('REACTOR', () => {
+  it('es privado y otro origen no puede escribir', async () => {
+    expect((await llamar('/api/private/reactor', {}, false)).status).toBe(401);
+    const r = await enviar('/api/private/reactor/configurar', 'POST', { cuentas: [] }, { headers: { Origin: 'https://malicioso.example' } });
+    expect(r.status).toBe(403);
+  });
+
+  it('empieza vacío, sin cifras de ejemplo, y se configura una sola vez', async () => {
+    const e0 = await estado();
+    expect(e0.configurado).toBe(false);
+    expect(e0.cuentas).toEqual([]);
+    expect(e0.resumen.disponible).toBe(0);
+    expect((await enviar('/api/private/reactor/configurar', 'POST', { cuentas: [] })).status).toBe(400);
+    const r = await enviar('/api/private/reactor/configurar', 'POST', {
+      cuentas: [
+        { nombre: 'BCP · Gasto diario', tipo: 'banco', saldo_inicial: 90_000 },
+        { nombre: 'BCP · Ingresos', tipo: 'banco', saldo_inicial: 150_000 },
+        { nombre: 'Efectivo', tipo: 'efectivo', saldo_inicial: 40_000 },
+        { nombre: 'Ahorro', tipo: 'ahorro', saldo_inicial: 50_000 },
+        { nombre: 'Tarjeta', tipo: 'credito', saldo_inicial: 0, en_disponible: 1 },
+      ],
+      categorias: [
+        { nombre: 'Alimentos', limite_mes: 45_000 },
+        { nombre: 'Pasajes', limite_mes: 18_000 },
+        { nombre: 'Juntas', limite_mes: null },
+        { nombre: 'Benji' },
+      ],
+      atajos: [{ nombre: 'Almuerzos', categoria: 'alimentos' }, { nombre: 'Taxis', categoria: 'Pasajes' }, { nombre: 'Nada', categoria: 'No existe' }],
+    });
+    expect(r.status).toBe(201);
+    expect((await enviar('/api/private/reactor/configurar', 'POST', { cuentas: [{ nombre: 'X', tipo: 'banco' }] })).status).toBe(409);
+    const e = await estado();
+    ids = Object.fromEntries([...e.cuentas, ...e.categorias].map((x: any) => [x.nombre, x.id]));
+    // El ahorro no cuenta para gastar: 900 + 1500 + 400 = 2800 disponibles.
+    expect(e.resumen.calculo.efectivo).toBe(280_000);
+    expect(e.resumen.disponible).toBe(280_000);
+    expect(e.resumen.tengo).toBe(330_000);
+    expect(e.cuentas.find((c: any) => c.nombre === 'Ahorro').en_disponible).toBe(0);
+    expect(e.atajos).toEqual([
+      { nombre: 'Almuerzos', categoria_id: ids.Alimentos },
+      { nombre: 'Taxis', categoria_id: ids.Pasajes },
+    ]);
+    expect((await enviar('/api/private/reactor/config', 'PATCH', { atajos: [{ nombre: 'X', categoria_id: uid() }] })).status).toBe(400);
+  });
+
+  it('un gasto de S/ 25 por Yape baja un solo saldo, el Disponible y suma a su categoría; reenviarlo no lo duplica', async () => {
+    const cliente = uid();
+    const gasto = { cliente_id: cliente, fecha: hoy, tipo: 'gasto', monto: 2_500, cuenta_id: ids['BCP · Gasto diario'], categoria_id: ids.Pasajes, concepto: 'Pasaje', medio: 'yape', origen: 'atajo' };
+    const r1 = await enviar('/api/private/reactor/movimientos', 'POST', gasto);
+    expect(r1.status).toBe(201);
+    const r2 = await enviar('/api/private/reactor/movimientos', 'POST', gasto);
+    expect(r2.status).toBe(200);
+    expect(r2.body.repetido).toBe(true);
+    expect(r2.body.movimiento.id).toBe(r1.body.movimiento.id);
+    const e = await estado();
+    expect(e.cuentas.find((c: any) => c.nombre === 'BCP · Gasto diario').saldo).toBe(87_500);
+    expect(e.cuentas.find((c: any) => c.nombre === 'BCP · Ingresos').saldo).toBe(150_000);
+    expect(e.resumen.disponible).toBe(277_500);
+    expect(e.resumen.sobres.find((s: any) => s.nombre === 'Pasajes')).toMatchObject({ gastado: 2_500, queda: 15_500 });
+    // Dos compras distintas del mismo monto sí se conservan.
+    await enviar('/api/private/reactor/movimientos', 'POST', { ...gasto, cliente_id: uid() });
+    expect((await estado()).resumen.sobres.find((s: any) => s.nombre === 'Pasajes').gastado).toBe(5_000);
+  });
+
+  it('valida el gasto: monto, categoría y cuenta', async () => {
+    const base = { cliente_id: uid(), fecha: hoy, tipo: 'gasto', monto: 1_000, cuenta_id: ids.Efectivo, categoria_id: ids.Alimentos };
+    expect((await enviar('/api/private/reactor/movimientos', 'POST', { ...base, monto: 0 })).status).toBe(400);
+    expect((await enviar('/api/private/reactor/movimientos', 'POST', { ...base, monto: 10.5 })).status).toBe(400);
+    expect((await enviar('/api/private/reactor/movimientos', 'POST', { ...base, categoria_id: null })).status).toBe(400);
+    expect((await enviar('/api/private/reactor/movimientos', 'POST', { ...base, cuenta_id: uid() })).status).toBe(400);
+    expect((await enviar('/api/private/reactor/movimientos', 'POST', { ...base, cliente_id: 'x' })).status).toBe(400);
+  });
+
+  it('una transferencia entre tus cuentas no cambia el total ni el Disponible', async () => {
+    const antes = await estado();
+    const r = await enviar('/api/private/reactor/movimientos', 'POST', {
+      cliente_id: uid(), fecha: hoy, tipo: 'transferencia', monto: 10_000, cuenta_id: ids['BCP · Ingresos'], destino_id: ids.Efectivo,
+    });
+    expect(r.status).toBe(201);
+    const e = await estado();
+    expect(e.resumen.tengo).toBe(antes.resumen.tengo);
+    expect(e.resumen.disponible).toBe(antes.resumen.disponible);
+    expect(e.cuentas.find((c: any) => c.nombre === 'Efectivo').saldo).toBe(50_000);
+  });
+
+  it('comprar S/ 50 con tarjeta sube la deuda y reserva el pago; pagar la tarjeta baja caja y deuda sin duplicar el gasto', async () => {
+    const antes = await estado();
+    await enviar('/api/private/reactor/movimientos', 'POST', {
+      cliente_id: uid(), fecha: hoy, tipo: 'gasto', monto: 5_000, cuenta_id: ids.Tarjeta, categoria_id: ids.Alimentos, concepto: 'Mercado', medio: 'yape',
+    });
+    const e1 = await estado();
+    expect(e1.resumen.debo).toBe(5_000);
+    expect(e1.resumen.calculo.efectivo).toBe(antes.resumen.calculo.efectivo);
+    expect(e1.resumen.disponible).toBe(antes.resumen.disponible - 5_000);
+    expect(e1.resumen.sobres.find((s: any) => s.nombre === 'Alimentos').gastado).toBe(5_000);
+    expect(e1.recientes[0].medio).toBe('credito');
+    await enviar('/api/private/reactor/movimientos', 'POST', {
+      cliente_id: uid(), fecha: hoy, tipo: 'transferencia', monto: 5_000, cuenta_id: ids['BCP · Ingresos'], destino_id: ids.Tarjeta, concepto: 'Pago de tarjeta',
+    });
+    const e2 = await estado();
+    expect(e2.resumen.debo).toBe(0);
+    expect(e2.resumen.calculo.efectivo).toBe(antes.resumen.calculo.efectivo - 5_000);
+    expect(e2.resumen.disponible).toBe(e1.resumen.disponible);
+    expect(e2.resumen.sobres.find((s: any) => s.nombre === 'Alimentos').gastado).toBe(5_000);
+  });
+
+  it('una junta quincenal reservada: pagar la cuota baja la caja y deja igual el Disponible; no se paga dos veces', async () => {
+    const r = await enviar('/api/private/reactor/compromisos', 'POST', {
+      nombre: 'Junta quincenal', monto: 15_000, dias: [15, 30], desde: hoy, hasta: sumarDias(hoy, 200), categoria_id: ids.Juntas,
+    });
+    expect(r.status).toBe(201);
+    const corte = sumarDias(hoy, 20);
+    expect((await enviar('/api/private/reactor/config', 'PATCH', { corte })).status).toBe(200);
+    const e1 = await estado();
+    expect(e1.resumen.corte).toBe(corte);
+    const cuotas = e1.resumen.pendientes.filter((p: any) => p.compromiso_id === r.body.id);
+    expect(cuotas.length).toBeGreaterThanOrEqual(1);
+    expect(e1.resumen.calculo.pendientes).toBe(cuotas.length * 15_000);
+    const periodo = cuotas[0].fecha;
+    const pago = await enviar(`/api/private/reactor/compromisos/${r.body.id}/pagar`, 'POST', { cliente_id: uid(), periodo, cuenta_id: ids['BCP · Ingresos'], medio: 'transferencia' });
+    expect(pago.status).toBe(201);
+    const e2 = await estado();
+    expect(e2.resumen.calculo.efectivo).toBe(e1.resumen.calculo.efectivo - 15_000);
+    expect(e2.resumen.calculo.pendientes).toBe(e1.resumen.calculo.pendientes - 15_000);
+    expect(e2.resumen.disponible).toBe(e1.resumen.disponible);
+    const otra = await enviar(`/api/private/reactor/compromisos/${r.body.id}/pagar`, 'POST', { cliente_id: uid(), periodo, cuenta_id: ids.Efectivo });
+    expect(otra.status).toBe(400);
+    // El historial del compromiso: el pago con su fecha y su cuota.
+    const hist = await llamar(`/api/private/reactor/movimientos?compromiso_id=${r.body.id}`);
+    expect(hist.body.movimientos).toHaveLength(1);
+    expect(hist.body.movimientos[0]).toMatchObject({ periodo, monto: 15_000, origen: 'compromiso' });
+    // Las cuotas de compromisos no se mezclan con el gasto del día a día por semana.
+    const semanas = e2.resumen.semanas.reduce((a: number, s: any) => a + s.total, 0);
+    expect(semanas).toBe(5_000 + 5_000);
+    // Una fecha que no es cuota del compromiso se rechaza.
+    expect((await enviar(`/api/private/reactor/compromisos/${r.body.id}/pagar`, 'POST', { cliente_id: uid(), periodo: '2020-01-03', cuenta_id: ids.Efectivo })).status).toBe(400);
+  });
+
+  it('Benji, con monto por confirmar: avisa, no se resta a ciegas y al pagar pide el monto', async () => {
+    const antes = await estado();
+    const r = await enviar('/api/private/reactor/compromisos', 'POST', { nombre: 'Benji', monto: null, dias: [Number(hoy.slice(8, 10))], desde: hoy, categoria_id: ids.Benji });
+    expect(r.status).toBe(201);
+    const e = await estado();
+    expect(e.resumen.calculo.por_confirmar).toBe(1);
+    expect(e.resumen.disponible).toBe(antes.resumen.disponible);
+    expect((await enviar(`/api/private/reactor/compromisos/${r.body.id}/pagar`, 'POST', { cliente_id: uid(), periodo: hoy, cuenta_id: ids.Efectivo })).status).toBe(400);
+    const p = await enviar(`/api/private/reactor/compromisos/${r.body.id}/pagar`, 'POST', { cliente_id: uid(), periodo: hoy, cuenta_id: ids.Efectivo, monto: 12_000, medio: 'efectivo' });
+    expect(p.status).toBe(201);
+    expect((await estado()).resumen.calculo.por_confirmar).toBe(0);
+  });
+
+  it('¿Me alcanza? calcula el efecto sin guardar nada', async () => {
+    const e = await estado();
+    const r = await enviar('/api/private/reactor/alcanza', 'POST', { monto: 3_000, categoria_id: ids.Alimentos });
+    expect(r.body.resultado).toMatchObject({ alcanza: true, disponible_despues: e.resumen.disponible - 3_000, sobre: { nombre: 'Alimentos', queda_despues: 45_000 - 5_000 - 3_000 } });
+    const grande = await enviar('/api/private/reactor/alcanza', 'POST', { monto: 9_000_000 });
+    expect(grande.body.resultado.alcanza).toBe(false);
+    expect((await estado()).resumen.disponible).toBe(e.resumen.disponible);
+  });
+
+  it('editar y borrar un movimiento recalcula todo', async () => {
+    const e = await estado();
+    const mov = e.recientes.find((m: any) => m.concepto === 'Pasaje');
+    const p = await enviar(`/api/private/reactor/movimientos/${mov.id}`, 'PATCH', { monto: 3_500 });
+    expect(p.status).toBe(200);
+    expect((await estado()).resumen.disponible).toBe(e.resumen.disponible - 1_000);
+    expect((await enviar(`/api/private/reactor/movimientos/${mov.id}`, 'DELETE', {})).status).toBe(200);
+    expect((await estado()).resumen.disponible).toBe(e.resumen.disponible + 2_500);
+  });
+
+  it('la fecha de corte vuelve a fin de mes si la quitas y no acepta el pasado', async () => {
+    expect((await enviar('/api/private/reactor/config', 'PATCH', { corte: sumarDias(hoy, -1) })).status).toBe(400);
+    await enviar('/api/private/reactor/config', 'PATCH', { corte: null });
+    expect((await estado()).resumen.corte).toBe(finDeMes(hoy));
+  });
+
+  it('el respaldo completo se restaura igual, muestra un resumen antes y guarda una copia de lo anterior', async () => {
+    const antes = await estado();
+    const { respaldo } = (await llamar('/api/private/reactor/respaldo')).body;
+    expect(respaldo).toMatchObject({ esquema: 'stark-reactor', version: 1, moneda: 'PEN' });
+    // Un cambio después del respaldo…
+    await enviar('/api/private/reactor/movimientos', 'POST', { cliente_id: uid(), fecha: hoy, tipo: 'gasto', monto: 99_00, cuenta_id: ids.Efectivo, categoria_id: ids.Alimentos });
+    expect((await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo: { esquema: 'otro' } })).status).toBe(400);
+    expect((await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo: { ...respaldo, version: 9 } })).status).toBe(400);
+    const vista = await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo });
+    expect(vista.body.vista).toMatchObject({ cuentas: 5, categorias: 4, compromisos: 2 });
+    expect(vista.body.restaurado).toBeUndefined();
+    const hecho = await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo, confirmar: true });
+    expect(hecho.body.restaurado).toBe(true);
+    const despues = await estado();
+    expect(despues.resumen.disponible).toBe(antes.resumen.disponible);
+    expect(despues.cuentas.map((c: any) => c.saldo)).toEqual(antes.cuentas.map((c: any) => c.saldo));
+    const copia = await llamar('/api/private/reactor/respaldo/copia');
+    expect(copia.body.respaldo.movimientos.length).toBe(respaldo.movimientos.length + 1);
+  });
+});
