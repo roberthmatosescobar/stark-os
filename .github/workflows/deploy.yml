@@ -144,36 +144,49 @@ jobs:
           CLAVE=$(node -e 'process.stdout.write(require("crypto").createHash("sha256").update("stark-os:telegram:"+process.env.TELEGRAM_BOT_TOKEN).digest("base64url"))')
           echo "::add-mask::$CLAVE"
           CLAVE="$CLAVE" node -e '
-            fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/setWebhook`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ url: process.env.APP + "/api/telegram", secret_token: process.env.CLAVE, allowed_updates: ["message", "callback_query"] }),
-            })
-              .then((r) => r.json())
-              .then((d) => {
-                if (!d.ok) { console.error("Telegram no aceptó el webhook."); process.exit(1); }
-                console.log("Webhook de Telegram listo.");
-              })
-              // Menú de comandos del bot (el botón «/» en Telegram), con descripciones en español.
-              .then(() => fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/setMyCommands`, {
+            // Telegram a veces no responde desde los servidores de GitHub. Se reintenta; si sigue sin respuesta,
+            // el despliegue no falla: el webhook ya registrado sigue vigente (misma dirección y misma clave).
+            const api = (metodo, cuerpo) =>
+              fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${metodo}`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ commands: [
-                  { command: "hoy", description: "Lo vencido y lo de hoy" },
-                  { command: "semana", description: "Los próximos 7 días" },
-                  { command: "pendientes", description: "Todo, incluido lo que no tiene fecha" },
-                  { command: "nuevo", description: "Anotar un pendiente paso a paso" },
-                  { command: "pomodoro", description: "Iniciar 25 min de enfoque" },
-                  { command: "descanso", description: "Iniciar un descanso corto" },
-                  { command: "reporte", description: "Tu tiempo de enfoque de hoy y la semana" },
-                  { command: "ayuda", description: "Cómo usar ARC" },
-                  { command: "cancelar", description: "Descartar lo que estabas anotando" },
-                  { command: "prueba", description: "Recibir un aviso de prueba en 1 minuto" },
-                  { command: "estado", description: "Revisar que los avisos funcionen" },
-                ] }),
-              }))
-              .then((r) => r.json())
-              .then((d) => console.log(d.ok ? "Menú de comandos listo." : "Telegram no aceptó el menú de comandos (no es grave)."));
+                body: JSON.stringify(cuerpo),
+                signal: AbortSignal.timeout(20000),
+              }).then((r) => r.json());
+            async function conReintentos(metodo, cuerpo) {
+              for (let intento = 1; intento <= 4; intento++) {
+                try { return await api(metodo, cuerpo); }
+                catch (e) {
+                  console.log(`Telegram no respondió a ${metodo} (intento ${intento} de 4): ${e.cause?.code ?? e.name}`);
+                  if (intento < 4) await new Promise((ok) => setTimeout(ok, 10000 * intento));
+                }
+              }
+              return null;
+            }
+            (async () => {
+              const webhook = await conReintentos("setWebhook", { url: process.env.APP + "/api/telegram", secret_token: process.env.CLAVE, allowed_updates: ["message", "callback_query"] });
+              if (webhook === null) {
+                console.log("::warning::Telegram no respondió desde GitHub. El webhook anterior sigue vigente; ARC funciona igual. Se registrará en el próximo despliegue.");
+                return;
+              }
+              if (!webhook.ok) { console.error("Telegram no aceptó el webhook."); process.exit(1); }
+              console.log("Webhook de Telegram listo.");
+              // Menú de comandos del bot (el botón «/» en Telegram), con descripciones en español.
+              const menu = await conReintentos("setMyCommands", { commands: [
+                { command: "hoy", description: "Lo vencido y lo de hoy" },
+                { command: "semana", description: "Los próximos 7 días" },
+                { command: "pendientes", description: "Todo, incluido lo que no tiene fecha" },
+                { command: "nuevo", description: "Anotar un pendiente paso a paso" },
+                { command: "pomodoro", description: "Iniciar 25 min de enfoque" },
+                { command: "descanso", description: "Iniciar un descanso corto" },
+                { command: "reporte", description: "Tu tiempo de enfoque de hoy y la semana" },
+                { command: "ayuda", description: "Cómo usar ARC" },
+                { command: "cancelar", description: "Descartar lo que estabas anotando" },
+                { command: "prueba", description: "Recibir un aviso de prueba en 1 minuto" },
+                { command: "estado", description: "Revisar que los avisos funcionen" },
+              ] });
+              console.log(menu?.ok ? "Menú de comandos listo." : "Telegram no aceptó el menú de comandos (no es grave).");
+            })();
           '
       - name: Avisar por ntfy que la nueva versión está publicada
         if: success()
