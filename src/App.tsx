@@ -3,10 +3,11 @@ import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { useEnLinea } from './lib/offline';
 import { useRouter } from './lib/router';
-import { Inicio } from './pages/Inicio';
+import { Hoy } from './pages/Hoy';
 import { NoEncontrado } from './pages/Modules';
 
-// Inicio se carga de entrada; el resto de páginas, al visitarlas (y el service worker las guarda para usarlas sin conexión).
+// Hoy se carga de entrada; el resto de páginas, al visitarlas (y el service worker las guarda para usarlas sin conexión).
+const Inteligencia = lazy(() => import('./pages/Inteligencia').then((m) => ({ default: m.Inteligencia })));
 const Caene = lazy(() => import('./pages/Caene').then((m) => ({ default: m.Caene })));
 const Compartir = lazy(() => import('./pages/Compartir').then((m) => ({ default: m.Compartir })));
 const Guardados = lazy(() => import('./pages/Guardados').then((m) => ({ default: m.Guardados })));
@@ -29,7 +30,8 @@ const Executive = lazy(() => import('./pages/Executive').then((m) => ({ default:
 const LabVoz = lazy(() => import('./pages/LabVoz').then((m) => ({ default: m.LabVoz })));
 
 const routes: Record<string, React.ComponentType> = {
-  '/': Inicio,
+  '/': Hoy,
+  '/inteligencia': Inteligencia,
   '/radar': Radar,
   '/buscar': Buscar,
   '/seguimientos': Seguimientos,

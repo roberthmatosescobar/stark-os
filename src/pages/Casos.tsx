@@ -120,8 +120,8 @@ export function Casos() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <Link to="/explorar" className="text-[14px] text-accent">
-          ← Explorar
+        <Link to="/inteligencia" className="text-[14px] text-accent">
+          ← Inteligencia
         </Link>
         <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">Casos reales de IA</h1>
         <p className="mt-1 text-[15px] text-muted">

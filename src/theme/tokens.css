@@ -1,33 +1,35 @@
 @import "tailwindcss";
 
-/* STARK Signature · Midnight Titanium. Contraste verificado: texto 13,1–17,9:1, secundario 7,0–9,5:1, acento 8,5–11,6:1. */
+/* 0.18 · Modo oscuro «Grafito y champán» (elegido por Roberth). Modo claro «Marfil ejecutivo», más abajo.
+   Un solo acento, sin brillos: el color se reserva para lo importante.
+   Contraste WCAG (oscuro): texto 14,0–16,6:1, secundario 6,3–7,4:1, acento 7,2–8,5:1, texto sobre acento 8,5:1. */
 @theme {
-  --color-bg: #080f1b;
-  --color-surface: #101e2d;
-  --color-card: #192d3f;
-  --color-accent: #4dddd8;
-  --color-muted: #a5b8cd;
-  --color-ink: #f4f7fb;
+  --color-bg: #0f1013;
+  --color-surface: #17181c;
+  --color-card: #1f2126;
+  --color-accent: #c8a96a;
+  --color-muted: #a7a196;
+  --color-ink: #f3efe7;
   --font-sans: "Inter Variable", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Space Grotesk Variable", "Inter Variable", system-ui, -apple-system, sans-serif;
+  --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
 }
 
 :root {
   color-scheme: dark;
-  --acento-rgb: 77 221 216;
-  --vidrio: rgb(16 30 45 / 0.82);
+  --acento-rgb: 200 169 106;
+  --vidrio: rgb(23 24 28 / 0.86);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --nav-height: 76px;
   /* ARC: colores de tema y de prioridad (modo oscuro). */
-  --arc-personal: #7fc8a9;
-  --arc-estudios: #8fb4f0;
-  --arc-corpcaene: #d9a37a;
-  --arc-caeneeducacion: #b9a2f0;
-  --arc-ele: #e3c98a;
-  --arc-p3: #f28b82;
-  --arc-p2: #f2c26b;
-  --arc-p1: #81c995;
+  --arc-personal: #8fb89a;
+  --arc-estudios: #93acd9;
+  --arc-corpcaene: #cf9474;
+  --arc-caeneeducacion: #ad9fdb;
+  --arc-ele: #d6bd7f;
+  --arc-p3: #e2897f;
+  --arc-p2: #dcb468;
+  --arc-p1: #86b98f;
 }
 
 html,
@@ -49,10 +51,18 @@ fieldset {
 
 body {
   min-height: 100dvh;
-  background-image:
-    radial-gradient(120% 60% at 85% 0%, rgb(var(--acento-rgb) / 0.08), transparent 60%),
-    radial-gradient(80% 50% at 0% 100%, rgb(var(--acento-rgb) / 0.05), transparent 60%);
-  background-attachment: fixed;
+}
+
+/* Títulos en Fraunces: peso contenido y tamaño óptico, para que se vean finos y no pesados. Sin capa: gana a las utilidades. */
+.font-display {
+  font-optical-sizing: auto;
+  letter-spacing: -0.01em;
+}
+.font-display.font-bold {
+  font-weight: 560;
+}
+.font-display.font-semibold {
+  font-weight: 520;
 }
 
 :focus-visible {
@@ -61,22 +71,12 @@ body {
   border-radius: 8px;
 }
 
+/* Tarjeta destacada: un filete fino del acento, sin halo. */
 .glow-border {
-  border: 1px solid rgb(var(--acento-rgb) / 0.55);
-  box-shadow: 0 0 0 1px rgb(var(--acento-rgb) / 0.15), 0 0 24px rgb(var(--acento-rgb) / 0.18);
+  border: 1px solid rgb(var(--acento-rgb) / 0.45);
 }
 
-/* JARVIS en la barra: brillo suave siempre; brillo intenso y anillos girando en su pantalla. */
-.jarvis-nav .jarvis-emblem {
-  filter: drop-shadow(0 0 4px rgb(var(--acento-rgb) / 0.45));
-  transition: filter 300ms ease;
-}
-.jarvis-nav.is-active .jarvis-emblem {
-  filter: drop-shadow(0 0 6px rgb(var(--acento-rgb) / 0.95)) drop-shadow(0 0 16px rgb(var(--acento-rgb) / 0.7));
-}
-.jarvis-nav.is-active span {
-  text-shadow: 0 0 10px rgb(var(--acento-rgb) / 0.8);
-}
+/* JARVIS en la barra: sin brillo; en su pantalla, los anillos giran despacio. */
 .jarvis-nav.is-active .jarvis-ring-outer {
   transform-origin: 24px 24px;
   animation: jarvis-spin 14s linear infinite;
@@ -122,23 +122,23 @@ body {
   }
 }
 
-/* Tema claro «Titanium Light»: se activa con el modo claro del iPhone.
-   Contraste verificado (WCAG): texto 15,4–18,0:1, secundario 6,9–8,1:1, acento 5,4–6,3:1, texto sobre acento 5,9:1.
+/* Tema claro «Marfil ejecutivo»: se activa con el modo claro del iPhone.
+   Contraste WCAG (claro): texto 14,0–17,2:1, secundario 5,9–7,3:1, acento 7,6–9,3:1, texto sobre acento 8,3:1.
    --color-white se invierte para que los bordes y fondos translúcidos (border-white/10…) sigan viéndose. */
 @media (prefers-color-scheme: light) {
   :root {
     color-scheme: light;
-    --color-bg: #f4f7fb;
+    --color-bg: #f5f1ea;
     --color-surface: #ffffff;
-    --color-card: #e6eef5;
-    --color-accent: #0a6b68;
-    --color-muted: #3f5166;
-    --color-ink: #0b1726;
-    --color-white: #0b1726;
+    --color-card: #ede7dc;
+    --color-accent: #1f4e4a;
+    --color-muted: #5c564c;
+    --color-ink: #1c1b19;
+    --color-white: #1c1b19;
     --color-amber-100: #6b4300;
     --color-amber-200: #6b4300;
-    --acento-rgb: 10 107 104;
-    --vidrio: rgb(255 255 255 / 0.86);
+    --acento-rgb: 31 78 74;
+    --vidrio: rgb(255 255 255 / 0.88);
     /* ARC en modo claro: los mismos tonos, más profundos para leerse sobre blanco (contraste ≥ 4,5:1). */
     --arc-personal: #1d6f52;
     --arc-estudios: #2b5aa0;
@@ -148,8 +148,5 @@ body {
     --arc-p3: #b8322a;
     --arc-p2: #8f5a00;
     --arc-p1: #2a7341;
-  }
-  body {
-    background-image: none;
   }
 }

@@ -1,4 +1,4 @@
-// Personalización (0.7): señales privadas de interés y orden de las destacadas de Inicio.
+// Personalización (0.7): señales privadas de interés y orden de las destacadas de Inteligencia.
 // Solo con sesión; las señales viven en tu base privada y nunca salen a Gemini ni a avisos.
 import { useEffect, useState } from 'react';
 import { api, ApiError } from './api';

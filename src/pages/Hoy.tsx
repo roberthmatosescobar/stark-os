@@ -1,0 +1,175 @@
+// 0.18 Hoy: la primera pantalla. Lo que toca hoy (ARC), la clase en curso y tres titulares.
+// Las noticias completas están en Inteligencia; aquí solo un resumen para no empezar el día con ruido.
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useRouter } from '../lib/router';
+import { ApiError } from '../lib/api';
+import { arcApi, abierto, cuando, diaLima, etiquetaLarga, porHora, TEMAS, vencido, type Pendiente } from '../lib/arc';
+import { ESTADO_CLASE, SEMANA_1, estadoDe, executiveApi, type Resumen } from '../lib/executive';
+import { usePublico } from '../components/EstadoEdicion';
+import type { RespuestaEdicion } from '../lib/noticias';
+
+type Carga<T> = { estado: 'cargando' | 'ok' | 'sin_sesion' | 'error'; datos: T | null };
+
+function useCarga<T>(pedir: () => Promise<T>): Carga<T> {
+  const [c, setC] = useState<Carga<T>>({ estado: 'cargando', datos: null });
+  useEffect(() => {
+    let vivo = true;
+    pedir()
+      .then((datos) => vivo && setC({ estado: 'ok', datos }))
+      .catch((e) => vivo && setC({ estado: e instanceof ApiError && e.status === 401 ? 'sin_sesion' : 'error', datos: null }));
+    return () => {
+      vivo = false;
+    };
+    // Se pide una vez al abrir Hoy.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return c;
+}
+
+const saludo = (h: number) => (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches');
+const horaDeLima = () => Number(new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: 'numeric', hour12: false }).format(new Date()));
+
+function Tarjeta({ titulo, accion, children }: { titulo: string; accion?: ReactNode; children: ReactNode }) {
+  return (
+    <section aria-label={titulo} className="mt-4 rounded-2xl border border-white/10 bg-surface p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted">{titulo}</h2>
+        {accion}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Pendientes() {
+  const { estado, datos } = useCarga(() => arcApi.listar());
+  const ahora = Date.now();
+  const hoy = diaLima(ahora);
+  const abiertos = (datos?.avisos ?? []).filter(abierto);
+  const vencidos = abiertos.filter((p) => vencido(p, ahora)).sort(porHora);
+  const deHoy = abiertos.filter((p) => p.evento && !vencido(p, ahora) && diaLima(p.evento) === hoy).sort(porHora);
+  const lista = [...vencidos, ...deHoy];
+  const fila = (p: Pendiente) => {
+    const tema = p.tema ? TEMAS[p.tema] : null;
+    const atrasado = vencido(p, ahora);
+    return (
+      <li key={p.id}>
+        <Link to={`/arc?aviso=${encodeURIComponent(p.id)}`} className="flex min-h-11 items-center gap-3 py-1.5">
+          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: tema?.color ?? 'var(--color-muted)' }} aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate text-[15px]">{p.titulo}</span>
+          {p.evento && (
+            <span className="shrink-0 text-[13px]" style={{ color: atrasado ? 'var(--arc-p3)' : 'var(--color-muted)' }}>
+              {atrasado ? 'Vencido' : cuando(p.evento, ahora).replace(/^Hoy /, '')}
+            </span>
+          )}
+        </Link>
+      </li>
+    );
+  };
+  return (
+    <Tarjeta
+      titulo="Pendientes de hoy"
+      accion={
+        <Link to="/arc" className="text-[14px] font-medium text-accent">
+          Abrir ARC
+        </Link>
+      }
+    >
+      {estado === 'cargando' && <p className="mt-2 text-[15px] text-muted">Cargando…</p>}
+      {estado === 'sin_sesion' && (
+        <p className="mt-2 text-[15px] text-muted">
+          Tus pendientes son privados.{' '}
+          <Link to="/perfil" className="text-accent underline-offset-2 hover:underline">
+            Entra con tu passkey
+          </Link>
+          .
+        </p>
+      )}
+      {estado === 'error' && <p className="mt-2 text-[15px] text-muted">No se pudieron cargar tus pendientes.</p>}
+      {estado === 'ok' &&
+        (lista.length ? (
+          <>
+            {vencidos.length > 0 && (
+              <p className="mt-1 text-[13px]" style={{ color: 'var(--arc-p3)' }}>
+                {vencidos.length === 1 ? '1 vencido' : `${vencidos.length} vencidos`} por resolver
+              </p>
+            )}
+            <ul className="mt-1 divide-y divide-white/5">{lista.slice(0, 6).map(fila)}</ul>
+            {lista.length > 6 && <p className="mt-1 text-[13px] text-muted">Y {lista.length - 6} más en ARC.</p>}
+          </>
+        ) : (
+          <p className="mt-2 text-[15px] text-muted">Nada pendiente para hoy.</p>
+        ))}
+    </Tarjeta>
+  );
+}
+
+function ClaseDeHoy() {
+  const { estado, datos: r } = useCarga<Resumen>(() => executiveApi.resumen());
+  if (estado !== 'ok' || !r) return null;
+  const actual = SEMANA_1.find((c) => !['completado', 'por_crear'].includes(estadoDe(c.id, r)));
+  if (!actual) return null;
+  const importada = r.clases.find((c) => c.id === actual.id);
+  const est = ESTADO_CLASE[estadoDe(actual.id, r)];
+  return (
+    <Tarjeta titulo="Executive Academy">
+      <p className="mt-2 text-[13px] text-muted">{actual.id}</p>
+      <p className="font-display text-[21px] font-semibold leading-snug">{importada?.titulo ?? actual.titulo}</p>
+      <p className="mt-1 text-[14px]" style={{ color: est.color }}>
+        {est.texto}
+      </p>
+      <Link to={`/explorar/executive/aula?clase=${actual.id}`} className="mt-3 flex min-h-12 items-center justify-center rounded-full bg-accent font-semibold text-bg">
+        Abrir la clase
+      </Link>
+    </Tarjeta>
+  );
+}
+
+function Titulares() {
+  const { datos, estado } = usePublico<RespuestaEdicion>('/api/public/edicion');
+  const portada = (datos?.portada ?? []).slice(0, 3);
+  if (estado !== 'ok' || !portada.length) return null;
+  return (
+    <Tarjeta
+      titulo="Inteligencia"
+      accion={
+        <Link to="/inteligencia" className="text-[14px] font-medium text-accent">
+          Ver la edición
+        </Link>
+      }
+    >
+      <ul className="mt-1 divide-y divide-white/5">
+        {portada.map((a) => (
+          <li key={a.id}>
+            <Link to="/inteligencia" className="block py-2.5">
+              <span className="block text-[15px] leading-snug">{a.titulo}</span>
+              <span className="mt-0.5 block text-[12px] text-muted">{a.medio}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Tarjeta>
+  );
+}
+
+export function Hoy() {
+  const { go } = useRouter();
+  // El aviso de ntfy de cada edición abre /?edicion=ID: esa edición vive ahora en Inteligencia.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('edicion');
+    if (id) go(`/inteligencia?edicion=${encodeURIComponent(id)}`);
+  }, [go]);
+  const fecha = etiquetaLarga(diaLima(Date.now()));
+  return (
+    <>
+      <header className="pt-6">
+        <p className="text-[13px] text-muted">{fecha}</p>
+        <h1 className="mt-1 font-display text-[44px] font-semibold leading-none">Hoy</h1>
+        <p className="mt-2 text-[16px] text-muted">{saludo(horaDeLima())}. Esto es lo que te toca.</p>
+      </header>
+      <Pendientes />
+      <ClaseDeHoy />
+      <Titulares />
+    </>
+  );
+}

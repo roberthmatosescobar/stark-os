@@ -1,5 +1,5 @@
 import { BrandLogo } from './Brand';
-import { IconBell, IconBookmark, IconSearch, IconUser } from './Icons';
+import { IconBell, IconSearch, IconUser } from './Icons';
 import { Link, useRouter } from '../lib/router';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
@@ -47,13 +47,10 @@ export function Header() {
           <Link to="/buscar" className={btn} aria-label="Buscar noticias">
             <IconSearch />
           </Link>
-          <Link to="/guardados" className={btn} aria-label="Mis guardados" aria-current={path === '/guardados' ? 'page' : undefined}>
-            <IconBookmark />
-          </Link>
         </div>
-        <Link to="/" className="flex flex-col items-center gap-1 py-1" aria-label="STARK OS Tu sistema personal de inteligencia, ir a Inicio">
+        <Link to="/" className="flex flex-col items-center gap-1 py-1" aria-label="STARK OS Tu sistema personal de inteligencia, ir a Hoy">
           <BrandLogo />
-          <span className="text-[13px] text-muted">Tu sistema personal de inteligencia</span>
+          <span className="whitespace-nowrap text-[12px] text-muted">Tu sistema personal de inteligencia</span>
         </Link>
         <div className="flex justify-end gap-0.5">
           <Link to="/seguimientos" className={btn} aria-label={nuevas ? `Seguimientos: ${nuevas} ${nuevas === 1 ? 'nota nueva' : 'notas nuevas'}` : 'Seguimientos'}>

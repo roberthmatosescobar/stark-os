@@ -42,7 +42,7 @@ export function Catalogo() {
     <>
       <header className="pb-2 pt-6">
         <Link to="/explorar" className="text-[14px] text-accent">
-          ← Explorar
+          ← Mi espacio
         </Link>
         <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">Catálogo verificado</h1>
         <p className="mt-1 text-[15px] text-muted">{CATALOGO.nota}</p>

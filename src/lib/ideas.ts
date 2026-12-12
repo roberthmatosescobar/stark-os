@@ -32,7 +32,7 @@ export interface Idea {
 export async function guardarComoIdea(tipo: 'articulo' | 'caso', id: string): Promise<string> {
   try {
     const r = await api.post<{ creada: boolean }>('/api/private/ideas', { origen: { tipo, id }, destino: 'linkedin' });
-    return r.creada ? 'Guardada en Mis ideas (Explorar).' : 'Ya estaba en Mis ideas.';
+    return r.creada ? 'Guardada en Mi espacio › Mis ideas.' : 'Ya estaba en Mis ideas.';
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) return 'Entra con tu passkey para guardar ideas.';
     return e instanceof ApiError ? e.message : 'No se pudo guardar la idea.';

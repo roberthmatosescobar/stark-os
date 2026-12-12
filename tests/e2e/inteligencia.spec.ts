@@ -10,7 +10,7 @@ const portada = fixture.articulos.filter((a: any) => a.portada && enInicio(a));
 test.describe.configure({ mode: 'serial' });
 
 test('Inicio: edición real con portada, estado y fuentes caídas', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/inteligencia');
   await expect(page.getByRole('heading', { name: portada[0].titulo })).toBeVisible();
   await expect(page.getByText(/actualizada hace/)).toBeVisible();
   await expect(page.getByText('Edición extraordinaria').or(page.getByText(/Panorama|Inteligencia|Radar tecnológico|Cierre/)).first()).toBeVisible();
@@ -27,7 +27,7 @@ test('imágenes: se cargan desde STARK OS y la rota se oculta', async ({ page })
   page.on('request', (r) => {
     if (r.resourceType() === 'image' && !r.url().startsWith('http://localhost:8792/')) externas.push(r.url());
   });
-  await page.goto('/');
+  await page.goto('/inteligencia');
   const portadaImg = page.locator('article').first().locator('img');
   await expect(portadaImg).toHaveAttribute('src', `/api/public/imagen/${fixture.articulos[0].id}`);
   await expect.poll(() => portadaImg.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
@@ -38,7 +38,7 @@ test('imágenes: se cargan desde STARK OS y la rota se oculta', async ({ page })
 });
 
 test('reverso: resumen ampliado, datos clave, qué debo saber y acciones; solo la cara activa es navegable', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/inteligencia');
   const tarjeta = page.locator('article').first();
   const p = fixture.articulos[0].profundo;
   await expect(tarjeta.getByRole('button', { name: 'Volver' })).toHaveCount(0); // reverso inert: fuera del árbol accesible
@@ -61,7 +61,7 @@ test('reverso: resumen ampliado, datos clave, qué debo saber y acciones; solo l
 });
 
 test('nota sin análisis ampliado: lo dice y ofrece la fuente', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/inteligencia');
   const tarjeta = page.locator('article').nth(1);
   await tarjeta.getByRole('button', { name: /^Ampliar/ }).click();
   await expect(tarjeta.getByText(/Esta nota no tiene análisis ampliado/)).toBeVisible();
@@ -70,7 +70,7 @@ test('nota sin análisis ampliado: lo dice y ofrece la fuente', async ({ page })
 test('con «Reducir movimiento» la tarjeta cambia de cara sin animación', async ({ browser }) => {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 428, height: 926 }, baseURL: 'http://localhost:8792' });
   const page = await ctx.newPage();
-  await page.goto('/');
+  await page.goto('/inteligencia');
   const giro = page.locator('article').first().locator('> div');
   expect(await giro.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s');
   await ctx.close();
@@ -95,7 +95,7 @@ test('Radar: filtra por región y tema, y conserva el filtro en la dirección', 
 });
 
 test('Buscar: desde la cabecera, sin tildes', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/inteligencia');
   await page.getByRole('link', { name: 'Buscar noticias' }).click();
   await page.getByRole('searchbox', { name: 'Texto a buscar' }).fill('recaudacion');
   await expect(page.getByRole('heading', { name: /recaudación tributaria/i })).toBeVisible();
@@ -105,10 +105,10 @@ test('Buscar: desde la cabecera, sin tildes', async ({ page }) => {
   if (shots) await page.screenshot({ path: `${shots}/02-buscar.png` });
 });
 
-test('el enlace del aviso (/?edicion=ID) abre Inicio con esa edición y limpia la dirección', async ({ page }) => {
+test('el enlace del aviso (/?edicion=ID) abre Inteligencia con esa edición y limpia la dirección', async ({ page }) => {
   await page.goto(`/?edicion=${fixture.id}`);
   await expect(page.getByRole('heading', { name: portada[0].titulo })).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/inteligencia$/);
 });
 
 test('Seguimientos sin sesión pide entrar con passkey', async ({ page }) => {
@@ -174,7 +174,7 @@ test('Biblioteca: 7 libros + especial que se voltean, podcasts y canales por reg
 });
 
 test('tocar la tarjeta la voltea; tocar un enlace no', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/inteligencia');
   const t = page.locator('article').nth(1);
   await t.getByRole('heading').first().click();
   await expect(t.getByRole('button', { name: 'Volver' })).toBeVisible();
@@ -183,8 +183,8 @@ test('tocar la tarjeta la voltea; tocar un enlace no', async ({ page }) => {
 });
 
 test('radar de casos: Perú primero, filtros y cifra tal como la publicó el medio', async ({ page }) => {
-  await page.goto('/explorar');
-  await page.getByRole('link', { name: /Casos reales de IA/ }).click();
+  await page.goto('/inteligencia');
+  await page.getByRole('link', { name: /^Casos reales/ }).click();
   await expect(page.getByRole('heading', { name: 'Casos reales de IA', level: 1 })).toBeVisible();
   const casos = page.locator('article');
   await expect(casos).toHaveCount(3);
