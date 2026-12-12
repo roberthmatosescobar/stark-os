@@ -56,6 +56,15 @@ export function Explorar() {
         </Link>
       </Grupo>
 
+      <Grupo titulo="Finanzas">
+        <Link to="/reactor" className="block rounded-2xl border border-accent/40 bg-card/70 p-5 hover:border-accent">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">REACTOR</p>
+          <h3 className="mt-1 font-display text-[22px] font-semibold leading-snug">Tus finanzas personales</h3>
+          <p className="mt-2 text-[15px] text-muted">Cuánto puedes gastar hoy sin descuidar lo que vence, en qué se va tu dinero y tus sobres del mes.</p>
+          <p className="mt-3 text-[15px] font-semibold text-accent">Abrir REACTOR →</p>
+        </Link>
+      </Grupo>
+
       <Grupo titulo="Formación">
         <Link to="/explorar/ia" className="block rounded-2xl border border-accent/40 bg-card/70 p-5 hover:border-accent">
           <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">STARK Academy · Programa 2027</p>
