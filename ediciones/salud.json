@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-11T23:53:17.010Z",
+ "generado": "2026-12-12T04:22:33.173Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -14,7 +14,7 @@
    "nombre": "Andina",
    "ok": true,
    "notas": 8,
-   "vigentes": 3,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -22,7 +22,7 @@
    "nombre": "gob.pe · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 8,
+   "vigentes": 10,
    "error": null
   },
   {
@@ -38,15 +38,15 @@
    "nombre": "El Comercio",
    "ok": true,
    "notas": 100,
-   "vigentes": 25,
+   "vigentes": 17,
    "error": null
   },
   {
    "id": "elcomercio-tec",
    "nombre": "El Comercio Tecnología",
    "ok": true,
-   "notas": 15,
-   "vigentes": 7,
+   "notas": 17,
+   "vigentes": 9,
    "error": null
   },
   {
@@ -54,7 +54,7 @@
    "nombre": "Gestión",
    "ok": true,
    "notas": 100,
-   "vigentes": 41,
+   "vigentes": 40,
    "error": null
   },
   {
@@ -62,7 +62,7 @@
    "nombre": "Gestión Economía",
    "ok": true,
    "notas": 62,
-   "vigentes": 36,
+   "vigentes": 37,
    "error": null
   },
   {
@@ -70,7 +70,7 @@
    "nombre": "Infobae Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 10,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -94,7 +94,7 @@
    "nombre": "El Comercio · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 27,
+   "vigentes": 29,
    "error": null
   },
   {
@@ -118,7 +118,7 @@
    "nombre": "RPP · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 4,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -134,7 +134,7 @@
    "nombre": "Prensa peruana · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 3,
+   "vigentes": 2,
    "error": null
   },
   {
@@ -166,7 +166,7 @@
    "nombre": "Infobae Tecno",
    "ok": true,
    "notas": 100,
-   "vigentes": 96,
+   "vigentes": 97,
    "error": null
   },
   {
@@ -174,7 +174,7 @@
    "nombre": "iProUP",
    "ok": true,
    "notas": 100,
-   "vigentes": 12,
+   "vigentes": 16,
    "error": null
   },
   {
@@ -198,7 +198,7 @@
    "nombre": "Revista Mercado",
    "ok": true,
    "notas": 100,
-   "vigentes": 13,
+   "vigentes": 12,
    "error": null
   },
   {
@@ -286,7 +286,7 @@
    "nombre": "South China Morning Post",
    "ok": true,
    "notas": 100,
-   "vigentes": 13,
+   "vigentes": 14,
    "error": null
   },
   {
@@ -310,7 +310,7 @@
    "nombre": "TechCrunch",
    "ok": true,
    "notas": 20,
-   "vigentes": 11,
+   "vigentes": 10,
    "error": null
   },
   {
@@ -374,7 +374,7 @@
    "nombre": "Comisión Europea · AI Act",
    "ok": true,
    "notas": 100,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -422,7 +422,7 @@
    "nombre": "Anthropic",
    "ok": true,
    "notas": 5,
-   "vigentes": 2,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -478,7 +478,7 @@
    "nombre": "DeepSeek",
    "ok": true,
    "notas": 100,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -534,7 +534,7 @@
    "nombre": "Latent Space",
    "ok": true,
    "notas": 20,
-   "vigentes": 7,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -542,7 +542,7 @@
    "nombre": "Simon Willison",
    "ok": true,
    "notas": 30,
-   "vigentes": 24,
+   "vigentes": 26,
    "error": null
   },
   {
@@ -582,7 +582,7 @@
    "nombre": "The Batch",
    "ok": true,
    "notas": 100,
-   "vigentes": 0,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -622,7 +622,7 @@
    "nombre": "Indecopi",
    "ok": true,
    "notas": 100,
-   "vigentes": 3,
+   "vigentes": 2,
    "error": null
   },
   {
@@ -653,8 +653,8 @@
    "id": "larepublica-economia",
    "nombre": "La República · Economía",
    "ok": true,
-   "notas": 12,
-   "vigentes": 9,
+   "notas": 11,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -662,7 +662,7 @@
    "nombre": "Andina · Economía",
    "ok": true,
    "notas": 8,
-   "vigentes": 4,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -677,8 +677,8 @@
    "id": "expansion-mx",
    "nombre": "Expansión (México)",
    "ok": true,
-   "notas": 44,
-   "vigentes": 24,
+   "notas": 43,
+   "vigentes": 22,
    "error": null
   },
   {
@@ -686,7 +686,7 @@
    "nombre": "La República (Colombia)",
    "ok": true,
    "notas": 60,
-   "vigentes": 28,
+   "vigentes": 25,
    "error": null
   },
   {
@@ -750,7 +750,7 @@
    "nombre": "Olhar Digital",
    "ok": true,
    "notas": 10,
-   "vigentes": 9,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -765,8 +765,8 @@
    "id": "dw-es",
    "nombre": "DW en español",
    "ok": true,
-   "notas": 29,
-   "vigentes": 3,
+   "notas": 23,
+   "vigentes": 2,
    "error": null
   },
   {
@@ -790,7 +790,7 @@
    "nombre": "Reuters · Negocios",
    "ok": true,
    "notas": 100,
-   "vigentes": 33,
+   "vigentes": 31,
    "error": null
   },
   {
@@ -806,7 +806,7 @@
    "nombre": "Fortune",
    "ok": true,
    "notas": 10,
-   "vigentes": 4,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -821,8 +821,8 @@
    "id": "imf-blog",
    "nombre": "FMI · Blog",
    "ok": true,
-   "notas": 0,
-   "vigentes": 0,
+   "notas": 100,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -846,7 +846,7 @@
    "nombre": "Andreessen Horowitz (a16z)",
    "ok": true,
    "notas": 100,
-   "vigentes": 57,
+   "vigentes": 68,
    "error": null
   },
   {
@@ -885,7 +885,7 @@
    "id": "import-ai",
    "nombre": "Import AI (Jack Clark)",
    "ok": true,
-   "notas": 40,
+   "notas": 43,
    "vigentes": 1,
    "error": null
   },
