@@ -39,13 +39,13 @@ function NavItem({ item, path }: { item: Item; path: string }) {
   );
 }
 
-/** Barra inferior. Orden: Hoy, Inteligencia, JARVIS, CAENE, Mi espacio. JARVIS ocupa el centro. */
+/** Barra inferior pegada al borde, como la cabecera. Orden: Hoy, Inteligencia, JARVIS, CAENE, Mi espacio. JARVIS ocupa el centro. */
 export function BottomNav() {
   const { path } = useRouter();
   const jarvisActive = path.startsWith('/jarvis');
   return (
-    <nav aria-label="Navegación principal" className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(var(--safe-bottom),10px)]">
-      <ul className="mx-auto grid h-[var(--nav-height)] max-w-xl grid-cols-5 items-center rounded-2xl border border-white/8 bg-bg/95 px-1 backdrop-blur-xl">
+    <nav aria-label="Navegación principal" className="glass fixed inset-x-0 bottom-0 z-30 border-t border-white/5 pb-[var(--safe-bottom)]">
+      <ul className="mx-auto grid h-[var(--nav-height)] max-w-xl grid-cols-5 items-center px-1">
         {left.map((item) => (
           <NavItem key={item.to} item={item} path={path} />
         ))}
