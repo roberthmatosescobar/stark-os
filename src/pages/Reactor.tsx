@@ -54,7 +54,8 @@ type Hoja =
   | { tipo: 'movimiento'; mov: Movimiento }
   | { tipo: 'cuenta'; cuenta?: Cuenta }
   | { tipo: 'categoria'; categoria?: Categoria }
-  | { tipo: 'por_cobrar'; item?: PorCobrar };
+  | { tipo: 'por_cobrar'; item?: PorCobrar }
+  | { tipo: 'etiqueta'; id: string };
 
 interface Ctx {
   e: Estado;
@@ -172,6 +173,7 @@ export function Reactor() {
       {hoja?.tipo === 'cuenta' && <HojaCuenta ctx={ctx} cerrar={cerrar} cuenta={hoja.cuenta} />}
       {hoja?.tipo === 'categoria' && <HojaCategoria ctx={ctx} cerrar={cerrar} categoria={hoja.categoria} />}
       {hoja?.tipo === 'por_cobrar' && <HojaPorCobrar ctx={ctx} cerrar={cerrar} item={hoja.item} />}
+      {hoja?.tipo === 'etiqueta' && <HojaEtiqueta ctx={ctx} cerrar={cerrar} id={hoja.id} />}
 
       {aviso && (
         <div role="status" className="fixed inset-x-0 bottom-[calc(var(--nav-height)+var(--safe-bottom)+12px)] z-30 mx-auto flex max-w-xl items-center gap-3 px-4">
@@ -216,7 +218,7 @@ function Marco({ children, ojo }: { children: ReactNode; ojo?: ReactNode }) {
 }
 
 // ═══ HOY ═══════════════════════════════════════════════════════════════════════
-function VistaHoy({ e, oculto, abrir }: Ctx) {
+function VistaHoy({ e, oculto, abrir, recargar, avisar }: Ctx) {
   const r = e.resumen;
   const libre = r.calculo.efectivo > 0 ? Math.max(0, Math.min(100, Math.round((r.disponible / r.calculo.efectivo) * 100))) : 0;
   const negativo = r.disponible < 0;
@@ -271,6 +273,8 @@ function VistaHoy({ e, oculto, abrir }: Ctx) {
         </div>
       )}
 
+      <ModoSalida e={e} recargar={recargar} avisar={avisar} />
+
       {r.sobres.length > 0 && (
         <Seccion titulo="Tus sobres" extra={`va el ${r.ritmo}% del mes`}>
           <ul className="divide-y divide-white/5">
@@ -317,6 +321,27 @@ function VistaHoy({ e, oculto, abrir }: Ctx) {
           </p>
         )}
       </Seccion>
+
+      {r.etiquetas.length > 0 && (
+        <Seccion titulo="Para quién" extra={`en ${nombreMes(r.hoy).split(' ')[0]}`}>
+          <ul className="divide-y divide-white/5">
+            {r.etiquetas.map((t) => (
+              <li key={t.etiqueta_id}>
+                <button type="button" onClick={() => abrir({ tipo: 'etiqueta', id: t.etiqueta_id })} className="flex w-full items-center justify-between gap-3 py-2.5 text-left">
+                  <span>
+                    <span className="block text-[15px] font-semibold">{t.nombre}</span>
+                    <span className="block text-[12px] text-muted">
+                      {t.gastos} {t.gastos === 1 ? 'gasto' : 'gastos'}
+                      {t.mes_anterior > 0 ? ` · mes pasado ${soles(t.mes_anterior, oculto)}` : ''}
+                    </span>
+                  </span>
+                  <span className="text-[17px] font-bold tabular-nums">{soles(t.total, oculto)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Seccion>
+      )}
 
       <div className="grid grid-cols-2 gap-2.5">
         <Dato titulo="Tengo" valor={soles(r.tengo, oculto)} grande />
@@ -472,7 +497,9 @@ function FilaMovimiento({ m, e, oculto, abrir }: { m: Movimiento; e: Estado; ocu
   const cat = e.categorias.find((c) => c.id === m.categoria_id)?.nombre;
   const cuenta = (id: string | null) => e.cuentas.find((c) => c.id === id)?.nombre ?? '';
   const detalle =
-    m.tipo === 'transferencia' ? `${cuenta(m.cuenta_id)} → ${cuenta(m.destino_id)}` : [cat, nombreMedio(m.medio) || cuenta(m.cuenta_id)].filter(Boolean).join(' · ');
+    m.tipo === 'transferencia'
+      ? `${cuenta(m.cuenta_id)} → ${cuenta(m.destino_id)}`
+      : [cat, nombreMedio(m.medio) || cuenta(m.cuenta_id), e.etiquetas.find((t) => t.id === m.etiqueta_id) && `con ${e.etiquetas.find((t) => t.id === m.etiqueta_id)!.nombre}`].filter(Boolean).join(' · ');
   const signo = m.tipo === 'gasto' ? '− ' : m.tipo === 'ingreso' ? '+ ' : '';
   return (
     <li>
@@ -655,6 +682,10 @@ function VistaRevision({ e, oculto, abrir, recargar, avisar }: Ctx) {
         <EditarAtajos e={e} recargar={recargar} avisar={avisar} />
       </Seccion>
 
+      <Seccion titulo="Etiquetas «para quién»">
+        <EditarEtiquetas e={e} recargar={recargar} avisar={avisar} />
+      </Seccion>
+
       <Seccion titulo="Fecha de corte">
         <p className="text-[14px] text-muted">Hasta qué día calcula tu Disponible. Si no eliges una, es fin de mes; con ingresos variables conviene dejarlo así.</p>
         <div className="mt-2 flex gap-2">
@@ -790,6 +821,7 @@ function HojaRegistro({ ctx, cerrar, atajo, tipoInicial }: { ctx: Ctx; cerrar: (
   const [destino, setDestino] = useState('');
   const [medio, setMedio] = useState<Medio>((ultimo?.medio as Medio) ?? 'yape');
   const [fecha, setFecha] = useState(hoyLima());
+  const [etiqueta, setEtiqueta] = useState<string | null>(e.salida);
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const cuentaSel = activas.find((c) => c.id === cuenta);
@@ -809,6 +841,7 @@ function HojaRegistro({ ctx, cerrar, atajo, tipoInicial }: { ctx: Ctx; cerrar: (
         medio: cuentaSel?.tipo === 'credito' ? 'credito' : medio,
         fecha,
         origen: atajo ? 'atajo' : 'manual',
+        etiqueta_id: tipo === 'gasto' ? etiqueta : null,
       });
       cerrar();
       if (r.enCola) ctx.avisar('Sin señal: quedó guardado en tu iPhone y se enviará solo.');
@@ -889,6 +922,7 @@ function HojaRegistro({ ctx, cerrar, atajo, tipoInicial }: { ctx: Ctx; cerrar: (
           </select>
         </label>
       )}
+      {tipo === 'gasto' && <ElegirEtiqueta ctx={ctx} valor={etiqueta} cambiar={setEtiqueta} />}
       {tipo === 'gasto' && cuentaSel?.tipo !== 'credito' && (
         <div className="mt-3">
           <span className="etiqueta">Medio</span>
@@ -1273,6 +1307,18 @@ function HojaCompromiso({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
           )}
         </div>
       )}
+      <ElegirEtiqueta
+        ctx={ctx}
+        valor={c.etiqueta_id}
+        ayuda="Sus pagos, también los anteriores, suman en esa etiqueta."
+        cambiar={(t) =>
+          void reactorApi
+            .editarCompromiso(id, { etiqueta_id: t })
+            .then(() => ctx.recargar())
+            .then(() => ctx.avisar(t ? `Los pagos de ${c.nombre} ahora suman en ${ctx.e.etiquetas.find((x) => x.id === t)?.nombre ?? 'la etiqueta'}.` : `${c.nombre} ya no lleva etiqueta.`))
+            .catch((err) => setError(mensajeDe(err)))
+        }
+      />
       <p className="etiqueta mt-4">Historial de pagos</p>
       {pagos === null ? (
         <p className="text-muted">Cargando…</p>
@@ -1325,13 +1371,14 @@ function HojaNuevoCompromiso({ ctx, cerrar }: { ctx: Ctx; cerrar: () => void }) 
   const [desde, setDesde] = useState(hoyLima());
   const [hasta, setHasta] = useState('');
   const [cat, setCat] = useState('');
+  const [etiqueta, setEtiqueta] = useState<string | null>(null);
   const [error, setError] = useState('');
   const guardar = async () => {
     setError('');
     const cent = varia ? null : aCentimos(monto);
     if (!varia && !cent) return setError('Escribe el monto de cada cuota, o marca que varía cada mes.');
     try {
-      await reactorApi.compromiso({ nombre, monto: cent, dias: quincenal ? [Number(dia1), Number(dia2)] : [Number(dia1)], desde, hasta: hasta || null, categoria_id: cat || null });
+      await reactorApi.compromiso({ nombre, monto: cent, dias: quincenal ? [Number(dia1), Number(dia2)] : [Number(dia1)], desde, hasta: hasta || null, categoria_id: cat || null, etiqueta_id: etiqueta });
       cerrar();
       await ctx.recargar();
       ctx.avisar(`${nombre} agregado a tus pagos fijos.`);
@@ -1408,6 +1455,7 @@ function HojaNuevoCompromiso({ ctx, cerrar }: { ctx: Ctx; cerrar: () => void }) 
             ))}
         </select>
       </label>
+      <ElegirEtiqueta ctx={ctx} valor={etiqueta} cambiar={setEtiqueta} />
       {error && (
         <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
           {error}
@@ -1425,13 +1473,14 @@ function HojaMovimiento({ ctx, cerrar, mov }: { ctx: Ctx; cerrar: () => void; mo
   const [concepto, setConcepto] = useState(mov.concepto);
   const [cat, setCat] = useState(mov.categoria_id ?? '');
   const [fecha, setFecha] = useState(mov.fecha);
+  const [etiqueta, setEtiqueta] = useState<string | null>(mov.etiqueta_id);
   const [confirmar, setConfirmar] = useState(false);
   const [error, setError] = useState('');
   const guardar = async () => {
     const c = aCentimos(monto);
     if (!c) return setError('El monto no es válido.');
     try {
-      await reactorApi.editar(mov.id, { monto: c, concepto, categoria_id: mov.tipo === 'transferencia' ? null : cat || null, fecha });
+      await reactorApi.editar(mov.id, { monto: c, concepto, categoria_id: mov.tipo === 'transferencia' ? null : cat || null, fecha, etiqueta_id: mov.tipo === 'gasto' ? etiqueta : null });
       cerrar();
       await ctx.recargar();
       ctx.avisar('Movimiento corregido.');
@@ -1479,6 +1528,7 @@ function HojaMovimiento({ ctx, cerrar, mov }: { ctx: Ctx; cerrar: () => void; mo
           </select>
         </label>
       )}
+      {mov.tipo === 'gasto' && <ElegirEtiqueta ctx={ctx} valor={etiqueta} cambiar={setEtiqueta} />}
       <label className="mt-3 block">
         <span className="etiqueta">Fecha</span>
         <input type="date" value={fecha} max={hoyLima()} onChange={(ev) => setFecha(ev.target.value)} className="campo" />
@@ -1629,6 +1679,172 @@ function HojaCategoria({ ctx, cerrar, categoria }: { ctx: Ctx; cerrar: () => voi
         >
           Archivar categoría
         </button>
+      )}
+    </HojaBase>
+  );
+}
+
+/** «¿Para quién?»: Benji, Pareja… Un toque la elige; «+ Nueva» la crea ahí mismo. */
+function ElegirEtiqueta({ ctx, valor, cambiar, ayuda }: { ctx: Ctx; valor: string | null; cambiar: (id: string | null) => void; ayuda?: string }) {
+  const [creando, setCreando] = useState(false);
+  const [nombre, setNombre] = useState('');
+  const activas = ctx.e.etiquetas.filter((t) => !t.archivada || t.id === valor);
+  const crear = async () => {
+    if (!nombre.trim()) return;
+    const r = await reactorApi.etiqueta(nombre.trim());
+    await ctx.recargar();
+    cambiar(r.id);
+    setCreando(false);
+    setNombre('');
+  };
+  return (
+    <div className="mt-3">
+      <span className="etiqueta">¿Para quién? (opcional)</span>
+      <div className="flex flex-wrap gap-2">
+        {activas.map((t) => (
+          <button key={t.id} type="button" aria-pressed={valor === t.id} onClick={() => cambiar(valor === t.id ? null : t.id)} className={`min-h-10 rounded-full border px-3 text-[14px] ${valor === t.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+            {t.nombre}
+          </button>
+        ))}
+        {creando ? (
+          <span className="flex gap-1.5">
+            <input autoFocus value={nombre} onChange={(ev) => setNombre(ev.target.value)} placeholder="Benji, Pareja…" maxLength={30} className="campo !min-h-10 w-36 !py-1" aria-label="Nombre de la etiqueta" />
+            <button type="button" onClick={() => void crear()} className="min-h-10 rounded-full bg-accent px-3 text-[14px] font-semibold text-bg">
+              Crear
+            </button>
+          </span>
+        ) : (
+          <button type="button" onClick={() => setCreando(true)} className="min-h-10 rounded-full border border-dashed border-white/25 px-3 text-[14px] text-muted">
+            + Nueva
+          </button>
+        )}
+      </div>
+      {ayuda && <p className="mt-1.5 text-[12px] text-muted">{ayuda}</p>}
+    </div>
+  );
+}
+
+/** Modo salida: «Estoy con Benji». Mientras está activo, todo lo que registras lleva esa etiqueta. */
+function ModoSalida({ e, recargar, avisar }: Pick<Ctx, 'e' | 'recargar' | 'avisar'>) {
+  const activas = e.etiquetas.filter((t) => !t.archivada);
+  if (!activas.length) return null;
+  const actual = activas.find((t) => t.id === e.salida);
+  const poner = async (id: string | null) => {
+    await reactorApi.config({ salida: id });
+    await recargar();
+    avisar(id ? `Modo salida con ${activas.find((t) => t.id === id)?.nombre}: todo lo que registres se etiqueta.` : 'Modo salida terminado.');
+  };
+  if (actual)
+    return (
+      <div role="status" className="glow-border flex items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3">
+        <span className="text-[14px]">
+          <span className="block font-semibold text-accent">● Estás con {actual.nombre}</span>
+          <span className="block text-[12px] text-muted">Todo lo que registres se etiqueta solo.</span>
+        </span>
+        <button type="button" onClick={() => void poner(null)} className="min-h-10 shrink-0 rounded-full border border-white/15 px-3 text-[14px] font-semibold">
+          Terminar
+        </button>
+      </div>
+    );
+  return (
+    <div className="-mx-4 flex gap-2 overflow-x-auto px-4">
+      {activas.map((t) => (
+        <button key={t.id} type="button" onClick={() => void poner(t.id)} className="min-h-11 shrink-0 rounded-xl border border-dashed border-accent/50 px-4 text-[14px] text-accent">
+          Estoy con {t.nombre}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function EditarEtiquetas({ e, recargar, avisar }: Pick<Ctx, 'e' | 'recargar' | 'avisar'>) {
+  const [nombre, setNombre] = useState('');
+  const activas = e.etiquetas.filter((t) => !t.archivada);
+  return (
+    <>
+      <p className="text-[14px] text-muted">Para saber cuánto cuesta en total una persona o un plan, sin sacar el gasto de su categoría.</p>
+      <ul className="mt-2 divide-y divide-white/5">
+        {activas.map((t) => (
+          <li key={t.id} className="flex items-center justify-between py-2">
+            <span className="text-[15px]">{t.nombre}</span>
+            <button
+              type="button"
+              onClick={() => void reactorApi.editarEtiqueta(t.id, { archivada: 1 }).then(recargar).then(() => avisar(`${t.nombre} archivada. Sus gastos se conservan.`))}
+              className="min-h-10 px-2 text-[13px] text-muted"
+            >
+              Archivar
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-2 flex gap-2">
+        <input value={nombre} onChange={(ev) => setNombre(ev.target.value)} placeholder="Benji, Pareja…" maxLength={30} className="campo flex-1" aria-label="Nueva etiqueta" />
+        <button
+          type="button"
+          disabled={!nombre.trim()}
+          onClick={() => void reactorApi.etiqueta(nombre.trim()).then(recargar).then(() => (avisar(`Etiqueta ${nombre.trim()} creada.`), setNombre('')))}
+          className="min-h-11 rounded-xl bg-accent px-4 font-semibold text-bg disabled:opacity-40"
+        >
+          +
+        </button>
+      </div>
+    </>
+  );
+}
+
+function HojaEtiqueta({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id: string }) {
+  const t = ctx.e.resumen.etiquetas.find((x) => x.etiqueta_id === id);
+  const [movs, setMovs] = useState<Movimiento[] | null>(null);
+  const hoy = ctx.e.resumen.hoy;
+  useEffect(() => {
+    reactorApi
+      .movimientos({ etiqueta_id: id, desde: `${hoy.slice(0, 7)}-01`, hasta: hoy })
+      .then((r) => setMovs(r.movimientos.filter((m) => m.tipo === 'gasto')))
+      .catch(() => setMovs([]));
+  }, [id, hoy, ctx.e]);
+  if (!t) return null;
+  const o = ctx.oculto;
+  const cat = (c: string | null) => ctx.e.categorias.find((x) => x.id === c)?.nombre ?? 'Sin categoría';
+  const max = Math.max(1, ...t.por_categoria.map((c) => c.total));
+  const dif = t.total - t.mes_anterior;
+  return (
+    <HojaBase titulo={`${t.nombre} · ${nombreMes(hoy).split(' ')[0]}`} cerrar={cerrar}>
+      <p className="mt-1 text-[13px] text-muted">Todo lo que gastaste con esta etiqueta este mes, de cualquier categoría.</p>
+      <p className="mt-1 text-[32px] font-extrabold tabular-nums">{soles(t.total, o)}</p>
+      {t.mes_anterior > 0 && (
+        <p className="text-[14px]" style={{ color: dif <= 0 ? 'var(--arc-p1)' : 'var(--arc-p3)' }}>
+          {dif <= 0 ? '▼' : '▲'} {soles(Math.abs(dif), o)} {dif <= 0 ? 'menos' : 'más'} que el mes pasado ({soles(t.mes_anterior, o)})
+        </p>
+      )}
+      {t.por_categoria.length > 0 && (
+        <div className="mt-4 rounded-2xl bg-card p-4">
+          <p className="text-[14px] font-semibold">En qué se fue</p>
+          <ul className="mt-2 grid gap-2.5">
+            {t.por_categoria.map((c) => (
+              <li key={c.categoria_id ?? 'sin'}>
+                <span className="flex justify-between text-[14px]">
+                  <span>{cat(c.categoria_id)}</span>
+                  <span className="tabular-nums">{soles(c.total, o)}</span>
+                </span>
+                <span className="mt-1 block h-2 rounded-full bg-white/10">
+                  <span className="block h-full rounded-full bg-accent" style={{ width: `${(c.total / max) * 100}%` }} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="etiqueta mt-4">Cada gasto</p>
+      {movs === null ? (
+        <p className="text-muted">Cargando…</p>
+      ) : movs.length ? (
+        <ul className="divide-y divide-white/5">
+          {movs.map((m) => (
+            <FilaMovimiento key={m.id} m={m} e={ctx.e} oculto={o} abrir={() => ctx.abrir({ tipo: 'movimiento', mov: m })} />
+          ))}
+        </ul>
+      ) : (
+        <p className="text-[14px] text-muted">Aún no hay gastos con esta etiqueta este mes.</p>
       )}
     </HojaBase>
   );

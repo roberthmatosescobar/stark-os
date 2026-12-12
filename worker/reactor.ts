@@ -15,6 +15,7 @@ import {
   type Categoria,
   type Compromiso,
   type Cuenta,
+  type Etiqueta,
   type Movimiento,
 } from './reactor-calculo';
 
@@ -42,6 +43,7 @@ interface Datos {
   compromisos: Compromiso[];
   movimientos: (Movimiento & Record<string, unknown>)[];
   porCobrar: PorCobrar[];
+  etiquetas: Etiqueta[];
   config: Record<string, string>;
 }
 
@@ -57,13 +59,14 @@ interface PorCobrar {
 }
 
 async function cargar(env: Env): Promise<Datos> {
-  const [cu, ca, co, mo, cf, pc] = await env.DB.batch([
+  const [cu, ca, co, mo, cf, pc, et] = await env.DB.batch([
     env.DB.prepare('SELECT * FROM reactor_cuenta ORDER BY archivada, orden, creado'),
     env.DB.prepare('SELECT * FROM reactor_categoria ORDER BY archivada, orden, creado'),
     env.DB.prepare('SELECT * FROM reactor_compromiso ORDER BY activo DESC, creado'),
     env.DB.prepare('SELECT * FROM reactor_movimiento ORDER BY fecha DESC, creado DESC'),
     env.DB.prepare('SELECT clave, valor FROM reactor_config'),
     env.DB.prepare('SELECT * FROM reactor_por_cobrar ORDER BY creado'),
+    env.DB.prepare('SELECT * FROM reactor_etiqueta ORDER BY archivada, creado'),
   ]);
   return {
     cuentas: cu.results as unknown as Cuenta[],
@@ -71,6 +74,7 @@ async function cargar(env: Env): Promise<Datos> {
     compromisos: co.results as unknown as Compromiso[],
     movimientos: mo.results as unknown as Datos['movimientos'],
     porCobrar: pc.results as unknown as PorCobrar[],
+    etiquetas: et.results as unknown as (Etiqueta & { creado: string })[],
     config: Object.fromEntries((cf.results as { clave: string; valor: string }[]).map((r) => [r.clave, r.valor])),
   };
 }
@@ -90,6 +94,7 @@ const calcular = (d: Datos) =>
     categorias: d.categorias,
     compromisos: d.compromisos,
     movimientos: d.movimientos,
+    etiquetas: d.etiquetas,
     hoy: hoyLima(),
     corteManual: d.config.corte ?? null,
   });
@@ -124,6 +129,9 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
       categorias: d.categorias,
       compromisos: vistaCompromisos(d, r),
       atajos: leerAtajos(d.config.atajos),
+      etiquetas: d.etiquetas,
+      // Modo salida: mientras está activo, todo lo que registras lleva esta etiqueta.
+      salida: d.etiquetas.some((t) => t.id === d.config.salida && !t.archivada) ? d.config.salida : null,
       // Lo que esperas cobrar: se muestra aparte y no suma al Disponible hasta que lo cobras.
       por_cobrar: d.porCobrar
         .filter((p) => p.estado === 'pendiente')
@@ -245,8 +253,8 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
     const v = await validarCompromiso(env, await cuerpo());
     if (typeof v === 'string') return invalido(v);
     const id = crypto.randomUUID();
-    await env.DB.prepare('INSERT INTO reactor_compromiso (id, nombre, monto, dias, desde, hasta, categoria_id, activo, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8)')
-      .bind(id, v.nombre, v.monto, v.dias, v.desde, v.hasta, v.categoria_id, iso())
+    await env.DB.prepare('INSERT INTO reactor_compromiso (id, nombre, monto, dias, desde, hasta, categoria_id, activo, creado, etiqueta_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?9)')
+      .bind(id, v.nombre, v.monto, v.dias, v.desde, v.hasta, v.categoria_id, iso(), v.etiqueta_id)
       .run();
     return ok({ id }, 201);
   }
@@ -255,13 +263,18 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
     const fila = await env.DB.prepare('SELECT * FROM reactor_compromiso WHERE id = ?1').bind(m[1]).first<Compromiso>();
     if (!fila) return error(404, 'not_found', 'private', 'El compromiso no existe.');
     const b = await cuerpo();
-    const base = { nombre: fila.nombre, monto: fila.monto, dias: diasDe(fila), desde: fila.desde, hasta: fila.hasta, categoria_id: fila.categoria_id };
+    const base = { nombre: fila.nombre, monto: fila.monto, dias: diasDe(fila), desde: fila.desde, hasta: fila.hasta, categoria_id: fila.categoria_id, etiqueta_id: fila.etiqueta_id ?? null };
     const v = await validarCompromiso(env, { ...base, ...b });
     if (typeof v === 'string') return invalido(v);
     const activo = 'activo' in b ? uno(b.activo) : fila.activo;
-    await env.DB.prepare('UPDATE reactor_compromiso SET nombre = ?2, monto = ?3, dias = ?4, desde = ?5, hasta = ?6, categoria_id = ?7, activo = ?8 WHERE id = ?1')
-      .bind(fila.id, v.nombre, v.monto, v.dias, v.desde, v.hasta, v.categoria_id, activo)
-      .run();
+    const st = [
+      env.DB.prepare('UPDATE reactor_compromiso SET nombre = ?2, monto = ?3, dias = ?4, desde = ?5, hasta = ?6, categoria_id = ?7, activo = ?8, etiqueta_id = ?9 WHERE id = ?1').bind(
+        fila.id, v.nombre, v.monto, v.dias, v.desde, v.hasta, v.categoria_id, activo, v.etiqueta_id,
+      ),
+    ];
+    // Cambiar la etiqueta de un pago fijo también etiqueta sus pagos anteriores: el total de Benji queda completo.
+    if ((fila.etiqueta_id ?? null) !== v.etiqueta_id) st.push(env.DB.prepare('UPDATE reactor_movimiento SET etiqueta_id = ?2 WHERE compromiso_id = ?1').bind(fila.id, v.etiqueta_id));
+    await env.DB.batch(st);
     return ok({});
   }
   m = new RegExp(`^/compromisos/(${ID})/pagar$`).exec(sub);
@@ -285,9 +298,31 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
       origen: 'compromiso',
       compromiso_id: c.id,
       periodo,
+      etiqueta_id: c.etiqueta_id ?? null,
     });
     if (typeof r === 'string') return invalido(r);
     return ok({ movimiento: r.fila, repetido: r.repetido }, r.repetido ? 200 : 201);
+  }
+
+  // ── Etiquetas «para quién» ──────────────────────────────────────────────────────
+  if (sub === '/etiquetas' && metodo === 'POST') {
+    const nombre = texto((await cuerpo()).nombre, 30);
+    if (!nombre) return invalido('Ponle nombre a la etiqueta.');
+    const ya = await env.DB.prepare('SELECT id FROM reactor_etiqueta WHERE lower(nombre) = lower(?1) AND archivada = 0').bind(nombre).first<{ id: string }>();
+    if (ya) return ok({ id: ya.id, existente: true });
+    const id = crypto.randomUUID();
+    await env.DB.prepare('INSERT INTO reactor_etiqueta (id, nombre, archivada, creado) VALUES (?1, ?2, 0, ?3)').bind(id, nombre, iso()).run();
+    return ok({ id }, 201);
+  }
+  m = new RegExp(`^/etiquetas/(${ID})$`).exec(sub);
+  if (m && metodo === 'PATCH') {
+    const fila = await env.DB.prepare('SELECT * FROM reactor_etiqueta WHERE id = ?1').bind(m[1]).first<Etiqueta>();
+    if (!fila) return error(404, 'not_found', 'private', 'La etiqueta no existe.');
+    const b = await cuerpo();
+    const nombre = 'nombre' in b ? (texto(b.nombre, 30) ?? fila.nombre) : fila.nombre;
+    const archivada = 'archivada' in b ? uno(b.archivada) : fila.archivada;
+    await env.DB.prepare('UPDATE reactor_etiqueta SET nombre = ?2, archivada = ?3 WHERE id = ?1').bind(fila.id, nombre, archivada).run();
+    return ok({});
   }
 
   // ── Por cobrar ──────────────────────────────────────────────────────────────────
@@ -372,7 +407,7 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
     const hasta = esFecha(q.get('hasta')) ? q.get('hasta') : '9999-12-31';
     const extra: string[] = [];
     const args: unknown[] = [desde, hasta];
-    for (const campo of ['categoria_id', 'compromiso_id', 'cuenta_id'] as const) {
+    for (const campo of ['categoria_id', 'compromiso_id', 'cuenta_id', 'etiqueta_id'] as const) {
       const v = q.get(campo);
       if (v && new RegExp(`^${ID}$`).test(v)) {
         args.push(v);
@@ -413,9 +448,9 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
     const v = await validarMovimiento(env, { ...fila, ...b, tipo: fila.tipo, compromiso_id: fila.compromiso_id, periodo: fila.periodo });
     if (typeof v === 'string') return invalido(v);
     await env.DB.prepare(
-      'UPDATE reactor_movimiento SET fecha = ?2, monto = ?3, cuenta_id = ?4, destino_id = ?5, categoria_id = ?6, concepto = ?7, medio = ?8, actualizado = ?9 WHERE id = ?1',
+      'UPDATE reactor_movimiento SET fecha = ?2, monto = ?3, cuenta_id = ?4, destino_id = ?5, categoria_id = ?6, concepto = ?7, medio = ?8, actualizado = ?9, etiqueta_id = ?10 WHERE id = ?1',
     )
-      .bind(fila.id, v.fecha, v.monto, v.cuenta_id, v.destino_id, v.categoria_id, v.concepto, v.medio, iso())
+      .bind(fila.id, v.fecha, v.monto, v.cuenta_id, v.destino_id, v.categoria_id, v.concepto, v.medio, iso(), v.etiqueta_id)
       .run();
     return ok({ movimiento: await env.DB.prepare('SELECT * FROM reactor_movimiento WHERE id = ?1').bind(fila.id).first() });
   }
@@ -435,6 +470,12 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
       else if (esFecha(b.corte) && b.corte >= hoyLima())
         await env.DB.prepare("INSERT INTO reactor_config (clave, valor) VALUES ('corte', ?1) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor").bind(b.corte).run();
       else return invalido('La fecha de corte debe ser hoy o un día futuro.');
+    }
+    if ('salida' in b) {
+      if (b.salida === null) await env.DB.prepare("DELETE FROM reactor_config WHERE clave = 'salida'").run();
+      else if (typeof b.salida === 'string' && (await env.DB.prepare('SELECT id FROM reactor_etiqueta WHERE id = ?1 AND archivada = 0').bind(b.salida).first()))
+        await env.DB.prepare("INSERT INTO reactor_config (clave, valor) VALUES ('salida', ?1) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor").bind(b.salida).run();
+      else return invalido('La etiqueta no existe.');
     }
     if ('atajos' in b) {
       if (!Array.isArray(b.atajos) || b.atajos.length > MAX_ATAJOS) return invalido(`Hasta ${MAX_ATAJOS} atajos.`);
@@ -460,7 +501,7 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
     const b = await cuerpo();
     const v = validarRespaldo(b.respaldo);
     if (typeof v === 'string') return invalido(v);
-    const vista = { cuentas: v.cuentas.length, categorias: v.categorias.length, compromisos: v.compromisos.length, movimientos: v.movimientos.length, por_cobrar: v.por_cobrar.length, exportado: v.exportado };
+    const vista = { cuentas: v.cuentas.length, categorias: v.categorias.length, compromisos: v.compromisos.length, movimientos: v.movimientos.length, por_cobrar: v.por_cobrar.length, etiquetas: v.etiquetas.length, exportado: v.exportado };
     if (b.confirmar !== true) return ok({ vista });
     const actual = armarRespaldo(await cargar(env));
     const st: D1PreparedStatement[] = [
@@ -468,6 +509,7 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
       env.DB.prepare('DELETE FROM reactor_copia WHERE id NOT IN (SELECT id FROM reactor_copia ORDER BY creado DESC LIMIT 3)'),
       env.DB.prepare('DELETE FROM reactor_movimiento'),
       env.DB.prepare('DELETE FROM reactor_por_cobrar'),
+      env.DB.prepare('DELETE FROM reactor_etiqueta'),
       env.DB.prepare('DELETE FROM reactor_compromiso'),
       env.DB.prepare('DELETE FROM reactor_categoria'),
       env.DB.prepare('DELETE FROM reactor_cuenta'),
@@ -478,13 +520,15 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
     for (const c of v.categorias)
       st.push(env.DB.prepare('INSERT INTO reactor_categoria (id, nombre, limite_mes, orden, archivada, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(c.id, c.nombre, c.limite_mes, c.orden, c.archivada, c.creado));
     for (const c of v.compromisos)
-      st.push(env.DB.prepare('INSERT INTO reactor_compromiso (id, nombre, monto, dias, desde, hasta, categoria_id, activo, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)').bind(c.id, c.nombre, c.monto, c.dias, c.desde, c.hasta, c.categoria_id, c.activo, c.creado));
+      st.push(env.DB.prepare('INSERT INTO reactor_compromiso (id, nombre, monto, dias, desde, hasta, categoria_id, activo, creado, etiqueta_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)').bind(c.id, c.nombre, c.monto, c.dias, c.desde, c.hasta, c.categoria_id, c.activo, c.creado, c.etiqueta_id ?? null));
     for (const x of v.movimientos)
       st.push(
         env.DB.prepare(
-          'INSERT INTO reactor_movimiento (id, cliente_id, creado, actualizado, fecha, tipo, monto, cuenta_id, destino_id, categoria_id, concepto, medio, origen, compromiso_id, periodo, por_cobrar_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)',
-        ).bind(x.id, x.cliente_id, x.creado, x.actualizado, x.fecha, x.tipo, x.monto, x.cuenta_id, x.destino_id, x.categoria_id, x.concepto, x.medio, x.origen, x.compromiso_id, x.periodo, x.por_cobrar_id ?? null),
+          'INSERT INTO reactor_movimiento (id, cliente_id, creado, actualizado, fecha, tipo, monto, cuenta_id, destino_id, categoria_id, concepto, medio, origen, compromiso_id, periodo, por_cobrar_id, etiqueta_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)',
+        ).bind(x.id, x.cliente_id, x.creado, x.actualizado, x.fecha, x.tipo, x.monto, x.cuenta_id, x.destino_id, x.categoria_id, x.concepto, x.medio, x.origen, x.compromiso_id, x.periodo, x.por_cobrar_id ?? null, x.etiqueta_id ?? null),
       );
+    for (const t of v.etiquetas)
+      st.push(env.DB.prepare('INSERT INTO reactor_etiqueta (id, nombre, archivada, creado) VALUES (?1, ?2, ?3, ?4)').bind(t.id, t.nombre, t.archivada, t.creado));
     for (const p of v.por_cobrar)
       st.push(
         env.DB.prepare('INSERT INTO reactor_por_cobrar (id, creado, concepto, monto, fecha_esperada, estado, cobrado_total, actualizado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(
@@ -544,7 +588,13 @@ async function validarCompromiso(env: Env, b: Record<string, unknown>) {
     if (!c) return 'La categoría no existe.';
     categoria = b.categoria_id;
   }
-  return { nombre, monto, dias: JSON.stringify(dias.sort((a, z) => a - z)), desde: b.desde, hasta, categoria_id: categoria };
+  let etiqueta: string | null = null;
+  if (typeof b.etiqueta_id === 'string' && b.etiqueta_id) {
+    const t = await env.DB.prepare('SELECT id FROM reactor_etiqueta WHERE id = ?1').bind(b.etiqueta_id).first();
+    if (!t) return 'La etiqueta no existe.';
+    etiqueta = b.etiqueta_id;
+  }
+  return { nombre, monto, dias: JSON.stringify(dias.sort((a, z) => a - z)), desde: b.desde, hasta, categoria_id: categoria, etiqueta_id: etiqueta };
 }
 
 async function validarMovimiento(env: Env, b: Record<string, unknown>) {
@@ -574,7 +624,13 @@ async function validarMovimiento(env: Env, b: Record<string, unknown>) {
   if (tipo !== 'gasto') categoria = tipo === 'ingreso' ? categoria : null;
   const concepto = texto(b.concepto, 80) ?? (tipo === 'transferencia' ? 'Transferencia entre cuentas' : tipo === 'ingreso' ? 'Ingreso' : 'Gasto');
   const medio = cuenta.tipo === 'credito' ? 'credito' : de(MEDIOS, b.medio);
-  return { tipo, monto, fecha, cuenta_id: cuenta.id, destino_id: destino, categoria_id: categoria, concepto, medio };
+  let etiqueta: string | null = null;
+  if (typeof b.etiqueta_id === 'string' && b.etiqueta_id && tipo === 'gasto') {
+    const t = await env.DB.prepare('SELECT id FROM reactor_etiqueta WHERE id = ?1').bind(b.etiqueta_id).first();
+    if (!t) return 'La etiqueta no existe.';
+    etiqueta = b.etiqueta_id;
+  }
+  return { tipo, monto, fecha, cuenta_id: cuenta.id, destino_id: destino, categoria_id: categoria, concepto, medio, etiqueta_id: etiqueta };
 }
 
 /** Guarda un movimiento. El `cliente_id` lo genera el iPhone: si el mismo registro llega dos veces, se devuelve el primero. */
@@ -592,10 +648,10 @@ async function registrar(env: Env, b: Record<string, unknown>) {
   const id = crypto.randomUUID();
   const ahora = iso();
   await env.DB.prepare(
-    `INSERT INTO reactor_movimiento (id, cliente_id, creado, actualizado, fecha, tipo, monto, cuenta_id, destino_id, categoria_id, concepto, medio, origen, compromiso_id, periodo, por_cobrar_id)
-     VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15) ON CONFLICT (cliente_id) DO NOTHING`,
+    `INSERT INTO reactor_movimiento (id, cliente_id, creado, actualizado, fecha, tipo, monto, cuenta_id, destino_id, categoria_id, concepto, medio, origen, compromiso_id, periodo, por_cobrar_id, etiqueta_id)
+     VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16) ON CONFLICT (cliente_id) DO NOTHING`,
   )
-    .bind(id, cliente, ahora, v.fecha, v.tipo, v.monto, v.cuenta_id, v.destino_id, v.categoria_id, v.concepto, v.medio, b.origen ?? 'manual', b.compromiso_id ?? null, b.periodo ?? null, b.por_cobrar_id ?? null)
+    .bind(id, cliente, ahora, v.fecha, v.tipo, v.monto, v.cuenta_id, v.destino_id, v.categoria_id, v.concepto, v.medio, b.origen ?? 'manual', b.compromiso_id ?? null, b.periodo ?? null, b.por_cobrar_id ?? null, v.etiqueta_id)
     .run();
   const fila = await env.DB.prepare('SELECT * FROM reactor_movimiento WHERE cliente_id = ?1').bind(cliente).first();
   return { fila, repetido: (fila as { id: string }).id !== id };
@@ -613,6 +669,7 @@ function armarRespaldo(d: Datos) {
     compromisos: d.compromisos,
     movimientos: d.movimientos,
     por_cobrar: d.porCobrar,
+    etiquetas: d.etiquetas,
     config: d.config,
   };
 }
@@ -624,6 +681,7 @@ interface Respaldo {
   compromisos: (Compromiso & { creado: string })[];
   movimientos: (Movimiento & { cliente_id: string; creado: string; actualizado: string; origen: string; por_cobrar_id?: string | null })[];
   por_cobrar: PorCobrar[];
+  etiquetas: (Etiqueta & { creado: string })[];
   config: Record<string, string>;
 }
 
@@ -661,7 +719,11 @@ export function validarRespaldo(r: unknown): Respaldo | string {
   const porCobrar = (Array.isArray(x.por_cobrar) ? x.por_cobrar : []) as PorCobrar[];
   if (!porCobrar.every((p) => str(p.id) && str(p.creado) && str(p.concepto) && int(p.monto) && p.monto > 0 && strN(p.fecha_esperada) && ['pendiente', 'cobrado', 'anulado'].includes(p.estado) && int(p.cobrado_total) && str(p.actualizado)))
     return 'Hay un monto por cobrar con datos incompletos.';
-  if (!movimientos.every((m) => m.por_cobrar_id === undefined || strN(m.por_cobrar_id))) return 'Hay un movimiento con datos incompletos.';
+  if (!movimientos.every((m) => (m.por_cobrar_id === undefined || strN(m.por_cobrar_id)) && (m.etiqueta_id === undefined || strN(m.etiqueta_id))))
+    return 'Hay un movimiento con datos incompletos.';
+  // «etiquetas» llegó en 0.20.2.
+  const etiquetas = (Array.isArray(x.etiquetas) ? x.etiquetas : []) as Respaldo['etiquetas'];
+  if (!etiquetas.every((t) => str(t.id) && str(t.nombre) && int(t.archivada) && str(t.creado))) return 'Hay una etiqueta con datos incompletos.';
   const config = x.config && typeof x.config === 'object' ? Object.fromEntries(Object.entries(x.config as Record<string, unknown>).filter(([, v]) => typeof v === 'string')) as Record<string, string> : {};
-  return { exportado: str(x.exportado) ? (x.exportado as string) : '', cuentas, categorias, compromisos, movimientos, por_cobrar: porCobrar, config };
+  return { exportado: str(x.exportado) ? (x.exportado as string) : '', cuentas, categorias, compromisos, movimientos, por_cobrar: porCobrar, etiquetas, config };
 }
