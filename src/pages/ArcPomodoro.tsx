@@ -528,7 +528,7 @@ function ElegirDuracion({ valor, base, cambiar }: { valor: number; base: number;
   );
 }
 
-/** Reloj a pantalla completa: fondo negro, dígitos tipo «flip», en vertical (2 × 2) o en horizontal (4 en fila). */
+/** Reloj a pantalla completa: fondo negro, dígitos blancos tipo «flip» en Inter extra negrita (0.19.2), en vertical (2 × 2) o en horizontal (4 en fila). */
 function RelojCompleto({
   restante,
   pausado,
@@ -570,14 +570,14 @@ function RelojCompleto({
   const txt = mmss(restante).replace(':', '');
   const digitos = txt.split('');
   return (
-    <div ref={ref} role="dialog" aria-modal="true" aria-label="Reloj a pantalla completa" className="fixed inset-0 z-[70] flex flex-col bg-black text-[#bdbdbd]">
+    <div ref={ref} role="dialog" aria-modal="true" aria-label="Reloj a pantalla completa" className="fixed inset-0 z-[70] flex flex-col bg-black text-[#ededed]">
       <button type="button" onClick={cerrar} aria-label="Salir de pantalla completa" className="absolute left-[max(16px,var(--safe-left,0px))] top-[calc(var(--safe-top)+12px)] z-10 grid h-11 w-11 place-items-center rounded-full bg-white text-[18px] font-bold text-black">
         ✕
       </button>
       <div className="grid flex-1 grid-cols-2 gap-3 p-4 pt-[calc(var(--safe-top)+64px)] pb-[calc(var(--safe-bottom)+96px)] landscape:grid-cols-4 landscape:pt-[calc(var(--safe-top)+16px)] landscape:pb-[calc(var(--safe-bottom)+16px)]" aria-hidden="true">
         {digitos.map((d, i) => (
           <div key={i} className={`relative grid place-items-center overflow-hidden rounded-2xl bg-[#141414] ${i === 2 ? 'landscape:ml-4' : ''}`}>
-            <span key={`${i}-${d}`} className="flip-digito font-display font-extrabold leading-none tabular-nums text-[min(42vw,30vh)] landscape:text-[min(19vw,62vh)]">
+            <span key={`${i}-${d}`} className="flip-digito font-sans font-extrabold leading-none tabular-nums tracking-[-0.04em] text-[min(42vw,30vh)] landscape:text-[min(19vw,62vh)]">
               {d}
             </span>
             <span className="absolute inset-x-0 top-1/2 h-[4px] -translate-y-1/2 bg-black" />

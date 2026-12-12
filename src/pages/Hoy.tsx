@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useRouter } from '../lib/router';
 import { ApiError } from '../lib/api';
 import { arcApi, abierto, cuando, diaLima, etiquetaLarga, porHora, TEMAS, vencido, type Pendiente } from '../lib/arc';
-import { ESTADO_CLASE, SEMANA_1, estadoDe, executiveApi, type Resumen } from '../lib/executive';
+import { ESTADO_CLASE, PROGRAMAS, estadoDe, executiveApi, type Programa, type Resumen } from '../lib/executive';
 import { usePublico } from '../components/EstadoEdicion';
 import type { RespuestaEdicion } from '../lib/noticias';
 
@@ -104,23 +104,45 @@ function Pendientes() {
   );
 }
 
-function ClaseDeHoy() {
+/** Las dos academias, cada una con su clase actual (0.19.2). Una sola consulta al resumen sirve a ambas. */
+function ClasesDeHoy() {
   const { estado, datos: r } = useCarga<Resumen>(() => executiveApi.resumen());
   if (estado !== 'ok' || !r) return null;
-  const actual = SEMANA_1.find((c) => !['completado', 'por_crear'].includes(estadoDe(c.id, r)));
+  return (
+    <>
+      <ClaseDeHoy p={PROGRAMAS.SEA} r={r} />
+      <ClaseDeHoy p={PROGRAMAS.SAI} r={r} />
+    </>
+  );
+}
+
+function ClaseDeHoy({ p, r }: { p: Programa; r: Resumen }) {
+  // Igual que el centro de control: la primera clase sin terminar; si aún no hay ninguna importada, la próxima por llegar.
+  const actual =
+    p.semana1.find((c) => !['completado', 'por_crear'].includes(estadoDe(c.id, r))) ?? p.semana1.find((c) => estadoDe(c.id, r) === 'por_crear');
   if (!actual) return null;
   const importada = r.clases.find((c) => c.id === actual.id);
   const est = ESTADO_CLASE[estadoDe(actual.id, r)];
+  const minutos = r.hoy_por_programa?.[p.id] ?? 0;
   return (
-    <Tarjeta titulo="Executive Academy">
-      <p className="mt-2 text-[13px] text-muted">{actual.id}</p>
+    <Tarjeta titulo={p.id === 'SAI' ? 'STARK Academy · IA' : 'Executive Academy'}>
+      <p className="mt-2 text-[13px] text-muted">
+        {actual.id}
+        {minutos > 0 && ` · hoy llevas ${minutos} min`}
+      </p>
       <p className="font-display text-[21px] font-semibold leading-snug">{importada?.titulo ?? actual.titulo}</p>
       <p className="mt-1 text-[14px]" style={{ color: est.color }}>
         {est.texto}
       </p>
-      <Link to={`/explorar/executive/aula?clase=${actual.id}`} className="mt-3 flex min-h-12 items-center justify-center rounded-full bg-accent font-semibold text-bg">
-        Abrir la clase
-      </Link>
+      {importada ? (
+        <Link to={`${p.base}/aula?clase=${actual.id}`} className="mt-3 flex min-h-12 items-center justify-center rounded-full bg-accent font-semibold text-bg">
+          Abrir la clase
+        </Link>
+      ) : (
+        <Link to={p.base} className="mt-3 flex min-h-12 items-center justify-center rounded-full border border-accent/50 font-semibold text-accent">
+          Ver el programa
+        </Link>
+      )}
     </Tarjeta>
   );
 }
@@ -168,7 +190,7 @@ export function Hoy() {
         <p className="mt-2 text-[16px] text-muted">{saludo(horaDeLima())}. Esto es lo que te toca.</p>
       </header>
       <Pendientes />
-      <ClaseDeHoy />
+      <ClasesDeHoy />
       <Titulares />
     </>
   );
