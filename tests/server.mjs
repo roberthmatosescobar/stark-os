@@ -22,8 +22,11 @@ export const IMAGEN_PRUEBA = readFileSync(new URL('./fixtures/imagen.jpg', impor
 
 function servirEdiciones(port) {
   const fixture = JSON.parse(EDICION_TEXTO.replaceAll('PUERTO', String(port)));
-  // La edición de prueba siempre es «reciente» (los informes CAENE miran los últimos 7 días).
-  fixture.generado = new Date(Date.now() - 3_600_000).toISOString();
+  // La edición de prueba siempre es «reciente» (los informes CAENE y los seguimientos miran los últimos 7 días):
+  // la fecha de la edición y las de sus notas se corren juntas, conservando las distancias entre ellas.
+  const desplazamiento = Date.now() - 3_600_000 - Date.parse(fixture.generado);
+  fixture.generado = new Date(Date.parse(fixture.generado) + desplazamiento).toISOString();
+  for (const a of fixture.articulos) if (a.publicado) a.publicado = new Date(Date.parse(a.publicado) + desplazamiento).toISOString();
   const estado = {
     respuesta: fixture,
     consultas: 0,

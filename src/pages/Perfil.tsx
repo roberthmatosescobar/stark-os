@@ -174,7 +174,7 @@ export function Perfil() {
           </>
         )}
         <Link to="/diagnostico" className="flex min-h-12 items-center justify-between rounded-2xl border border-white/10 bg-surface px-5 font-medium">
-          Diagnóstico de la app <IconChevron />
+          Diagnóstico y prueba de voz <IconChevron />
         </Link>
       </div>
     </>

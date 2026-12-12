@@ -1,6 +1,6 @@
 {
   "name": "stark-os",
-  "version": "0.15.2",
+  "version": "0.15.3",
   "private": true,
   "type": "module",
   "description": "STARK OS · Tu sistema personal de inteligencia. Todos los derechos reservados.",
@@ -35,6 +35,6 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2",
-    "wrangler": "^4.171.1"
+    "wrangler": "^4.172.0"
   }
 }
