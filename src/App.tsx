@@ -27,6 +27,8 @@ const Ideas = lazy(() => import('./pages/Ideas').then((m) => ({ default: m.Ideas
 const Arc = lazy(() => import('./pages/Arc').then((m) => ({ default: m.Arc })));
 const Aula = lazy(() => import('./pages/Executive').then((m) => ({ default: m.Aula })));
 const Executive = lazy(() => import('./pages/Executive').then((m) => ({ default: m.Executive })));
+const AcademiaIA = lazy(() => import('./pages/Executive').then((m) => ({ default: m.AcademiaIA })));
+const LabIA = lazy(() => import('./pages/LabIA').then((m) => ({ default: m.LabIA })));
 const LabVoz = lazy(() => import('./pages/LabVoz').then((m) => ({ default: m.LabVoz })));
 
 const routes: Record<string, React.ComponentType> = {
@@ -45,6 +47,9 @@ const routes: Record<string, React.ComponentType> = {
   '/explorar/executive': Executive,
   '/explorar/executive/aula': Aula,
   '/explorar/executive/laboratorio': LabVoz,
+  '/explorar/ia': AcademiaIA,
+  '/explorar/ia/aula': Aula,
+  '/explorar/ia/laboratorio': LabIA,
   '/explorar/catalogo': Catalogo,
   '/explorar/biblioteca': Biblioteca,
   '/explorar/casos': Casos,

@@ -19,6 +19,8 @@ export interface Resumen {
   progreso: Record<string, Record<string, string>>;
   estudio: Record<string, { pomodoros: number; minutos: number }>;
   hoy: number;
+  /** Minutos de hoy por programa ({ SEA: 95, SAI: 120 }). */
+  hoy_por_programa?: Record<string, number>;
   sync: { estado: 'sin_token' | 'ok' | 'error'; revisados: number; cargados: string[]; errores: { archivo: string; motivo: string }[]; momento: string } | null;
   sync_configurado: boolean;
 }
@@ -74,6 +76,89 @@ export const SEMANA_1: { id: string; titulo: string; nota?: string }[] = [
   { id: 'SEA-007', titulo: 'Consolidación, recuperación activa y descanso vocal', nota: 'Jornada ligera' },
   { id: 'SEA-008', titulo: 'Primera evaluación integral', nota: 'Después de la semana introductoria' },
 ];
+
+// ── Programas (0.19): la Executive Academy (SEA) y la STARK Academy de IA (SAI) comparten el Aula ──
+export interface Bloque {
+  n: number;
+  /** «Mes 1» o «14–27 dic». */
+  etiqueta: string;
+  titulo: string;
+  detalle?: string;
+}
+export interface Programa {
+  id: 'SEA' | 'SAI';
+  nombre: string;
+  titulo: string;
+  descripcion: string;
+  /** Ruta del centro de control; el Aula y el laboratorio cuelgan de ella. */
+  base: string;
+  color: string;
+  semana1: { id: string; titulo: string; nota?: string }[];
+  textoSemana1: string;
+  malla: Bloque[];
+  tituloMalla: string;
+  notaMalla: string;
+  laboratorio: { ruta: string; titulo: string; descripcion: string };
+}
+
+export const SEMANA_1_IA: { id: string; titulo: string; nota?: string }[] = [
+  { id: 'SAI-001', titulo: 'Diagnóstico y línea base de 8 competencias', nota: 'Tu punto de partida' },
+  { id: 'SAI-002', titulo: 'Cómo funciona un modelo de lenguaje' },
+  { id: 'SAI-003', titulo: 'Prompting profesional' },
+  { id: 'SAI-004', titulo: 'Tus tres asistentes: ChatGPT, Claude y Gemini' },
+  { id: 'SAI-005', titulo: 'Verificación, alucinaciones y fuentes' },
+  { id: 'SAI-006', titulo: 'Privacidad, datos y uso responsable' },
+  { id: 'SAI-007', titulo: 'Consolidación de la semana 1', nota: 'Jornada de consolidación' },
+];
+
+/** Malla de 6 meses aprobada el 12 de diciembre de 2026: 13 bloques de 2 semanas, 7 clases de 180 min por semana. */
+export const MALLA_IA: Bloque[] = [
+  ['14–27 dic', 'Diagnóstico e inducción'],
+  ['28 dic–10 ene', 'Fundamentos de IA'],
+  ['11–24 ene', 'IA generativa y LLM'],
+  ['25 ene–7 feb', 'Herramientas de IA'],
+  ['8–21 feb', 'Gobernanza y seguridad'],
+  ['22 feb–7 mar', 'Programación y arquitectura'],
+  ['8–21 mar', 'Agentes de IA y flujos'],
+  ['22 mar–4 abr', 'RAG y sistemas avanzados'],
+  ['5–18 abr', 'IA en la gestión'],
+  ['19 abr–2 may', 'Estrategia digital'],
+  ['3–16 may', 'Economía de la IA'],
+  ['17–30 may', 'Inteligencia estratégica'],
+  ['31 may–13 jun', 'Liderazgo y marca personal'],
+].map(([etiqueta, titulo], i) => ({ n: i + 1, etiqueta, titulo }));
+
+export const PROGRAMAS: Record<'SEA' | 'SAI', Programa> = {
+  SEA: {
+    id: 'SEA',
+    nombre: 'STARK Executive Academy',
+    titulo: 'Founder Communication',
+    descripcion: 'Comunicación, voz, argumentación, ventas y negociación desde tu posición de cofundador y accionista.',
+    base: '/explorar/executive',
+    color: 'var(--arc-corpcaene)',
+    semana1: SEMANA_1,
+    textoSemana1: 'Clases y ejercicios formativos, sin notas numéricas. La primera evaluación formal es el día 8.',
+    malla: MALLA.map((m) => ({ n: m.mes, etiqueta: `Mes ${m.mes}`, titulo: m.especializacion, detalle: `🎯 ${m.hito}` })),
+    tituloMalla: 'Ruta de 12 meses',
+    notaMalla: 'Las especializaciones no son barreras rígidas; voz, argumentación, ventas y negociación son transversales. Los hitos son metas, no logros obtenidos.',
+    laboratorio: { ruta: '/explorar/executive/laboratorio', titulo: '🎙️ Laboratorio de voz', descripcion: 'Grábate y compara pausas, ritmo y muletillas con tu línea base.' },
+  },
+  SAI: {
+    id: 'SAI',
+    nombre: 'STARK Academy · Programa 2027',
+    titulo: 'STARK Academy',
+    descripcion: 'Estrategia y transformación con IA: 6 meses, 7 clases de 180 minutos por semana, con tus suscripciones de ChatGPT, Claude y Gemini.',
+    base: '/explorar/ia',
+    color: 'var(--color-accent)',
+    semana1: SEMANA_1_IA,
+    textoSemana1: 'Del diagnóstico al uso responsable. La primera evaluación con rúbrica llega al cierre del bloque, en la semana 2.',
+    malla: MALLA_IA,
+    tituloMalla: 'Ruta de 6 meses · 13 bloques',
+    notaMalla: 'Cada bloque de 2 semanas tiene 12 clases, 1 de consolidación y 1 evaluación con rúbrica. Empieza el lunes 14 de diciembre de 2026.',
+    laboratorio: { ruta: '/explorar/ia/laboratorio', titulo: '🧪 Laboratorio de IA', descripcion: 'Guarda tus prompts y las respuestas de cada modelo, y evalúalas con rúbrica.' },
+  },
+};
+export const programaDe = (claseId: string): Programa => (claseId.startsWith('SAI-') ? PROGRAMAS.SAI : PROGRAMAS.SEA);
 
 export type EstadoClase = 'por_crear' | 'disponible' | 'en_progreso' | 'completado' | 'en_revision' | 'requiere_refuerzo';
 export const ESTADO_CLASE: Record<EstadoClase, { texto: string; color: string }> = {

@@ -2,6 +2,7 @@
 // - Un solo bloque en curso (enfoque o descanso). El reloj vive en el servidor: si cierras la app, sigue corriendo.
 // - Al terminar, el motor de avisos envía el mensaje por Telegram (aviso de origen «sistema», sin respaldo por ntfy).
 // - Reportes: minutos de enfoque por día y por área, pomodoros, pendientes completados y meta semanal.
+import { CODIGO_CLASE } from './programas';
 import type { Env } from './env';
 import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
@@ -324,15 +325,15 @@ export function textoInicio(p: FilaPomodoro, ahoraMs = Date.now()): { text: stri
 
 /** Botones de Pomodoro en Telegram: p:e (enfoque), p:d (descanso), p:t (terminar), p:x (descartar). */
 export async function callbackPomodoro(env: Env, data: string, ahoraMs = Date.now()): Promise<{ aviso: string; mensaje?: { text: string; reply_markup?: unknown } }> {
-  const m = /^p:([edtxpr]):([0-9a-f-]{36}|cSEA-\d{3}|-)$/.exec(data);
+  const m = /^p:([edtxpr]):([0-9a-f-]{36}|c(?:SEA|SAI)-\d{3}|-)$/.exec(data);
   if (!m) return { aviso: 'Botón no válido.' };
   if (m[1] === 'p' || m[1] === 'r') {
     const p = await (m[1] === 'p' ? pausar(env, ahoraMs) : reanudar(env, ahoraMs));
     if (typeof p === 'string') return { aviso: p };
     return { aviso: m[1] === 'p' ? '⏸ En pausa' : '▶ ¡Seguimos!', mensaje: textoInicio(p, ahoraMs) };
   }
-  // Un UUID también puede empezar con «c»: solo es clase si tiene la forma cSEA-NNN.
-  const clase = /^cSEA-\d{3}$/.test(m[2]) ? m[2].slice(1) : null;
+  // Un UUID también puede empezar con «c»: solo es clase si tiene la forma cSEA-NNN o cSAI-NNN.
+  const clase = /^c(?:SEA|SAI)-\d{3}$/.test(m[2]) ? m[2].slice(1) : null;
   const ref = m[2] === '-' || clase ? null : m[2];
   if (m[1] === 't' || m[1] === 'x') {
     const p = await terminar(env, m[1] === 't' ? 'registrar' : 'descartar', ahoraMs);
@@ -490,7 +491,7 @@ export async function rutasPomodoro(request: Request, env: Env, path: string): P
     const b = await cuerpo();
     if (b.tipo !== 'enfoque' && b.tipo !== 'descanso') return invalido('Elige enfoque o descanso.');
     if (b.aviso_id != null && (typeof b.aviso_id !== 'string' || !/^[0-9a-f-]{36}$/.test(b.aviso_id))) return invalido('Pendiente no válido.');
-    if (b.clase_id != null && (typeof b.clase_id !== 'string' || !/^SEA-\d{3}$/.test(b.clase_id))) return invalido('Clase no válida.');
+    if (b.clase_id != null && (typeof b.clase_id !== 'string' || !CODIGO_CLASE.test(b.clase_id))) return invalido('Clase no válida.');
     if (b.serie != null && (!Number.isInteger(b.serie) || (b.serie as number) < 1 || (b.serie as number) > 12)) return invalido('Una serie puede tener de 1 a 12 pomodoros.');
     if (b.minutos != null && (!Number.isInteger(b.minutos) || (b.minutos as number) < 1 || (b.minutos as number) > 180)) return invalido('La duración debe ser de 1 a 180 minutos.');
     const p = await iniciar(env, { tipo: b.tipo, aviso_id: (b.aviso_id as string) ?? null, clase_id: (b.clase_id as string) ?? null, serie: (b.serie as number) ?? 1, minutos: b.minutos as number | undefined, titulo: typeof b.titulo === 'string' ? b.titulo : null }, ahoraMs);

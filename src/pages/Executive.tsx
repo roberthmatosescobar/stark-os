@@ -1,14 +1,15 @@
-// STARK Executive Academy (0.13): Centro de control, Ruta, importador y Aula.
-// Programa distinto de la STARK Academy de IA: aquí se forma la comunicación del fundador y accionista.
+// Centro de control, Ruta y Aula (0.13; dos programas desde 0.19).
+// La Executive Academy (SEA) forma la comunicación del fundador; la STARK Academy (SAI), la estrategia con IA.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError } from '../lib/api';
 import { Link } from '../lib/router';
 import { horasMin } from '../lib/arc';
 import {
   ESTADO_CLASE,
-  MALLA,
-  SEMANA_1,
+  PROGRAMAS,
   estadoDe,
+  programaDe,
+  type Programa,
   executiveApi,
   seccionar,
   type ClaseCompleta,
@@ -20,10 +21,10 @@ import { pomodoroApi } from '../lib/arc';
 
 const mensajeDe = (e: unknown) => (e instanceof ApiError ? e.message : 'No se pudo completar. Inténtalo de nuevo.');
 
-function SinSesion() {
+function SinSesion({ p = PROGRAMAS.SEA }: { p?: Programa }) {
   return (
     <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
-      <p>La Executive Academy es privada: entra con tu passkey para ver tus clases y tu avance.</p>
+      <p>{p.id === 'SEA' ? 'La Executive Academy' : 'La STARK Academy'} es privada: entra con tu passkey para ver tus clases y tu avance.</p>
       <Link to="/perfil" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
         Ir a Perfil
       </Link>
@@ -32,7 +33,11 @@ function SinSesion() {
 }
 
 // ── Centro de control y Ruta ──────────────────────────────────────────────────
-export function Executive() {
+export const Executive = () => <CentroPrograma p={PROGRAMAS.SEA} />;
+export const AcademiaIA = () => <CentroPrograma p={PROGRAMAS.SAI} />;
+
+function CentroPrograma({ p }: { p: Programa }) {
+  const SEMANA_1 = p.semana1;
   const [r, setR] = useState<Resumen | null>(null);
   const [estado, setEstado] = useState<'cargando' | 'ok' | 'sin_sesion' | 'error'>('cargando');
   const [error, setError] = useState('');
@@ -49,7 +54,8 @@ export function Executive() {
 
   const actual = SEMANA_1.find((c) => !['completado', 'por_crear'].includes(estadoDe(c.id, r))) ?? SEMANA_1.find((c) => estadoDe(c.id, r) === 'por_crear');
   const siguiente = actual ? SEMANA_1[SEMANA_1.indexOf(actual) + 1] : undefined;
-  const minutosTotales = Object.values(r?.estudio ?? {}).reduce((a, e) => a + e.minutos, 0);
+  const minutosTotales = Object.entries(r?.estudio ?? {}).reduce((a, [id, e]) => (id.startsWith(`${p.id}-`) ? a + e.minutos : a), 0);
+  const minutosHoy = r?.hoy_por_programa?.[p.id] ?? 0;
   const importadaActual = actual && r?.clases.find((c) => c.id === actual.id);
 
   return (
@@ -58,9 +64,11 @@ export function Executive() {
         <Link to="/explorar" className="text-[14px] text-accent">
           ← Mi espacio
         </Link>
-        <p className="mt-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--arc-corpcaene)]">STARK Executive Academy</p>
-        <h1 className="font-display text-[30px] font-bold leading-tight">Founder Communication</h1>
-        <p className="mt-1 text-[15px] text-muted">Comunicación, voz, argumentación, ventas y negociación desde tu posición de cofundador y accionista.</p>
+        <p className="mt-2 text-[12px] font-semibold uppercase tracking-[0.14em]" style={{ color: p.color }}>
+          {p.nombre}
+        </p>
+        <h1 className="font-display text-[30px] font-bold leading-tight">{p.titulo}</h1>
+        <p className="mt-1 text-[15px] text-muted">{p.descripcion}</p>
       </header>
 
       {estado === 'cargando' && <p className="mt-4 text-muted">Cargando…</p>}
@@ -69,12 +77,12 @@ export function Executive() {
           {error}
         </p>
       )}
-      {estado === 'sin_sesion' && <SinSesion />}
+      {estado === 'sin_sesion' && <SinSesion p={p} />}
 
       {estado === 'ok' && r && (
         <>
           {/* Centro de control */}
-          <section aria-label="Centro de control" className="mt-3 rounded-2xl border border-[var(--arc-corpcaene)]/40 bg-card/70 p-4" style={{ boxShadow: 'inset 3px 0 0 var(--arc-corpcaene)' }}>
+          <section aria-label="Centro de control" className="mt-3 rounded-2xl border border-white/10 bg-card/70 p-4" style={{ boxShadow: `inset 3px 0 0 ${p.color}` }}>
             <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Clase actual</p>
             {actual ? (
               <>
@@ -86,7 +94,7 @@ export function Executive() {
                   {importadaActual && ` · v${importadaActual.version} · ${importadaActual.duracion} min`}
                 </p>
                 {importadaActual ? (
-                  <Link to={`/explorar/executive/aula?clase=${actual.id}`} className="mt-3 flex min-h-12 items-center justify-center rounded-2xl bg-accent font-semibold text-bg">
+                  <Link to={`${p.base}/aula?clase=${actual.id}`} className="mt-3 flex min-h-12 items-center justify-center rounded-2xl bg-accent font-semibold text-bg">
                     {estadoDe(actual.id, r) === 'disponible' ? 'Empezar la clase →' : 'Continuar donde te quedaste →'}
                   </Link>
                 ) : (
@@ -104,7 +112,7 @@ export function Executive() {
             <div className="mt-4 grid grid-cols-2 gap-2">
               <div className="rounded-xl bg-bg/50 p-3">
                 <p className="text-[12px] text-muted">Estudio real hoy</p>
-                <p className="font-display text-[20px] font-semibold">{horasMin(r.hoy)}</p>
+                <p className="font-display text-[20px] font-semibold">{horasMin(minutosHoy)}</p>
               </div>
               <div className="rounded-xl bg-bg/50 p-3">
                 <p className="text-[12px] text-muted">Estudio real acumulado</p>
@@ -112,17 +120,17 @@ export function Executive() {
               </div>
             </div>
             <p className="mt-2 text-[12px] text-muted">
-              Meta del programa: 180 min diarios, 6 días a la semana (18 h). Solo cuenta el tiempo registrado con ⏱️ Pomodoro dentro del Aula; el tiempo planificado no equivale al estudiado.
+              Meta del programa: 180 min diarios, 7 días a la semana (21 h). Solo cuenta el tiempo registrado con ⏱️ Pomodoro dentro del Aula; el tiempo planificado no equivale al estudiado.
             </p>
           </section>
 
           <Link
-            to="/explorar/executive/laboratorio"
+            to={p.laboratorio.ruta}
             className="mt-3 flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface px-4 py-3 hover:border-accent/50"
           >
             <span>
-              <span className="block font-semibold">🎙️ Laboratorio de voz</span>
-              <span className="block text-[13px] text-muted">Grábate y compara pausas, ritmo y muletillas con tu línea base.</span>
+              <span className="block font-semibold">{p.laboratorio.titulo}</span>
+              <span className="block text-[13px] text-muted">{p.laboratorio.descripcion}</span>
             </span>
             <span aria-hidden="true" className="text-accent">
               →
@@ -132,7 +140,7 @@ export function Executive() {
           {/* Semana 1 */}
           <section className="mt-5" aria-label="Semana 1">
             <h2 className="font-display text-[20px] font-semibold">Semana 1 · Fundamentos</h2>
-            <p className="mt-1 text-[13px] text-muted">Clases y ejercicios formativos, sin notas numéricas. La primera evaluación formal es el día 8.</p>
+            <p className="mt-1 text-[13px] text-muted">{p.textoSemana1}</p>
             <ol className="mt-2 grid gap-2">
               {SEMANA_1.map((c) => {
                 const e = estadoDe(c.id, r);
@@ -155,7 +163,7 @@ export function Executive() {
                 return (
                   <li key={c.id}>
                     {imp ? (
-                      <Link to={`/explorar/executive/aula?clase=${c.id}`} className="block rounded-2xl border border-white/10 bg-surface p-3 hover:border-accent/50" style={{ boxShadow: `inset 3px 0 0 ${ESTADO_CLASE[e].color}` }}>
+                      <Link to={`${p.base}/aula?clase=${c.id}`} className="block rounded-2xl border border-white/10 bg-surface p-3 hover:border-accent/50" style={{ boxShadow: `inset 3px 0 0 ${ESTADO_CLASE[e].color}` }}>
                         {contenido}
                       </Link>
                     ) : (
@@ -169,15 +177,16 @@ export function Executive() {
 
           {/* Malla anual */}
           <section className="mt-6" aria-label="Malla anual">
-            <h2 className="font-display text-[20px] font-semibold">Ruta de 12 meses</h2>
-            <p className="mt-1 text-[13px] text-muted">Las especializaciones no son barreras rígidas; voz, argumentación, ventas y negociación son transversales. Los hitos son metas, no logros obtenidos.</p>
+            <h2 className="font-display text-[20px] font-semibold">{p.tituloMalla}</h2>
+            <p className="mt-1 text-[13px] text-muted">{p.notaMalla}</p>
             <ol className="mt-2 grid gap-2">
-              {MALLA.map((m) => (
-                <li key={m.mes} className="flex gap-3 rounded-2xl border border-white/10 bg-surface p-3">
-                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-[14px] font-bold ${m.mes === 1 ? 'bg-accent text-bg' : 'bg-white/10'}`}>{m.mes}</span>
+              {p.malla.map((m) => (
+                <li key={m.n} className="flex gap-3 rounded-2xl border border-white/10 bg-surface p-3">
+                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-[14px] font-bold ${m.n === 1 ? 'bg-accent text-bg' : 'bg-white/10'}`}>{m.n}</span>
                   <span className="min-w-0">
-                    <span className="block text-[15px] font-semibold leading-snug">{m.especializacion}</span>
-                    <span className="block text-[13px] text-muted">🎯 {m.hito}</span>
+                    {p.id === 'SAI' && <span className="block text-[12px] text-muted">{m.etiqueta}</span>}
+                    <span className="block text-[15px] font-semibold leading-snug">{m.titulo}</span>
+                    {m.detalle && <span className="block text-[13px] text-muted">{m.detalle}</span>}
                   </span>
                 </li>
               ))}
@@ -186,6 +195,11 @@ export function Executive() {
 
           <Sincronizacion r={r} recargar={() => void cargar()} />
         </>
+      )}
+      {p.id === 'SAI' && estado !== 'cargando' && (
+        <Link to="/explorar/academia" className="mt-5 block text-[14px] text-accent">
+          Ver la ruta anterior de 12 semanas y el diagnóstico →
+        </Link>
       )}
     </>
   );
@@ -261,6 +275,7 @@ export function Aula() {
   const [pantalla, setPantalla] = useState(false);
   const [practicas, setPracticas] = useState<Record<string, number>>({});
   const pomodoro = usePomodoro();
+  const p = programaDe(id);
   const arriba = useRef<HTMLDivElement>(null);
 
   const cargar = useCallback(async () => {
@@ -278,8 +293,19 @@ export function Aula() {
       return null;
     }
   }, [id]);
-  // Grabaciones del laboratorio de voz de esta clase (y de la línea base, común a todas), para el botón «Grabar».
+  // Prácticas de esta clase en su laboratorio, para los botones «Grabar» (voz) y «Practicar» (IA).
   useEffect(() => {
+    if (p.id === 'SAI') {
+      api
+        .get<{ practicas: { ejercicio: string; clase_id: string | null }[] }>('/api/private/ia-lab')
+        .then(({ practicas: lista }) => {
+          const n: Record<string, number> = {};
+          for (const g of lista) if (g.clase_id === id) n[g.ejercicio] = (n[g.ejercicio] ?? 0) + 1;
+          setPracticas(n);
+        })
+        .catch(() => undefined);
+      return;
+    }
     api
       .get<{ grabaciones: { ejercicio: string; clase_id: string | null }[] }>('/api/private/voz')
       .then(({ grabaciones }) => {
@@ -288,7 +314,7 @@ export function Aula() {
         setPracticas(n);
       })
       .catch(() => undefined);
-  }, [id]);
+  }, [id, p.id]);
   useEffect(() => {
     void cargar().then((d) => {
       const s = Number(new URLSearchParams(window.location.search).get('s') ?? d?.progreso.seccion ?? 0);
@@ -313,7 +339,7 @@ export function Aula() {
   );
   const ir = (n: number) => {
     setSec(n);
-    window.history.replaceState(null, '', `/explorar/executive/aula?clase=${id}&s=${n}`);
+    window.history.replaceState(null, '', `${p.base}/aula?clase=${id}&s=${n}`);
     marcar('seccion', String(n));
     arriba.current?.scrollIntoView({ block: 'start' });
   };
@@ -328,12 +354,12 @@ export function Aula() {
   }
 
   if (estado === 'cargando') return <p className="mt-6 text-muted">Cargando la clase…</p>;
-  if (estado === 'sin_sesion') return <SinSesion />;
+  if (estado === 'sin_sesion') return <SinSesion p={p} />;
   if (estado === 'error' || !clase || !actual)
     return (
       <div className="mt-6">
-        <Link to="/explorar/executive" className="text-[14px] text-accent">
-          ← Executive Academy
+        <Link to={p.base} className="text-[14px] text-accent">
+          ← {p.id === 'SEA' ? 'Executive Academy' : 'STARK Academy'}
         </Link>
         <p role="alert" className="mt-3 rounded-2xl border border-white/10 bg-surface p-5">
           {error || 'No encontré esta clase.'}
@@ -349,10 +375,10 @@ export function Aula() {
     <>
       <div ref={arriba} className="scroll-mt-24" />
       <header className="pb-1 pt-5">
-        <Link to="/explorar/executive" className="text-[14px] text-accent">
-          ← Executive Academy
+        <Link to={p.base} className="text-[14px] text-accent">
+          ← {p.id === 'SEA' ? 'Executive Academy' : 'STARK Academy'}
         </Link>
-        <p className="mt-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--arc-corpcaene)]">
+        <p className="mt-2 text-[12px] font-semibold uppercase tracking-[0.12em]" style={{ color: p.color }}>
           {clase.id} · v{clase.version} · {clase.duracion} min{completada ? ' · ✓ Completada' : ''}
         </p>
         <h1 className="font-display text-[24px] font-bold leading-tight">{clase.titulo}</h1>
@@ -373,7 +399,7 @@ export function Aula() {
           </select>
         </label>
         <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-          <div className="h-full rounded-full bg-[var(--arc-corpcaene)]" style={{ width: `${((vistas + 1) / secciones.length) * 100}%` }} />
+          <div className="h-full rounded-full" style={{ background: p.color, width: `${((vistas + 1) / secciones.length) * 100}%` }} />
         </div>
       </div>
 

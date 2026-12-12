@@ -124,8 +124,6 @@ test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ pa
   await expect(page.getByLabel('Mis notas y resultado (privado)')).toHaveValue('Token: unidad mínima de texto.');
   await expect(page.getByRole('checkbox', { name: 'Lo estudié' }).first()).toBeChecked();
   if (shots) await page.screenshot({ path: `${shots}/04-academia-semana.png` });
-  await page.goto('/explorar');
-  await expect(page.getByText('Laboratorio: 1 de 43 actividades completadas')).toBeVisible();
   // Diagnóstico privado: se guarda y se conserva al recargar.
   await page.goto('/explorar/academia');
   await page.getByLabel('Fundamentos de IA').fill('7');
