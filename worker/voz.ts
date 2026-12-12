@@ -26,9 +26,31 @@ interface FilaGrabacion {
   muletillas: string | null;
   nota: string | null;
   es_base: number;
+  pausas_detalle: string | null;
 }
 
-const publica = (f: FilaGrabacion) => ({ ...f, muletillas: f.muletillas ? (JSON.parse(f.muletillas) as Record<string, number>) : null, es_base: f.es_base === 1 });
+const publica = ({ pausas_detalle, ...f }: FilaGrabacion) => ({
+  ...f,
+  muletillas: f.muletillas ? (JSON.parse(f.muletillas) as Record<string, number>) : null,
+  es_base: f.es_base === 1,
+  tramos: pausas_detalle ? (JSON.parse(pausas_detalle) as [number, number][]).map(([inicio, fin]) => ({ inicio, fin })) : null,
+});
+
+/** Momentos de las pausas: pares [inicio, fin] en ms, crecientes y dentro de la grabación. */
+function tramosValidos(v: unknown, pausas: number): string | null {
+  if (!Array.isArray(v) || v.length !== pausas || v.length > 2000) return null;
+  const pares: [number, number][] = [];
+  let anterior = -1;
+  for (const t of v) {
+    const inicio = (t as { inicio?: unknown })?.inicio;
+    const fin = (t as { fin?: unknown })?.fin;
+    if (typeof inicio !== 'number' || typeof fin !== 'number' || !Number.isInteger(inicio) || !Number.isInteger(fin)) return null;
+    if (inicio < anterior || fin <= inicio || fin > MAX_DURACION_MS + 60_000) return null;
+    pares.push([inicio, fin]);
+    anterior = fin;
+  }
+  return JSON.stringify(pares);
+}
 
 function aBase64(datos: ArrayBuffer): string {
   const bytes = new Uint8Array(datos);
@@ -112,12 +134,13 @@ export async function rutasVoz(request: Request, env: Env, path: string): Promis
     const volumen = typeof b.volumen_db === 'number' && b.volumen_db >= -120 && b.volumen_db <= 0 ? Math.round(b.volumen_db * 10) / 10 : null;
     const texto = typeof b.texto === 'string' && b.texto.trim() ? b.texto.trim().slice(0, 20_000) : null;
     const nota = typeof b.nota === 'string' && b.nota.trim() ? b.nota.trim().slice(0, 2000) : null;
+    const detalle = tramosValidos(b.tramos, pausas);
     const id = crypto.randomUUID();
     // La primera línea base pasa a ser la referencia; después solo cambia si la eliges.
     const hayBase = await env.DB.prepare('SELECT 1 FROM voz_grabacion WHERE es_base = 1 AND ejercicio = ?1 LIMIT 1').bind(ejercicio).first();
     await env.DB.prepare(
-      `INSERT INTO voz_grabacion (id, creado, ejercicio, clase_id, duracion_ms, habla_ms, pausas, pausas_largas, pausa_media_ms, volumen_db, texto, palabras, muletillas, nota, es_base)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)`,
+      `INSERT INTO voz_grabacion (id, creado, ejercicio, clase_id, duracion_ms, habla_ms, pausas, pausas_largas, pausa_media_ms, volumen_db, texto, palabras, muletillas, nota, es_base, pausas_detalle)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)`,
     )
       .bind(
         id,
@@ -135,6 +158,7 @@ export async function rutasVoz(request: Request, env: Env, path: string): Promis
         texto ? JSON.stringify(contarMuletillas(texto)) : null,
         nota,
         hayBase ? 0 : 1,
+        detalle,
       )
       .run();
     const fila = await env.DB.prepare('SELECT * FROM voz_grabacion WHERE id = ?1').bind(id).first<FilaGrabacion>();

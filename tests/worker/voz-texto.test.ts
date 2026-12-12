@@ -71,3 +71,16 @@ describe('mediciones del audio', () => {
     expect(velocidad(null, { duracion_ms: 60_000, habla_ms: 48_000 })).toBeNull();
   });
 });
+
+describe('posición de cada muletilla (para resaltarla en el texto)', () => {
+  it('devuelve el tramo exacto de cada una, en orden', async () => {
+    const { buscarMuletillas } = await import('../../worker/voz-texto');
+    const t = 'Bueno, este, la idea es simple, ¿no?';
+    const h = buscarMuletillas(t);
+    expect(h.map((x) => [x.muletilla, t.slice(x.inicio, x.fin)])).toEqual([
+      ['bueno', 'Bueno'],
+      ['este', 'este'],
+      ['¿no?', '¿no?'],
+    ]);
+  });
+});

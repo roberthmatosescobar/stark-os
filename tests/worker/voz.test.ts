@@ -23,6 +23,7 @@ const transcribir = (cuerpo: Uint8Array, tipo = 'audio/wav', conSesion = true, o
   llamar('/api/private/voz/transcribir', { method: 'POST', body: cuerpo, headers: { 'Content-Type': tipo, ...(origen ? { Origin: origen } : {}) } }, conSesion);
 
 const medidas = { duracion_ms: 60_000, habla_ms: 48_000, pausas: 12, pausas_largas: 3, pausa_media_ms: 1000, volumen_db: -22.34 };
+const tramos = Array.from({ length: 12 }, (_, i) => ({ inicio: 1000 + i * 4000, fin: 2000 + i * 4000 }));
 
 beforeAll(async () => {
   server = await startServer(8796);
@@ -63,15 +64,17 @@ describe('laboratorio de voz', () => {
   });
 
   it('guarda las cifras; la primera línea base queda como referencia y se puede cambiar', async () => {
-    let r = await llamar('/api/private/voz', { method: 'POST', body: JSON.stringify({ ejercicio: 'linea_base', ...medidas, texto: 'Bueno, o sea, son tres razones.', nota: 'Aceleré al final.' }) });
+    let r = await llamar('/api/private/voz', { method: 'POST', body: JSON.stringify({ ejercicio: 'linea_base', ...medidas, tramos, texto: 'Bueno, o sea, son tres razones.', nota: 'Aceleré al final.' }) });
     expect(r.status).toBe(201);
     const primera = r.body.grabacion;
     expect(primera).toMatchObject({ ejercicio: 'linea_base', es_base: true, palabras: 6, volumen_db: -22.3, nota: 'Aceleré al final.' });
     expect(primera.muletillas).toEqual({ bueno: 1, 'o sea': 1 });
+    expect(primera.tramos).toEqual(tramos);
+    expect(primera).not.toHaveProperty('pausas_detalle');
 
     r = await llamar('/api/private/voz', { method: 'POST', body: JSON.stringify({ ejercicio: 'linea_base', ...medidas, pausas: 20, texto: null }) });
     const segunda = r.body.grabacion;
-    expect(segunda).toMatchObject({ es_base: false, palabras: null, muletillas: null });
+    expect(segunda).toMatchObject({ es_base: false, palabras: null, muletillas: null, tramos: null });
 
     // Otro ejercicio tiene su propia línea base.
     r = await llamar('/api/private/voz', { method: 'POST', body: JSON.stringify({ ejercicio: 'libre', clase_id: 'SEA-004', ...medidas }) });
@@ -94,6 +97,9 @@ describe('laboratorio de voz', () => {
     expect((await mal({ duracion_ms: 10 * 60_000 })).status).toBe(400);
     expect((await mal({ ejercicio: '' })).status).toBe(400);
     expect((await mal({ volumen_db: 5 })).body.grabacion.volumen_db).toBeNull();
+    // Momentos de pausa que no cuadran con el total o desordenados se descartan (las cifras se guardan igual).
+    expect((await mal({ tramos: tramos.slice(1) })).body.grabacion.tramos).toBeNull();
+    expect((await mal({ tramos: [...tramos].reverse() })).body.grabacion.tramos).toBeNull();
   });
 
   it('el audio nunca se guarda en la base de datos', async () => {
