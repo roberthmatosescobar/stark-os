@@ -1,4 +1,4 @@
-// Aula de la Executive Academy: Markdown seguro + componentes interactivos.
+// Aula de la Executive Academy y de la STARK Academy de IA: Markdown seguro + componentes interactivos.
 // - Nunca se inserta HTML: cada elemento se construye con React. Los enlaces solo admiten http(s).
 // - Los diagramas Mermaid se dibujan con un componente propio (sin ejecutar código del archivo).
 // - Los controles descritos en la clase (agenda, simulador, gráficos, selector, casillas, prompts) se reconstruyen
@@ -13,7 +13,7 @@ export interface Contexto {
   seccion: string;
   progreso: Record<string, string>;
   marcar: (clave: string, valor: string | null) => void;
-  /** Grabaciones guardadas en el laboratorio de voz, por ejercicio (para el botón «Grabar»). */
+  /** Prácticas guardadas en el laboratorio del programa (voz o IA), por ejercicio, para los botones «Grabar» y «Practicar». */
   practicas?: Record<string, number>;
 }
 
@@ -170,7 +170,13 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
         salida.push(<BotonGrabar key={k} claseId={ctx.claseId} nombre={grabar[1].trim()} practicas={ctx.practicas} />);
         continue;
       }
-      const ref = /^\*\*SEA-R\d{3}:/.test(p.raw.trim());
+      // «**Practicar:** nombre del ejercicio» → botón que abre el laboratorio de IA con la clase y el ejercicio elegidos.
+      const practicar = /^\*\*Practicar:\*\*\s*(.{2,120})$/.exec(p.raw.trim());
+      if (practicar) {
+        salida.push(<BotonPracticar key={k} claseId={ctx.claseId} nombre={practicar[1].trim()} practicas={ctx.practicas} />);
+        continue;
+      }
+      const ref = /^\*\*(?:SEA|SAI)-R\d{3}:/.test(p.raw.trim());
       if (ref) {
         salida.push(
           <p key={k} className="mt-4 flex gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-3 text-[15px] leading-relaxed">
@@ -386,6 +392,26 @@ function BotonGrabar({ claseId, nombre, practicas }: { claseId: string; nombre: 
         <span className="block font-semibold text-accent">🎙️ Grabar este ejercicio</span>
         <span className="block text-[13px] text-muted">
           {nombre} · {veces === 0 ? 'aún sin grabaciones' : `${veces} ${veces === 1 ? 'grabación' : 'grabaciones'} en el laboratorio`}
+        </span>
+      </span>
+      <span aria-hidden="true" className="text-accent">
+        →
+      </span>
+    </Link>
+  );
+}
+
+function BotonPracticar({ claseId, nombre, practicas }: { claseId: string; nombre: string; practicas?: Record<string, number> }) {
+  const veces = practicas?.[nombre] ?? 0;
+  return (
+    <Link
+      to={`/explorar/ia/laboratorio?clase=${encodeURIComponent(claseId)}&ejercicio=${encodeURIComponent(nombre)}`}
+      className="mt-4 flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-accent/50 bg-accent/10 px-4 py-3"
+    >
+      <span>
+        <span className="block font-semibold text-accent">🧪 Practicar en el Laboratorio de IA</span>
+        <span className="block text-[13px] text-muted">
+          {nombre} · {veces === 0 ? 'aún sin prácticas' : `${veces} ${veces === 1 ? 'práctica guardada' : 'prácticas guardadas'}`}
         </span>
       </span>
       <span aria-hidden="true" className="text-accent">

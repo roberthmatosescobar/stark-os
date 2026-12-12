@@ -120,6 +120,10 @@ test('Seguimientos sin sesión pide entrar con passkey', async ({ page }) => {
 test('Academia sin sesión: se recorre la ruta y se invita a entrar para guardar', async ({ page }) => {
   await page.goto('/explorar');
   await page.getByRole('link', { name: /STARK Academy · Programa 2027/ }).click();
+  await expect(page).toHaveURL(/\/explorar\/ia$/);
+  await expect(page.getByRole('heading', { name: 'STARK Academy', level: 1 })).toBeVisible();
+  await expect(page.getByText('La STARK Academy es privada')).toBeVisible();
+  await page.getByRole('link', { name: /Ver la ruta anterior/ }).click();
   await expect(page.getByRole('heading', { name: 'STARK Academy', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Diagnóstico e inducción' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Diagnóstico de tus 8 competencias' })).toBeVisible();
@@ -224,7 +228,7 @@ test('ARC sin sesión pide entrar con passkey', async ({ page }) => {
 });
 
 test('ninguna página se ensancha ni se corta a los lados (iPhone)', async ({ page }) => {
-  for (const ruta of ['/', '/radar', '/radar?tema=empleo', '/caene', '/caene?area=oportunidades', '/caene?area=normativa', '/explorar', '/explorar/catalogo', '/explorar/biblioteca', '/explorar/academia', '/explorar/biblioteca?ver=podcasts', '/explorar/casos', '/explorar/ideas', '/jarvis', '/arc', '/explorar/executive', '/explorar/executive/aula', '/seguimientos', '/compartir', '/guardados', '/perfil', '/buscar']) {
+  for (const ruta of ['/', '/radar', '/radar?tema=empleo', '/caene', '/caene?area=oportunidades', '/caene?area=normativa', '/explorar', '/explorar/catalogo', '/explorar/biblioteca', '/explorar/academia', '/explorar/biblioteca?ver=podcasts', '/explorar/casos', '/explorar/ideas', '/jarvis', '/arc', '/explorar/executive', '/explorar/executive/aula', '/explorar/ia', '/explorar/ia/laboratorio', '/seguimientos', '/compartir', '/guardados', '/perfil', '/buscar']) {
     await page.goto(ruta);
     await page.waitForLoadState('networkidle');
     const { ancho, vista } = await page.evaluate(() => ({ ancho: document.documentElement.scrollWidth, vista: window.innerWidth }));

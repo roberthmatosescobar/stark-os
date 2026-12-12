@@ -1,5 +1,6 @@
 // Laboratorio de voz (0.16): transcripción con Whisper (Workers AI) y mediciones de cada grabación. PRIVADO.
 // El audio llega solo para transcribirlo y no se guarda: ni en D1 ni en ningún otro lugar.
+import { CODIGO_CLASE } from './programas';
 import type { Env } from './env';
 import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
@@ -123,7 +124,7 @@ export async function rutasVoz(request: Request, env: Env, path: string): Promis
     const b = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
     const ejercicio = typeof b.ejercicio === 'string' ? b.ejercicio.trim().slice(0, 120) : '';
     if (!ejercicio) return invalido('Falta el ejercicio.');
-    const clase = typeof b.clase_id === 'string' && /^SEA-\d{3}$/.test(b.clase_id) ? b.clase_id : null;
+    const clase = typeof b.clase_id === 'string' && CODIGO_CLASE.test(b.clase_id) ? b.clase_id : null;
     const duracion = entero(b.duracion_ms, 500, MAX_DURACION_MS);
     const habla = entero(b.habla_ms, 0, MAX_DURACION_MS);
     const pausas = entero(b.pausas, 0, 2000);

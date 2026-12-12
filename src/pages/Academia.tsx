@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from '../lib/router';
 import { Programa } from '../components/Programa';
-import { NOMBRE_RUTA, RUTA, TIPO, TOTAL_ITEMS, itemsDe, useProgreso, type Semana } from '../lib/academia';
+import { NOMBRE_RUTA, RUTA, TIPO, itemsDe, useProgreso, type Semana } from '../lib/academia';
 
 const fechaCorta = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Lima' });
 const verificadoTexto = (f?: string) => (f ? `Enlace verificado el ${fechaCorta.format(new Date(`${f}T12:00:00-05:00`))}` : 'Enlace sin verificar');
@@ -38,9 +38,6 @@ const tarjeta = 'block rounded-2xl border border-white/10 bg-surface p-4 hover:b
 
 /** Mi espacio (0.18): productividad, formación, biblioteca e ideas. Aquí llegarán Finanzas y Mis libros. */
 export function Explorar() {
-  const { estado, hechos } = useProgreso();
-  const todos = RUTA.semanas.flatMap(itemsDe);
-  const hecho = estado === 'ok' ? hechos(todos) : 0;
   return (
     <>
       <header className="pb-1 pt-6">
@@ -60,24 +57,21 @@ export function Explorar() {
       </Grupo>
 
       <Grupo titulo="Formación">
-        <Link to="/explorar/academia" className="glow-border block rounded-2xl bg-card/70 p-5">
+        <Link to="/explorar/ia" className="block rounded-2xl border border-accent/40 bg-card/70 p-5 hover:border-accent">
           <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">STARK Academy · Programa 2027</p>
           <h3 className="mt-1 font-display text-[22px] font-semibold leading-snug">Líder en estrategia y transformación con IA</h3>
-          <p className="mt-2 text-[15px] text-muted">
-            {estado === 'ok' ? `Laboratorio: ${hecho} de ${TOTAL_ITEMS} actividades completadas` : '12 meses · 8 horas por semana · cursos gratuitos cada semana'}
-          </p>
-          {estado === 'ok' && (
-            <div className="mt-3">
-              <Barra valor={hecho} total={TOTAL_ITEMS} etiqueta="Avance de la ruta" />
-            </div>
-          )}
-          <p className="mt-3 text-[15px] font-semibold text-accent">{hecho ? 'Continuar el programa →' : 'Empezar con el diagnóstico →'}</p>
+          <p className="mt-2 text-[15px] text-muted">6 meses · 7 clases de 180 minutos por semana · desde el 14 de diciembre</p>
+          <p className="mt-3 text-[15px] font-semibold text-accent">Ir al Aula →</p>
         </Link>
         <Link to="/explorar/executive" className={`${tarjeta} mt-2.5 p-5`}>
           <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">STARK Executive Academy</p>
           <h3 className="mt-1 font-display text-[22px] font-semibold leading-snug">Comunicación, voz y negociación del fundador</h3>
           <p className="mt-2 text-[15px] text-muted">Clases de 180 minutos con laboratorio de voz y casos de CAENE.</p>
           <p className="mt-3 text-[15px] font-semibold text-accent">Ir al Aula →</p>
+        </Link>
+        <Link to="/explorar/ia/laboratorio" className={`${tarjeta} mt-2.5`}>
+          <h3 className="text-[16px] font-medium">Laboratorio de IA</h3>
+          <p className="mt-0.5 text-[14px] text-muted">Prompts, respuestas de cada modelo y tu evaluación con rúbrica.</p>
         </Link>
         <Link to="/explorar/executive/laboratorio" className={`${tarjeta} mt-2.5`}>
           <h3 className="text-[16px] font-medium">Laboratorio de voz</h3>

@@ -7,6 +7,7 @@ import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
 import { estadoSync, sincronizarClases } from './executive-sync';
 import { MINUTOS_SQL } from './pomodoro';
+import { PATRON_CLASE } from './programas';
 
 const MAX_BYTES = 512 * 1024;
 const iso = () => new Date().toISOString();
@@ -26,18 +27,21 @@ export interface Vista {
 export function analizarClase(md: string): Vista | string {
   if (!md.trim()) return 'El archivo está vacío.';
   if (new TextEncoder().encode(md).length > MAX_BYTES) return 'El archivo supera 512 KB.';
-  const cab = /^#\s+STARK Executive Academy\s+[—–-]\s+(SEA-\d{3})\s+v(\d+(?:\.\d+)*)\s*$/m.exec(md.split('\n').find((l) => l.trim()) ?? '');
-  if (!cab) return 'La primera línea debe ser «# STARK Executive Academy — SEA-000 v1.0».';
+  const primera = md.split('\n').find((l) => l.trim()) ?? '';
+  const cab =
+    /^#\s+STARK Executive Academy\s+[—–-]\s+(SEA-\d{3})\s+v(\d+(?:\.\d+)*)\s*$/.exec(primera) ??
+    /^#\s+STARK Academy(?: de IA| IA)?\s+[—–-]\s+(SAI-\d{3})\s+v(\d+(?:\.\d+)*)\s*$/.exec(primera);
+  if (!cab) return 'La primera línea debe ser «# STARK Executive Academy — SEA-000 v1.0» o «# STARK Academy de IA — SAI-000 v1.0».';
   const [, id, version] = cab;
   const advertencias: string[] = [];
-  const codigo = /^\s*-\s*Código:\s*(SEA-\d{3})/im.exec(md)?.[1];
+  const codigo = new RegExp(`^\\s*-\\s*Código:\\s*(${PATRON_CLASE})`, 'im').exec(md)?.[1];
   if (codigo && codigo !== id) return `El código del encabezado (${id}) no coincide con el de la ficha (${codigo}).`;
   const verFicha = /^\s*-\s*Versión(?: académica)?:\s*(\d+(?:\.\d+)*)/im.exec(md)?.[1];
   if (verFicha && verFicha !== version) return `La versión del encabezado (${version}) no coincide con la de la ficha (${verFicha}).`;
   const titulo =
     /^##\s+Clase\s+\d+\s+[—–-]\s+(.+)$/m.exec(md)?.[1].trim() ?? /^#\s+(?!STARK)(?!\d)(.+)$/m.exec(md)?.[1].trim() ?? id;
   const semanaTxt = /^\s*-\s*Semana:\s*(\d+)/im.exec(md)?.[1];
-  const semana = semanaTxt ? Number(semanaTxt) : /^SEA-00[1-8]$/.test(id) ? 1 : null;
+  const semana = semanaTxt ? Number(semanaTxt) : /^SEA-00[1-8]$|^SAI-00[1-7]$/.test(id) ? 1 : null;
 
   // Agenda: la tabla que sigue a «Agenda académica», con columnas Unidad | Minutos.
   const agenda: { unidad: string; minutos: number }[] = [];
@@ -84,11 +88,11 @@ export async function rutasExecutive(request: Request, env: Env, path: string): 
     const estudio = await LIBRE(env);
     const inicioHoy = new Date(Date.parse(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(new Date())}T00:00:00-05:00`)).toISOString();
     const hoy = await env.DB.prepare(
-      `SELECT COALESCE(SUM(${MINUTOS_SQL}), 0) AS m FROM pomodoro
-       WHERE clase_id IS NOT NULL AND tipo = 'enfoque' AND estado = 'completado' AND inicio >= ?1`,
+      `SELECT substr(clase_id, 1, 3) AS programa, COALESCE(SUM(${MINUTOS_SQL}), 0) AS m FROM pomodoro
+       WHERE clase_id IS NOT NULL AND tipo = 'enfoque' AND estado = 'completado' AND inicio >= ?1 GROUP BY programa`,
     )
       .bind(inicioHoy)
-      .first<{ m: number }>();
+      .all<{ programa: string; m: number }>();
     const porClase: Record<string, Record<string, string>> = {};
     for (const p of progreso.results) (porClase[p.clase_id] ??= {})[p.clave] = p.valor;
     return json(
@@ -97,7 +101,8 @@ export async function rutasExecutive(request: Request, env: Env, path: string): 
         clases: clases.results,
         progreso: porClase,
         estudio: Object.fromEntries(estudio.results.map((e) => [e.clase_id, { pomodoros: e.pomodoros, minutos: Math.round(e.minutos) }])),
-        hoy: Math.round(hoy?.m ?? 0),
+        hoy: Math.round(hoy.results.reduce((a, h) => a + h.m, 0)),
+        hoy_por_programa: Object.fromEntries(hoy.results.map((h) => [h.programa, Math.round(h.m)])),
         sync: await estadoSync(env),
         sync_configurado: Boolean(env.GH_PRIVADO_TOKEN),
       },
@@ -133,7 +138,7 @@ export async function rutasExecutive(request: Request, env: Env, path: string): 
     return json({ ok: true, vista: v, importado: ahora }, { status: 201, surface: 'private' });
   }
 
-  const m = /^\/api\/private\/executive\/clase\/(SEA-\d{3})(?:\/(progreso|nota))?$/.exec(path);
+  const m = new RegExp(`^/api/private/executive/clase/(${PATRON_CLASE})(?:/(progreso|nota))?$`).exec(path);
   if (!m) return error(404, 'not_found', 'private', 'Ruta no encontrada.');
   const [, id, sub] = m;
   const clase = await env.DB.prepare('SELECT id, version, titulo, semana, duracion, markdown, bytes, importado FROM ea_clase WHERE id = ?1 AND vigente = 1')
