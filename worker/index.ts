@@ -5,7 +5,7 @@ import { error, json } from './http/headers';
 import { dispararEdicion, rutasInteligencia, sincronizar } from './inteligencia';
 import { rutasAcademia, rutasGuardados, rutasSeguimientos } from './seguimientos';
 import { rutasJarvis } from './jarvis';
-import { rutasConectado } from './conectado';
+import { rutaCompartirAtajo, rutasConectado } from './conectado';
 import { rutasIdeas } from './ideas';
 import { rutasBiblioteca } from './biblioteca';
 import { informesDominicales, rutasCaene, rutasCaenePublicas } from './caene';
@@ -91,6 +91,7 @@ export default {
       if (path.startsWith('/api/private/')) return await handlePrivate(request, env, path);
       if (path.startsWith('/api/auth/')) return await handleAuth(request, env, path);
       if (path === '/api/telegram') return await rutaTelegram(request, env);
+      if (path === '/api/compartir') return await rutaCompartirAtajo(request, env);
       if (path.startsWith('/api/')) return error(404, 'not_found', 'public', 'Ruta no encontrada.');
       return env.ASSETS.fetch(request);
     } catch (err) {

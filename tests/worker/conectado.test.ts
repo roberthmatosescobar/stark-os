@@ -77,6 +77,59 @@ describe('privado', () => {
   });
 });
 
+describe('atajo de iPhone con llave (0.18)', () => {
+  const atajo = (consulta: string, llave?: string, init: RequestInit = {}) =>
+    fetch(`${server.url}/api/compartir${consulta}`, {
+      method: 'POST',
+      ...init,
+      headers: { ...(llave ? { Authorization: `Bearer ${llave}` } : {}), ...(init.headers ?? {}) },
+    }).then(async (r) => ({ status: r.status, tipo: r.headers.get('content-type') ?? '', cache: r.headers.get('cache-control'), texto: await r.text() }));
+  const destino = encodeURIComponent('https://ejemplo.invalid/indecopi-atajo?utm_source=safari');
+
+  it('sin llave creada o con una llave falsa no guarda nada', async () => {
+    const r = await atajo(`?url=${destino}`, 'stark_llave-falsa-de-prueba-0000');
+    expect(r.status).toBe(401);
+    expect(r.tipo).toMatch(/text\/plain/);
+    expect(r.cache).toBe('no-store');
+    expect((await atajo(`?url=${destino}`)).status).toBe(401);
+  });
+
+  it('la llave se crea con passkey, se muestra una vez y guarda el enlace en la bandeja', async () => {
+    expect((await llamar('/api/private/compartir/llave', { method: 'POST' }, false)).status).toBe(401);
+    const creada = await enviar('/api/private/compartir/llave', {});
+    expect(creada.status).toBe(201);
+    const llave: string = creada.body.llaveNueva;
+    expect(llave).toMatch(/^stark_[A-Za-z0-9_-]{40,}$/);
+    expect(creada.body.llave).toMatchObject({ activa: true, usada: null });
+    const estado = await llamar('/api/private/compartir/llave');
+    expect(JSON.stringify(estado.body)).not.toContain(llave);
+
+    expect((await atajo('', llave, { method: 'GET' })).status).toBe(405);
+    const r = await atajo(`?url=${destino}&title=${encodeURIComponent('Indecopi y el atajo')}`, llave);
+    expect(r.status).toBe(201);
+    expect(r.texto).toContain('Guardado en tu bandeja de STARK OS');
+    const lista = (await llamar('/api/private/compartidos')).body.compartidos;
+    expect(lista[0]).toMatchObject({ url: 'https://ejemplo.invalid/indecopi-atajo', titulo: 'Indecopi y el atajo' });
+    expect((await llamar('/api/private/compartir/llave')).body.llave.usada).toBeTruthy();
+
+    // También acepta el enlace en el cuerpo JSON y rechaza lo que no es https público.
+    const json = await atajo('', llave, { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: 'https://ejemplo.invalid/otra-nota' }) });
+    expect(json.status).toBe(201);
+    expect((await atajo(`?url=${encodeURIComponent('http://inseguro.pe/x')}`, llave)).status).toBe(400);
+
+    // Cambiar la llave invalida la anterior; desactivarla corta el atajo.
+    const otra = (await enviar('/api/private/compartir/llave', {})).body.llaveNueva;
+    expect(otra).not.toBe(llave);
+    expect((await atajo(`?url=${destino}`, llave)).status).toBe(401);
+    expect((await atajo(`?url=${destino}`, otra)).status).toBe(201);
+    const fuera = await llamar('/api/private/compartir/llave', { method: 'DELETE' });
+    expect(fuera.body.llave.activa).toBe(false);
+    expect((await atajo(`?url=${destino}`, otra)).status).toBe(401);
+
+    for (const c of (await llamar('/api/private/compartidos')).body.compartidos) await llamar(`/api/private/compartidos/${c.id}`, { method: 'DELETE' });
+  });
+});
+
 describe('biblioteca semanal', () => {
   it('sirve libros, especial, cursos, podcasts y canales con imágenes propias', async () => {
     const r = await llamar('/api/public/biblioteca', {}, false);

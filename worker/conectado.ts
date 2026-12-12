@@ -1,8 +1,9 @@
 // 0.7 Connected: bandeja de enlaces compartidos y personalización de Inicio. Todo PRIVADO.
 // Nada de esto se envía a Gemini: los enlaces solo se leen para sacar título y descripción públicos.
 import type { Env } from './env';
-import { error, json } from './http/headers';
-import { sameOrigin } from './auth/guards';
+import { error, json, texto } from './http/headers';
+import { isRateLimited, recordFailure, sameOrigin } from './auth/guards';
+import { randomToken, safeEqual, sha256 } from './lib/crypto';
 import { COLUMNAS, tarjeta, type FilaArticulo } from './inteligencia';
 
 const MAX_COMPARTIDOS = 300;
@@ -150,6 +151,92 @@ async function listar(env: Env) {
   }));
 }
 
+interface DatosEnlace {
+  url?: unknown;
+  titulo?: unknown;
+  texto?: unknown;
+  nota?: unknown;
+}
+
+type Guardado = { ok: true; url: string; titulo: string | null } | { ok: false; codigo: string; mensaje: string };
+
+/** Guarda (o actualiza) un enlace en la bandeja. Lo usan la app (con passkey) y el Atajo de iPhone (con su llave). */
+async function guardarEnlace(env: Env, d: DatosEnlace): Promise<Guardado> {
+  const url = urlCompartida(d.url, d.texto);
+  if (!url) return { ok: false, codigo: 'url', mensaje: 'Comparte un enlace https de una página pública.' };
+  const nota = typeof d.nota === 'string' ? d.nota.trim().slice(0, 1000) || null : null;
+  const existe = await env.DB.prepare('SELECT 1 AS si FROM compartido WHERE url = ?').bind(url).first();
+  if (!existe) {
+    const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM compartido').first<{ n: number }>();
+    if ((total?.n ?? 0) >= MAX_COMPARTIDOS) return { ok: false, codigo: 'limite', mensaje: `Tu bandeja admite ${MAX_COMPARTIDOS} enlaces: borra algunos.` };
+  }
+  const m = await metadatos(url);
+  const tituloEnviado = typeof d.titulo === 'string' ? d.titulo.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+  const titulo = m.titulo || tituloEnviado || null;
+  const rel = await relacionadas(env, `${titulo ?? ''} ${m.descripcion ?? ''}`);
+  await env.DB.prepare(
+    `INSERT INTO compartido (url, titulo, descripcion, medio, nota, relacionadas, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+     ON CONFLICT(url) DO UPDATE SET titulo = coalesce(?2, titulo), descripcion = coalesce(?3, descripcion), medio = coalesce(?4, medio), nota = coalesce(?5, nota), relacionadas = ?6, creado = ?7`,
+  )
+    .bind(url, titulo, m.descripcion, m.medio, nota, JSON.stringify(rel), new Date().toISOString())
+    .run();
+  return { ok: true, url, titulo };
+}
+
+// ---------- Atajo de iPhone con llave ----------
+
+async function estadoLlave(env: Env): Promise<{ activa: boolean; creada: string | null; usada: string | null }> {
+  const fila = await env.DB.prepare('SELECT creada, usada FROM llave_compartir WHERE id = 1').first<{ creada: string; usada: string | null }>();
+  return { activa: !!fila, creada: fila?.creada ?? null, usada: fila?.usada ?? null };
+}
+
+function llaveDe(request: Request): string {
+  const auth = request.headers.get('Authorization') ?? '';
+  const bearer = auth.match(/^Bearer\s+(\S+)$/i)?.[1];
+  return (bearer ?? request.headers.get('X-Stark-Llave') ?? '').trim();
+}
+
+async function datosDelAtajo(request: Request): Promise<DatosEnlace> {
+  const q = new URL(request.url).searchParams;
+  const d: DatosEnlace = { url: q.get('url') ?? undefined, texto: q.get('text') ?? q.get('texto') ?? undefined, titulo: q.get('title') ?? q.get('titulo') ?? undefined };
+  if (d.url || d.texto) return d;
+  const tipo = request.headers.get('Content-Type') ?? '';
+  try {
+    if (/application\/json/i.test(tipo)) return { ...d, ...((await request.json()) as DatosEnlace) };
+    if (/form-data|x-www-form-urlencoded/i.test(tipo)) {
+      const f = await request.formData();
+      const v = (k: string) => (typeof f.get(k) === 'string' ? (f.get(k) as string) : undefined);
+      return { url: v('url'), texto: v('text') ?? v('texto'), titulo: v('title') ?? v('titulo') };
+    }
+    const crudo = (await request.text()).slice(0, 4000);
+    return { texto: crudo };
+  } catch {
+    return d;
+  }
+}
+
+/**
+ * POST /api/compartir: el Atajo «STARK OS» del iPhone guarda el enlace en la bandeja sin abrir Safari.
+ * Se autoriza con la llave del Atajo (cabecera «Authorization: Bearer …»), no con la cookie de passkey: Safari y la app
+ * instalada en la pantalla de inicio no comparten sesión, por eso abrir /compartir desde el Atajo no encontraba la sesión.
+ * Responde en texto plano para que el Atajo lo muestre en una notificación.
+ */
+export async function rutaCompartirAtajo(request: Request, env: Env): Promise<Response> {
+  if (request.method !== 'POST') return texto('Usa POST desde el Atajo «STARK OS».', 405);
+  if (await isRateLimited(request, env)) return texto('Demasiados intentos fallidos. Espera 15 minutos.', 429);
+  const llave = llaveDe(request);
+  const fila = await env.DB.prepare('SELECT hash FROM llave_compartir WHERE id = 1').first<{ hash: string }>();
+  const valida = !!fila && llave.length >= 20 && llave.length <= 200 && (await safeEqual(await sha256(llave), fila.hash));
+  if (!valida) {
+    await recordFailure(request, env);
+    return texto('Llave no válida: crea una nueva en tu bandeja de STARK OS y pégala en el Atajo.', 401);
+  }
+  const r = await guardarEnlace(env, await datosDelAtajo(request));
+  if (!r.ok) return texto(r.mensaje, 400);
+  await env.DB.prepare('UPDATE llave_compartir SET usada = ? WHERE id = 1').bind(new Date().toISOString()).run();
+  return texto(`Guardado en tu bandeja de STARK OS${r.titulo ? `: ${r.titulo}` : '.'}`, 201);
+}
+
 // ---------- Intereses ----------
 
 export async function pesosDeInteres(env: Env): Promise<{ temas: Record<string, number>; regiones: Record<string, number>; senales: number }> {
@@ -169,9 +256,10 @@ export async function pesosDeInteres(env: Env): Promise<{ temas: Record<string, 
 
 export async function rutasConectado(request: Request, env: Env, path: string): Promise<Response | null> {
   const esCompartidos = path.startsWith('/api/private/compartidos');
+  const esLlave = path === '/api/private/compartir/llave';
   const esSenal = path === '/api/private/senales';
   const esIntereses = path === '/api/private/intereses';
-  if (!esCompartidos && !esSenal && !esIntereses) return null;
+  if (!esCompartidos && !esLlave && !esSenal && !esIntereses) return null;
   const metodo = request.method;
   if (metodo !== 'GET' && !sameOrigin(request)) return error(403, 'origin', 'private', 'Origen no permitido.');
 
@@ -201,28 +289,33 @@ export async function rutasConectado(request: Request, env: Env, path: string): 
   if (path === '/api/private/compartidos' && metodo === 'GET') return json({ ok: true, compartidos: await listar(env) }, { surface: 'private' });
 
   if (path === '/api/private/compartidos' && metodo === 'POST') {
-    let d: { url?: unknown; titulo?: unknown; texto?: unknown; nota?: unknown };
+    let d: DatosEnlace;
     try {
       d = await request.json();
     } catch {
       return error(400, 'json', 'private', 'Solicitud inválida.');
     }
-    const url = urlCompartida(d.url, d.texto);
-    if (!url) return error(400, 'url', 'private', 'Comparte un enlace https de una página pública.');
-    const nota = typeof d.nota === 'string' ? d.nota.trim().slice(0, 1000) || null : null;
-    const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM compartido').first<{ n: number }>();
-    if ((total?.n ?? 0) >= MAX_COMPARTIDOS) return error(400, 'limite', 'private', `Tu bandeja admite ${MAX_COMPARTIDOS} enlaces: borra algunos.`);
-    const m = await metadatos(url);
-    const tituloEnviado = typeof d.titulo === 'string' ? d.titulo.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
-    const titulo = m.titulo || tituloEnviado || null;
-    const rel = await relacionadas(env, `${titulo ?? ''} ${m.descripcion ?? ''}`);
-    await env.DB.prepare(
-      `INSERT INTO compartido (url, titulo, descripcion, medio, nota, relacionadas, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-       ON CONFLICT(url) DO UPDATE SET titulo = coalesce(?2, titulo), descripcion = coalesce(?3, descripcion), medio = coalesce(?4, medio), nota = coalesce(?5, nota), relacionadas = ?6, creado = ?7`,
-    )
-      .bind(url, titulo, m.descripcion, m.medio, nota, JSON.stringify(rel), new Date().toISOString())
-      .run();
+    const r = await guardarEnlace(env, d);
+    if (!r.ok) return error(400, r.codigo, 'private', r.mensaje);
     return json({ ok: true, compartidos: await listar(env) }, { status: 201, surface: 'private' });
+  }
+
+  if (esLlave) {
+    if (metodo === 'GET') return json({ ok: true, llave: await estadoLlave(env) }, { surface: 'private' });
+    if (metodo === 'POST') {
+      // Crea o cambia la llave. La anterior deja de servir al instante. La llave en claro solo viaja en esta respuesta.
+      const llave = `stark_${randomToken(32)}`;
+      await env.DB.prepare(
+        'INSERT INTO llave_compartir (id, hash, creada, usada) VALUES (1, ?1, ?2, NULL) ON CONFLICT(id) DO UPDATE SET hash = ?1, creada = ?2, usada = NULL',
+      )
+        .bind(await sha256(llave), new Date().toISOString())
+        .run();
+      return json({ ok: true, llaveNueva: llave, llave: await estadoLlave(env) }, { status: 201, surface: 'private' });
+    }
+    if (metodo === 'DELETE') {
+      await env.DB.prepare('DELETE FROM llave_compartir').run();
+      return json({ ok: true, llave: await estadoLlave(env) }, { surface: 'private' });
+    }
   }
 
   const borrar = path.match(/^\/api\/private\/compartidos\/(\d{1,9})$/);

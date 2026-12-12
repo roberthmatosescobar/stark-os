@@ -168,6 +168,11 @@ test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ pa
   await expect(page).toHaveURL(/\/compartir$/);
   await expect(page.getByRole('link', { name: 'Indecopi cambia sus multas' })).toBeVisible();
   await expect(page.getByText(/Notas relacionadas en STARK OS/)).toBeVisible();
+  // 0.18: llave del Atajo de iPhone (se muestra una sola vez).
+  await page.getByRole('button', { name: 'Crear llave' }).click();
+  await expect(page.getByText('Tu llave (cópiala ahora: no se vuelve a mostrar)')).toBeVisible();
+  await expect(page.getByText(/^stark_[A-Za-z0-9_-]{40,}$/)).toBeVisible();
+  await expect(page.getByText(/Llave activa desde/)).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/09-compartir.png`, fullPage: true });
 
   await page.goto('/perfil');

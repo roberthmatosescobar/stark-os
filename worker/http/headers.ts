@@ -23,3 +23,12 @@ export function json(data: unknown, init: { status?: number; surface: Surface; h
 export function error(status: number, code: string, surface: Surface, message: string): Response {
   return json({ ok: false, error: code, message }, { status, surface });
 }
+
+/** Respuesta en texto plano (para el Atajo de iPhone, que muestra el cuerpo tal cual en una notificación). */
+export function texto(mensaje: string, status = 200): Response {
+  const headers = new Headers();
+  for (const [k, v] of Object.entries(BASE)) headers.set(k, v);
+  headers.set('Content-Type', 'text/plain; charset=utf-8');
+  headers.set('Cache-Control', 'no-store');
+  return new Response(mensaje, { status, headers });
+}

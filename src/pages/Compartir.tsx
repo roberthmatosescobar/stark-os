@@ -1,5 +1,7 @@
 // 0.7 Compartir a STARK OS: bandeja privada de enlaces. Llega aquí desde el Atajo de iPhone
 // (/compartir?url=…) o pegando el enlace. Nada de esto va a Gemini.
+// 0.18: el Atajo guarda directo con su llave (POST /api/compartir), sin abrir Safari. Si alguien llega aquí sin sesión,
+// el enlace queda en espera en este navegador y se guarda solo al volver con la passkey.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../lib/api';
 import { Link } from '../lib/router';
@@ -18,13 +20,36 @@ interface Compartido {
   relacionadas: Articulo[];
 }
 
-function leerEntrada() {
+interface Entrada {
+  url: string;
+  texto: string;
+  titulo: string;
+}
+
+interface EstadoLlave {
+  activa: boolean;
+  creada: string | null;
+  usada: string | null;
+}
+
+const PENDIENTE = 'stark-compartir-pendiente';
+
+function leerEntrada(): Entrada | null {
   const p = new URLSearchParams(window.location.search);
   const url = p.get('url') ?? '';
   const texto = p.get('text') ?? '';
   const titulo = p.get('title') ?? '';
-  return url || texto ? { url, texto, titulo } : null;
+  if (url || texto) return { url, texto, titulo };
+  // Enlace que llegó sin sesión (p. ej., el Atajo antiguo abrió Safari): se guarda ahora que hay sesión.
+  try {
+    const guardada = JSON.parse(localStorage.getItem(PENDIENTE) ?? 'null') as Entrada | null;
+    return guardada && (guardada.url || guardada.texto) ? guardada : null;
+  } catch {
+    return null;
+  }
 }
+
+const fechaCorta = (iso: string) => new Date(iso).toLocaleString('es-PE', { timeZone: 'America/Lima', dateStyle: 'medium', timeStyle: 'short' });
 
 export function Compartir() {
   const [entrada] = useState(leerEntrada);
@@ -34,6 +59,7 @@ export function Compartir() {
   const [enlace, setEnlace] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const recibido = useRef(false);
+  const [pendiente, setPendiente] = useState(false);
 
   const guardar = useCallback(async (datos: { url: string; texto?: string; titulo?: string }) => {
     setOcupado(true);
@@ -59,7 +85,17 @@ export function Compartir() {
         recibido.current = true;
         window.history.replaceState(null, '', '/compartir');
         const ok = await guardar(entrada);
-        if (ok) return;
+        if (ok) {
+          localStorage.removeItem(PENDIENTE);
+          return;
+        }
+        // Sin sesión: el enlace no se pierde; queda en espera en este navegador.
+        try {
+          localStorage.setItem(PENDIENTE, JSON.stringify(entrada));
+          setPendiente(true);
+        } catch {
+          /* modo privado: no se puede guardar en espera */
+        }
       }
       try {
         const r = await api.get<{ compartidos: Compartido[] }>('/api/private/compartidos');
@@ -109,7 +145,12 @@ export function Compartir() {
       )}
       {estado === 'sin_sesion' && (
         <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
-          <p>Tu bandeja es privada: entra con tu passkey y vuelve a compartir el enlace.</p>
+          <p>
+            {pendiente
+              ? 'Tu bandeja es privada. Este enlace quedó en espera en este navegador: entra con tu passkey y vuelve a abrir tu bandeja para que se guarde.'
+              : 'Tu bandeja es privada: entra con tu passkey para verla.'}
+          </p>
+          <p className="mt-2 text-[14px] text-muted">Para no tener que entrar desde Safari, usa la llave del Atajo (abajo en tu bandeja, ya con sesión).</p>
           <Link to="/perfil" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
             Ir a Perfil
           </Link>
@@ -185,27 +226,125 @@ export function Compartir() {
             </ul>
           )}
 
-          <section aria-labelledby="atajo" className="mt-8 rounded-2xl border border-white/10 bg-surface p-5">
-            <h2 id="atajo" className="font-display text-xl font-semibold">
-              Crear el atajo «STARK OS» en tu iPhone
-            </h2>
-            <p className="mt-1 text-[14px] text-muted">Se hace una sola vez (2 minutos). Luego aparece en el menú Compartir de cualquier app.</p>
-            <ol className="mt-3 list-decimal space-y-2 pl-5 text-[15px] leading-snug">
-              <li>Abre la app Atajos y toca «+» para crear uno nuevo. Llámalo «STARK OS».</li>
-              <li>Toca la «i» (detalles) y activa «Mostrar en hoja para compartir». En tipos, deja solo «URL» y «Texto».</li>
-              <li>Agrega la acción «Codificar URL» y elige como entrada «Entrada del atajo».</li>
-              <li>
-                Agrega la acción «Texto» y escribe <code className="break-all rounded bg-bg/70 px-1">{`${window.location.origin}/compartir?url=`}</code> seguido de la variable
-                «Texto codificado como URL».
-              </li>
-              <li>Agrega la acción «Abrir URLs» con ese texto. Listo.</li>
-            </ol>
-            <p className="mt-3 text-[14px] text-muted">
-              Prueba: en Safari, toca Compartir → STARK OS. Se abre Safari con esta bandeja y el enlace guardado. La primera vez, entra ahí también con tu passkey.
-            </p>
-          </section>
+          <AtajoIphone />
         </>
       )}
     </>
+  );
+}
+
+/** Llave del Atajo «STARK OS»: guarda enlaces sin abrir Safari. Solo sirve para AÑADIR a la bandeja. */
+function AtajoIphone() {
+  const [llave, setLlave] = useState<EstadoLlave | null>(null);
+  const [nueva, setNueva] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const destino = `${window.location.origin}/api/compartir?url=`;
+
+  useEffect(() => {
+    api
+      .get<{ llave: EstadoLlave }>('/api/private/compartir/llave')
+      .then((r) => setLlave(r.llave))
+      .catch(() => setLlave(null));
+  }, []);
+
+  async function crear() {
+    if (llave?.activa && !window.confirm('La llave actual dejará de funcionar y tendrás que pegar la nueva en el Atajo. ¿Continuar?')) return;
+    setOcupado(true);
+    setAviso(null);
+    try {
+      const r = await api.post<{ llave: EstadoLlave; llaveNueva: string }>('/api/private/compartir/llave');
+      setLlave(r.llave);
+      setNueva(r.llaveNueva);
+    } catch (e) {
+      setAviso(e instanceof ApiError ? e.message : 'No se pudo crear la llave.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function desactivar() {
+    if (!window.confirm('El Atajo dejará de guardar enlaces hasta que crees una llave nueva. ¿Desactivar?')) return;
+    try {
+      const r = await api.del<{ llave: EstadoLlave }>('/api/private/compartir/llave');
+      setLlave(r.llave);
+      setNueva(null);
+      setAviso('Llave desactivada.');
+    } catch (e) {
+      setAviso(e instanceof ApiError ? e.message : 'No se pudo desactivar.');
+    }
+  }
+
+  async function copiar(valor: string, que: string) {
+    try {
+      await navigator.clipboard.writeText(valor);
+      setAviso(`${que} copiado.`);
+    } catch {
+      setAviso('No se pudo copiar: mantén pulsado el texto para copiarlo.');
+    }
+  }
+
+  const codigo = 'block break-all rounded-lg bg-bg/70 px-2 py-1 font-mono text-[13px]';
+  return (
+    <section aria-labelledby="atajo" className="mt-8 rounded-2xl border border-white/10 bg-surface p-5">
+      <h2 id="atajo" className="font-display text-xl font-semibold">
+        Atajo «STARK OS» del iPhone
+      </h2>
+      <p className="mt-1 text-[14px] text-muted">
+        En Safari tocas Compartir → STARK OS y el enlace se guarda aquí sin salir de Safari ni pedir tu passkey. La llave solo sirve para añadir enlaces a esta
+        bandeja.
+      </p>
+
+      <p className="mt-3 text-[15px]">
+        {llave === null
+          ? 'Revisando la llave…'
+          : llave.activa
+            ? `Llave activa desde ${fechaCorta(llave.creada!)}. ${llave.usada ? `Último enlace recibido: ${fechaCorta(llave.usada)}.` : 'Aún no recibe enlaces.'}`
+            : 'Aún no tienes llave.'}
+      </p>
+
+      {nueva && (
+        <div className="mt-3 rounded-2xl border border-accent/50 p-4">
+          <p className="text-[14px] font-semibold">Tu llave (cópiala ahora: no se vuelve a mostrar)</p>
+          <code className={`mt-2 ${codigo}`}>{nueva}</code>
+          <button type="button" onClick={() => void copiar(`Bearer ${nueva}`, 'Valor del encabezado')} className="mt-2 min-h-11 rounded-full bg-accent px-4 font-semibold text-bg">
+            Copiar «Bearer + llave»
+          </button>
+        </div>
+      )}
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={() => void crear()} disabled={ocupado || llave === null} className="min-h-11 rounded-full border border-white/15 px-4 font-medium disabled:opacity-50">
+          {llave?.activa ? 'Cambiar llave' : 'Crear llave'}
+        </button>
+        {llave?.activa && (
+          <button type="button" onClick={() => void desactivar()} className="min-h-11 rounded-full px-3 text-muted hover:text-ink">
+            Desactivar
+          </button>
+        )}
+      </div>
+      <p role="status" aria-live="polite" className="mt-2 min-h-5 text-[14px] text-muted">
+        {aviso}
+      </p>
+
+      <h3 className="mt-4 font-semibold">Configurar el Atajo (una sola vez)</h3>
+      <ol className="mt-2 list-decimal space-y-2 pl-5 text-[15px] leading-snug">
+        <li>En Atajos, abre «STARK OS». Arriba debe decir «Recibir URL de Hoja de compartir» y luego «Codificar URL: Entrada del atajo».</li>
+        <li>
+          En la acción «Texto», deja solo esta dirección seguida de la variable «Texto codificado de URL»:
+          <code className={`mt-1 ${codigo}`}>{destino}</code>
+          <button type="button" onClick={() => void copiar(destino, 'Dirección')} className="mt-1 min-h-11 text-[14px] font-semibold text-accent">
+            Copiar dirección
+          </button>
+        </li>
+        <li>Borra la acción «Abrir Texto».</li>
+        <li>
+          Agrega «Obtener contenido de URL» con el «Texto». Toca «Mostrar más»: Método «POST»; en Encabezados, agrega la clave <code>Authorization</code> y como valor
+          pega «Bearer + llave».
+        </li>
+        <li>Agrega «Mostrar notificación» con «Contenido de URL». Listo.</li>
+      </ol>
+      <p className="mt-3 text-[14px] text-muted">Prueba: en Safari, Compartir → STARK OS. Verás la notificación «Guardado en tu bandeja de STARK OS» y el enlace aparecerá aquí.</p>
+    </section>
   );
 }

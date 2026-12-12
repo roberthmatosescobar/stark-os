@@ -35,9 +35,14 @@ export function Guardados() {
       <header className="pb-2 pt-6">
         <h1 className="font-display text-[32px] font-bold leading-tight">Mis guardados</h1>
         <p className="mt-1 text-muted">Las notas que guardaste con «Guardar» en el reverso de una tarjeta. Solo tú las ves.</p>
-        <Link to="/explorar/ideas" className="mt-2 inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
-          Ver Mis ideas →
-        </Link>
+        <div className="mt-2 flex flex-wrap gap-x-5">
+          <Link to="/explorar/ideas" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
+            Ver Mis ideas →
+          </Link>
+          <Link to="/compartir" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
+            Compartidos desde Safari →
+          </Link>
+        </div>
       </header>
 
       {estado === 'cargando' && <p className="mt-4 text-muted">Cargando…</p>}
