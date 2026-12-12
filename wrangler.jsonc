@@ -26,7 +26,7 @@
   // Workers AI (laboratorio de voz): transcripción con Whisper dentro de la cuenta, en la asignación gratuita diaria.
   "ai": { "binding": "AI" },
   "vars": {
-    "APP_VERSION": "0.18.0",
+    "APP_VERSION": "0.18.1",
     "RP_NAME": "STARK OS",
     "EDICION_URL": "https://raw.githubusercontent.com/roberthmatosescobar/stark-os/main/ediciones/ultima.json",
     "GITHUB_REPO": "roberthmatosescobar/stark-os",

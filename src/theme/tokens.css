@@ -20,7 +20,7 @@
   --vidrio: rgb(23 24 28 / 0.86);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --nav-height: 76px;
+  --nav-height: 70px;
   /* ARC: colores de tema y de prioridad (modo oscuro). */
   --arc-personal: #8fb89a;
   --arc-estudios: #93acd9;
