@@ -33,6 +33,7 @@ function estadoConfigurado() {
       { id: ID.pasajes, nombre: 'Pasajes', limite_mes: 18_000, archivada: 0 },
     ],
     compromisos: [{ id: ID.junta, nombre: 'Junta quincenal', monto: 15_000, dias: [1, 16], desde: `${mes}-01`, hasta: null, categoria_id: null, activo: 1, proxima: `${mes}-16`, pendientes: 1, pagadas: 1, ultimo_pago: pago }],
+    por_cobrar: [{ id: '66666666-6666-4666-8666-666666666666', concepto: 'CAENE · resto del sueldo', monto: 80_000, fecha_esperada: null, cobrado_total: 0 }],
     atajos: [
       { nombre: 'Pasajes', categoria_id: ID.pasajes },
       { nombre: 'Almuerzos', categoria_id: ID.alimentos },
@@ -54,6 +55,7 @@ function estadoConfigurado() {
       ],
       tengo: 263_150,
       debo: 0,
+      por_cobrar: 80_000,
     },
     recientes: movs,
   };
@@ -71,7 +73,7 @@ async function api(page: Page, opciones: { configurado: boolean }) {
     if (red.caida) return route.abort('internetdisconnected');
     if (req.method() !== 'GET') enviados.push({ ruta, cuerpo: req.postDataJSON() ?? {} });
     if (ruta === '/' && req.method() === 'GET')
-      return route.fulfill({ json: configurado ? estadoConfigurado() : { ...estadoConfigurado(), configurado: false, cuentas: [], categorias: [], compromisos: [], atajos: [], recientes: [] } });
+      return route.fulfill({ json: configurado ? estadoConfigurado() : { ...estadoConfigurado(), configurado: false, cuentas: [], categorias: [], compromisos: [], atajos: [], por_cobrar: [], recientes: [] } });
     if (ruta === '/configurar') {
       configurado = true;
       return route.fulfill({ status: 201, json: { ok: true } });
@@ -192,4 +194,20 @@ test('en Hoy de STARK OS los montos de REACTOR empiezan ocultos y se muestran co
   await tarjeta.getByRole('button', { name: 'Mostrar' }).click();
   await expect(tarjeta.getByText('S/ 2,481.50')).toBeVisible();
   await expect(tarjeta.getByText(/Pasajes: te estás adelantando/)).toBeVisible();
+});
+
+test('por cobrar: se ve aparte del Disponible y «Ya me pagaron» registra un cobro parcial', async ({ page }) => {
+  const enviados = await api(page, { configurado: true });
+  await page.goto('/reactor');
+  await expect(page.getByText('Por cobrar · no suma a tu Disponible')).toBeVisible();
+  await page.getByRole('button', { name: /Por cobrar · no suma/ }).click();
+  const hoja = page.getByRole('dialog', { name: 'CAENE · resto del sueldo' });
+  await expect(hoja.getByText('S/ 800')).toBeVisible();
+  await hoja.getByLabel('Monto cobrado').fill('500');
+  await hoja.getByRole('button', { name: 'Registrar el cobro' }).click();
+  await expect(page.getByText(/quedan S\/ 300 por cobrar/)).toBeVisible();
+  const c = enviados.find((e) => e.ruta.endsWith('/cobrar'))!;
+  expect(c.ruta).toBe('/por-cobrar/66666666-6666-4666-8666-666666666666/cobrar');
+  expect(c.cuerpo).toMatchObject({ monto: 50_000, cuenta_id: ID.diario });
+  expect(c.cuerpo.cliente_id).toMatch(/^[0-9a-f-]{36}$/);
 });

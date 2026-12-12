@@ -218,6 +218,41 @@ describe('REACTOR', () => {
     expect((await estado()).resumen.corte).toBe(finDeMes(hoy));
   });
 
+  it('por cobrar: no suma al Disponible; cobrar por partes crea el ingreso y baja lo pendiente; borrar el cobro lo devuelve', async () => {
+    const antes = await estado();
+    expect((await enviar('/api/private/reactor/por-cobrar', 'POST', { concepto: 'CAENE', monto: 0 })).status).toBe(400);
+    const r = await enviar('/api/private/reactor/por-cobrar', 'POST', { concepto: 'CAENE · resto del sueldo', monto: 80_000, fecha_esperada: sumarDias(hoy, 5) });
+    expect(r.status).toBe(201);
+    const e1 = await estado();
+    expect(e1.resumen.disponible).toBe(antes.resumen.disponible);
+    expect(e1.resumen.por_cobrar).toBe(80_000);
+    expect(e1.por_cobrar).toHaveLength(1);
+    // Cobras una parte: S/ 500 entran al BCP y quedan S/ 300 por cobrar. Reenviar el mismo cobro no descuenta dos veces.
+    const cobro = { cliente_id: uid(), monto: 50_000, cuenta_id: ids['BCP · Ingresos'] };
+    const c1 = await enviar(`/api/private/reactor/por-cobrar/${r.body.id}/cobrar`, 'POST', cobro);
+    expect(c1.status).toBe(201);
+    expect((await enviar(`/api/private/reactor/por-cobrar/${r.body.id}/cobrar`, 'POST', cobro)).body.repetido).toBe(true);
+    const e2 = await estado();
+    expect(e2.resumen.disponible).toBe(antes.resumen.disponible + 50_000);
+    expect(e2.resumen.por_cobrar).toBe(30_000);
+    expect((await enviar(`/api/private/reactor/por-cobrar/${r.body.id}/cobrar`, 'POST', { cliente_id: uid(), monto: 40_000, cuenta_id: ids['BCP · Ingresos'] })).status).toBe(400);
+    // No se corrige el monto de un cobro editándolo: se borra y vuelve a «Por cobrar».
+    expect((await enviar(`/api/private/reactor/movimientos/${c1.body.movimiento.id}`, 'PATCH', { monto: 1_000 })).status).toBe(400);
+    expect((await enviar(`/api/private/reactor/movimientos/${c1.body.movimiento.id}`, 'DELETE', {})).status).toBe(200);
+    const e3 = await estado();
+    expect(e3.resumen.por_cobrar).toBe(80_000);
+    expect(e3.resumen.disponible).toBe(antes.resumen.disponible);
+    // Cobrar el total lo cierra.
+    await enviar(`/api/private/reactor/por-cobrar/${r.body.id}/cobrar`, 'POST', { cliente_id: uid(), cuenta_id: ids['BCP · Ingresos'] });
+    const e4 = await estado();
+    expect(e4.resumen.por_cobrar).toBe(0);
+    expect(e4.por_cobrar).toHaveLength(0);
+    // Anular un monto que ya no vas a cobrar.
+    const x = await enviar('/api/private/reactor/por-cobrar', 'POST', { concepto: 'Préstamo a un amigo', monto: 10_000 });
+    await enviar(`/api/private/reactor/por-cobrar/${x.body.id}`, 'PATCH', { anular: true });
+    expect((await estado()).resumen.por_cobrar).toBe(0);
+  });
+
   it('el respaldo completo se restaura igual, muestra un resumen antes y guarda una copia de lo anterior', async () => {
     const antes = await estado();
     const { respaldo } = (await llamar('/api/private/reactor/respaldo')).body;
@@ -227,7 +262,7 @@ describe('REACTOR', () => {
     expect((await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo: { esquema: 'otro' } })).status).toBe(400);
     expect((await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo: { ...respaldo, version: 9 } })).status).toBe(400);
     const vista = await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo });
-    expect(vista.body.vista).toMatchObject({ cuentas: 5, categorias: 4, compromisos: 2 });
+    expect(vista.body.vista).toMatchObject({ cuentas: 5, categorias: 4, compromisos: 2, por_cobrar: 2 });
     expect(vista.body.restaurado).toBeUndefined();
     const hecho = await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo, confirmar: true });
     expect(hecho.body.restaurado).toBe(true);

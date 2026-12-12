@@ -82,6 +82,14 @@ export interface Resumen {
   semanas: { n: number; desde: string; hasta: string; total: number; futura: boolean }[];
   tengo: number;
   debo: number;
+  por_cobrar: number;
+}
+export interface PorCobrar {
+  id: string;
+  concepto: string;
+  monto: number;
+  fecha_esperada: string | null;
+  cobrado_total: number;
 }
 export interface Atajo {
   nombre: string;
@@ -93,6 +101,7 @@ export interface Estado {
   categorias: Categoria[];
   compromisos: Compromiso[];
   atajos: Atajo[];
+  por_cobrar: PorCobrar[];
   resumen: Resumen;
   recientes: Movimiento[];
 }
@@ -297,6 +306,8 @@ export const reactorApi = {
   editarCategoria: (id: string, b: unknown) => api.request(`${BASE}/categorias/${id}`, 'PATCH', b),
   compromiso: (b: unknown) => api.post(`${BASE}/compromisos`, b),
   editarCompromiso: (id: string, b: unknown) => api.request(`${BASE}/compromisos/${id}`, 'PATCH', b),
+  porCobrar: (b: unknown) => api.post(`${BASE}/por-cobrar`, b),
+  editarPorCobrar: (id: string, b: unknown) => api.request(`${BASE}/por-cobrar/${id}`, 'PATCH', b),
   config: (b: unknown) => api.request(`${BASE}/config`, 'PATCH', b),
   respaldo: () => api.get<{ respaldo: Record<string, unknown> & { movimientos: Movimiento[] } }>(`${BASE}/respaldo`),
   copia: () => api.get<{ creado: string; respaldo: unknown }>(`${BASE}/respaldo/copia`),
