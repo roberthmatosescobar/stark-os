@@ -116,6 +116,19 @@ export function Executive() {
             </p>
           </section>
 
+          <Link
+            to="/explorar/executive/laboratorio"
+            className="mt-3 flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface px-4 py-3 hover:border-accent/50"
+          >
+            <span>
+              <span className="block font-semibold">🎙️ Laboratorio de voz</span>
+              <span className="block text-[13px] text-muted">Grábate y compara pausas, ritmo y muletillas con tu línea base.</span>
+            </span>
+            <span aria-hidden="true" className="text-accent">
+              →
+            </span>
+          </Link>
+
           {/* Semana 1 */}
           <section className="mt-5" aria-label="Semana 1">
             <h2 className="font-display text-[20px] font-semibold">Semana 1 · Fundamentos</h2>

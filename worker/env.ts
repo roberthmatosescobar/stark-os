@@ -34,4 +34,8 @@ export interface Env {
   CLASES_REPO?: string;
   /** Código de alta de un solo uso. Secreto del Worker; nunca en el repositorio. */
   ENROLL_CODE?: string;
+  /** Workers AI (Whisper) para el laboratorio de voz. Ausente en las pruebas locales. */
+  AI?: Ai;
+  /** Solo para pruebas locales: Whisper simulado. */
+  WHISPER_API?: string;
 }

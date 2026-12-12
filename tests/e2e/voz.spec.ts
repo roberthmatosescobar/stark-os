@@ -27,3 +27,71 @@ test('prueba de voz: graba, deja escuchar y permite el micrófono solo al sitio'
   expect(cabeceras['content-security-policy']).toContain("media-src 'self' blob:");
   expect(errores).toEqual([]);
 });
+
+// Laboratorio de voz (0.16): flujo completo con el micrófono simulado de Chrome (pitidos periódicos) y la API
+// interceptada aquí mismo, para no depender de una sesión con passkey.
+test.describe('laboratorio de voz', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('graba, mide pausas, transcribe, compara con la línea base y guarda', async ({ page }) => {
+    const errores: string[] = [];
+    page.on('pageerror', (e) => errores.push(String(e)));
+    const base = {
+      id: '11111111-1111-4111-8111-111111111111',
+      creado: '2026-12-10T15:00:00.000Z',
+      ejercicio: 'linea_base',
+      clase_id: null,
+      duracion_ms: 4000,
+      habla_ms: 3000,
+      pausas: 1,
+      pausas_largas: 0,
+      pausa_media_ms: 400,
+      volumen_db: -30,
+      texto: 'Bueno, son tres razones.',
+      palabras: 4,
+      muletillas: { bueno: 1 },
+      nota: null,
+      es_base: true,
+    };
+    let enviado: { tipo: string; bytes: number } | null = null;
+    let guardado: any = null;
+    await page.route('**/api/private/voz/transcribir', async (route) => {
+      const cuerpo = route.request().postDataBuffer()!;
+      enviado = { tipo: route.request().headers()['content-type'], bytes: cuerpo.length };
+      await route.fulfill({ json: { ok: true, texto: 'Mi propuesta es aprobar el piloto, ¿no?', palabras: 7, muletillas: { '¿no?': 1 } } });
+    });
+    await page.route('**/api/private/voz', async (route) => {
+      if (route.request().method() === 'POST') {
+        guardado = route.request().postDataJSON();
+        await route.fulfill({ status: 201, json: { ok: true, grabacion: { ...base, ...guardado, id: '22222222-2222-4222-8222-222222222222', es_base: false, palabras: 7, muletillas: { '¿no?': 1 } } } });
+      } else await route.fulfill({ json: { ok: true, grabaciones: guardado ? [{ ...base, id: '2', es_base: false }, base] : [base] } });
+    });
+
+    await page.goto('/explorar/executive/laboratorio');
+    await expect(page.getByRole('heading', { name: 'Laboratorio de voz' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Ejercicio' })).toHaveValue('linea_base');
+    await page.getByRole('button', { name: 'Empezar a grabar' }).click();
+    await expect(page.getByRole('meter', { name: 'Nivel del micrófono' })).toBeVisible();
+    await page.waitForTimeout(4500);
+    await page.getByRole('button', { name: 'Detener y analizar' }).click();
+
+    await expect(page.getByText('Hoy frente a tu línea base')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('voz-texto')).toHaveText('Mi propuesta es aprobar el piloto, ¿no?');
+    await expect(page.getByRole('list', { name: 'Muletillas encontradas' })).toContainText('«¿no?» × 1');
+    expect(enviado!.tipo).toBe('audio/wav');
+    expect(enviado!.bytes).toBeGreaterThan(44);
+    const cifras = page.getByTestId('voz-cifras');
+    await expect(cifras).toContainText('Base: 4,0 s');
+    await expect(cifras).toContainText('pal/min');
+
+    if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/laboratorio-voz.png`, fullPage: true });
+    await page.getByLabel('¿Qué notaste al escucharte?').fill('Más pausas antes de la cifra.');
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.getByText('Guardada en tu historial.')).toBeVisible();
+    expect(guardado).toMatchObject({ ejercicio: 'linea_base', nota: 'Más pausas antes de la cifra.', texto: 'Mi propuesta es aprobar el piloto, ¿no?' });
+    expect(guardado.duracion_ms).toBeGreaterThan(1000);
+    expect(guardado.habla_ms).toBeLessThanOrEqual(guardado.duracion_ms);
+    expect(guardado.pausas).toBeGreaterThanOrEqual(guardado.pausas_largas);
+    expect(errores).toEqual([]);
+  });
+});

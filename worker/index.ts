@@ -14,6 +14,7 @@ import { rutasPomodoro } from './pomodoro';
 import { rutasExecutive } from './executive';
 import { sincronizarClases } from './executive-sync';
 import { rutaTelegram } from './telegram';
+import { rutasVoz } from './voz';
 
 async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'public', 'Método no permitido.');
@@ -48,7 +49,8 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
     (await rutasIdeas(request, env, path)) ??
     (await rutasAvisos(request, env, path)) ??
     (await rutasPomodoro(request, env, path)) ??
-    (await rutasExecutive(request, env, path));
+    (await rutasExecutive(request, env, path)) ??
+    (await rutasVoz(request, env, path));
   if (seguimientos) return seguimientos;
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
   if (path === '/api/private/whoami') {
