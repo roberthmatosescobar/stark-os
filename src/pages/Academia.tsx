@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from '../lib/router';
 import { Programa } from '../components/Programa';
 import { NOMBRE_RUTA, RUTA, TIPO, TOTAL_ITEMS, itemsDe, useProgreso, type Semana } from '../lib/academia';
@@ -25,58 +25,83 @@ function Barra({ valor, total, etiqueta }: { valor: number; total: number; etiqu
   );
 }
 
-/** Explorar: puerta de entrada a la Academia y sus secciones. */
+function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <section aria-label={titulo} className="mt-7">
+      <h2 className="mb-2.5 text-[12px] font-semibold uppercase tracking-[0.16em] text-muted">{titulo}</h2>
+      {children}
+    </section>
+  );
+}
+
+const tarjeta = 'block rounded-2xl border border-white/10 bg-surface p-4 hover:border-accent/50';
+
+/** Mi espacio (0.18): productividad, formación, biblioteca e ideas. Aquí llegarán Finanzas y Mis libros. */
 export function Explorar() {
   const { estado, hechos } = useProgreso();
   const todos = RUTA.semanas.flatMap(itemsDe);
   const hecho = estado === 'ok' ? hechos(todos) : 0;
   return (
     <>
-      <header className="pb-2 pt-6">
-        <h1 className="font-display text-[32px] font-bold leading-tight">Explorar</h1>
-        <p className="mt-1 text-muted">Aprender, practicar, reunir evidencia y convertirla en criterio propio.</p>
+      <header className="pb-1 pt-6">
+        <h1 className="font-display text-[36px] font-semibold leading-tight">Mi espacio</h1>
+        <p className="mt-1 text-muted">Tu productividad, tu formación, tus lecturas y tus ideas.</p>
       </header>
-      <Link to="/explorar/academia" className="glow-border mt-4 block rounded-2xl bg-card/70 p-5">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">STARK Academy · Programa 2027</p>
-        <h2 className="mt-1 font-display text-[22px] font-semibold leading-snug">Líder en estrategia y transformación con IA</h2>
-        <p className="mt-2 text-[15px] text-muted">
-          {estado === 'ok' ? `Laboratorio: ${hecho} de ${TOTAL_ITEMS} actividades completadas` : '12 meses · 8 horas por semana · cursos gratuitos cada semana'}
-        </p>
-        {estado === 'ok' && (
-          <div className="mt-3">
-            <Barra valor={hecho} total={TOTAL_ITEMS} etiqueta="Avance de la ruta" />
-          </div>
-        )}
-        <p className="mt-3 text-[15px] font-semibold text-accent">{hecho ? 'Continuar el programa →' : 'Empezar con el diagnóstico →'}</p>
-      </Link>
-      <Link to="/explorar/executive" className="mt-3 block rounded-2xl border border-[var(--arc-corpcaene)]/40 bg-card/70 p-5" style={{ boxShadow: 'inset 3px 0 0 var(--arc-corpcaene)' }}>
-        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--arc-corpcaene)]">STARK Executive Academy · Founder Communication</p>
-        <h2 className="mt-1 font-display text-[22px] font-semibold leading-snug">Comunicación, voz y negociación del fundador</h2>
-        <p className="mt-2 text-[15px] text-muted">Clases de 180 minutos: socios y directorio, voz y presencia, argumentación, ventas y negociación. Programa distinto del de IA.</p>
-        <p className="mt-3 text-[15px] font-semibold text-[var(--arc-corpcaene)]">Ir al Aula →</p>
-      </Link>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <Link to="/explorar/casos" className="block rounded-2xl border border-white/10 bg-surface p-4 hover:border-accent/50">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Evidencia</p>
-          <h2 className="mt-1 font-display text-[18px] font-semibold leading-snug">Casos reales de IA</h2>
-          <p className="mt-1 text-[14px] text-muted">Resultados medibles, con la cifra del medio.</p>
+
+      <Grupo titulo="Productividad">
+        <Link to="/arc" className={tarjeta}>
+          <h3 className="font-display text-[20px] font-semibold leading-snug">ARC</h3>
+          <p className="mt-1 text-[14px] text-muted">Pendientes, calendario, vencidos y Pomodoro.</p>
         </Link>
-        <Link to="/explorar/ideas" className="block rounded-2xl border border-white/10 bg-surface p-4 hover:border-accent/50">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Criterio propio</p>
-          <h2 className="mt-1 font-display text-[18px] font-semibold leading-snug">Mis ideas</h2>
+        <Link to="/arc?vista=reportes" className={`${tarjeta} mt-2.5`}>
+          <h3 className="text-[16px] font-medium">Reportes</h3>
+          <p className="mt-0.5 text-[14px] text-muted">Tu tiempo de enfoque por semana y por tema.</p>
+        </Link>
+      </Grupo>
+
+      <Grupo titulo="Formación">
+        <Link to="/explorar/academia" className="glow-border block rounded-2xl bg-card/70 p-5">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">STARK Academy · Programa 2027</p>
+          <h3 className="mt-1 font-display text-[22px] font-semibold leading-snug">Líder en estrategia y transformación con IA</h3>
+          <p className="mt-2 text-[15px] text-muted">
+            {estado === 'ok' ? `Laboratorio: ${hecho} de ${TOTAL_ITEMS} actividades completadas` : '12 meses · 8 horas por semana · cursos gratuitos cada semana'}
+          </p>
+          {estado === 'ok' && (
+            <div className="mt-3">
+              <Barra valor={hecho} total={TOTAL_ITEMS} etiqueta="Avance de la ruta" />
+            </div>
+          )}
+          <p className="mt-3 text-[15px] font-semibold text-accent">{hecho ? 'Continuar el programa →' : 'Empezar con el diagnóstico →'}</p>
+        </Link>
+        <Link to="/explorar/executive" className={`${tarjeta} mt-2.5 p-5`}>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">STARK Executive Academy</p>
+          <h3 className="mt-1 font-display text-[22px] font-semibold leading-snug">Comunicación, voz y negociación del fundador</h3>
+          <p className="mt-2 text-[15px] text-muted">Clases de 180 minutos con laboratorio de voz y casos de CAENE.</p>
+          <p className="mt-3 text-[15px] font-semibold text-accent">Ir al Aula →</p>
+        </Link>
+        <Link to="/explorar/executive/laboratorio" className={`${tarjeta} mt-2.5`}>
+          <h3 className="text-[16px] font-medium">Laboratorio de voz</h3>
+          <p className="mt-0.5 text-[14px] text-muted">Graba, mide tu velocidad y tus pausas, y compara con tu línea base.</p>
+        </Link>
+      </Grupo>
+
+      <Grupo titulo="Biblioteca">
+        <Link to="/explorar/biblioteca" className={tarjeta}>
+          <h3 className="font-display text-[20px] font-semibold leading-snug">Biblioteca semanal</h3>
+          <p className="mt-1 text-[14px] text-muted">7 libros y 1 especial cada semana, más podcasts y canales, según el tema del mes.</p>
+        </Link>
+        <Link to="/explorar/catalogo" className={`${tarjeta} mt-2.5`}>
+          <h3 className="text-[16px] font-medium">Catálogo verificado de herramientas de IA</h3>
+          <p className="mt-0.5 text-[14px] text-muted">Qué incluyen tus suscripciones y qué hay gratis, con fecha de verificación.</p>
+        </Link>
+      </Grupo>
+
+      <Grupo titulo="Criterio propio">
+        <Link to="/explorar/ideas" className={tarjeta}>
+          <h3 className="font-display text-[20px] font-semibold leading-snug">Mis ideas</h3>
           <p className="mt-1 text-[14px] text-muted">Para LinkedIn, conferencias, talleres y libro.</p>
         </Link>
-      </div>
-      <Link to="/explorar/catalogo" className="mt-3 block rounded-2xl border border-white/10 bg-surface p-5 hover:border-accent/50">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Catálogo verificado</p>
-        <h2 className="mt-1 font-display text-[19px] font-semibold leading-snug">Qué incluye tu ChatGPT Plus y tu Claude Pro, y qué hay gratis</h2>
-        <p className="mt-1 text-[14px] text-muted">Precios y funciones tomados de las páginas oficiales, con fecha de verificación.</p>
-      </Link>
-      <Link to="/explorar/biblioteca" className="mt-3 block rounded-2xl border border-white/10 bg-surface p-5 hover:border-accent/50">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Biblioteca</p>
-        <h2 className="mt-1 font-display text-[19px] font-semibold leading-snug">7 libros + 1 especial cada semana, podcasts, canales y prompts</h2>
-        <p className="mt-1 text-[14px] text-muted">Se renueva cada lunes según el tema del mes de tu programa.</p>
-      </Link>
+      </Grupo>
     </>
   );
 }
@@ -94,7 +119,7 @@ export function Academia() {
     <>
       <header className="pb-2 pt-6">
         <Link to="/explorar" className="text-[14px] text-accent">
-          ← Explorar
+          ← Mi espacio
         </Link>
         <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">STARK Academy</h1>
         <p className="mt-1 text-[15px] text-muted">

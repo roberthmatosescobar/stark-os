@@ -53,7 +53,7 @@ export function useGuardado(id: string) {
       if (quitar) estado.ids.delete(id);
       else estado.ids.add(id);
       avisar();
-      return quitar ? 'Quitada de Guardados.' : 'Guardada. Está en Mis guardados (el marcador de arriba).';
+      return quitar ? 'Quitada de Guardados.' : 'Guardada. Está en Inteligencia › Guardados.';
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         estado.sesion = false;

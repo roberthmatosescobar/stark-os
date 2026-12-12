@@ -24,7 +24,7 @@ test.describe.configure({ mode: 'serial' });
 
 test('identidad: logo centrado, eslogan y barra inferior en el orden aprobado', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Panorama estratégico' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hoy', level: 1 })).toBeVisible();
   await expect(page.getByText('Tu sistema personal de inteligencia')).toBeVisible();
 
   const logo = await page
@@ -37,13 +37,19 @@ test('identidad: logo centrado, eslogan y barra inferior en el orden aprobado', 
 
   const nav = page.getByRole('navigation', { name: 'Navegación principal' });
   const labels = await nav.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? e.textContent?.trim()));
-  expect(labels).toEqual(['Inicio', 'Radar', 'JARVIS, Mi asistente IA', 'CAENE', 'Explorar']);
+  expect(labels).toEqual(['Hoy', 'Inteligencia', 'JARVIS, Mi asistente IA', 'CAENE', 'Mi espacio']);
 
   const jarvis = await nav.getByRole('link', { name: 'JARVIS, Mi asistente IA' }).boundingBox();
   expect(Math.abs(jarvis!.x + jarvis!.width / 2 - viewport.width / 2)).toBeLessThan(4);
 
-  await expect(page.getByRole('heading', { name: 'Edición del día' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pendientes de hoy' })).toBeVisible();
+  await expect(page.getByText('Tus pendientes son privados.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver la edición' })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/inicio.png` });
+  await page.getByRole('link', { name: 'Ver la edición' }).click();
+  await expect(page.getByRole('heading', { name: 'Panorama estratégico' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Edición del día' })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Inteligencia' })).toHaveAttribute('aria-current', 'page');
 });
 
 test('CAENE público: áreas, oportunidades y privado bajo passkey', async ({ page }) => {
@@ -97,7 +103,7 @@ test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ pa
   await expect(page.getByTestId('private-note')).toContainText('FIXTURE-PRIVADO-0.1');
 
   // Seguimientos (0.3): privados, desde la campana de la cabecera.
-  await page.goto('/');
+  await page.goto('/inteligencia');
   await page.getByRole('link', { name: /^Seguimientos/ }).click();
   await page.getByRole('button', { name: '+ OpenAI' }).click();
   await expect(page.getByText('Ahora sigues «OpenAI».')).toBeVisible();
@@ -129,10 +135,10 @@ test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ pa
   await expect(page.getByRole('list', { name: 'Puntaje por competencia' })).toContainText('7/10');
   await expect(page.getByRole('heading', { name: 'Portafolio de proyectos' })).toBeVisible();
   await page.goto('/explorar');
-  await expect(page.getByRole('link', { name: 'Explorar' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('link', { name: 'Mi espacio' })).toHaveAttribute('aria-current', 'page');
 
   // JARVIS (0.5): pregunta con fuentes, desde la tarjeta, y traspaso.
-  await page.goto('/');
+  await page.goto('/inteligencia');
   const tarjeta = page.locator('article').first();
   await tarjeta.getByRole('button', { name: /^Ampliar/ }).click();
   await tarjeta.getByRole('link', { name: /^Profundizar con JARVIS/ }).click();
@@ -174,17 +180,17 @@ test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ pa
   await expect(page.getByRole('heading', { name: 'Tus intereses' })).toBeVisible();
   await page.getByRole('checkbox', { name: 'Copiar mis guardados a este iPhone' }).check();
   if (shots) await page.screenshot({ path: `${shots}/10-perfil-conectado.png`, fullPage: true });
-  await page.goto('/');
+  await page.goto('/inteligencia');
   const primera = page.locator('article').first();
   await primera.getByRole('button', { name: /^Ampliar/ }).click();
   await primera.getByRole('button', { name: 'Guardar' }).click();
-  await expect(primera.getByText('Guardada. Está en Mis guardados (el marcador de arriba).')).toBeVisible();
-  await page.getByRole('link', { name: 'Mis guardados' }).click();
+  await expect(primera.getByText('Guardada. Está en Inteligencia › Guardados.')).toBeVisible();
+  await page.getByRole('link', { name: /^Guardados/ }).click();
   await expect(page.getByRole('heading', { name: 'Mis guardados' })).toBeVisible();
   await expect(page.locator('article')).toHaveCount(1);
-  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Inicio' }).click();
+  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Inteligencia' }).click();
   await page.context().setOffline(true);
-  await page.getByRole('link', { name: 'Mis guardados' }).click();
+  await page.getByRole('link', { name: /^Guardados/ }).click();
   await expect(page.getByText('Sin conexión: ves lo último que se guardó en tu iPhone.')).toBeVisible();
   await expect(page.getByText(/Sin conexión: tu copia en este iPhone/)).toBeVisible();
   await expect(page.locator('article')).toHaveCount(1);
@@ -192,15 +198,15 @@ test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ pa
   await page.context().setOffline(false);
 
   // Banco de ideas: desde el reverso de una nota y desde un caso real, con comentario y evidencia de publicación.
-  await page.goto('/');
+  await page.goto('/inteligencia');
   const conIdea = page.locator('article').first();
   const tituloIdea = (await conIdea.locator('h3').first().textContent())!.trim();
   await conIdea.getByRole('button', { name: /^Ampliar/ }).click();
   await conIdea.getByRole('button', { name: /^Llevar a Mis ideas/ }).click();
-  await expect(conIdea.getByText('Guardada en Mis ideas (Explorar).')).toBeVisible();
+  await expect(conIdea.getByText('Guardada en Mi espacio › Mis ideas.')).toBeVisible();
   await page.goto('/explorar/casos');
   await page.locator('article').first().getByRole('button', { name: 'Guardar como idea' }).click();
-  await expect(page.getByText('Guardada en Mis ideas (Explorar).')).toBeVisible();
+  await expect(page.getByText('Guardada en Mi espacio › Mis ideas.')).toBeVisible();
   await page.goto('/explorar');
   await page.getByRole('link', { name: /Mis ideas/ }).click();
   await expect(page.getByRole('heading', { name: 'Mis ideas', level: 1 })).toBeVisible();

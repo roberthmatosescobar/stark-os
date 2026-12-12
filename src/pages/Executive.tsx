@@ -56,7 +56,7 @@ export function Executive() {
     <>
       <header className="pb-2 pt-6">
         <Link to="/explorar" className="text-[14px] text-accent">
-          ← Explorar
+          ← Mi espacio
         </Link>
         <p className="mt-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--arc-corpcaene)]">STARK Executive Academy</p>
         <h1 className="font-display text-[30px] font-bold leading-tight">Founder Communication</h1>

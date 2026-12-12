@@ -25,7 +25,7 @@ export function Intereses() {
   const nombre = (t: string) => TEMAS.find((x) => x.id === t)?.nombre ?? t;
   async function restablecer() {
     setPesos(await api.del<Pesos>('/api/private/intereses'));
-    setAviso('Listo: Inicio vuelve al orden editorial.');
+    setAviso('Listo: Inteligencia vuelve al orden editorial.');
   }
   return (
     <section id="intereses" aria-labelledby="intereses-t" className={tarjeta}>
@@ -33,7 +33,7 @@ export function Intereses() {
         Tus intereses
       </h2>
       <p className="mt-1 text-[14px] text-muted">
-        Las destacadas de Inicio suben según lo que amplías, guardas, escuchas o llevas a JARVIS (últimos 30 días). Es privado y solo vive en tu base.
+        Las destacadas de Inteligencia suben según lo que amplías, guardas, escuchas o llevas a JARVIS (últimos 30 días). Es privado y solo vive en tu base.
       </p>
       {pesos.senales < MIN_SENALES ? (
         <p className="mt-3 text-[15px]">

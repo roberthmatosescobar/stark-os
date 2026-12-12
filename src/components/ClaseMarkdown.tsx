@@ -398,16 +398,16 @@ function BotonGrabar({ claseId, nombre, practicas }: { claseId: string; nombre: 
 const claveTarea = (ctx: Contexto, it: Tokens.ListItem) => `check:${claveDe(`${ctx.seccion}|${it.text}`)}`;
 
 const CALLOUTS: { re: RegExp; icono: string; color: string }[] = [
-  { re: /^(idea clave|lo esencial|en esta unidad)/i, icono: '🔑', color: '#3ddbd9' },
-  { re: /^implicaci[oó]n/i, icono: '💡', color: '#3ddbd9' },
-  { re: /^conclusi[oó]n/i, icono: '🎯', color: '#3ddbd9' },
-  { re: /^interpretaci[oó]n/i, icono: '🔎', color: '#9b8cff' },
-  { re: /^advertencia/i, icono: '⚠️', color: '#ff8a5c' },
-  { re: /^(tu ejercicio|instrucci[oó]n|ejercicio)/i, icono: '✍️', color: '#f5b544' },
-  { re: /^pregunta(s)? de estudio/i, icono: '❓', color: '#9b8cff' },
-  { re: /^(rutina diaria|principio|regla|reglas de uso)/i, icono: '📌', color: '#f5b544' },
-  { re: /^(el matiz|nota)/i, icono: '🧭', color: '#9b8cff' },
-  { re: /^norte estrat/i, icono: '🧭', color: '#3ddbd9' },
+  { re: /^(idea clave|lo esencial|en esta unidad)/i, icono: '🔑', color: '#b8975a' },
+  { re: /^implicaci[oó]n/i, icono: '💡', color: '#b8975a' },
+  { re: /^conclusi[oó]n/i, icono: '🎯', color: '#b8975a' },
+  { re: /^interpretaci[oó]n/i, icono: '🔎', color: '#8f86c9' },
+  { re: /^advertencia/i, icono: '⚠️', color: '#c9785a' },
+  { re: /^(tu ejercicio|instrucci[oó]n|ejercicio)/i, icono: '✍️', color: '#c9a24a' },
+  { re: /^pregunta(s)? de estudio/i, icono: '❓', color: '#8f86c9' },
+  { re: /^(rutina diaria|principio|regla|reglas de uso)/i, icono: '📌', color: '#c9a24a' },
+  { re: /^(el matiz|nota)/i, icono: '🧭', color: '#8f86c9' },
+  { re: /^norte estrat/i, icono: '🧭', color: '#b8975a' },
 ];
 
 function Tabla({ tabla }: { tabla: Tokens.Table }) {
@@ -709,7 +709,7 @@ function Diagrama({ codigo }: { codigo: string }) {
               {fila.map((nd) => {
                 const [titulo, ...resto] = nd.etiqueta.split(':');
                 return (
-                  <div key={nd.id} className={`min-w-[8rem] max-w-[17rem] flex-1 rounded-xl border px-3 py-2 text-center ${punteados.has(nd.id) ? 'border-dashed border-[#ff8a5c]/60 bg-[#ff8a5c]/10' : n === 0 ? 'border-accent/60 bg-accent/20' : 'border-accent/40 bg-accent/10'}`}>
+                  <div key={nd.id} className={`min-w-[8rem] max-w-[17rem] flex-1 rounded-xl border px-3 py-2 text-center ${punteados.has(nd.id) ? 'border-dashed border-[#c9785a]/60 bg-[#c9785a]/10' : n === 0 ? 'border-accent/60 bg-accent/20' : 'border-accent/40 bg-accent/10'}`}>
                     <p className="text-[14px] font-semibold leading-snug">{titulo.trim()}</p>
                     {resto.length > 0 && <p className="mt-0.5 text-[12px] leading-snug text-muted">{resto.join(':').trim()}</p>}
                   </div>
@@ -778,8 +778,8 @@ function GraficoAnual({ tabla }: { tabla: Tokens.Table }) {
 }
 
 const colorTipo = (t: string) =>
-  // Paleta validada (modo oscuro, superficie #101e2d): banda de luminosidad, croma, daltonismo y contraste.
-  /teor/i.test(t) ? '#22a9a5' : /pr[aá]ct/i.test(t) ? '#cf8c22' : /descanso/i.test(t) ? '#5b6b7d' : '#8a7cf0';
+  // 0.18: tonos de la paleta Grafito/Marfil; se distinguen también por su etiqueta, no solo por el color.
+  /teor/i.test(t) ? '#b8975a' : /pr[aá]ct/i.test(t) ? '#5f8f86' : /descanso/i.test(t) ? '#8a867e' : '#8f86c9';
 
 // ── Evidencia: varios tamaños de efecto con su intervalo (forest plot) ───────
 function Evidencia({ tabla }: { tabla: Tokens.Table }) {
