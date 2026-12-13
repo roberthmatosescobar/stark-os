@@ -1,8 +1,10 @@
-// REACTOR · finanzas personales (0.20). Tipos, formato en soles y la cola de registros sin señal.
+// REACTOR · finanzas personales (0.21). Tipos, formato en soles y la cola de registros sin señal.
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from './api';
 
-export type TipoCuenta = 'banco' | 'efectivo' | 'ahorro' | 'credito';
+export type TipoCuenta = 'banco' | 'efectivo' | 'ahorro' | 'credito' | 'persona';
+/** Tarjeta de crédito o deuda con una persona («Le debo a»): su saldo es lo que debes. */
+export const esDeuda = (t: TipoCuenta) => t === 'credito' || t === 'persona';
 export type TipoMovimiento = 'gasto' | 'ingreso' | 'transferencia';
 export type Medio = 'yape' | 'plin' | 'efectivo' | 'transferencia' | 'debito' | 'credito' | 'otro';
 export type EstadoSobre = 'va_bien' | 'atento' | 'adelantado' | 'agotado';
@@ -15,6 +17,7 @@ export interface Cuenta {
   saldo: number;
   en_disponible: number;
   archivada: number;
+  fecha_meta?: string | null;
 }
 export interface Categoria {
   id: string;
@@ -62,6 +65,7 @@ export interface Compromiso {
   categoria_id: string | null;
   activo: number;
   etiqueta_id: string | null;
+  flexible?: number;
   proxima: string | null;
   pendientes: number;
   pagadas: number;
@@ -73,6 +77,7 @@ export interface Pendiente {
   fecha: string;
   monto: number | null;
   vencido: boolean;
+  flexible?: boolean;
 }
 export interface Sobre {
   categoria_id: string;
@@ -148,8 +153,13 @@ const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const fechaUTC = (f: string) => new Date(`${f}T12:00:00Z`);
 export const diaMes = (f: string) => `${Number(f.slice(8, 10))} ${MESES[Number(f.slice(5, 7)) - 1]}`;
 export const diaSemana = (f: string) => `${DIAS[fechaUTC(f).getUTCDay()]} ${Number(f.slice(8, 10))}`;
-export const nombreMes = (f: string) =>
-  new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(fechaUTC(`${f.slice(0, 7)}-01`));
+/** «Diciembre de 2026»: solo la primera letra en mayúscula. */
+export const nombreMes = (f: string) => {
+  const t = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(fechaUTC(`${f.slice(0, 7)}-01`));
+  return t.charAt(0).toLocaleUpperCase('es') + t.slice(1);
+};
+/** «diciembre»: el mes solo, en minúscula, para frases. */
+export const soloMes = (f: string) => new Intl.DateTimeFormat('es-PE', { month: 'long', timeZone: 'UTC' }).format(fechaUTC(`${f.slice(0, 7)}-01`)).toLocaleLowerCase('es');
 export const hoyLima = () => new Date(Date.now() - 5 * 3_600_000).toISOString().slice(0, 10);
 export const sumarDias = (f: string, n: number) => new Date(Date.parse(`${f}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
@@ -163,11 +173,15 @@ export const MEDIOS: { id: Medio; nombre: string }[] = [
   { id: 'otro', nombre: 'Otro' },
 ];
 export const nombreMedio = (m: string | null) => MEDIOS.find((x) => x.id === m)?.nombre ?? '';
+/** Cómo se pagó, dicho en una frase: «por transferencia», «por Yape», «en efectivo». No se confunde con «Entre cuentas». */
+export const comoSePago = (m: string | null) =>
+  !m ? '' : m === 'efectivo' ? 'en efectivo' : m === 'debito' ? 'con débito' : m === 'credito' ? 'con tarjeta de crédito' : m === 'otro' ? 'otro medio' : `por ${nombreMedio(m).toLocaleLowerCase('es').replace('yape', 'Yape').replace('plin', 'Plin')}`;
 export const TIPOS_CUENTA: { id: TipoCuenta; nombre: string; ayuda: string }[] = [
   { id: 'banco', nombre: 'Cuenta bancaria', ayuda: 'BCP, Interbank… Yape usa la cuenta a la que está vinculado.' },
   { id: 'efectivo', nombre: 'Efectivo', ayuda: 'Lo que tienes en la billetera.' },
   { id: 'ahorro', nombre: 'Ahorro', ayuda: 'No cuenta para gastar: no entra en tu Disponible.' },
   { id: 'credito', nombre: 'Tarjeta de crédito', ayuda: 'Su saldo es lo que debes.' },
+  { id: 'persona', nombre: 'Le debo a una persona', ayuda: 'Un préstamo de tu mamá, de un amigo… Lo pagas por partes y ves cuánto te falta.' },
 ];
 
 /** Semáforo con texto y forma: el color nunca va solo. */
@@ -317,6 +331,7 @@ export const reactorApi = {
     ),
   movimientos: (q: Record<string, string>) => api.get<{ movimientos: Movimiento[] }>(`${BASE}/movimientos?${new URLSearchParams(q)}`),
   editar: (id: string, b: unknown) => api.request(`${BASE}/movimientos/${id}`, 'PATCH', b),
+  enlazar: (id: string, compromiso_id: string, periodo: string) => api.post(`${BASE}/movimientos/${id}/enlazar`, { compromiso_id, periodo }),
   borrar: (id: string) => api.del(`${BASE}/movimientos/${id}`),
   cuenta: (b: unknown) => api.post(`${BASE}/cuentas`, b),
   editarCuenta: (id: string, b: unknown) => api.request(`${BASE}/cuentas/${id}`, 'PATCH', b),

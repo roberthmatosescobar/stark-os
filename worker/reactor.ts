@@ -7,6 +7,7 @@ import { sameOrigin } from './auth/guards';
 import {
   alcanza,
   diasDe,
+  esDeuda,
   esFecha,
   hoyLima,
   ocurrencias,
@@ -19,7 +20,7 @@ import {
   type Movimiento,
 } from './reactor-calculo';
 
-const TIPOS_CUENTA = ['banco', 'efectivo', 'ahorro', 'credito'] as const;
+const TIPOS_CUENTA = ['banco', 'efectivo', 'ahorro', 'credito', 'persona'] as const;
 const TIPOS_MOV = ['gasto', 'ingreso', 'transferencia'] as const;
 const MEDIOS = ['yape', 'plin', 'efectivo', 'transferencia', 'debito', 'credito', 'otro'] as const;
 const ORIGENES = ['manual', 'atajo', 'sin_senal'] as const;
@@ -131,7 +132,8 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
       atajos: leerAtajos(d.config.atajos),
       etiquetas: d.etiquetas,
       // Modo salida: mientras está activo, todo lo que registras lleva esta etiqueta.
-      salida: d.etiquetas.some((t) => t.id === d.config.salida && !t.archivada) ? d.config.salida : null,
+      // Termina sola al acabar el día: si te olvidas de apagarlo, mañana no etiqueta nada por error.
+      salida: d.config.salida_fecha === hoyLima() && d.etiquetas.some((t) => t.id === d.config.salida && !t.archivada) ? d.config.salida : null,
       // Lo que esperas cobrar: se muestra aparte y no suma al Disponible hasta que lo cobras.
       por_cobrar: d.porCobrar
         .filter((p) => p.estado === 'pendiente')
@@ -191,8 +193,8 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
     const v = validarCuenta(await cuerpo());
     if (typeof v === 'string') return invalido(v);
     const id = crypto.randomUUID();
-    await env.DB.prepare('INSERT INTO reactor_cuenta (id, nombre, tipo, saldo_inicial, en_disponible, orden, archivada, creado) VALUES (?1, ?2, ?3, ?4, ?5, 99, 0, ?6)')
-      .bind(id, v.nombre, v.tipo, v.saldo_inicial, v.en_disponible, iso())
+    await env.DB.prepare('INSERT INTO reactor_cuenta (id, nombre, tipo, saldo_inicial, en_disponible, orden, archivada, creado, fecha_meta) VALUES (?1, ?2, ?3, ?4, ?5, 99, 0, ?6, ?7)')
+      .bind(id, v.nombre, v.tipo, v.saldo_inicial, v.en_disponible, iso(), v.fecha_meta)
       .run();
     return ok({ id }, 201);
   }
@@ -206,12 +208,17 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
     if ('en_disponible' in b) n.en_disponible = uno(b.en_disponible);
     if ('archivada' in b) n.archivada = uno(b.archivada);
     if ('saldo_inicial' in b) {
-      const s = centimos(b.saldo_inicial, { cero: true, negativo: fila.tipo !== 'credito' });
+      const s = centimos(b.saldo_inicial, { cero: true, negativo: !esDeuda(fila.tipo) });
       if (s === null) return invalido('El saldo no es válido.');
       n.saldo_inicial = s;
     }
-    await env.DB.prepare('UPDATE reactor_cuenta SET nombre = ?2, en_disponible = ?3, archivada = ?4, saldo_inicial = ?5 WHERE id = ?1')
-      .bind(n.id, n.nombre, n.en_disponible, n.archivada, n.saldo_inicial)
+    if ('fecha_meta' in b) {
+      if (b.fecha_meta === null || b.fecha_meta === '') n.fecha_meta = null;
+      else if (esFecha(b.fecha_meta)) n.fecha_meta = b.fecha_meta;
+      else return invalido('La fecha meta no es válida.');
+    }
+    await env.DB.prepare('UPDATE reactor_cuenta SET nombre = ?2, en_disponible = ?3, archivada = ?4, saldo_inicial = ?5, fecha_meta = ?6 WHERE id = ?1')
+      .bind(n.id, n.nombre, n.en_disponible, n.archivada, n.saldo_inicial, n.fecha_meta ?? null)
       .run();
     return ok({});
   }
@@ -253,8 +260,8 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
     const v = await validarCompromiso(env, await cuerpo());
     if (typeof v === 'string') return invalido(v);
     const id = crypto.randomUUID();
-    await env.DB.prepare('INSERT INTO reactor_compromiso (id, nombre, monto, dias, desde, hasta, categoria_id, activo, creado, etiqueta_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?9)')
-      .bind(id, v.nombre, v.monto, v.dias, v.desde, v.hasta, v.categoria_id, iso(), v.etiqueta_id)
+    await env.DB.prepare('INSERT INTO reactor_compromiso (id, nombre, monto, dias, desde, hasta, categoria_id, activo, creado, etiqueta_id, flexible) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?9, ?10)')
+      .bind(id, v.nombre, v.monto, v.dias, v.desde, v.hasta, v.categoria_id, iso(), v.etiqueta_id, v.flexible)
       .run();
     return ok({ id }, 201);
   }
@@ -263,13 +270,13 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
     const fila = await env.DB.prepare('SELECT * FROM reactor_compromiso WHERE id = ?1').bind(m[1]).first<Compromiso>();
     if (!fila) return error(404, 'not_found', 'private', 'El compromiso no existe.');
     const b = await cuerpo();
-    const base = { nombre: fila.nombre, monto: fila.monto, dias: diasDe(fila), desde: fila.desde, hasta: fila.hasta, categoria_id: fila.categoria_id, etiqueta_id: fila.etiqueta_id ?? null };
+    const base = { nombre: fila.nombre, monto: fila.monto, dias: diasDe(fila), desde: fila.desde, hasta: fila.hasta, categoria_id: fila.categoria_id, etiqueta_id: fila.etiqueta_id ?? null, flexible: fila.flexible ?? 0 };
     const v = await validarCompromiso(env, { ...base, ...b });
     if (typeof v === 'string') return invalido(v);
     const activo = 'activo' in b ? uno(b.activo) : fila.activo;
     const st = [
-      env.DB.prepare('UPDATE reactor_compromiso SET nombre = ?2, monto = ?3, dias = ?4, desde = ?5, hasta = ?6, categoria_id = ?7, activo = ?8, etiqueta_id = ?9 WHERE id = ?1').bind(
-        fila.id, v.nombre, v.monto, v.dias, v.desde, v.hasta, v.categoria_id, activo, v.etiqueta_id,
+      env.DB.prepare('UPDATE reactor_compromiso SET nombre = ?2, monto = ?3, dias = ?4, desde = ?5, hasta = ?6, categoria_id = ?7, activo = ?8, etiqueta_id = ?9, flexible = ?10 WHERE id = ?1').bind(
+        fila.id, v.nombre, v.monto, v.dias, v.desde, v.hasta, v.categoria_id, activo, v.etiqueta_id, v.flexible,
       ),
     ];
     // Cambiar la etiqueta de un pago fijo también etiqueta sus pagos anteriores: el total de Benji queda completo.
@@ -293,7 +300,7 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
       monto,
       cuenta_id: b.cuenta_id,
       categoria_id: c.categoria_id,
-      concepto: c.nombre,
+      concepto: texto(b.concepto, 80) ?? c.nombre,
       medio: b.medio,
       origen: 'compromiso',
       compromiso_id: c.id,
@@ -427,6 +434,26 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
     if (typeof r === 'string') return invalido(r);
     return ok({ movimiento: r.fila, repetido: r.repetido }, r.repetido ? 200 : 201);
   }
+  // Enlazar un gasto ya registrado a la cuota de un pago fijo (lo anotaste como gasto suelto y era la cuota del mes).
+  m = new RegExp(`^/movimientos/(${ID})/enlazar$`).exec(sub);
+  if (m && metodo === 'POST') {
+    const fila = await env.DB.prepare('SELECT * FROM reactor_movimiento WHERE id = ?1').bind(m[1]).first<Movimiento>();
+    if (!fila) return error(404, 'not_found', 'private', 'El movimiento no existe.');
+    if (fila.tipo !== 'gasto') return invalido('Solo un gasto puede ser la cuota de un pago fijo.');
+    if (fila.compromiso_id) return invalido('Este gasto ya está enlazado a un pago fijo.');
+    const b = await cuerpo();
+    const c = typeof b.compromiso_id === 'string' ? await env.DB.prepare('SELECT * FROM reactor_compromiso WHERE id = ?1').bind(b.compromiso_id).first<Compromiso>() : null;
+    if (!c) return invalido('Elige el pago fijo.');
+    const periodo = esFecha(b.periodo) ? b.periodo : null;
+    if (!periodo || !ocurrencias(c, periodo, periodo).length) return invalido('Esa cuota no corresponde a este pago fijo.');
+    if (await env.DB.prepare('SELECT id FROM reactor_movimiento WHERE compromiso_id = ?1 AND periodo = ?2').bind(c.id, periodo).first())
+      return invalido('Esa cuota ya está registrada como pagada.');
+    // Si el gasto no tenía etiqueta, toma la del pago fijo (Benji): el total de «Para quién» queda completo.
+    await env.DB.prepare('UPDATE reactor_movimiento SET compromiso_id = ?2, periodo = ?3, etiqueta_id = COALESCE(etiqueta_id, ?4), actualizado = ?5 WHERE id = ?1')
+      .bind(fila.id, c.id, periodo, c.etiqueta_id ?? null, iso())
+      .run();
+    return ok({ movimiento: await env.DB.prepare('SELECT * FROM reactor_movimiento WHERE id = ?1').bind(fila.id).first() });
+  }
   m = new RegExp(`^/movimientos/(${ID})$`).exec(sub);
   if (m && (metodo === 'PATCH' || metodo === 'DELETE')) {
     const fila = await env.DB.prepare('SELECT * FROM reactor_movimiento WHERE id = ?1').bind(m[1]).first<Movimiento & { cliente_id: string; origen: string; por_cobrar_id: string | null }>();
@@ -472,9 +499,12 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
       else return invalido('La fecha de corte debe ser hoy o un día futuro.');
     }
     if ('salida' in b) {
-      if (b.salida === null) await env.DB.prepare("DELETE FROM reactor_config WHERE clave = 'salida'").run();
+      if (b.salida === null) await env.DB.prepare("DELETE FROM reactor_config WHERE clave IN ('salida', 'salida_fecha')").run();
       else if (typeof b.salida === 'string' && (await env.DB.prepare('SELECT id FROM reactor_etiqueta WHERE id = ?1 AND archivada = 0').bind(b.salida).first()))
-        await env.DB.prepare("INSERT INTO reactor_config (clave, valor) VALUES ('salida', ?1) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor").bind(b.salida).run();
+        await env.DB.batch([
+          env.DB.prepare("INSERT INTO reactor_config (clave, valor) VALUES ('salida', ?1) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor").bind(b.salida),
+          env.DB.prepare("INSERT INTO reactor_config (clave, valor) VALUES ('salida_fecha', ?1) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor").bind(hoyLima()),
+        ]);
       else return invalido('La etiqueta no existe.');
     }
     if ('atajos' in b) {
@@ -516,11 +546,11 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
       env.DB.prepare('DELETE FROM reactor_config'),
     ];
     for (const c of v.cuentas)
-      st.push(env.DB.prepare('INSERT INTO reactor_cuenta (id, nombre, tipo, saldo_inicial, en_disponible, orden, archivada, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(c.id, c.nombre, c.tipo, c.saldo_inicial, c.en_disponible, c.orden, c.archivada, c.creado));
+      st.push(env.DB.prepare('INSERT INTO reactor_cuenta (id, nombre, tipo, saldo_inicial, en_disponible, orden, archivada, creado, fecha_meta) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)').bind(c.id, c.nombre, c.tipo, c.saldo_inicial, c.en_disponible, c.orden, c.archivada, c.creado, c.fecha_meta ?? null));
     for (const c of v.categorias)
       st.push(env.DB.prepare('INSERT INTO reactor_categoria (id, nombre, limite_mes, orden, archivada, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(c.id, c.nombre, c.limite_mes, c.orden, c.archivada, c.creado));
     for (const c of v.compromisos)
-      st.push(env.DB.prepare('INSERT INTO reactor_compromiso (id, nombre, monto, dias, desde, hasta, categoria_id, activo, creado, etiqueta_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)').bind(c.id, c.nombre, c.monto, c.dias, c.desde, c.hasta, c.categoria_id, c.activo, c.creado, c.etiqueta_id ?? null));
+      st.push(env.DB.prepare('INSERT INTO reactor_compromiso (id, nombre, monto, dias, desde, hasta, categoria_id, activo, creado, etiqueta_id, flexible) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)').bind(c.id, c.nombre, c.monto, c.dias, c.desde, c.hasta, c.categoria_id, c.activo, c.creado, c.etiqueta_id ?? null, c.flexible ? 1 : 0));
     for (const x of v.movimientos)
       st.push(
         env.DB.prepare(
@@ -550,11 +580,14 @@ function validarCuenta(b: Record<string, unknown>) {
   if (!nombre) return 'Ponle nombre a la cuenta.';
   const tipo = de(TIPOS_CUENTA, b.tipo);
   if (!tipo) return 'El tipo de cuenta no es válido.';
-  const saldo = centimos(b.saldo_inicial ?? 0, { cero: true, negativo: tipo !== 'credito' });
+  const saldo = centimos(b.saldo_inicial ?? 0, { cero: true, negativo: !esDeuda(tipo) });
   if (saldo === null) return 'El saldo no es válido.';
-  // Por defecto: banco y efectivo cuentan para gastar; el ahorro no; la tarjeta reserva lo que debes.
-  const en = 'en_disponible' in b ? uno(b.en_disponible) : tipo === 'ahorro' ? 0 : 1;
-  return { nombre, tipo, saldo_inicial: saldo, en_disponible: tipo === 'ahorro' ? 0 : en };
+  // Por defecto: banco y efectivo cuentan para gastar; el ahorro no; la tarjeta reserva lo que debes. Una deuda con una
+  // persona que pagas por partes no se reserva entera, salvo que lo pidas.
+  const en = 'en_disponible' in b ? uno(b.en_disponible) : tipo === 'ahorro' || tipo === 'persona' ? 0 : 1;
+  const meta = b.fecha_meta === undefined || b.fecha_meta === null || b.fecha_meta === '' ? null : esFecha(b.fecha_meta) ? b.fecha_meta : undefined;
+  if (meta === undefined) return 'La fecha meta no es válida.';
+  return { nombre, tipo, saldo_inicial: saldo, en_disponible: tipo === 'ahorro' ? 0 : en, fecha_meta: tipo === 'persona' ? meta : null };
 }
 
 function validarCategoria(b: Record<string, unknown>) {
@@ -594,7 +627,7 @@ async function validarCompromiso(env: Env, b: Record<string, unknown>) {
     if (!t) return 'La etiqueta no existe.';
     etiqueta = b.etiqueta_id;
   }
-  return { nombre, monto, dias: JSON.stringify(dias.sort((a, z) => a - z)), desde: b.desde, hasta, categoria_id: categoria, etiqueta_id: etiqueta };
+  return { nombre, monto, dias: JSON.stringify(dias.sort((a, z) => a - z)), desde: b.desde, hasta, categoria_id: categoria, etiqueta_id: etiqueta, flexible: uno(b.flexible) };
 }
 
 async function validarMovimiento(env: Env, b: Record<string, unknown>) {
@@ -613,7 +646,7 @@ async function validarMovimiento(env: Env, b: Record<string, unknown>) {
     if (!d || d.id === cuenta.id) return 'Elige una cuenta de destino distinta.';
     destino = d.id;
   }
-  if (tipo === 'ingreso' && cuenta.tipo === 'credito') return 'Un ingreso entra a una cuenta, no a una tarjeta de crédito.';
+  if (tipo === 'ingreso' && esDeuda(cuenta.tipo)) return 'Un ingreso entra a una cuenta, no a una tarjeta ni a una deuda.';
   let categoria: string | null = null;
   if (typeof b.categoria_id === 'string' && b.categoria_id) {
     const c = await env.DB.prepare('SELECT id FROM reactor_categoria WHERE id = ?1').bind(b.categoria_id).first();
@@ -623,7 +656,7 @@ async function validarMovimiento(env: Env, b: Record<string, unknown>) {
   if (tipo === 'gasto' && !categoria && !b.compromiso_id) return 'Elige en qué gastaste (la categoría).';
   if (tipo !== 'gasto') categoria = tipo === 'ingreso' ? categoria : null;
   const concepto = texto(b.concepto, 80) ?? (tipo === 'transferencia' ? 'Transferencia entre cuentas' : tipo === 'ingreso' ? 'Ingreso' : 'Gasto');
-  const medio = cuenta.tipo === 'credito' ? 'credito' : de(MEDIOS, b.medio);
+  const medio = cuenta.tipo === 'credito' ? 'credito' : cuenta.tipo === 'persona' ? null : de(MEDIOS, b.medio);
   let etiqueta: string | null = null;
   if (typeof b.etiqueta_id === 'string' && b.etiqueta_id && tipo === 'gasto') {
     const t = await env.DB.prepare('SELECT id FROM reactor_etiqueta WHERE id = ?1').bind(b.etiqueta_id).first();
