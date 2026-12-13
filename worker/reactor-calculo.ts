@@ -145,6 +145,21 @@ export function pendientes(compromisos: Compromiso[], movs: Movimiento[], hoy: s
   return out.sort((a, b) => (a.fecha === b.fecha ? a.nombre.localeCompare(b.nombre) : a.fecha < b.fecha ? -1 : 1));
 }
 
+/** Semanas de lunes a domingo del mes de `f`, recortadas al mes: 4 a 6 tramos. */
+export function semanasDelMes(f: string): { desde: string; hasta: string }[] {
+  const fin = finDeMes(f);
+  const out: { desde: string; hasta: string }[] = [];
+  let desde = `${f.slice(0, 7)}-01`;
+  while (desde <= fin) {
+    const dow = new Date(Date.parse(`${desde}T00:00:00Z`)).getUTCDay(); // 0 domingo … 6 sábado
+    const domingo = sumarDias(desde, dow === 0 ? 0 : 7 - dow);
+    const hasta = domingo < fin ? domingo : fin;
+    out.push({ desde, hasta });
+    desde = sumarDias(hasta, 1);
+  }
+  return out;
+}
+
 export type EstadoSobre = 'va_bien' | 'atento' | 'adelantado' | 'agotado';
 /** Semáforo: lo gastado del sobre frente a lo que va del mes. 15 puntos de margen antes de avisar que te adelantas. */
 export function estadoSobre(pct: number, ritmo: number): EstadoSobre {
@@ -191,12 +206,9 @@ export function resumen(e: Entrada) {
       return { categoria_id: c.id, nombre: c.nombre, limite: c.limite_mes as number, gastado, queda: (c.limite_mes as number) - gastado, pct, estado: estadoSobre(pct, ritmo) };
     });
 
-  // Gasto del día a día por semana del mes (1–7, 8–14, 15–21, 22–fin). Las cuotas de compromisos van aparte.
-  const ultimo = diasDelMes(hoy);
-  const semanas = [1, 8, 15, 22].map((ini, i) => {
-    const fin = i === 3 ? ultimo : ini + 6;
-    const desde = `${mes}-${String(ini).padStart(2, '0')}`;
-    const hasta = `${mes}-${String(fin).padStart(2, '0')}`;
+  // Gasto del día a día por semana real del calendario, de lunes a domingo, dentro del mes (0.21.1). La primera y la
+  // última pueden ser cortas: diciembre de 2026 queda 1–6, 7–13, 14–20, 21–27 y 28–31. Las cuotas de compromisos van aparte.
+  const semanas = semanasDelMes(hoy).map(({ desde, hasta }, i) => {
     const total = delMes.filter((m) => m.tipo === 'gasto' && !m.compromiso_id && m.fecha >= desde && m.fecha <= hasta).reduce((a, m) => a + m.monto, 0);
     return { n: i + 1, desde, hasta, total, futura: desde > hoy };
   });

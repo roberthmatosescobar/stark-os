@@ -181,7 +181,7 @@ test('un atajo registra el gasto hormiga en dos toques, y sin señal queda guard
 test('cada cifra se abre: semana día por día, historial de la junta, cálculo del Disponible y ¿Me alcanza?', async ({ page }) => {
   await api(page, { configurado: true });
   await page.goto('/reactor');
-  await page.getByRole('button', { name: /Semana 1:/ }).click();
+  await page.getByRole('button', { name: /Semana 1, del/ }).click();
   await expect(page.getByRole('dialog', { name: /Semana 1/ })).toBeVisible();
   await expect(page.getByRole('dialog').getByText('En qué se fue')).toBeVisible();
   await expect(page.getByRole('dialog').getByText('Almuerzo')).toBeVisible();
