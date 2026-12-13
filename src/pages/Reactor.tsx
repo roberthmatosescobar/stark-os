@@ -1,4 +1,4 @@
-// REACTOR · finanzas personales (0.20, fase 1). Hoy, Movimientos, Plan, Patrimonio y Revisión.
+// REACTOR · finanzas personales (0.21). Inicio, Movimientos, Pagos fijos, Cuentas y Ajustes.
 // Cada cifra se abre al tocarla. Todo sale de tus registros: sin cifras de ejemplo.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from '../lib/router';
@@ -8,13 +8,16 @@ import {
   csvMovimientos,
   descargar,
   diaMes,
+  comoSePago,
   diaSemana,
   enviarMovimiento,
+  esDeuda,
   hoyLima,
   MEDIOS,
   nombreMedio,
   nombreMes,
   reactorApi,
+  soloMes,
   SEMAFORO,
   soles,
   sumarDias,
@@ -34,17 +37,18 @@ import {
 } from '../lib/reactor';
 
 type Vista = 'hoy' | 'movimientos' | 'plan' | 'patrimonio' | 'revision';
+// Nombres como en una app de banco: se entienden sin explicación (0.21).
 const VISTAS: { id: Vista; nombre: string }[] = [
-  { id: 'hoy', nombre: 'Hoy' },
+  { id: 'hoy', nombre: 'Inicio' },
   { id: 'movimientos', nombre: 'Movimientos' },
-  { id: 'plan', nombre: 'Plan' },
-  { id: 'patrimonio', nombre: 'Patrimonio' },
-  { id: 'revision', nombre: 'Revisión' },
+  { id: 'plan', nombre: 'Pagos fijos' },
+  { id: 'patrimonio', nombre: 'Cuentas' },
+  { id: 'revision', nombre: 'Ajustes' },
 ];
 const mensajeDe = (e: unknown) => (e instanceof ApiError ? e.message : 'No se pudo completar. Inténtalo de nuevo.');
 
 type Hoja =
-  | { tipo: 'registro'; atajo?: { nombre: string; categoria_id: string }; mov?: TipoMovimiento }
+  | { tipo: 'registro'; atajo?: { nombre: string; categoria_id: string }; mov?: TipoMovimiento; destino?: string }
   | { tipo: 'alcanza' }
   | { tipo: 'calculo' }
   | { tipo: 'sobre'; id: string }
@@ -52,7 +56,7 @@ type Hoja =
   | { tipo: 'compromiso'; id: string }
   | { tipo: 'nuevo_compromiso' }
   | { tipo: 'movimiento'; mov: Movimiento }
-  | { tipo: 'cuenta'; cuenta?: Cuenta }
+  | { tipo: 'cuenta'; cuenta?: Cuenta; tipoInicial?: TipoCuenta }
   | { tipo: 'categoria'; categoria?: Categoria }
   | { tipo: 'por_cobrar'; item?: PorCobrar }
   | { tipo: 'etiqueta'; id: string };
@@ -63,6 +67,7 @@ interface Ctx {
   abrir: (h: Hoja) => void;
   recargar: () => Promise<void>;
   avisar: (texto: string, deshacer?: () => Promise<void>) => void;
+  irA: (v: Vista) => void;
 }
 
 export function Reactor() {
@@ -110,7 +115,7 @@ export function Reactor() {
     );
   if (!e.configurado) return <Configurar listo={recargar} />;
 
-  const ctx: Ctx = { e, oculto, abrir: setHoja, recargar, avisar: (texto, deshacer) => setAviso({ texto, deshacer }) };
+  const ctx: Ctx = { e, oculto, abrir: setHoja, recargar, avisar: (texto, deshacer) => setAviso({ texto, deshacer }), irA: (v) => (cambiarVista(v), window.scrollTo({ top: 0 })) };
   return (
     <Marco
       ojo={
@@ -131,7 +136,7 @@ export function Reactor() {
             key={v.id}
             type="button"
             aria-current={vista === v.id ? 'page' : undefined}
-            onClick={() => cambiarVista(v.id)}
+            onClick={(ev) => (cambiarVista(v.id), ev.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' }))}
             className={`min-h-10 shrink-0 rounded-full px-4 text-[14px] ${vista === v.id ? 'bg-accent font-semibold text-bg' : 'bg-surface text-muted'}`}
           >
             {v.nombre}
@@ -162,7 +167,7 @@ export function Reactor() {
       {vista === 'patrimonio' && <VistaPatrimonio {...ctx} />}
       {vista === 'revision' && <VistaRevision {...ctx} />}
 
-      {hoja?.tipo === 'registro' && <HojaRegistro ctx={ctx} cerrar={cerrar} atajo={hoja.atajo} tipoInicial={hoja.mov} />}
+      {hoja?.tipo === 'registro' && <HojaRegistro ctx={ctx} cerrar={cerrar} atajo={hoja.atajo} tipoInicial={hoja.mov} destinoInicial={hoja.destino} />}
       {hoja?.tipo === 'alcanza' && <HojaAlcanza ctx={ctx} cerrar={cerrar} />}
       {hoja?.tipo === 'calculo' && <HojaCalculo ctx={ctx} cerrar={cerrar} />}
       {hoja?.tipo === 'sobre' && <HojaSobre ctx={ctx} cerrar={cerrar} id={hoja.id} />}
@@ -170,7 +175,7 @@ export function Reactor() {
       {hoja?.tipo === 'compromiso' && <HojaCompromiso ctx={ctx} cerrar={cerrar} id={hoja.id} />}
       {hoja?.tipo === 'nuevo_compromiso' && <HojaNuevoCompromiso ctx={ctx} cerrar={cerrar} />}
       {hoja?.tipo === 'movimiento' && <HojaMovimiento ctx={ctx} cerrar={cerrar} mov={hoja.mov} />}
-      {hoja?.tipo === 'cuenta' && <HojaCuenta ctx={ctx} cerrar={cerrar} cuenta={hoja.cuenta} />}
+      {hoja?.tipo === 'cuenta' && <HojaCuenta ctx={ctx} cerrar={cerrar} cuenta={hoja.cuenta} tipoInicial={hoja.tipoInicial} />}
       {hoja?.tipo === 'categoria' && <HojaCategoria ctx={ctx} cerrar={cerrar} categoria={hoja.categoria} />}
       {hoja?.tipo === 'por_cobrar' && <HojaPorCobrar ctx={ctx} cerrar={cerrar} item={hoja.item} />}
       {hoja?.tipo === 'etiqueta' && <HojaEtiqueta ctx={ctx} cerrar={cerrar} id={hoja.id} />}
@@ -217,18 +222,19 @@ function Marco({ children, ojo }: { children: ReactNode; ojo?: ReactNode }) {
   );
 }
 
-// ═══ HOY ═══════════════════════════════════════════════════════════════════════
-function VistaHoy({ e, oculto, abrir, recargar, avisar }: Ctx) {
+// ═══ INICIO ════════════════════════════════════════════════════════════════════
+// Orden como en una app de banco (0.21): arriba lo que miras cada día, abajo lo que revisas a fin de mes.
+function VistaHoy(ctx: Ctx) {
+  const { e, oculto, abrir, recargar, avisar, irA } = ctx;
   const r = e.resumen;
   const libre = r.calculo.efectivo > 0 ? Math.max(0, Math.min(100, Math.round((r.disponible / r.calculo.efectivo) * 100))) : 0;
   const negativo = r.disponible < 0;
-  const proximos = e.compromisos
-    .filter((c) => c.activo && c.proxima)
-    .sort((a, b) => (a.proxima! < b.proxima! ? -1 : 1))
-    .slice(0, 5);
+  const proximos = cuotasProximas(e).slice(0, 6);
   const maxSemana = Math.max(1, ...r.semanas.map((s) => s.total));
   return (
-    <div className="mt-4 grid gap-3.5">
+    <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3.5">
+      <ModoSalida e={e} recargar={recargar} avisar={avisar} soloActivo />
+
       <button type="button" onClick={() => abrir({ tipo: 'calculo' })} className="glow-border rounded-3xl bg-surface p-5 text-left">
         <div className="flex items-center gap-4">
           <Anillo pct={libre} etiqueta={negativo ? 'faltan' : 'libre'} alerta={negativo} />
@@ -241,6 +247,8 @@ function VistaHoy({ e, oculto, abrir, recargar, avisar }: Ctx) {
           </div>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <Dato titulo="En tus cuentas" valor={soles(r.calculo.efectivo, oculto)} />
+          <Dato titulo={`Pagos hasta el ${diaMes(r.corte)}`} valor={soles(r.calculo.pendientes + r.calculo.reserva_tarjetas, oculto)} />
           <Dato titulo="Por día" valor={soles(r.por_dia, oculto)} />
           <Dato titulo="Días restantes" valor={String(r.dias)} />
         </div>
@@ -249,19 +257,22 @@ function VistaHoy({ e, oculto, abrir, recargar, avisar }: Ctx) {
             ▲ {r.calculo.por_confirmar === 1 ? '1 pago' : `${r.calculo.por_confirmar} pagos`} con monto por confirmar: aún no se restan.
           </p>
         )}
+        {negativo && r.por_cobrar > 0 && (
+          <p className="mt-3 text-[13px] text-muted">Cuando registres lo que esperas cobrar ({soles(r.por_cobrar, oculto)}), este número se actualiza.</p>
+        )}
         <p className="mt-3 text-[13px] text-accent">Ver cómo se calcula →</p>
       </button>
 
-      <div className="grid grid-cols-[1fr_auto] gap-2.5">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2.5">
         <button type="button" onClick={() => abrir({ tipo: 'registro' })} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-accent text-[17px] font-bold text-bg">
-          <span aria-hidden="true" className="text-[22px] leading-none">+</span> Registrar gasto
+          <span aria-hidden="true" className="text-[22px] leading-none">+</span> Registrar
         </button>
         <button type="button" onClick={() => abrir({ tipo: 'alcanza' })} className="min-h-14 rounded-2xl border border-accent/50 px-4 text-[15px] font-semibold text-accent">
           ¿Me alcanza?
         </button>
       </div>
       {e.atajos.length > 0 && (
-        <div>
+        <div className="min-w-0">
           <p className="mb-1.5 px-1 text-[12px] text-muted">Gastos hormiga · un toque y escribes el monto</p>
           <div className="-mx-4 flex gap-2 overflow-x-auto px-4">
             {e.atajos.map((a) => (
@@ -272,33 +283,17 @@ function VistaHoy({ e, oculto, abrir, recargar, avisar }: Ctx) {
           </div>
         </div>
       )}
-
-      <ModoSalida e={e} recargar={recargar} avisar={avisar} />
-
-      {r.sobres.length > 0 && (
-        <Seccion titulo="Tus sobres" extra={`va el ${r.ritmo}% del mes`}>
-          <ul className="divide-y divide-white/5">
-            {r.sobres.map((s) => (
-              <li key={s.categoria_id}>
-                <button type="button" onClick={() => abrir({ tipo: 'sobre', id: s.categoria_id })} className="block w-full py-2.5 text-left">
-                  <BarraSobre s={s} oculto={oculto} ritmo={r.ritmo} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Seccion>
-      )}
+      <ModoSalida e={e} recargar={recargar} avisar={avisar} soloInactivo />
 
       <Seccion titulo="Próximos pagos" extra={proximos.length ? 'toca para ver el historial' : undefined}>
         {proximos.length ? (
           <ul className="divide-y divide-white/5">
-            {proximos.map((c) => {
-              const pend = r.pendientes.find((p) => p.compromiso_id === c.id && p.fecha === c.proxima);
+            {proximos.map(({ c, fecha, pend }) => {
               const estado = !pend ? { t: 'Ya pagaste lo de este periodo', col: 'var(--arc-p1)' } : pend.vencido ? { t: 'Vencido', col: 'var(--arc-p3)' } : c.monto === null ? { t: '▲ Monto por confirmar', col: 'var(--arc-p2)' } : { t: 'Reservado en tu Disponible', col: 'var(--arc-p1)' };
               return (
-                <li key={c.id}>
+                <li key={`${c.id}-${fecha}`}>
                   <button type="button" onClick={() => abrir({ tipo: 'compromiso', id: c.id })} className="flex w-full items-center gap-3 py-2.5 text-left">
-                    <Fecha f={c.proxima!} />
+                    <Fecha f={fecha} aprox={!!c.flexible} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[15px] font-semibold">{c.nombre}</span>
                       <span className="block text-[12px]" style={{ color: estado.col }}>
@@ -322,33 +317,6 @@ function VistaHoy({ e, oculto, abrir, recargar, avisar }: Ctx) {
         )}
       </Seccion>
 
-      {r.etiquetas.length > 0 && (
-        <Seccion titulo="Para quién" extra={`en ${nombreMes(r.hoy).split(' ')[0]}`}>
-          <ul className="divide-y divide-white/5">
-            {r.etiquetas.map((t) => (
-              <li key={t.etiqueta_id}>
-                <button type="button" onClick={() => abrir({ tipo: 'etiqueta', id: t.etiqueta_id })} className="flex w-full items-center justify-between gap-3 py-2.5 text-left">
-                  <span>
-                    <span className="block text-[15px] font-semibold">{t.nombre}</span>
-                    <span className="block text-[12px] text-muted">
-                      {t.gastos} {t.gastos === 1 ? 'gasto' : 'gastos'}
-                      {t.mes_anterior > 0 ? ` · mes pasado ${soles(t.mes_anterior, oculto)}` : ''}
-                    </span>
-                  </span>
-                  <span className="text-[17px] font-bold tabular-nums">{soles(t.total, oculto)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Seccion>
-      )}
-
-      <div className="grid grid-cols-2 gap-2.5">
-        <Dato titulo="Tengo" valor={soles(r.tengo, oculto)} grande />
-        <Dato titulo="Debo" valor={soles(r.debo, oculto)} grande />
-      </div>
-      <FilaPorCobrar e={e} oculto={oculto} abrir={abrir} />
-
       <Seccion titulo="Gasto del día a día" extra="toca una semana">
         <div className="flex h-36 items-end gap-3" role="group" aria-label="Gasto por semana del mes">
           {r.semanas.map((s) => (
@@ -369,10 +337,71 @@ function VistaHoy({ e, oculto, abrir, recargar, avisar }: Ctx) {
             </button>
           ))}
         </div>
-        <p className="mt-2 text-[12px] text-muted">Sin juntas ni pagos fijos: solo lo que gastas cada día.</p>
+        <p className="mt-2 text-[12px] text-muted">No incluye juntas ni pagos fijos: solo lo que gastas cada día.</p>
       </Seccion>
+
+      {r.sobres.length > 0 && (
+        <Seccion titulo="Tus sobres" extra={`va el ${r.ritmo}% del mes`}>
+          <ul className="divide-y divide-white/5">
+            {r.sobres.map((s) => (
+              <li key={s.categoria_id}>
+                <button type="button" onClick={() => abrir({ tipo: 'sobre', id: s.categoria_id })} className="block w-full py-2.5 text-left">
+                  <BarraSobre s={s} oculto={oculto} ritmo={r.ritmo} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Seccion>
+      )}
+
+      <section aria-label="Tu plata" className="grid gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5">
+          <button type="button" onClick={() => irA('patrimonio')} className="text-left">
+            <Dato titulo="Tengo ›" valor={soles(r.tengo, oculto)} grande />
+          </button>
+          <button type="button" onClick={() => irA('patrimonio')} className="text-left">
+            <Dato titulo="Debo ›" valor={soles(r.debo, oculto)} grande />
+          </button>
+        </div>
+        <FilaPorCobrar e={e} oculto={oculto} abrir={abrir} />
+      </section>
+
+      {r.etiquetas.length > 0 && (
+        <Seccion titulo="Para quién" extra={`en ${soloMes(r.hoy)}`}>
+          <ul className="divide-y divide-white/5">
+            {r.etiquetas.map((t) => (
+              <li key={t.etiqueta_id}>
+                <button type="button" onClick={() => abrir({ tipo: 'etiqueta', id: t.etiqueta_id })} className="flex w-full items-center justify-between gap-3 py-2.5 text-left">
+                  <span>
+                    <span className="block text-[15px] font-semibold">{t.nombre}</span>
+                    <span className="block text-[12px] text-muted">
+                      {t.gastos} {t.gastos === 1 ? 'gasto' : 'gastos'}
+                      {t.mes_anterior > 0 ? ` · mes pasado ${soles(t.mes_anterior, oculto)}` : ''}
+                    </span>
+                  </span>
+                  <span className="text-[17px] font-bold tabular-nums">{soles(t.total, oculto)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Seccion>
+      )}
     </div>
   );
+}
+
+/** Cada cuota por separado (la quincena y el fin de mes de una junta quincenal), en orden de fecha. Un pago fijo
+ * sin nada pendiente hasta el corte muestra su siguiente cuota como «ya pagaste». */
+function cuotasProximas(e: Estado) {
+  const r = e.resumen;
+  return e.compromisos
+    .filter((c) => c.activo)
+    .flatMap((c) => {
+      const pend = r.pendientes.filter((p) => p.compromiso_id === c.id);
+      if (pend.length) return pend.map((p) => ({ c, fecha: p.fecha, pend: p as Estado['resumen']['pendientes'][number] | undefined }));
+      return c.proxima ? [{ c, fecha: c.proxima, pend: undefined }] : [];
+    })
+    .sort((a, b) => (a.fecha === b.fecha ? a.c.nombre.localeCompare(b.c.nombre) : a.fecha < b.fecha ? -1 : 1));
 }
 
 function Anillo({ pct, etiqueta, alerta }: { pct: number; etiqueta: string; alerta?: boolean }) {
@@ -434,6 +463,13 @@ function VistaMovimientos({ e, oculto, abrir }: Ctx) {
   );
   const porDia = agrupar(visibles);
   const total = (t: TipoMovimiento) => visibles.filter((m) => m.tipo === t).reduce((a, m) => a + m.monto, 0);
+  // El total de cada día sigue al filtro: con «Ingresos» suma ingresos; con «Todo», lo gastado.
+  const tipoDia: TipoMovimiento = tipo === 'todo' ? 'gasto' : tipo;
+  const vacio = !movs?.length
+    ? 'Sin movimientos este mes.'
+    : q
+      ? 'Nada coincide con tu búsqueda.'
+      : { gasto: 'Sin gastos este mes.', ingreso: 'Sin ingresos este mes.', transferencia: 'No moviste plata entre tus cuentas este mes.', todo: 'Sin movimientos este mes.' }[tipo];
   const mover = (n: number) => {
     const d = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 1 + n, 1));
     setMes(d.toISOString().slice(0, 7));
@@ -444,23 +480,23 @@ function VistaMovimientos({ e, oculto, abrir }: Ctx) {
         <button type="button" onClick={() => mover(-1)} aria-label="Mes anterior" className="grid h-11 w-11 place-items-center rounded-full bg-surface">
           ‹
         </button>
-        <p className="font-display text-[20px] font-semibold capitalize">{nombreMes(`${mes}-01`)}</p>
+        <p className="font-display text-[20px] font-semibold">{nombreMes(`${mes}-01`)}</p>
         <button type="button" onClick={() => mover(1)} disabled={mes >= hoyLima().slice(0, 7)} aria-label="Mes siguiente" className="grid h-11 w-11 place-items-center rounded-full bg-surface disabled:opacity-40">
           ›
         </button>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2.5">
-        <Dato titulo="Gastos" valor={soles(total('gasto'), oculto)} />
-        <Dato titulo="Ingresos" valor={soles(total('ingreso'), oculto)} />
+        <Dato titulo={q ? `Gastos con «${buscar.trim()}»` : 'Gastos'} valor={soles(total('gasto'), oculto)} />
+        <Dato titulo={q ? `Ingresos con «${buscar.trim()}»` : 'Ingresos'} valor={soles(total('ingreso'), oculto)} />
       </div>
       <label className="mt-3 block">
         <span className="sr-only">Buscar movimientos</span>
         <input value={buscar} onChange={(ev) => setBuscar(ev.target.value)} type="search" placeholder="Buscar por concepto, categoría o cuenta" className="campo" />
       </label>
-      <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Tipo de movimiento">
+      <div className="-mx-4 mt-2 flex min-w-0 gap-2 overflow-x-auto px-4" role="group" aria-label="Tipo de movimiento">
         {(['todo', 'gasto', 'ingreso', 'transferencia'] as const).map((t) => (
           <button key={t} type="button" aria-pressed={tipo === t} onClick={() => setTipo(t)} className={`min-h-10 shrink-0 rounded-full border px-3.5 text-[14px] ${tipo === t ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
-            {{ todo: 'Todo', gasto: 'Gastos', ingreso: 'Ingresos', transferencia: 'Transferencias' }[t]}
+            {{ todo: 'Todo', gasto: 'Gastos', ingreso: 'Ingresos', transferencia: 'Entre cuentas' }[t]}
           </button>
         ))}
       </div>
@@ -471,7 +507,7 @@ function VistaMovimientos({ e, oculto, abrir }: Ctx) {
           <section key={dia} className="mt-4">
             <h3 className="flex justify-between px-1 text-[12px] uppercase tracking-[0.06em] text-muted">
               <span>{diaSemana(dia)}</span>
-              <span>{soles(lista.filter((m) => m.tipo === 'gasto').reduce((a, m) => a + m.monto, 0), oculto)}</span>
+              <span>{soles(lista.filter((m) => m.tipo === tipoDia).reduce((a, m) => a + m.monto, 0), oculto)}</span>
             </h3>
             <ul className="mt-1 divide-y divide-white/5 rounded-2xl bg-surface px-4">
               {lista.map((m) => (
@@ -481,7 +517,7 @@ function VistaMovimientos({ e, oculto, abrir }: Ctx) {
           </section>
         ))
       ) : (
-        <p className="mt-6 rounded-2xl bg-surface p-4 text-center text-muted">{movs.length ? 'Nada coincide con tu búsqueda.' : 'Sin movimientos este mes.'}</p>
+        <p className="mt-6 rounded-2xl bg-surface p-4 text-center text-muted">{vacio}</p>
       )}
     </div>
   );
@@ -493,13 +529,16 @@ function agrupar(movs: Movimiento[]): [string, Movimiento[]][] {
   return [...m.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
 }
 
-function FilaMovimiento({ m, e, oculto, abrir }: { m: Movimiento; e: Estado; oculto: boolean; abrir: () => void }) {
+function FilaMovimiento({ m, e, oculto, abrir, conFecha }: { m: Movimiento; e: Estado; oculto: boolean; abrir: () => void; conFecha?: boolean }) {
   const cat = e.categorias.find((c) => c.id === m.categoria_id)?.nombre;
   const cuenta = (id: string | null) => e.cuentas.find((c) => c.id === id)?.nombre ?? '';
-  const detalle =
-    m.tipo === 'transferencia'
-      ? `${cuenta(m.cuenta_id)} → ${cuenta(m.destino_id)}`
-      : [cat, nombreMedio(m.medio) || cuenta(m.cuenta_id), e.etiquetas.find((t) => t.id === m.etiqueta_id) && `con ${e.etiquetas.find((t) => t.id === m.etiqueta_id)!.nombre}`].filter(Boolean).join(' · ');
+  const etiqueta = e.etiquetas.find((t) => t.id === m.etiqueta_id);
+  const detalle = [
+    conFecha && diaMes(m.fecha),
+    ...(m.tipo === 'transferencia' ? [`${cuenta(m.cuenta_id)} → ${cuenta(m.destino_id)}`] : [cat, comoSePago(m.medio) || cuenta(m.cuenta_id), etiqueta && `con ${etiqueta.nombre}`]),
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const signo = m.tipo === 'gasto' ? '− ' : m.tipo === 'ingreso' ? '+ ' : '';
   return (
     <li>
@@ -521,7 +560,7 @@ function VistaPlan({ e, oculto, abrir }: Ctx) {
   const r = e.resumen;
   const activos = e.compromisos.filter((c) => c.activo);
   return (
-    <div className="mt-4 grid gap-3.5">
+    <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3.5">
       <div className="grid grid-cols-2 gap-2.5">
         <Dato titulo={`Pendiente hasta el ${diaMes(r.corte)}`} valor={soles(r.calculo.pendientes, oculto)} />
         <Dato titulo="Cuotas por pagar" valor={String(r.pendientes.length)} />
@@ -532,13 +571,23 @@ function VistaPlan({ e, oculto, abrir }: Ctx) {
             {activos.map((c) => (
               <li key={c.id}>
                 <button type="button" onClick={() => abrir({ tipo: 'compromiso', id: c.id })} className="flex w-full items-center gap-3 py-2.5 text-left">
-                  {c.proxima ? <Fecha f={c.proxima} /> : <span className="w-11" />}
+                  {c.proxima ? <Fecha f={c.proxima} aprox={!!c.flexible} /> : <span className="w-11" />}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-semibold">{c.nombre}</span>
                     <span className="block text-[12px] text-muted">
                       {frecuencia(c.dias)}
+                      {c.flexible ? ' · fecha aproximada' : ''}
                       {c.hasta ? ` · cierra el ${diaMes(c.hasta)}` : ''} · {c.pagadas} {c.pagadas === 1 ? 'pago' : 'pagos'}
                     </span>
+                    {(() => {
+                      // Cada cuota pendiente hasta el corte, también la de fin de mes de una junta quincenal.
+                      const pend = r.pendientes.filter((p) => p.compromiso_id === c.id);
+                      return pend.length > 0 ? (
+                        <span className="block text-[12px]" style={{ color: pend.some((p) => p.vencido) ? 'var(--arc-p3)' : 'var(--color-accent)' }}>
+                          Por pagar: {pend.map((p) => diaMes(p.fecha)).join(' · ')}
+                        </span>
+                      ) : null;
+                    })()}
                   </span>
                   <span className="text-[15px] tabular-nums">{c.monto === null ? <span className="text-muted">Varía</span> : soles(c.monto, oculto)}</span>
                 </button>
@@ -558,19 +607,21 @@ function VistaPlan({ e, oculto, abrir }: Ctx) {
 const diasTarde = (m: Movimiento) => Math.round((Date.parse(m.fecha) - Date.parse(m.periodo!)) / 86_400_000);
 const frecuencia = (dias: number[]) => (dias.length === 2 ? `Quincenal · días ${dias[0]} y ${dias[1] === 31 ? 'último' : dias[1]}` : `Mensual · día ${dias[0] === 31 ? 'último' : dias[0]}`);
 
-// ═══ PATRIMONIO ════════════════════════════════════════════════════════════════
+// ═══ CUENTAS (antes «Patrimonio») ═════════════════════════════════════════════
 function VistaPatrimonio({ e, oculto, abrir }: Ctx) {
   const r = e.resumen;
   const activas = e.cuentas.filter((c) => !c.archivada);
+  const cuentas = activas.filter((c) => c.tipo !== 'persona');
+  const deudas = activas.filter((c) => c.tipo === 'persona');
   return (
-    <div className="mt-4 grid gap-3.5">
+    <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3.5">
       <div className="grid grid-cols-2 gap-2.5">
         <Dato titulo="Tengo" valor={soles(r.tengo, oculto)} grande />
         <Dato titulo="Debo" valor={soles(r.debo, oculto)} grande />
       </div>
       <Seccion titulo="Tus cuentas">
         <ul className="divide-y divide-white/5">
-          {activas.map((c) => (
+          {cuentas.map((c) => (
             <li key={c.id}>
               <button type="button" onClick={() => abrir({ tipo: 'cuenta', cuenta: c })} className="flex w-full items-center justify-between gap-3 py-2.5 text-left">
                 <span className="min-w-0">
@@ -594,6 +645,41 @@ function VistaPatrimonio({ e, oculto, abrir }: Ctx) {
           </button>
         </div>
         <p className="mt-2 text-[12px] text-muted">Pagar la tarjeta es «Mover entre cuentas» hacia la tarjeta: baja tu caja y tu deuda, sin contarse como gasto otra vez.</p>
+      </Seccion>
+      <Seccion titulo="Le debo a" extra={deudas.length ? `falta ${soles(deudas.reduce((a, c) => a + Math.max(0, c.saldo), 0), oculto)}` : undefined}>
+        {deudas.length ? (
+          <ul className="divide-y divide-white/5">
+            {deudas.map((c) => (
+              <li key={c.id} className="py-2.5">
+                <button type="button" onClick={() => abrir({ tipo: 'cuenta', cuenta: c })} className="flex w-full items-center justify-between gap-3 text-left">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[15px] font-semibold">{c.nombre}</span>
+                    <span className="block text-[12px] text-muted">
+                      {c.saldo <= 0 ? 'Pagada' : c.fecha_meta ? `Meta: terminar el ${diaMes(c.fecha_meta)}` : 'Sin fecha meta'}
+                      {c.en_disponible ? ' · se reserva en tu Disponible' : ''}
+                    </span>
+                  </span>
+                  <span className="text-[15px] tabular-nums">{soles(Math.max(0, c.saldo), oculto)}</span>
+                </button>
+                {c.saldo > 0 && (
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => abrir({ tipo: 'registro', mov: 'transferencia', destino: c.id })} className="min-h-10 rounded-xl bg-accent text-[14px] font-semibold text-bg">
+                      Pagar una parte
+                    </button>
+                    <button type="button" onClick={() => abrir({ tipo: 'cuenta', cuenta: c })} className="min-h-10 rounded-xl border border-white/15 text-[14px]">
+                      Subió la deuda
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[14px] text-muted">Préstamos de personas (tu mamá, un amigo): los pagas por partes y ves cuánto te falta.</p>
+        )}
+        <button type="button" onClick={() => abrir({ tipo: 'cuenta', tipoInicial: 'persona' })} className="mt-3 min-h-11 w-full rounded-xl border border-accent/50 font-semibold text-accent">
+          + Agregar a quién le debo
+        </button>
       </Seccion>
       <Seccion titulo="Por cobrar" extra="no suma a tu Disponible">
         {e.por_cobrar.length ? (
@@ -661,7 +747,7 @@ function VistaRevision({ e, oculto, abrir, recargar, avisar }: Ctx) {
     }
   };
   return (
-    <div className="mt-4 grid gap-3.5">
+    <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3.5">
       <Seccion titulo="Sobres y categorías">
         <ul className="divide-y divide-white/5">
           {activas.map((c) => (
@@ -789,7 +875,7 @@ function EditarAtajos({ e, recargar, avisar }: Pick<Ctx, 'e' | 'recargar' | 'avi
         ))}
       </ul>
       {lista.length < 8 && (
-        <div className="mt-2 grid grid-cols-[1fr_1fr_auto] gap-2">
+        <div className="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
           <input value={nombre} onChange={(ev) => setNombre(ev.target.value)} placeholder="Nombre" maxLength={24} className="campo" aria-label="Nombre del atajo" />
           <select value={cat} onChange={(ev) => setCat(ev.target.value)} className="campo" aria-label="Categoría del atajo">
             {activas.map((c) => (
@@ -808,7 +894,7 @@ function EditarAtajos({ e, recargar, avisar }: Pick<Ctx, 'e' | 'recargar' | 'avi
 }
 
 // ═══ HOJAS ═════════════════════════════════════════════════════════════════════
-function HojaRegistro({ ctx, cerrar, atajo, tipoInicial }: { ctx: Ctx; cerrar: () => void; atajo?: { nombre: string; categoria_id: string }; tipoInicial?: TipoMovimiento }) {
+function HojaRegistro({ ctx, cerrar, atajo, tipoInicial, destinoInicial }: { ctx: Ctx; cerrar: () => void; atajo?: { nombre: string; categoria_id: string }; tipoInicial?: TipoMovimiento; destinoInicial?: string }) {
   const { e } = ctx;
   const activas = e.cuentas.filter((c) => !c.archivada);
   const paraGastar = activas.filter((c) => c.tipo !== 'ahorro');
@@ -818,7 +904,9 @@ function HojaRegistro({ ctx, cerrar, atajo, tipoInicial }: { ctx: Ctx; cerrar: (
   const [concepto, setConcepto] = useState(atajo?.nombre ?? '');
   const [categoria, setCategoria] = useState(atajo?.categoria_id ?? '');
   const [cuenta, setCuenta] = useState((ultimo && activas.some((c) => c.id === ultimo.cuenta_id) ? ultimo.cuenta_id : paraGastar[0]?.id) ?? '');
-  const [destino, setDestino] = useState('');
+  const [destino, setDestino] = useState(destinoInicial ?? '');
+  // «¿Es la cuota de…?»: si la categoría tiene un pago fijo con cuotas pendientes, el gasto puede ser esa cuota.
+  const [cuota, setCuota] = useState<string | null>(null);
   const [medio, setMedio] = useState<Medio>((ultimo?.medio as Medio) ?? 'yape');
   const [fecha, setFecha] = useState(hoyLima());
   const [etiqueta, setEtiqueta] = useState<string | null>(e.salida);
@@ -826,12 +914,27 @@ function HojaRegistro({ ctx, cerrar, atajo, tipoInicial }: { ctx: Ctx; cerrar: (
   const [enviando, setEnviando] = useState(false);
   const cuentaSel = activas.find((c) => c.id === cuenta);
   const centimos = aCentimos(monto);
+  const cuotasDeCategoria =
+    tipo === 'gasto' && categoria
+      ? e.resumen.pendientes.filter((p) => e.compromisos.find((c) => c.id === p.compromiso_id && c.activo)?.categoria_id === categoria)
+      : [];
+  const cuotaSel = cuotasDeCategoria.find((p) => `${p.compromiso_id}|${p.fecha}` === cuota);
   const enviar = async () => {
     setError('');
     if (!centimos) return setError('Escribe el monto, por ejemplo 15 o 15.50.');
     setEnviando(true);
     try {
-      const r = await enviarMovimiento(`${BASE}/movimientos`, {
+      const r = cuotaSel
+        ? await enviarMovimiento(`${BASE}/compromisos/${cuotaSel.compromiso_id}/pagar`, {
+            periodo: cuotaSel.fecha,
+            monto: centimos,
+            cuenta_id: cuenta,
+            medio: cuentaSel?.tipo === 'credito' ? 'credito' : medio,
+            fecha,
+            concepto: concepto.trim() || undefined,
+            origen: 'compromiso',
+          })
+        : await enviarMovimiento(`${BASE}/movimientos`, {
         tipo,
         monto: centimos,
         concepto: concepto.trim() || undefined,
@@ -848,7 +951,7 @@ function HojaRegistro({ ctx, cerrar, atajo, tipoInicial }: { ctx: Ctx; cerrar: (
       else {
         await ctx.recargar();
         const id = r.movimiento!.id;
-        ctx.avisar(`${tipo === 'gasto' ? '−' : tipo === 'ingreso' ? '+' : ''} ${soles(centimos)} · ${cuentaSel?.nombre ?? ''}`, async () => {
+        ctx.avisar(`${cuotaSel ? `Cuota de ${cuotaSel.nombre} pagada · ` : ''}${tipo === 'gasto' ? '−' : tipo === 'ingreso' ? '+' : ''} ${soles(centimos)} · ${cuentaSel?.nombre ?? ''}`, async () => {
           await reactorApi.borrar(id);
         });
       }
@@ -889,19 +992,42 @@ function HojaRegistro({ ctx, cerrar, atajo, tipoInicial }: { ctx: Ctx; cerrar: (
             {e.categorias
               .filter((c) => !c.archivada)
               .map((c) => (
-                <button key={c.id} type="button" aria-pressed={categoria === c.id} onClick={() => setCategoria(c.id)} className={`min-h-10 rounded-full border px-3 text-[14px] ${categoria === c.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+                <button key={c.id} type="button" aria-pressed={categoria === c.id} onClick={() => (setCategoria(c.id), setCuota(null))} className={`min-h-10 rounded-full border px-3 text-[14px] ${categoria === c.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
                   {c.nombre}
                 </button>
               ))}
           </div>
         </div>
       )}
+      {cuotasDeCategoria.length > 0 && (
+        <div className="mt-3 rounded-2xl border border-accent/40 p-3">
+          <p className="text-[14px] font-semibold">¿Es la cuota de un pago fijo?</p>
+          <p className="text-[12px] text-muted">Si la marcas, queda como pagada en Pagos fijos y no se cuenta dos veces.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" aria-pressed={cuota === null} onClick={() => setCuota(null)} className={`min-h-10 rounded-full border px-3 text-[14px] ${cuota === null ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+              No, es otro gasto
+            </button>
+            {cuotasDeCategoria.map((p) => (
+              <button
+                key={`${p.compromiso_id}|${p.fecha}`}
+                type="button"
+                aria-pressed={cuota === `${p.compromiso_id}|${p.fecha}`}
+                onClick={() => (setCuota(`${p.compromiso_id}|${p.fecha}`), !monto && p.monto && setMonto((p.monto / 100).toFixed(2)))}
+                className={`min-h-10 rounded-full border px-3 text-[14px] ${cuota === `${p.compromiso_id}|${p.fecha}` ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}
+              >
+                {p.nombre} · {diaMes(p.fecha)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <label className="mt-3 block">
         <span className="etiqueta">{tipo === 'ingreso' ? 'Entra a' : tipo === 'transferencia' ? 'Sale de' : 'Pagas con'}</span>
         <select value={cuenta} onChange={(ev) => setCuenta(ev.target.value)} className="campo">
-          {(tipo === 'ingreso' ? activas.filter((c) => c.tipo !== 'credito') : tipo === 'gasto' ? paraGastar : activas).map((c) => (
+          {(tipo === 'ingreso' ? activas.filter((c) => !esDeuda(c.tipo)) : tipo === 'gasto' ? paraGastar : activas).map((c) => (
             <option key={c.id} value={c.id}>
               {c.nombre}
+              {tipo === 'gasto' && c.tipo === 'persona' ? ' (lo pagó por mí: sube la deuda)' : ''}
             </option>
           ))}
         </select>
@@ -916,14 +1042,14 @@ function HojaRegistro({ ctx, cerrar, atajo, tipoInicial }: { ctx: Ctx; cerrar: (
               .map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nombre}
-                  {c.tipo === 'credito' ? ' (pagar tarjeta)' : ''}
+                  {c.tipo === 'credito' ? ' (pagar tarjeta)' : c.tipo === 'persona' ? ' (pagarle una parte)' : ''}
                 </option>
               ))}
           </select>
         </label>
       )}
       {tipo === 'gasto' && <ElegirEtiqueta ctx={ctx} valor={etiqueta} cambiar={setEtiqueta} />}
-      {tipo === 'gasto' && cuentaSel?.tipo !== 'credito' && (
+      {tipo === 'gasto' && cuentaSel && !esDeuda(cuentaSel.tipo) && (
         <div className="mt-3">
           <span className="etiqueta">Medio</span>
           <div className="flex flex-wrap gap-2">
@@ -1014,7 +1140,7 @@ function HojaCalculo({ ctx, cerrar }: { ctx: Ctx; cerrar: () => void }) {
       <div className="mt-3 grid gap-2 text-[15px]">
         <Linea a="Saldo en tus cuentas para gastar" b={soles(r.calculo.efectivo, o)} />
         <Linea a={`− Pagos fijos hasta el ${diaMes(r.corte)}`} b={soles(r.calculo.pendientes, o)} />
-        <Linea a="− Lo que debes en tarjetas (reservado)" b={soles(r.calculo.reserva_tarjetas, o)} />
+        <Linea a="− Deudas que reservas (tarjetas, personas)" b={soles(r.calculo.reserva_tarjetas, o)} />
         <div className="border-t border-white/10 pt-2">
           <Linea a={<strong>= Disponible</strong>} b={<strong>{soles(r.disponible, o)}</strong>} />
         </div>
@@ -1030,7 +1156,8 @@ function HojaCalculo({ ctx, cerrar }: { ctx: Ctx; cerrar: () => void }) {
               .map((p) => (
                 <li key={`${p.compromiso_id}-${p.fecha}`} className="flex justify-between py-2">
                   <span>
-                    {p.nombre} · {diaMes(p.fecha)}
+                    {p.nombre} · {p.flexible ? 'cerca del ' : ''}
+                    {diaMes(p.fecha)}
                     {p.vencido && <span style={{ color: 'var(--arc-p3)' }}> · vencido</span>}
                   </span>
                   <span>{soles(p.monto!, o)}</span>
@@ -1139,6 +1266,12 @@ function HojaSemana({ ctx, cerrar, n }: { ctx: Ctx; cerrar: () => void; n: numbe
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [movs]);
   const total = porCat.reduce((a, [, v]) => a + v, 0);
+  // «Para quién» en la semana: lo gastado con cada etiqueta, de cualquier categoría (Benji en taxis y pasajes).
+  const porEtiqueta = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const x of movs ?? []) if (x.etiqueta_id) m.set(x.etiqueta_id, (m.get(x.etiqueta_id) ?? 0) + x.monto);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  }, [movs]);
   const COLORES = ['var(--color-accent)', 'var(--arc-estudios)', 'var(--arc-personal)', 'var(--arc-corpcaene)', 'var(--arc-caeneeducacion)', 'var(--color-muted)'];
   const dias: string[] = [];
   for (let d = s.hasta > ctx.e.resumen.hoy ? ctx.e.resumen.hoy : s.hasta; d >= s.desde; d = sumarDias(d, -1)) dias.push(d);
@@ -1171,6 +1304,18 @@ function HojaSemana({ ctx, cerrar, n }: { ctx: Ctx; cerrar: () => void; n: numbe
                   </li>
                 ))}
               </ul>
+              {porEtiqueta.length > 0 && (
+                <ul className="mt-3 grid gap-1.5 border-t border-white/10 pt-3 text-[14px]">
+                  {porEtiqueta.map(([t, v]) => (
+                    <li key={t} className="flex items-center justify-between">
+                      <span>
+                        Con {ctx.e.etiquetas.find((x) => x.id === t)?.nombre ?? 'etiqueta'} <span className="text-[12px] text-muted">· de todas las categorías</span>
+                      </span>
+                      <span className="font-semibold tabular-nums">{soles(v, o)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
           <p className="etiqueta mt-4">Día por día</p>
@@ -1231,6 +1376,9 @@ function HojaCompromiso({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
       setMonto('');
       if (r.enCola) ctx.avisar('Sin señal: el pago quedó guardado en tu iPhone.');
       else {
+        // El historial y lo pagado se actualizan al instante, sin esperar a que se recargue todo.
+        const nuevo = r.movimiento;
+        if (nuevo) setPagos((prev) => [nuevo, ...(prev ?? []).filter((x) => x.id !== nuevo.id)]);
         await ctx.recargar();
         ctx.avisar(`Pagado: ${c.nombre} · ${soles(cent)}`);
       }
@@ -1243,6 +1391,7 @@ function HojaCompromiso({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
     <HojaBase titulo={c.nombre} cerrar={cerrar}>
       <p className="mt-1 text-[13px] text-muted">
         {frecuencia(c.dias)}
+        {c.flexible ? ' · fecha aproximada' : ''}
         {c.hasta ? ` · cierra el ${diaMes(c.hasta)}` : ''}
       </p>
       <div className="mt-3 grid grid-cols-3 gap-2">
@@ -1258,6 +1407,7 @@ function HojaCompromiso({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
               <li key={p.fecha} className="py-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[15px]">
+                    {c.flexible ? 'Cerca del ' : ''}
                     {diaMes(p.fecha)}
                     {p.vencido && <span style={{ color: 'var(--arc-p3)' }}> · vencida</span>}
                   </span>
@@ -1319,6 +1469,24 @@ function HojaCompromiso({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
             .catch((err) => setError(mensajeDe(err)))
         }
       />
+      <label className="mt-3 flex min-h-11 items-center gap-3 text-[15px]">
+        <input
+          type="checkbox"
+          checked={!!c.flexible}
+          onChange={(ev) =>
+            void reactorApi
+              .editarCompromiso(id, { flexible: ev.target.checked })
+              .then(() => ctx.recargar())
+              .then(() => ctx.avisar(ev.target.checked ? `${c.nombre}: fecha aproximada. Su cuota no sale vencida hasta una semana después.` : `${c.nombre}: fecha fija.`))
+              .catch((err) => setError(mensajeDe(err)))
+          }
+          className="h-5 w-5 shrink-0 accent-[var(--color-accent)]"
+        />
+        <span>
+          La fecha cambia unos días
+          <span className="block text-[12px] text-muted">Por ejemplo, el domingo más cercano a la quincena. No sale vencida hasta una semana después.</span>
+        </span>
+      </label>
       <p className="etiqueta mt-4">Historial de pagos</p>
       {pagos === null ? (
         <p className="text-muted">Cargando…</p>
@@ -1372,13 +1540,14 @@ function HojaNuevoCompromiso({ ctx, cerrar }: { ctx: Ctx; cerrar: () => void }) 
   const [hasta, setHasta] = useState('');
   const [cat, setCat] = useState('');
   const [etiqueta, setEtiqueta] = useState<string | null>(null);
+  const [flexible, setFlexible] = useState(false);
   const [error, setError] = useState('');
   const guardar = async () => {
     setError('');
     const cent = varia ? null : aCentimos(monto);
     if (!varia && !cent) return setError('Escribe el monto de cada cuota, o marca que varía cada mes.');
     try {
-      await reactorApi.compromiso({ nombre, monto: cent, dias: quincenal ? [Number(dia1), Number(dia2)] : [Number(dia1)], desde, hasta: hasta || null, categoria_id: cat || null, etiqueta_id: etiqueta });
+      await reactorApi.compromiso({ nombre, monto: cent, dias: quincenal ? [Number(dia1), Number(dia2)] : [Number(dia1)], desde, hasta: hasta || null, categoria_id: cat || null, etiqueta_id: etiqueta, flexible });
       cerrar();
       await ctx.recargar();
       ctx.avisar(`${nombre} agregado a tus pagos fijos.`);
@@ -1409,7 +1578,7 @@ function HojaNuevoCompromiso({ ctx, cerrar }: { ctx: Ctx; cerrar: () => void }) 
         ))}
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <label>
+        <label className="min-w-0">
           <span className="etiqueta">{quincenal ? 'Primer día' : 'Día de pago'}</span>
           <select value={dia1} onChange={(ev) => setDia1(ev.target.value)} className="campo">
             {diaOpciones.map((d) => (
@@ -1420,7 +1589,7 @@ function HojaNuevoCompromiso({ ctx, cerrar }: { ctx: Ctx; cerrar: () => void }) 
           </select>
         </label>
         {quincenal && (
-          <label>
+          <label className="min-w-0">
             <span className="etiqueta">Segundo día</span>
             <select value={dia2} onChange={(ev) => setDia2(ev.target.value)} className="campo">
               {diaOpciones.map((d) => (
@@ -1432,16 +1601,21 @@ function HojaNuevoCompromiso({ ctx, cerrar }: { ctx: Ctx; cerrar: () => void }) 
           </label>
         )}
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <label>
-          <span className="etiqueta">Primera cuota por pagar desde</span>
-          <input type="date" value={desde} onChange={(ev) => setDesde(ev.target.value)} className="campo" />
-        </label>
-        <label>
-          <span className="etiqueta">Cierra (opcional)</span>
-          <input type="date" value={hasta} min={desde} onChange={(ev) => setHasta(ev.target.value)} className="campo" />
-        </label>
-      </div>
+      <label className="mt-2 flex min-h-11 items-center gap-3 text-[15px]">
+        <input type="checkbox" checked={flexible} onChange={(ev) => setFlexible(ev.target.checked)} className="h-5 w-5 shrink-0 accent-[var(--color-accent)]" />
+        <span>
+          La fecha cambia unos días
+          <span className="block text-[12px] text-muted">Por ejemplo, el domingo antes o después de la quincena.</span>
+        </span>
+      </label>
+      <label className="mt-3 block min-w-0">
+        <span className="etiqueta">Primera cuota por pagar desde</span>
+        <input type="date" value={desde} onChange={(ev) => setDesde(ev.target.value)} className="campo" />
+      </label>
+      <label className="mt-3 block min-w-0">
+        <span className="etiqueta">Cierra (opcional)</span>
+        <input type="date" value={hasta} min={desde} onChange={(ev) => setHasta(ev.target.value)} className="campo" />
+      </label>
       <label className="mt-3 block">
         <span className="etiqueta">Categoría (opcional)</span>
         <select value={cat} onChange={(ev) => setCat(ev.target.value)} className="campo">
@@ -1476,6 +1650,25 @@ function HojaMovimiento({ ctx, cerrar, mov }: { ctx: Ctx; cerrar: () => void; mo
   const [etiqueta, setEtiqueta] = useState<string | null>(mov.etiqueta_id);
   const [confirmar, setConfirmar] = useState(false);
   const [error, setError] = useState('');
+  // Un gasto suelto que en realidad era la cuota de un pago fijo: primero las cuotas de su misma categoría.
+  const compromisoDe = (id: string) => ctx.e.compromisos.find((c) => c.id === id);
+  const cuotas =
+    mov.tipo === 'gasto' && !mov.compromiso_id
+      ? [...ctx.e.resumen.pendientes].sort((a, b) => Number(compromisoDe(b.compromiso_id)?.categoria_id === mov.categoria_id) - Number(compromisoDe(a.compromiso_id)?.categoria_id === mov.categoria_id))
+      : [];
+  const [cuota, setCuota] = useState('');
+  const enlazar = async () => {
+    const p = cuotas.find((x) => `${x.compromiso_id}|${x.fecha}` === cuota);
+    if (!p) return;
+    try {
+      await reactorApi.enlazar(mov.id, p.compromiso_id, p.fecha);
+      cerrar();
+      await ctx.recargar();
+      ctx.avisar(`Listo: ahora es la cuota de ${p.nombre} del ${diaMes(p.fecha)}.`);
+    } catch (err) {
+      setError(mensajeDe(err));
+    }
+  };
   const guardar = async () => {
     const c = aCentimos(monto);
     if (!c) return setError('El monto no es válido.');
@@ -1505,6 +1698,11 @@ function HojaMovimiento({ ctx, cerrar, mov }: { ctx: Ctx; cerrar: () => void; mo
         {mov.medio ? ` · ${nombreMedio(mov.medio)}` : ''}
         {mov.origen === 'sin_senal' ? ' · registrado sin señal' : ''}
       </p>
+      {mov.compromiso_id && mov.periodo && (
+        <p className="mt-1 text-[13px]" style={{ color: 'var(--arc-p1)' }}>
+          ✓ Cuota de {compromisoDe(mov.compromiso_id)?.nombre ?? 'un pago fijo'} del {diaMes(mov.periodo)}
+        </p>
+      )}
       <label className="mt-3 block">
         <span className="etiqueta">Monto (S/)</span>
         <input inputMode="decimal" value={monto} onChange={(ev) => setMonto(ev.target.value)} className="campo" />
@@ -1533,6 +1731,23 @@ function HojaMovimiento({ ctx, cerrar, mov }: { ctx: Ctx; cerrar: () => void; mo
         <span className="etiqueta">Fecha</span>
         <input type="date" value={fecha} max={hoyLima()} onChange={(ev) => setFecha(ev.target.value)} className="campo" />
       </label>
+      {cuotas.length > 0 && (
+        <div className="mt-4 rounded-2xl border border-white/15 p-3">
+          <p className="text-[14px] font-semibold">¿Era la cuota de un pago fijo?</p>
+          <p className="text-[12px] text-muted">Se marca como pagada en Pagos fijos, sin registrar el gasto otra vez.</p>
+          <select value={cuota} onChange={(ev) => setCuota(ev.target.value)} className="campo mt-2" aria-label="Cuota del pago fijo">
+            <option value="">Elige la cuota</option>
+            {cuotas.map((p) => (
+              <option key={`${p.compromiso_id}|${p.fecha}`} value={`${p.compromiso_id}|${p.fecha}`}>
+                {p.nombre} · {diaMes(p.fecha)}
+              </option>
+            ))}
+          </select>
+          <button type="button" disabled={!cuota} onClick={() => void enlazar()} className="mt-2 min-h-11 w-full rounded-xl border border-accent/50 font-semibold text-accent disabled:opacity-40">
+            Marcar como esa cuota
+          </button>
+        </div>
+      )}
       {error && (
         <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
           {error}
@@ -1562,11 +1777,12 @@ function HojaMovimiento({ ctx, cerrar, mov }: { ctx: Ctx; cerrar: () => void; mo
   );
 }
 
-function HojaCuenta({ ctx, cerrar, cuenta }: { ctx: Ctx; cerrar: () => void; cuenta?: Cuenta }) {
+function HojaCuenta({ ctx, cerrar, cuenta, tipoInicial }: { ctx: Ctx; cerrar: () => void; cuenta?: Cuenta; tipoInicial?: TipoCuenta }) {
   const [nombre, setNombre] = useState(cuenta?.nombre ?? '');
-  const [tipo, setTipo] = useState<TipoCuenta>(cuenta?.tipo ?? 'banco');
+  const [tipo, setTipo] = useState<TipoCuenta>(cuenta?.tipo ?? tipoInicial ?? 'banco');
   const [saldo, setSaldo] = useState(cuenta ? (cuenta.saldo / 100).toFixed(2) : '');
-  const [enDisp, setEnDisp] = useState(cuenta ? !!cuenta.en_disponible : true);
+  const [enDisp, setEnDisp] = useState(cuenta ? !!cuenta.en_disponible : tipoInicial !== 'persona');
+  const [meta, setMeta] = useState(cuenta?.fecha_meta ?? '');
   const [error, setError] = useState('');
   const guardar = async () => {
     setError('');
@@ -1575,8 +1791,8 @@ function HojaCuenta({ ctx, cerrar, cuenta }: { ctx: Ctx; cerrar: () => void; cue
     try {
       if (cuenta) {
         // Ajustar el saldo actual: se corrige el saldo inicial por la diferencia, sin tocar tus movimientos.
-        await reactorApi.editarCuenta(cuenta.id, { nombre, en_disponible: enDisp, saldo_inicial: cuenta.saldo_inicial + (s - cuenta.saldo) });
-      } else await reactorApi.cuenta({ nombre, tipo, saldo_inicial: s, en_disponible: enDisp });
+        await reactorApi.editarCuenta(cuenta.id, { nombre, en_disponible: enDisp, saldo_inicial: cuenta.saldo_inicial + (s - cuenta.saldo), ...(tipo === 'persona' ? { fecha_meta: meta || null } : {}) });
+      } else await reactorApi.cuenta({ nombre, tipo, saldo_inicial: s, en_disponible: enDisp, fecha_meta: tipo === 'persona' ? meta || null : null });
       cerrar();
       await ctx.recargar();
       ctx.avisar(cuenta ? 'Cuenta actualizada.' : 'Cuenta agregada.');
@@ -1588,7 +1804,7 @@ function HojaCuenta({ ctx, cerrar, cuenta }: { ctx: Ctx; cerrar: () => void; cue
     <HojaBase titulo={cuenta ? cuenta.nombre : 'Nueva cuenta'} cerrar={cerrar}>
       <label className="mt-3 block">
         <span className="etiqueta">Nombre</span>
-        <input value={nombre} onChange={(ev) => setNombre(ev.target.value)} className="campo" maxLength={60} placeholder="BCP · Gasto diario" />
+        <input value={nombre} onChange={(ev) => setNombre(ev.target.value)} className="campo" maxLength={60} placeholder={tipo === 'persona' ? 'Mamá, Fernando…' : 'BCP · Gasto diario'} />
       </label>
       {!cuenta && (
         <div className="mt-3">
@@ -1604,16 +1820,29 @@ function HojaCuenta({ ctx, cerrar, cuenta }: { ctx: Ctx; cerrar: () => void; cue
         </div>
       )}
       <label className="mt-3 block">
-        <span className="etiqueta">{tipo === 'credito' ? 'Lo que debes hoy (S/)' : 'Saldo actual (S/)'}</span>
+        <span className="etiqueta">{tipo === 'persona' ? 'Lo que le debes hoy (S/)' : tipo === 'credito' ? 'Lo que debes hoy (S/)' : 'Saldo actual (S/)'}</span>
         <input inputMode="decimal" value={saldo} onChange={(ev) => setSaldo(ev.target.value)} className="campo" placeholder="0.00" />
       </label>
-      {cuenta && <p className="mt-1 text-[13px] text-muted">Si cambias el saldo, REACTOR lo ajusta sin borrar tus movimientos.</p>}
+      {cuenta && (
+        <p className="mt-1 text-[13px] text-muted">
+          {tipo === 'persona'
+            ? 'Si la deuda subió, escribe el total nuevo. Para pagarle una parte usa «Pagar una parte» en Cuentas.'
+            : 'Si cambias el saldo, REACTOR lo ajusta sin borrar tus movimientos.'}
+        </p>
+      )}
+      {tipo === 'persona' && (
+        <label className="mt-3 block min-w-0">
+          <span className="etiqueta">Terminar de pagar el (opcional)</span>
+          <input type="date" value={meta} onChange={(ev) => setMeta(ev.target.value)} className="campo" />
+        </label>
+      )}
       {tipo !== 'ahorro' && (
         <label className="mt-3 flex min-h-11 items-center gap-3 text-[15px]">
           <input type="checkbox" checked={enDisp} onChange={(ev) => setEnDisp(ev.target.checked)} className="h-5 w-5 accent-[var(--color-accent)]" />
-          {tipo === 'credito' ? 'Reservar en mi Disponible lo que debo' : 'Cuenta para gastar (entra en mi Disponible)'}
+          {esDeuda(tipo) ? 'Reservar en mi Disponible lo que debo' : 'Cuenta para gastar (entra en mi Disponible)'}
         </label>
       )}
+      {tipo === 'persona' && <p className="text-[12px] text-muted">Si le pagas por partes, déjalo sin marcar: así tu Disponible no baja de golpe por toda la deuda.</p>}
       {error && (
         <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
           {error}
@@ -1724,11 +1953,13 @@ function ElegirEtiqueta({ ctx, valor, cambiar, ayuda }: { ctx: Ctx; valor: strin
   );
 }
 
-/** Modo salida: «Estoy con Benji». Mientras está activo, todo lo que registras lleva esa etiqueta. */
-function ModoSalida({ e, recargar, avisar }: Pick<Ctx, 'e' | 'recargar' | 'avisar'>) {
+/** Modo salida: «Estoy con Benji». Mientras está activo, todo lo que registras lleva esa etiqueta; se apaga solo al
+ * terminar el día. Activo, se muestra como una franja delgada arriba de todo. */
+function ModoSalida({ e, recargar, avisar, soloActivo, soloInactivo }: Pick<Ctx, 'e' | 'recargar' | 'avisar'> & { soloActivo?: boolean; soloInactivo?: boolean }) {
   const activas = e.etiquetas.filter((t) => !t.archivada);
   if (!activas.length) return null;
   const actual = activas.find((t) => t.id === e.salida);
+  if ((soloActivo && !actual) || (soloInactivo && actual)) return null;
   const poner = async (id: string | null) => {
     await reactorApi.config({ salida: id });
     await recargar();
@@ -1736,18 +1967,18 @@ function ModoSalida({ e, recargar, avisar }: Pick<Ctx, 'e' | 'recargar' | 'avisa
   };
   if (actual)
     return (
-      <div role="status" className="glow-border flex items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3">
-        <span className="text-[14px]">
-          <span className="block font-semibold text-accent">● Estás con {actual.nombre}</span>
-          <span className="block text-[12px] text-muted">Todo lo que registres se etiqueta solo.</span>
+      <div role="status" className="flex items-center justify-between gap-3 rounded-full border border-accent/50 bg-accent/10 py-1 pl-4 pr-1">
+        <span className="min-w-0 truncate text-[13px]">
+          <span className="font-semibold text-accent">● Con {actual.nombre}</span>
+          <span className="text-muted"> · se etiqueta solo · se apaga al terminar el día</span>
         </span>
-        <button type="button" onClick={() => void poner(null)} className="min-h-10 shrink-0 rounded-full border border-white/15 px-3 text-[14px] font-semibold">
+        <button type="button" onClick={() => void poner(null)} className="min-h-9 shrink-0 rounded-full border border-white/15 bg-surface px-3 text-[13px] font-semibold">
           Terminar
         </button>
       </div>
     );
   return (
-    <div className="-mx-4 flex gap-2 overflow-x-auto px-4">
+    <div className="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4">
       {activas.map((t) => (
         <button key={t.id} type="button" onClick={() => void poner(t.id)} className="min-h-11 shrink-0 rounded-xl border border-dashed border-accent/50 px-4 text-[14px] text-accent">
           Estoy con {t.nombre}
@@ -1808,7 +2039,7 @@ function HojaEtiqueta({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id: s
   const max = Math.max(1, ...t.por_categoria.map((c) => c.total));
   const dif = t.total - t.mes_anterior;
   return (
-    <HojaBase titulo={`${t.nombre} · ${nombreMes(hoy).split(' ')[0]}`} cerrar={cerrar}>
+    <HojaBase titulo={`${t.nombre} · ${soloMes(hoy)}`} cerrar={cerrar}>
       <p className="mt-1 text-[13px] text-muted">Todo lo que gastaste con esta etiqueta este mes, de cualquier categoría.</p>
       <p className="mt-1 text-[32px] font-extrabold tabular-nums">{soles(t.total, o)}</p>
       {t.mes_anterior > 0 && (
@@ -1840,7 +2071,7 @@ function HojaEtiqueta({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id: s
       ) : movs.length ? (
         <ul className="divide-y divide-white/5">
           {movs.map((m) => (
-            <FilaMovimiento key={m.id} m={m} e={ctx.e} oculto={o} abrir={() => ctx.abrir({ tipo: 'movimiento', mov: m })} />
+            <FilaMovimiento key={m.id} m={m} e={ctx.e} oculto={o} conFecha abrir={() => ctx.abrir({ tipo: 'movimiento', mov: m })} />
           ))}
         </ul>
       ) : (
@@ -1855,7 +2086,8 @@ function FilaPorCobrar({ e, oculto, abrir }: Pick<Ctx, 'e' | 'oculto' | 'abrir'>
   return (
     <button
       type="button"
-      onClick={() => abrir(n === 1 ? { tipo: 'por_cobrar', item: e.por_cobrar[0] } : n ? { tipo: 'por_cobrar', item: undefined } : { tipo: 'por_cobrar' })}
+      // Con uno o más montos se abre la lista, que tiene «+ Agregar otro»; sin ninguno, el formulario para agregar.
+      onClick={() => abrir({ tipo: 'por_cobrar' })}
       className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-surface px-4 text-left"
     >
       <span>
@@ -1974,7 +2206,7 @@ function HojaPorCobrar({ ctx, cerrar, item }: { ctx: Ctx; cerrar: () => void; it
           <span className="etiqueta">Entró a</span>
           <select value={cuenta} onChange={(ev) => setCuenta(ev.target.value)} className="campo">
             {e.cuentas
-              .filter((c) => !c.archivada && c.tipo !== 'credito')
+              .filter((c) => !c.archivada && !esDeuda(c.tipo))
               .map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nombre}
@@ -2190,10 +2422,13 @@ function Dato({ titulo, valor, grande }: { titulo: string; valor: string; grande
   );
 }
 
-function Fecha({ f }: { f: string }) {
+function Fecha({ f, aprox }: { f: string; aprox?: boolean }) {
   return (
-    <span className="w-11 shrink-0 text-center">
-      <span className="block text-[18px] font-bold leading-tight">{Number(f.slice(8, 10))}</span>
+    <span className="w-11 shrink-0 text-center" title={aprox ? 'Fecha aproximada' : undefined}>
+      <span className="block text-[18px] font-bold leading-tight">
+        {aprox ? '≈' : ''}
+        {Number(f.slice(8, 10))}
+      </span>
       <span className="block text-[11px] uppercase text-muted">{diaMes(f).split(' ')[1].replace('.', '')}</span>
     </span>
   );

@@ -1,7 +1,9 @@
 // REACTOR · cálculos (0.20). Funciones puras: el Worker, las pruebas y el respaldo usan exactamente las mismas.
 // Todo en céntimos enteros de sol. Fechas de calendario en hora de Lima (UTC−5, sin horario de verano).
 
-export type TipoCuenta = 'banco' | 'efectivo' | 'ahorro' | 'credito';
+export type TipoCuenta = 'banco' | 'efectivo' | 'ahorro' | 'credito' | 'persona';
+/** Tarjeta de crédito o deuda con una persona («Le debo a»): su saldo es lo que debes. */
+export const esDeuda = (t: TipoCuenta | string) => t === 'credito' || t === 'persona';
 export type TipoMovimiento = 'gasto' | 'ingreso' | 'transferencia';
 
 export interface Cuenta {
@@ -12,6 +14,7 @@ export interface Cuenta {
   en_disponible: number;
   orden: number;
   archivada: number;
+  fecha_meta?: string | null;
 }
 export interface Categoria {
   id: string;
@@ -30,6 +33,7 @@ export interface Compromiso {
   categoria_id: string | null;
   activo: number;
   etiqueta_id?: string | null;
+  flexible?: number;
 }
 export interface Movimiento {
   id: string;
@@ -104,7 +108,7 @@ export function saldos(cuentas: Cuenta[], movs: Movimiento[]): Record<string, nu
   // En una cuenta normal entra (+) o sale (−) dinero; en una tarjeta, comprar sube la deuda y pagar la baja.
   const mover = (id: string | null, salida: boolean, monto: number) => {
     if (!id || !(id in s)) return;
-    const credito = tipo[id] === 'credito';
+    const credito = esDeuda(tipo[id]);
     s[id] += (salida !== credito ? -1 : 1) * monto;
   };
   for (const m of movs) {
@@ -124,6 +128,7 @@ export interface Pendiente {
   fecha: string;
   monto: number | null;
   vencido: boolean;
+  flexible: boolean;
 }
 
 /** Cuotas sin pagar desde el inicio de cada compromiso hasta `corte`. Una cuota está pagada si hay un movimiento con su periodo. */
@@ -133,7 +138,8 @@ export function pendientes(compromisos: Compromiso[], movs: Movimiento[], hoy: s
   for (const c of compromisos) {
     if (!c.activo) continue;
     for (const f of ocurrencias(c, c.desde, corte)) {
-      if (!pagadas.has(`${c.id}|${f}`)) out.push({ compromiso_id: c.id, nombre: c.nombre, fecha: f, monto: c.monto, vencido: f < hoy });
+      // Con fecha aproximada, la cuota recién se marca vencida una semana después de su fecha de referencia.
+      if (!pagadas.has(`${c.id}|${f}`)) out.push({ compromiso_id: c.id, nombre: c.nombre, fecha: f, monto: c.monto, vencido: (c.flexible ? sumarDias(f, 7) : f) < hoy, flexible: !!c.flexible });
     }
   }
   return out.sort((a, b) => (a.fecha === b.fecha ? a.nombre.localeCompare(b.nombre) : a.fecha < b.fecha ? -1 : 1));
@@ -164,7 +170,7 @@ export function resumen(e: Entrada) {
   const s = saldos(e.cuentas, e.movimientos);
   const activas = e.cuentas.filter((c) => !c.archivada);
   const paraGastar = activas.filter((c) => (c.tipo === 'banco' || c.tipo === 'efectivo') && c.en_disponible);
-  const tarjetasReservadas = activas.filter((c) => c.tipo === 'credito' && c.en_disponible);
+  const tarjetasReservadas = activas.filter((c) => esDeuda(c.tipo) && c.en_disponible);
   const efectivo = paraGastar.reduce((a, c) => a + s[c.id], 0);
   const reservaTarjetas = tarjetasReservadas.reduce((a, c) => a + Math.max(0, s[c.id]), 0);
   const pend = pendientes(e.compromisos, e.movimientos, hoy, corte);
@@ -213,8 +219,8 @@ export function resumen(e: Entrada) {
       };
     });
 
-  const tengo = activas.filter((c) => c.tipo !== 'credito').reduce((a, c) => a + s[c.id], 0);
-  const debo = activas.filter((c) => c.tipo === 'credito').reduce((a, c) => a + Math.max(0, s[c.id]), 0);
+  const tengo = activas.filter((c) => !esDeuda(c.tipo)).reduce((a, c) => a + s[c.id], 0);
+  const debo = activas.filter((c) => esDeuda(c.tipo)).reduce((a, c) => a + Math.max(0, s[c.id]), 0);
 
   return {
     hoy,

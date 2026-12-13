@@ -184,7 +184,7 @@ function DisponibleDeHoy() {
           )}
           <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
             <Link to="/reactor?registrar=1" className="flex min-h-12 items-center justify-center rounded-full bg-accent font-semibold text-bg">
-              Registrar gasto
+              Registrar
             </Link>
             <Link to="/reactor" className="flex min-h-12 items-center rounded-full border border-accent/50 px-4 font-semibold text-accent">
               Abrir

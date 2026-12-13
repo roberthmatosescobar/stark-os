@@ -1,4 +1,4 @@
-// REACTOR (0.20): finanzas personales. Las pruebas de aceptación del plan, con cifras de prueba.
+// REACTOR (0.20–0.21): finanzas personales. Las pruebas de aceptación del plan, con cifras de prueba.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS de pruebas
 import { startServer } from '../server.mjs';
@@ -292,6 +292,86 @@ describe('REACTOR', () => {
     expect((await enviar('/api/private/reactor/movimientos', 'POST', { cliente_id: uid(), fecha: hoy, tipo: 'gasto', monto: 100, cuenta_id: ids.Efectivo, categoria_id: ids.Pasajes, etiqueta_id: uid() })).status).toBe(400);
   });
 
+  it('0.21 · le debo a una persona: la deuda baja al pagarle una parte, sube si te presta más y no reserva todo por defecto', async () => {
+    const antes = await estado();
+    const r = await enviar('/api/private/reactor/cuentas', 'POST', { nombre: 'Debo a mamá', tipo: 'persona', saldo_inicial: 39_020, fecha_meta: '2027-03-31' });
+    expect(r.status).toBe(201);
+    expect((await enviar('/api/private/reactor/cuentas', 'POST', { nombre: 'X', tipo: 'persona', saldo_inicial: 100, fecha_meta: 'pronto' })).status).toBe(400);
+    const e1 = await estado();
+    const mama = e1.cuentas.find((c: any) => c.id === r.body.id);
+    expect(mama).toMatchObject({ tipo: 'persona', saldo: 39_020, en_disponible: 0, fecha_meta: '2027-03-31' });
+    expect(e1.resumen.debo).toBe(antes.resumen.debo + 39_020);
+    expect(e1.resumen.disponible).toBe(antes.resumen.disponible); // por partes: no baja de golpe
+    // Pagarle una parte: «Entre cuentas» desde tu caja hacia la deuda.
+    await enviar('/api/private/reactor/movimientos', 'POST', { cliente_id: uid(), fecha: hoy, tipo: 'transferencia', monto: 10_000, cuenta_id: ids.Efectivo, destino_id: mama.id });
+    const e2 = await estado();
+    expect(e2.cuentas.find((c: any) => c.id === mama.id).saldo).toBe(29_020);
+    expect(e2.resumen.tengo).toBe(e1.resumen.tengo - 10_000);
+    // Te prestó más (pagó algo por ti): un gasto con esa «cuenta» sube la deuda, sin medio de pago.
+    const g = await enviar('/api/private/reactor/movimientos', 'POST', { cliente_id: uid(), fecha: hoy, tipo: 'gasto', monto: 5_000, cuenta_id: mama.id, categoria_id: ids.Alimentos, medio: 'yape', concepto: 'Mercado' });
+    expect(g.body.movimiento.medio).toBeNull();
+    expect((await estado()).cuentas.find((c: any) => c.id === mama.id).saldo).toBe(34_020);
+    // Un ingreso no entra a una deuda; la fecha meta se puede quitar.
+    expect((await enviar('/api/private/reactor/movimientos', 'POST', { cliente_id: uid(), fecha: hoy, tipo: 'ingreso', monto: 100, cuenta_id: mama.id })).status).toBe(400);
+    await enviar(`/api/private/reactor/cuentas/${mama.id}`, 'PATCH', { fecha_meta: null, en_disponible: 1 });
+    const e3 = await estado();
+    expect(e3.cuentas.find((c: any) => c.id === mama.id).fecha_meta).toBeNull();
+    // Si pides reservarla, se resta del Disponible como una tarjeta.
+    expect(e3.resumen.calculo.reserva_tarjetas).toBe(e2.resumen.calculo.reserva_tarjetas + 34_020);
+    await enviar(`/api/private/reactor/cuentas/${mama.id}`, 'PATCH', { archivada: 1 });
+  });
+
+  it('0.21 · fecha aproximada: una cuota de hace 3 días no sale vencida; una de fecha fija sí', async () => {
+    const f = sumarDias(hoy, -3);
+    const base = { monto: 1_000, dias: [Number(f.slice(8, 10))], desde: f, categoria_id: ids.Juntas };
+    const flex = await enviar('/api/private/reactor/compromisos', 'POST', { ...base, nombre: 'Junta Fam. Matos', flexible: true });
+    const fija = await enviar('/api/private/reactor/compromisos', 'POST', { ...base, nombre: 'Junta fija' });
+    const e = await estado();
+    const p = (id: string) => e.resumen.pendientes.find((x: any) => x.compromiso_id === id && x.fecha === f);
+    expect(p(flex.body.id)).toMatchObject({ vencido: false, flexible: true });
+    expect(p(fija.body.id)).toMatchObject({ vencido: true, flexible: false });
+    expect(e.compromisos.find((c: any) => c.id === flex.body.id).flexible).toBe(1);
+    // Se puede cambiar después.
+    await enviar(`/api/private/reactor/compromisos/${flex.body.id}`, 'PATCH', { flexible: false });
+    expect((await estado()).resumen.pendientes.find((x: any) => x.compromiso_id === flex.body.id && x.fecha === f).vencido).toBe(true);
+    for (const id of [flex.body.id, fija.body.id]) await enviar(`/api/private/reactor/compromisos/${id}`, 'PATCH', { activo: 0 });
+  });
+
+  it('0.21 · un gasto suelto se enlaza a la cuota de su pago fijo: deja de reservarse y no se cuenta dos veces', async () => {
+    const c = await enviar('/api/private/reactor/compromisos', 'POST', { nombre: 'Junta Sra. Amparo', monto: 15_000, dias: [Number(hoy.slice(8, 10))], desde: hoy, categoria_id: ids.Juntas });
+    const gasto = await enviar('/api/private/reactor/movimientos', 'POST', { cliente_id: uid(), fecha: hoy, tipo: 'gasto', monto: 15_000, cuenta_id: ids.Efectivo, categoria_id: ids.Juntas, concepto: 'Junta Amparo' });
+    const e1 = await estado();
+    expect(e1.resumen.pendientes.some((p: any) => p.compromiso_id === c.body.id)).toBe(true);
+    const ruta = `/api/private/reactor/movimientos/${gasto.body.movimiento.id}/enlazar`;
+    expect((await enviar(ruta, 'POST', { compromiso_id: c.body.id, periodo: sumarDias(hoy, 1) })).status).toBe(400);
+    const r = await enviar(ruta, 'POST', { compromiso_id: c.body.id, periodo: hoy });
+    expect(r.status).toBe(200);
+    expect(r.body.movimiento).toMatchObject({ compromiso_id: c.body.id, periodo: hoy });
+    const e2 = await estado();
+    expect(e2.resumen.pendientes.some((p: any) => p.compromiso_id === c.body.id)).toBe(false);
+    expect(e2.resumen.disponible).toBe(e1.resumen.disponible + 15_000); // ya no se reserva: se pagó con ese gasto
+    expect(e2.compromisos.find((x: any) => x.id === c.body.id).pagadas).toBe(1);
+    // No se enlaza dos veces ni un ingreso.
+    expect((await enviar(ruta, 'POST', { compromiso_id: c.body.id, periodo: hoy })).status).toBe(400);
+    const ing = await enviar('/api/private/reactor/movimientos', 'POST', { cliente_id: uid(), fecha: hoy, tipo: 'ingreso', monto: 100, cuenta_id: ids.Efectivo });
+    expect((await enviar(`/api/private/reactor/movimientos/${ing.body.movimiento.id}/enlazar`, 'POST', { compromiso_id: c.body.id, periodo: hoy })).status).toBe(400);
+    // Pagar una cuota desde «Registrar» guarda el concepto que escribiste.
+    const sig = e2.compromisos.find((x: any) => x.id === c.body.id).proxima;
+    const pago = await enviar(`/api/private/reactor/compromisos/${c.body.id}/pagar`, 'POST', { cliente_id: uid(), periodo: sig, cuenta_id: ids.Efectivo, medio: 'yape', concepto: 'Junta de diciembre' });
+    expect(pago.body.movimiento).toMatchObject({ concepto: 'Junta de diciembre', compromiso_id: c.body.id, periodo: sig });
+    await enviar(`/api/private/reactor/compromisos/${c.body.id}`, 'PATCH', { activo: 0 });
+  });
+
+  it('0.21 · el modo salida guarda el día en que empezó: hoy sigue activo', async () => {
+    const t = (await estado()).etiquetas.find((x: any) => x.nombre === 'Benji');
+    await enviar('/api/private/reactor/config', 'PATCH', { salida: t.id });
+    expect((await estado()).salida).toBe(t.id);
+    const { respaldo } = (await llamar('/api/private/reactor/respaldo')).body;
+    expect(respaldo.config).toMatchObject({ salida: t.id, salida_fecha: hoy });
+    await enviar('/api/private/reactor/config', 'PATCH', { salida: null });
+    expect((await llamar('/api/private/reactor/respaldo')).body.respaldo.config.salida_fecha).toBeUndefined();
+  });
+
   it('el respaldo completo se restaura igual, muestra un resumen antes y guarda una copia de lo anterior', async () => {
     const antes = await estado();
     const { respaldo } = (await llamar('/api/private/reactor/respaldo')).body;
@@ -301,13 +381,17 @@ describe('REACTOR', () => {
     expect((await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo: { esquema: 'otro' } })).status).toBe(400);
     expect((await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo: { ...respaldo, version: 9 } })).status).toBe(400);
     const vista = await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo });
-    expect(vista.body.vista).toMatchObject({ cuentas: 5, categorias: 4, compromisos: 2, por_cobrar: 2, etiquetas: 1 });
+    // 0.21 suma la deuda con mamá (archivada) y tres pagos fijos de prueba (ya terminados).
+    expect(vista.body.vista).toMatchObject({ cuentas: 6, categorias: 4, compromisos: 5, por_cobrar: 2, etiquetas: 1 });
     expect(vista.body.restaurado).toBeUndefined();
     const hecho = await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo, confirmar: true });
     expect(hecho.body.restaurado).toBe(true);
     const despues = await estado();
     expect(despues.resumen.disponible).toBe(antes.resumen.disponible);
     expect(despues.cuentas.map((c: any) => c.saldo)).toEqual(antes.cuentas.map((c: any) => c.saldo));
+    // Lo nuevo de 0.21 también vuelve igual: la fecha meta de la deuda y la fecha aproximada de un pago fijo.
+    expect(despues.cuentas.map((c: any) => c.fecha_meta ?? null)).toEqual(antes.cuentas.map((c: any) => c.fecha_meta ?? null));
+    expect(despues.compromisos.map((c: any) => c.flexible)).toEqual(antes.compromisos.map((c: any) => c.flexible));
     const copia = await llamar('/api/private/reactor/respaldo/copia');
     expect(copia.body.respaldo.movimientos.length).toBe(respaldo.movimientos.length + 1);
   });

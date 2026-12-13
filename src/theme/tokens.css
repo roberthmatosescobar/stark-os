@@ -162,6 +162,17 @@ body {
   padding: 8px 12px;
   font-size: 16px;
   color: var(--color-ink);
+  min-width: 0;
+  max-width: 100%;
+}
+/* 0.21: en Safari del iPhone el campo de fecha impone su propio ancho mínimo y se sale del borde. */
+input[type='date'].campo {
+  -webkit-appearance: none;
+  appearance: none;
+  text-align: left;
+}
+input[type='date'].campo::-webkit-date-and-time-value {
+  text-align: left;
 }
 .campo::placeholder {
   color: var(--color-muted);
