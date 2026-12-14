@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-13T23:53:12.933Z",
+ "generado": "2026-12-14T04:22:35.407Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -20,40 +20,40 @@
   {
    "id": "gobpe-ia",
    "nombre": "gob.pe · búsqueda de IA",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 6,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "elperuano-ia",
    "nombre": "El Peruano · búsqueda de IA",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 1,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "elcomercio",
    "nombre": "El Comercio",
    "ok": true,
    "notas": 100,
-   "vigentes": 6,
+   "vigentes": 7,
    "error": null
   },
   {
    "id": "elcomercio-tec",
    "nombre": "El Comercio Tecnología",
    "ok": true,
-   "notas": 17,
-   "vigentes": 8,
+   "notas": 16,
+   "vigentes": 6,
    "error": null
   },
   {
    "id": "gestion",
    "nombre": "Gestión",
    "ok": true,
-   "notas": 94,
+   "notas": 92,
    "vigentes": 36,
    "error": null
   },
@@ -61,8 +61,8 @@
    "id": "gestion-economia",
    "nombre": "Gestión Economía",
    "ok": true,
-   "notas": 35,
-   "vigentes": 21,
+   "notas": 33,
+   "vigentes": 20,
    "error": null
   },
   {
@@ -92,18 +92,18 @@
   {
    "id": "elcomercio-ia",
    "nombre": "El Comercio · búsqueda de IA",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 26,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "gestion-ia",
    "nombre": "Gestión · búsqueda de IA",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 14,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "larepublica-ia",
@@ -116,26 +116,26 @@
   {
    "id": "rpp-ia",
    "nombre": "RPP · búsqueda de IA",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 3,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "peru-empresas-ia",
    "nombre": "Empresas peruanas e IA",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 1,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "peru-ia-general",
    "nombre": "Prensa peruana · búsqueda de IA",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 2,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "bloomberglinea",
@@ -149,8 +149,8 @@
    "id": "elpais-america",
    "nombre": "El País América",
    "ok": true,
-   "notas": 106,
-   "vigentes": 14,
+   "notas": 98,
+   "vigentes": 13,
    "error": null
   },
   {
@@ -166,72 +166,72 @@
    "nombre": "Infobae Tecno",
    "ok": true,
    "notas": 100,
-   "vigentes": 96,
+   "vigentes": 95,
    "error": null
   },
   {
    "id": "iproup",
    "nombre": "iProUP",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 15,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "impactotic",
    "nombre": "Impacto TIC",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 4,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "primicias",
    "nombre": "Primicias",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 2,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "revista-mercado",
    "nombre": "Revista Mercado",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 10,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "cepal-ia",
    "nombre": "CEPAL",
-   "ok": true,
-   "notas": 100,
+   "ok": false,
+   "notas": 0,
    "vigentes": 0,
-   "error": null
+   "error": "HTTP 503"
   },
   {
    "id": "bid-ia",
    "nombre": "BID",
-   "ok": true,
-   "notas": 100,
+   "ok": false,
+   "notas": 0,
    "vigentes": 0,
-   "error": null
+   "error": "HTTP 503"
   },
   {
    "id": "latam-regulacion-ia",
    "nombre": "Prensa latinoamericana · regulación de IA",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 1,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "reuters-ai",
    "nombre": "Reuters",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 21,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "ft-ai",
@@ -254,16 +254,16 @@
    "nombre": "McKinsey",
    "ok": true,
    "notas": 50,
-   "vigentes": 26,
+   "vigentes": 18,
    "error": null
   },
   {
    "id": "hbr-ai",
    "nombre": "Harvard Business Review",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 7,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "mit-tr-ai",
@@ -276,34 +276,34 @@
   {
    "id": "mit-tr-es",
    "nombre": "MIT Technology Review en español",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 10,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "scmp-ai",
    "nombre": "South China Morning Post",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 15,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "nikkei-ai",
    "nombre": "Nikkei Asia",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 37,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "venturebeat-ai",
    "nombre": "VentureBeat",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 19,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "techcrunch-ai",
@@ -316,10 +316,10 @@
   {
    "id": "sifted",
    "nombre": "Sifted",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 11,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "elpais-tec",
@@ -372,10 +372,10 @@
   {
    "id": "eu-ai-act",
    "nombre": "Comisión Europea · AI Act",
-   "ok": true,
-   "notas": 100,
+   "ok": false,
+   "notas": 0,
    "vigentes": 0,
-   "error": null
+   "error": "HTTP 503"
   },
   {
    "id": "eu-digital",
@@ -396,18 +396,18 @@
   {
    "id": "oecd-ai",
    "nombre": "OCDE",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 5,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "unesco-ia",
    "nombre": "UNESCO",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 1,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "openai",
@@ -452,10 +452,10 @@
   {
    "id": "microsoft-ai",
    "nombre": "Microsoft AI",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 8,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "nvidia-ai",
@@ -476,10 +476,10 @@
   {
    "id": "deepseek",
    "nombre": "DeepSeek",
-   "ok": true,
-   "notas": 100,
+   "ok": false,
+   "notas": 0,
    "vigentes": 0,
-   "error": null
+   "error": "HTTP 503"
   },
   {
    "id": "huggingface",
@@ -524,10 +524,10 @@
   {
    "id": "stanford-hai",
    "nombre": "Stanford HAI",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 1,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "latent-space",
@@ -558,7 +558,7 @@
    "nombre": "TLDR AI",
    "ok": true,
    "notas": 20,
-   "vigentes": 5,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -580,10 +580,10 @@
   {
    "id": "the-batch",
    "nombre": "The Batch",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 2,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "monos-estocasticos",
@@ -596,42 +596,42 @@
   {
    "id": "ialtanto",
    "nombre": "IAltanto",
-   "ok": true,
-   "notas": 23,
+   "ok": false,
+   "notas": 0,
    "vigentes": 0,
-   "error": null
+   "error": "HTTP 503"
   },
   {
    "id": "bcrp",
    "nombre": "Banco Central de Reserva del Perú",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 1,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "gobpe-economia",
    "nombre": "gob.pe · MEF, PRODUCE, SUNAT, INEI",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 9,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "indecopi",
    "nombre": "Indecopi",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 2,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "sgtd-pcm",
    "nombre": "Secretaría de Gobierno y Transformación Digital (PCM)",
-   "ok": true,
-   "notas": 48,
+   "ok": false,
+   "notas": 0,
    "vigentes": 0,
-   "error": null
+   "error": "HTTP 503"
   },
   {
    "id": "hiperderecho",
@@ -644,10 +644,10 @@
   {
    "id": "semanaeconomica",
    "nombre": "Semana Económica",
-   "ok": true,
-   "notas": 100,
+   "ok": false,
+   "notas": 0,
    "vigentes": 0,
-   "error": null
+   "error": "HTTP 503"
   },
   {
    "id": "larepublica-economia",
@@ -668,17 +668,17 @@
   {
    "id": "forbes-peru",
    "nombre": "Forbes Perú",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 7,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "expansion-mx",
    "nombre": "Expansión (México)",
    "ok": true,
    "notas": 47,
-   "vigentes": 23,
+   "vigentes": 24,
    "error": null
   },
   {
@@ -692,18 +692,18 @@
   {
    "id": "df-chile",
    "nombre": "Diario Financiero (Chile)",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 30,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "contxto",
    "nombre": "Contxto",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 2,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "latamlist",
@@ -716,10 +716,10 @@
   {
    "id": "caf",
    "nombre": "CAF · Banco de Desarrollo de América Latina",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 3,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "exame",
@@ -740,10 +740,10 @@
   {
    "id": "startse",
    "nombre": "StartSe",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 21,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "olhar-digital",
@@ -758,15 +758,15 @@
    "nombre": "BBC Mundo",
    "ok": true,
    "notas": 34,
-   "vigentes": 3,
+   "vigentes": 4,
    "error": null
   },
   {
    "id": "dw-es",
    "nombre": "DW en español",
    "ok": true,
-   "notas": 24,
-   "vigentes": 2,
+   "notas": 13,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -774,7 +774,7 @@
    "nombre": "France 24 en español",
    "ok": true,
    "notas": 24,
-   "vigentes": 3,
+   "vigentes": 2,
    "error": null
   },
   {
@@ -788,10 +788,10 @@
   {
    "id": "reuters-business",
    "nombre": "Reuters · Negocios",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 31,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "economist-business",
@@ -806,7 +806,7 @@
    "nombre": "Fortune",
    "ok": true,
    "notas": 10,
-   "vigentes": 7,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -814,24 +814,24 @@
    "nombre": "CNBC · Tecnología",
    "ok": true,
    "notas": 30,
-   "vigentes": 24,
+   "vigentes": 25,
    "error": null
   },
   {
    "id": "imf-blog",
    "nombre": "FMI · Blog",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 1,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 429"
   },
   {
    "id": "worldbank-blogs",
    "nombre": "Banco Mundial · Blogs",
-   "ok": true,
-   "notas": 100,
+   "ok": false,
+   "notas": 0,
    "vigentes": 0,
-   "error": null
+   "error": "HTTP 503"
   },
   {
    "id": "mit-smr",
@@ -844,26 +844,26 @@
   {
    "id": "a16z",
    "nombre": "Andreessen Horowitz (a16z)",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 39,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "wef-ai",
    "nombre": "Foro Económico Mundial · IA",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 3,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "gartner",
    "nombre": "Gartner · Newsroom",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 1,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "stratechery",
@@ -884,10 +884,10 @@
   {
    "id": "import-ai",
    "nombre": "Import AI (Jack Clark)",
-   "ok": true,
-   "notas": 42,
-   "vigentes": 1,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "ben-evans",
@@ -900,10 +900,10 @@
   {
    "id": "gary-marcus",
    "nombre": "Marcus on AI (Gary Marcus)",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 1,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "platformer",
@@ -958,7 +958,7 @@
    "nombre": "Epoch AI",
    "ok": true,
    "notas": 50,
-   "vigentes": 3,
+   "vigentes": 2,
    "error": null
   },
   {
@@ -988,10 +988,10 @@
   {
    "id": "oit-empleo",
    "nombre": "OIT · IA y empleo",
-   "ok": true,
-   "notas": 100,
-   "vigentes": 5,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "HTTP 503"
   },
   {
    "id": "crunchbase-news",
@@ -1004,10 +1004,10 @@
   {
    "id": "derechos-digitales",
    "nombre": "Derechos Digitales",
-   "ok": true,
-   "notas": 100,
+   "ok": false,
+   "notas": 0,
    "vigentes": 0,
-   "error": null
+   "error": "HTTP 503"
   },
   {
    "id": "accessnow",
