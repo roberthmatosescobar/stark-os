@@ -318,26 +318,31 @@ function VistaHoy(ctx: Ctx) {
       </Seccion>
 
       <Seccion titulo="Gasto del día a día" extra="toca una semana">
-        <div className="flex h-36 items-end gap-3" role="group" aria-label="Gasto por semana del mes">
+        <div className={`flex h-40 items-end ${r.semanas.length > 4 ? 'gap-1.5' : 'gap-3'}`} role="group" aria-label="Gasto por semana del mes, de lunes a domingo">
           {r.semanas.map((s) => (
             <button
               key={s.n}
               type="button"
               disabled={s.futura}
               onClick={() => abrir({ tipo: 'semana', n: s.n })}
-              aria-label={`Semana ${s.n}: ${soles(s.total, oculto)}`}
-              className="flex h-full flex-1 flex-col items-center justify-end gap-1.5 disabled:opacity-60"
+              aria-label={`Semana ${s.n}, del ${diaMes(s.desde)} al ${diaMes(s.hasta)}: ${soles(s.total, oculto)}`}
+              className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5 disabled:opacity-60"
             >
-              <span className="text-[12px] text-muted">{s.futura ? '—' : soles(s.total, oculto)}</span>
+              <span className="whitespace-nowrap text-[11px] text-muted tabular-nums">{s.futura ? '—' : soles(s.total, oculto).replace('S/ ', '')}</span>
               <span
                 className="w-full rounded-t-lg rounded-b-sm"
                 style={{ height: s.futura || !s.total ? 4 : Math.max(8, (s.total / maxSemana) * 96), background: s.futura ? 'color-mix(in srgb, var(--color-white) 8%, transparent)' : s.hasta >= r.hoy && s.desde <= r.hoy ? 'rgb(var(--acento-rgb) / 0.55)' : 'var(--color-accent)' }}
               />
-              <span className="text-[12px] text-muted">Sem {s.n}</span>
+              <span className="text-center leading-tight">
+                <span className="block text-[12px] text-muted">Sem {s.n}</span>
+                <span className="block whitespace-nowrap text-[10px] text-muted/80">
+                  {s.desde === s.hasta ? Number(s.desde.slice(8)) : `${Number(s.desde.slice(8))}–${Number(s.hasta.slice(8))}`}
+                </span>
+              </span>
             </button>
           ))}
         </div>
-        <p className="mt-2 text-[12px] text-muted">No incluye juntas ni pagos fijos: solo lo que gastas cada día.</p>
+        <p className="mt-2 text-[12px] text-muted">Semanas de lunes a domingo, en soles. No incluye juntas ni pagos fijos: solo lo que gastas cada día.</p>
       </Seccion>
 
       {r.sobres.length > 0 && (

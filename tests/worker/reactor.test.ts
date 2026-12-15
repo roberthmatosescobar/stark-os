@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS de pruebas
 import { startServer } from '../server.mjs';
-import { estadoSobre, finDeMes, hoyLima, ocurrencias, sumarDias, type Compromiso } from '../../worker/reactor-calculo';
+import { estadoSobre, finDeMes, hoyLima, ocurrencias, semanasDelMes, sumarDias, type Compromiso } from '../../worker/reactor-calculo';
 
 let server: { url: string; stop: () => void; crearSesion: () => string };
 let cookie = '';
@@ -33,6 +33,22 @@ describe('cálculos puros', () => {
     expect(ocurrencias(c([31], '2027-01-01'), '2027-01-01', '2027-03-31')).toEqual(['2027-01-31', '2027-02-28', '2027-03-31']);
     expect(ocurrencias(c([15, 30], '2027-02-01', '2027-06-15'), '2027-05-01', '2027-07-31')).toEqual(['2027-05-15', '2027-05-30', '2027-06-15']);
     expect(ocurrencias(c([15, 30], '2027-02-01'), '2027-02-01', '2027-02-28')).toEqual(['2027-02-15', '2027-02-28']);
+  });
+  it('las semanas van de lunes a domingo dentro del mes; la primera y la última pueden ser cortas', () => {
+    expect(semanasDelMes('2026-12-13')).toEqual([
+      { desde: '2026-12-01', hasta: '2026-12-06' },
+      { desde: '2026-12-07', hasta: '2026-12-13' },
+      { desde: '2026-12-14', hasta: '2026-12-20' },
+      { desde: '2026-12-21', hasta: '2026-12-27' },
+      { desde: '2026-12-28', hasta: '2026-12-31' },
+    ]);
+    // Febrero de 2027 empieza lunes y termina domingo: 4 semanas completas.
+    expect(semanasDelMes('2027-02-10')).toHaveLength(4);
+    // Mayo de 2027 empieza sábado: 6 tramos, el primero de 2 días.
+    const mayo = semanasDelMes('2027-05-01');
+    expect(mayo).toHaveLength(6);
+    expect(mayo[0]).toEqual({ desde: '2027-05-01', hasta: '2027-05-02' });
+    expect(mayo[5]).toEqual({ desde: '2027-05-31', hasta: '2027-05-31' });
   });
   it('semáforo de sobres: frente a lo que va del mes, con 15 puntos de margen', () => {
     expect(estadoSobre(30, 40)).toBe('va_bien');
