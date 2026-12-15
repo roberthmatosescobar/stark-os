@@ -1,6 +1,15 @@
 {
  "ediciones": [
   {
+   "id": "2026-12-15-0830",
+   "fechaLima": "2026-12-15",
+   "slot": "0830",
+   "nombre": "Inteligencia empresarial",
+   "generado": "2026-12-15T13:22:44.497Z",
+   "articulos": 145,
+   "ruta": "2026/12/15/0830.json"
+  },
+  {
    "id": "2026-12-15-0500",
    "fechaLima": "2026-12-15",
    "slot": "0500",
