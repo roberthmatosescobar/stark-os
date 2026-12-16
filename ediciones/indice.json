@@ -1,6 +1,15 @@
 {
  "ediciones": [
   {
+   "id": "2026-12-16-1200",
+   "fechaLima": "2026-12-16",
+   "slot": "1200",
+   "nombre": "Radar tecnológico",
+   "generado": "2026-12-16T16:53:17.707Z",
+   "articulos": 116,
+   "ruta": "2026/12/16/1200.json"
+  },
+  {
    "id": "2026-12-16-0830",
    "fechaLima": "2026-12-16",
    "slot": "0830",
