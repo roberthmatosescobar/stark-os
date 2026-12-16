@@ -6,6 +6,7 @@ import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
 import {
   alcanza,
+  calendarioMes,
   diasDe,
   esDeuda,
   esFecha,
@@ -405,6 +406,18 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
       return ok({ movimiento: r.fila, repetido: r.repetido }, r.repetido ? 200 : 201);
     }
     return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
+  }
+
+  // ── Pagos fijos de un mes (0.22): todas las cuotas, pagadas o no, de este mes y de los que vienen ────────────────
+  if (sub === '/calendario' && metodo === 'GET') {
+    const hoy = hoyLima();
+    const mes = new URL(request.url).searchParams.get('mes') ?? hoy.slice(0, 7);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return invalido('El mes no es válido.');
+    // Desde un año atrás hasta un año adelante: suficiente para revisar y programarte.
+    const lejos = (a: string, b: string) => Math.abs((Number(a.slice(0, 4)) - Number(b.slice(0, 4))) * 12 + Number(a.slice(5, 7)) - Number(b.slice(5, 7))) > 12;
+    if (lejos(mes, hoy.slice(0, 7))) return invalido('Elige un mes dentro de un año desde hoy.');
+    const d = await cargar(env);
+    return ok({ calendario: calendarioMes(d.compromisos, d.movimientos, mes, hoy) });
   }
 
   // ── Movimientos ─────────────────────────────────────────────────────────────────

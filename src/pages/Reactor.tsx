@@ -26,7 +26,9 @@ import {
   useOculto,
   useReactor,
   BASE,
+  type CalendarioMes,
   type Categoria,
+  type Compromiso,
   type Cuenta,
   type Estado,
   type Medio,
@@ -55,6 +57,7 @@ type Hoja =
   | { tipo: 'semana'; n: number }
   | { tipo: 'compromiso'; id: string }
   | { tipo: 'nuevo_compromiso' }
+  | { tipo: 'editar_compromiso'; id: string }
   | { tipo: 'movimiento'; mov: Movimiento }
   | { tipo: 'cuenta'; cuenta?: Cuenta; tipoInicial?: TipoCuenta }
   | { tipo: 'categoria'; categoria?: Categoria }
@@ -174,6 +177,7 @@ export function Reactor() {
       {hoja?.tipo === 'semana' && <HojaSemana ctx={ctx} cerrar={cerrar} n={hoja.n} />}
       {hoja?.tipo === 'compromiso' && <HojaCompromiso ctx={ctx} cerrar={cerrar} id={hoja.id} />}
       {hoja?.tipo === 'nuevo_compromiso' && <HojaNuevoCompromiso ctx={ctx} cerrar={cerrar} />}
+      {hoja?.tipo === 'editar_compromiso' && <HojaNuevoCompromiso ctx={ctx} cerrar={cerrar} editar={ctx.e.compromisos.find((c) => c.id === hoja.id)} />}
       {hoja?.tipo === 'movimiento' && <HojaMovimiento ctx={ctx} cerrar={cerrar} mov={hoja.mov} />}
       {hoja?.tipo === 'cuenta' && <HojaCuenta ctx={ctx} cerrar={cerrar} cuenta={hoja.cuenta} tipoInicial={hoja.tipoInicial} />}
       {hoja?.tipo === 'categoria' && <HojaCategoria ctx={ctx} cerrar={cerrar} categoria={hoja.categoria} />}
@@ -229,7 +233,6 @@ function VistaHoy(ctx: Ctx) {
   const r = e.resumen;
   const libre = r.calculo.efectivo > 0 ? Math.max(0, Math.min(100, Math.round((r.disponible / r.calculo.efectivo) * 100))) : 0;
   const negativo = r.disponible < 0;
-  const proximos = cuotasProximas(e).slice(0, 6);
   const maxSemana = Math.max(1, ...r.semanas.map((s) => s.total));
   return (
     <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3.5">
@@ -285,27 +288,9 @@ function VistaHoy(ctx: Ctx) {
       )}
       <ModoSalida e={e} recargar={recargar} avisar={avisar} soloInactivo />
 
-      <Seccion titulo="Próximos pagos" extra={proximos.length ? 'toca para ver el historial' : undefined}>
-        {proximos.length ? (
-          <ul className="divide-y divide-white/5">
-            {proximos.map(({ c, fecha, pend }) => {
-              const estado = !pend ? { t: 'Ya pagaste lo de este periodo', col: 'var(--arc-p1)' } : pend.vencido ? { t: 'Vencido', col: 'var(--arc-p3)' } : c.monto === null ? { t: '▲ Monto por confirmar', col: 'var(--arc-p2)' } : { t: 'Reservado en tu Disponible', col: 'var(--arc-p1)' };
-              return (
-                <li key={`${c.id}-${fecha}`}>
-                  <button type="button" onClick={() => abrir({ tipo: 'compromiso', id: c.id })} className="flex w-full items-center gap-3 py-2.5 text-left">
-                    <Fecha f={fecha} aprox={!!c.flexible} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-semibold">{c.nombre}</span>
-                      <span className="block text-[12px]" style={{ color: estado.col }}>
-                        {estado.t}
-                      </span>
-                    </span>
-                    <span className="text-[15px] tabular-nums">{c.monto === null ? <span className="text-muted">Por confirmar</span> : soles(c.monto, oculto)}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+      <Seccion titulo="Próximos pagos" extra={e.compromisos.some((c) => c.activo) ? 'toca uno para ver su historial' : undefined}>
+        {e.compromisos.some((c) => c.activo) ? (
+          <PagosDelMes ctx={ctx} />
         ) : (
           <p className="text-[14px] text-muted">
             Aún no tienes pagos fijos.{' '}
@@ -395,18 +380,107 @@ function VistaHoy(ctx: Ctx) {
   );
 }
 
-/** Cada cuota por separado (la quincena y el fin de mes de una junta quincenal), en orden de fecha. Un pago fijo
- * sin nada pendiente hasta el corte muestra su siguiente cuota como «ya pagaste». */
-function cuotasProximas(e: Estado) {
-  const r = e.resumen;
-  return e.compromisos
-    .filter((c) => c.activo)
-    .flatMap((c) => {
-      const pend = r.pendientes.filter((p) => p.compromiso_id === c.id);
-      if (pend.length) return pend.map((p) => ({ c, fecha: p.fecha, pend: p as Estado['resumen']['pendientes'][number] | undefined }));
-      return c.proxima ? [{ c, fecha: c.proxima, pend: undefined }] : [];
-    })
-    .sort((a, b) => (a.fecha === b.fecha ? a.c.nombre.localeCompare(b.c.nombre) : a.fecha < b.fecha ? -1 : 1));
+/** Todas las cuotas de un mes, pagadas o no, y los meses que vienen para programarte (0.22). */
+const sumarMes = (m: string, n: number) => {
+  const t = Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1 + n;
+  return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`;
+};
+function etiquetaMes(m: string, hoyMes: string) {
+  if (m === hoyMes) return 'Este mes';
+  const corto = new Intl.DateTimeFormat('es-PE', { month: 'short', timeZone: 'UTC' }).format(new Date(`${m}-01T00:00:00Z`)).replace('.', '');
+  const nombre = corto.charAt(0).toLocaleUpperCase('es') + corto.slice(1);
+  return m.slice(0, 4) === hoyMes.slice(0, 4) ? nombre : `${nombre} ${m.slice(0, 4)}`;
+}
+function PagosDelMes({ ctx, completo }: { ctx: Ctx; completo?: boolean }) {
+  const { e, oculto, abrir } = ctx;
+  const hoyMes = e.resumen.hoy.slice(0, 7);
+  const meses = useMemo(() => Array.from({ length: completo ? 12 : 4 }, (_, i) => sumarMes(hoyMes, i)), [hoyMes, completo]);
+  const [mes, setMes] = useState(hoyMes);
+  const [cal, setCal] = useState<CalendarioMes | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let vivo = true;
+    setError('');
+    reactorApi
+      .calendario(mes)
+      .then((r) => vivo && setCal(r.calendario))
+      .catch((err) => vivo && setError(mensajeDe(err)));
+    return () => {
+      vivo = false;
+    };
+  }, [mes, e]);
+  const actual = cal?.mes === mes ? cal : null;
+  const esteMes = mes === hoyMes;
+  return (
+    <div className="min-w-0">
+      <div className="-mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="Mes">
+        {meses.map((m) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={mes === m}
+            onClick={() => setMes(m)}
+            className={`min-h-9 shrink-0 rounded-full border px-3 text-[13px] ${mes === m ? 'border-accent bg-accent/15 font-semibold text-accent' : 'border-white/15 text-muted'}`}
+          >
+            {etiquetaMes(m, hoyMes)}
+          </button>
+        ))}
+      </div>
+      {error ? (
+        <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
+          {error}
+        </p>
+      ) : !actual ? (
+        <p className="mt-3 text-[14px] text-muted">Cargando…</p>
+      ) : (
+        <>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <Dato titulo={`Total de ${soloMes(`${mes}-01`)}`} valor={soles(actual.total, oculto)} />
+            <Dato titulo="Pagado" valor={soles(actual.pagado, oculto)} />
+            <Dato titulo="Falta" valor={soles(actual.falta, oculto)} />
+          </div>
+          {actual.por_confirmar > 0 && (
+            <p className="mt-2 text-[12px]" style={{ color: 'var(--arc-p2)' }}>
+              ▲ {actual.por_confirmar === 1 ? '1 pago' : `${actual.por_confirmar} pagos`} con monto por confirmar: no se suman hasta que los pagues.
+            </p>
+          )}
+          {actual.cuotas.length ? (
+            <ul className="mt-2 divide-y divide-white/5">
+              {actual.cuotas.map((q) => {
+                const estado = q.pagada
+                  ? { t: `✓ Pagado el ${diaMes(q.pagada.fecha)}`, col: 'var(--arc-p1)' }
+                  : q.vencido
+                    ? { t: 'Vencido', col: 'var(--arc-p3)' }
+                    : q.monto === null
+                      ? { t: '▲ Monto por confirmar', col: 'var(--arc-p2)' }
+                      : esteMes && q.fecha <= e.resumen.corte
+                        ? { t: 'Reservado en tu Disponible', col: 'var(--arc-p1)' }
+                        : { t: q.flexible ? 'Por pagar · fecha aproximada' : 'Por pagar', col: 'var(--color-accent)' };
+                return (
+                  <li key={`${q.compromiso_id}-${q.fecha}`}>
+                    <button type="button" onClick={() => abrir({ tipo: 'compromiso', id: q.compromiso_id })} className="flex w-full items-center gap-3 py-2.5 text-left">
+                      <Fecha f={q.fecha} aprox={q.flexible} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-semibold">{q.nombre}</span>
+                        <span className="block text-[12px]" style={{ color: estado.col }}>
+                          {estado.t}
+                        </span>
+                      </span>
+                      <span className={`text-[15px] tabular-nums ${q.pagada ? 'text-muted' : ''}`}>
+                        {q.pagada ? soles(q.pagada.monto, oculto) : q.monto === null ? <span className="text-muted">Por confirmar</span> : soles(q.monto, oculto)}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="mt-3 text-[14px] text-muted">No tienes pagos fijos en {soloMes(`${mes}-01`)}.</p>
+          )}
+        </>
+      )}
+    </div>
+  );
 }
 
 function Anillo({ pct, etiqueta, alerta }: { pct: number; etiqueta: string; alerta?: boolean }) {
@@ -561,16 +635,18 @@ function FilaMovimiento({ m, e, oculto, abrir, conFecha }: { m: Movimiento; e: E
 }
 
 // ═══ PLAN ══════════════════════════════════════════════════════════════════════
-function VistaPlan({ e, oculto, abrir }: Ctx) {
+function VistaPlan(ctx: Ctx) {
+  const { e, oculto, abrir } = ctx;
   const r = e.resumen;
   const activos = e.compromisos.filter((c) => c.activo);
   return (
     <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3.5">
-      <div className="grid grid-cols-2 gap-2.5">
-        <Dato titulo={`Pendiente hasta el ${diaMes(r.corte)}`} valor={soles(r.calculo.pendientes, oculto)} />
-        <Dato titulo="Cuotas por pagar" valor={String(r.pendientes.length)} />
-      </div>
-      <Seccion titulo="Tus pagos fijos" extra="juntas, Gym, Benji…">
+      {activos.length > 0 && (
+        <Seccion titulo="Pagos del mes" extra="elige un mes para programarte">
+          <PagosDelMes ctx={ctx} completo />
+        </Seccion>
+      )}
+      <Seccion titulo="Tus pagos fijos" extra="toca uno para ver o editar">
         {activos.length ? (
           <ul className="divide-y divide-white/5">
             {activos.map((c) => (
@@ -1519,6 +1595,9 @@ function HojaCompromiso({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
       ) : (
         <p className="text-[14px] text-muted">Aún no registras pagos de este compromiso.</p>
       )}
+      <button type="button" onClick={() => ctx.abrir({ tipo: 'editar_compromiso', id })} className="mt-4 min-h-11 w-full rounded-xl border border-accent/50 text-[15px] font-semibold text-accent">
+        Editar pago fijo
+      </button>
       <button
         type="button"
         onClick={() =>
@@ -1526,7 +1605,7 @@ function HojaCompromiso({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
             .editarCompromiso(id, { activo: 0 })
             .then(() => (cerrar(), ctx.recargar(), ctx.avisar(`${c.nombre} ya no aparece en tus pagos.`, async () => void (await reactorApi.editarCompromiso(id, { activo: 1 })))))
         }
-        className="mt-4 min-h-11 w-full rounded-xl border border-white/15 text-[14px] text-muted"
+        className="mt-2 min-h-11 w-full rounded-xl border border-white/15 text-[14px] text-muted"
       >
         Ya terminó este pago
       </button>
@@ -1534,35 +1613,40 @@ function HojaCompromiso({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
   );
 }
 
-function HojaNuevoCompromiso({ ctx, cerrar }: { ctx: Ctx; cerrar: () => void }) {
-  const [nombre, setNombre] = useState('');
-  const [varia, setVaria] = useState(false);
-  const [monto, setMonto] = useState('');
-  const [quincenal, setQuincenal] = useState(false);
-  const [dia1, setDia1] = useState('15');
-  const [dia2, setDia2] = useState('31');
-  const [desde, setDesde] = useState(hoyLima());
-  const [hasta, setHasta] = useState('');
-  const [cat, setCat] = useState('');
-  const [etiqueta, setEtiqueta] = useState<string | null>(null);
-  const [flexible, setFlexible] = useState(false);
+/** Crear un pago fijo o editar uno que ya tienes (0.22): monto, días, nombre, fechas, categoría y etiqueta. */
+function HojaNuevoCompromiso({ ctx, cerrar, editar }: { ctx: Ctx; cerrar: () => void; editar?: Compromiso }) {
+  const e0 = editar;
+  const [nombre, setNombre] = useState(e0?.nombre ?? '');
+  const [varia, setVaria] = useState(e0 ? e0.monto === null : false);
+  const [monto, setMonto] = useState(e0?.monto != null ? (e0.monto / 100).toFixed(2) : '');
+  const [quincenal, setQuincenal] = useState(e0 ? e0.dias.length === 2 : false);
+  const [dia1, setDia1] = useState(String(e0?.dias[0] ?? 15));
+  const [dia2, setDia2] = useState(String(e0?.dias[1] ?? 31));
+  const [desde, setDesde] = useState(e0?.desde ?? hoyLima());
+  const [hasta, setHasta] = useState(e0?.hasta ?? '');
+  const [cat, setCat] = useState(e0?.categoria_id ?? '');
+  const [etiqueta, setEtiqueta] = useState<string | null>(e0?.etiqueta_id ?? null);
+  const [flexible, setFlexible] = useState(!!e0?.flexible);
   const [error, setError] = useState('');
   const guardar = async () => {
     setError('');
     const cent = varia ? null : aCentimos(monto);
     if (!varia && !cent) return setError('Escribe el monto de cada cuota, o marca que varía cada mes.');
+    const datos = { nombre, monto: cent, dias: quincenal ? [Number(dia1), Number(dia2)] : [Number(dia1)], desde, hasta: hasta || null, categoria_id: cat || null, etiqueta_id: etiqueta, flexible };
     try {
-      await reactorApi.compromiso({ nombre, monto: cent, dias: quincenal ? [Number(dia1), Number(dia2)] : [Number(dia1)], desde, hasta: hasta || null, categoria_id: cat || null, etiqueta_id: etiqueta, flexible });
+      if (e0) await reactorApi.editarCompromiso(e0.id, datos);
+      else await reactorApi.compromiso(datos);
       cerrar();
       await ctx.recargar();
-      ctx.avisar(`${nombre} agregado a tus pagos fijos.`);
+      ctx.avisar(e0 ? `${nombre}: cambios guardados.` : `${nombre} agregado a tus pagos fijos.`);
     } catch (err) {
       setError(mensajeDe(err));
     }
   };
   const diaOpciones = Array.from({ length: 31 }, (_, i) => i + 1);
   return (
-    <HojaBase titulo="Nuevo pago fijo" cerrar={cerrar}>
+    <HojaBase titulo={e0 ? 'Editar pago fijo' : 'Nuevo pago fijo'} cerrar={cerrar}>
+      {e0 && <p className="text-[13px] text-muted">Los cambios valen para las cuotas que faltan. Las que ya pagaste guardan el monto y la fecha con que las registraste.</p>}
       <label className="mt-3 block">
         <span className="etiqueta">Nombre</span>
         <input value={nombre} onChange={(ev) => setNombre(ev.target.value)} placeholder="Junta quincenal, Gym, Benji…" className="campo" maxLength={60} />
@@ -1614,7 +1698,7 @@ function HojaNuevoCompromiso({ ctx, cerrar }: { ctx: Ctx; cerrar: () => void }) 
         </span>
       </label>
       <label className="mt-3 block min-w-0">
-        <span className="etiqueta">Primera cuota por pagar desde</span>
+        <span className="etiqueta">{e0 ? 'Cuotas desde' : 'Primera cuota por pagar desde'}</span>
         <input type="date" value={desde} onChange={(ev) => setDesde(ev.target.value)} className="campo" />
       </label>
       <label className="mt-3 block min-w-0">

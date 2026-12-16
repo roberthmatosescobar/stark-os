@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS de pruebas
 import { startServer } from '../server.mjs';
-import { estadoSobre, finDeMes, hoyLima, ocurrencias, semanasDelMes, sumarDias, type Compromiso } from '../../worker/reactor-calculo';
+import { calendarioMes, estadoSobre, finDeMes, hoyLima, ocurrencias, semanasDelMes, sumarDias, type Compromiso } from '../../worker/reactor-calculo';
 
 let server: { url: string; stop: () => void; crearSesion: () => string };
 let cookie = '';
@@ -34,6 +34,25 @@ describe('cálculos puros', () => {
     expect(ocurrencias(c([15, 30], '2027-02-01', '2027-06-15'), '2027-05-01', '2027-07-31')).toEqual(['2027-05-15', '2027-05-30', '2027-06-15']);
     expect(ocurrencias(c([15, 30], '2027-02-01'), '2027-02-01', '2027-02-28')).toEqual(['2027-02-15', '2027-02-28']);
   });
+  it('el calendario de un mes muestra todas las cuotas, pagadas o no, y suma lo pagado y lo que falta', () => {
+    const base = { activo: 1, categoria_id: null, etiqueta_id: null, creado: '', flexible: 0 } as const;
+    const junta = { ...base, id: 'j', nombre: 'Junta', monto: 15_000, dias: '[15,31]', desde: '2026-12-13', hasta: '2027-06-30' } as unknown as Compromiso;
+    const benji = { ...base, id: 'b', nombre: 'Benji', monto: null, dias: '[12]', desde: '2026-12-12', hasta: null } as unknown as Compromiso;
+    const viejo = { ...base, id: 'v', nombre: 'Gym', monto: 9_000, dias: '[5]', desde: '2026-01-01', hasta: null, activo: 0 } as unknown as Compromiso;
+    const pagoBenji = { id: 'm1', compromiso_id: 'b', periodo: '2026-12-12', monto: 158_193, fecha: '2026-12-12' } as any;
+    const dic = calendarioMes([junta, benji, viejo], [pagoBenji], '2026-12', '2026-12-16');
+    expect(dic.cuotas.map((q) => `${q.nombre} ${q.fecha.slice(8)} ${q.pagada ? 'pagada' : q.vencido ? 'vencida' : 'pendiente'}`)).toEqual([
+      'Benji 12 pagada', 'Junta 15 vencida', 'Junta 31 pendiente',
+    ]);
+    expect(dic).toMatchObject({ pagado: 158_193, falta: 30_000, total: 188_193, por_confirmar: 0 });
+    // Enero: Benji por confirmar (no suma) y las dos cuotas de la junta; el Gym terminado no aparece.
+    const ene = calendarioMes([junta, benji, viejo], [pagoBenji], '2027-01', '2026-12-16');
+    expect(ene.cuotas).toHaveLength(3);
+    expect(ene).toMatchObject({ pagado: 0, falta: 30_000, por_confirmar: 1 });
+    // Julio: la junta ya cerró en junio.
+    expect(calendarioMes([junta], [], '2027-07', '2026-12-16').cuotas).toHaveLength(0);
+  });
+
   it('las semanas van de lunes a domingo dentro del mes; la primera y la última pueden ser cortas', () => {
     expect(semanasDelMes('2026-12-13')).toEqual([
       { desde: '2026-12-01', hasta: '2026-12-06' },
@@ -378,6 +397,22 @@ describe('REACTOR', () => {
     await enviar(`/api/private/reactor/compromisos/${c.body.id}`, 'PATCH', { activo: 0 });
   });
 
+  it('0.22 · el calendario de un mes por la API y editar un pago fijo sin crearlo de nuevo', async () => {
+    const mes = hoy.slice(0, 7);
+    const c = await enviar('/api/private/reactor/compromisos', 'POST', { nombre: 'Junta Fam. Matos', monto: 40_000, dias: [15], desde: `${mes}-01`, categoria_id: ids.Juntas });
+    const cal = await llamar(`/api/private/reactor/calendario?mes=${mes}`);
+    expect(cal.status).toBe(200);
+    expect(cal.body.calendario.cuotas.some((q: any) => q.compromiso_id === c.body.id && q.fecha === `${mes}-15`)).toBe(true);
+    expect((await llamar('/api/private/reactor/calendario?mes=2026-13')).status).toBe(400);
+    expect((await llamar('/api/private/reactor/calendario?mes=2040-01')).status).toBe(400);
+    // Editar: monto, nombre y día; la cuota del calendario cambia sin duplicarse.
+    const r = await enviar(`/api/private/reactor/compromisos/${c.body.id}`, 'PATCH', { nombre: 'Junta Matos', monto: 25_000, dias: [20] });
+    expect(r.status).toBe(200);
+    const cuotas = (await llamar(`/api/private/reactor/calendario?mes=${mes}`)).body.calendario.cuotas.filter((q: any) => q.compromiso_id === c.body.id);
+    expect(cuotas).toEqual([expect.objectContaining({ nombre: 'Junta Matos', fecha: `${mes}-20`, monto: 25_000 })]);
+    await enviar(`/api/private/reactor/compromisos/${c.body.id}`, 'PATCH', { activo: 0 });
+  });
+
   it('0.21 · el modo salida guarda el día en que empezó: hoy sigue activo', async () => {
     const t = (await estado()).etiquetas.find((x: any) => x.nombre === 'Benji');
     await enviar('/api/private/reactor/config', 'PATCH', { salida: t.id });
@@ -397,8 +432,8 @@ describe('REACTOR', () => {
     expect((await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo: { esquema: 'otro' } })).status).toBe(400);
     expect((await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo: { ...respaldo, version: 9 } })).status).toBe(400);
     const vista = await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo });
-    // 0.21 suma la deuda con mamá (archivada) y tres pagos fijos de prueba (ya terminados).
-    expect(vista.body.vista).toMatchObject({ cuentas: 6, categorias: 4, compromisos: 5, por_cobrar: 2, etiquetas: 1 });
+    // 0.21 suma la deuda con mamá (archivada) y cuatro pagos fijos de prueba (ya terminados).
+    expect(vista.body.vista).toMatchObject({ cuentas: 6, categorias: 4, compromisos: 6, por_cobrar: 2, etiquetas: 1 });
     expect(vista.body.restaurado).toBeUndefined();
     const hecho = await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo, confirmar: true });
     expect(hecho.body.restaurado).toBe(true);
