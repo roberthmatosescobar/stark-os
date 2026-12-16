@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-16T09:53:15.419Z",
+ "generado": "2026-12-16T13:22:43.648Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -38,7 +38,7 @@
    "nombre": "El Comercio",
    "ok": true,
    "notas": 100,
-   "vigentes": 8,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -54,15 +54,15 @@
    "nombre": "Gestión",
    "ok": true,
    "notas": 100,
-   "vigentes": 41,
+   "vigentes": 45,
    "error": null
   },
   {
    "id": "gestion-economia",
    "nombre": "Gestión Economía",
    "ok": true,
-   "notas": 54,
-   "vigentes": 31,
+   "notas": 60,
+   "vigentes": 37,
    "error": null
   },
   {
@@ -142,15 +142,15 @@
    "nombre": "Bloomberg Línea",
    "ok": true,
    "notas": 100,
-   "vigentes": 45,
+   "vigentes": 46,
    "error": null
   },
   {
    "id": "elpais-america",
    "nombre": "El País América",
    "ok": true,
-   "notas": 98,
-   "vigentes": 22,
+   "notas": 108,
+   "vigentes": 24,
    "error": null
   },
   {
@@ -158,7 +158,7 @@
    "nombre": "DPL News",
    "ok": true,
    "notas": 10,
-   "vigentes": 5,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -166,7 +166,7 @@
    "nombre": "Infobae Tecno",
    "ok": true,
    "notas": 100,
-   "vigentes": 96,
+   "vigentes": 97,
    "error": null
   },
   {
@@ -198,7 +198,7 @@
    "nombre": "Revista Mercado",
    "ok": true,
    "notas": 100,
-   "vigentes": 16,
+   "vigentes": 14,
    "error": null
   },
   {
@@ -222,7 +222,7 @@
    "nombre": "Prensa latinoamericana · regulación de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 8,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -230,7 +230,7 @@
    "nombre": "Reuters",
    "ok": true,
    "notas": 100,
-   "vigentes": 27,
+   "vigentes": 26,
    "error": null
   },
   {
@@ -278,7 +278,7 @@
    "nombre": "MIT Technology Review en español",
    "ok": true,
    "notas": 100,
-   "vigentes": 11,
+   "vigentes": 12,
    "error": null
   },
   {
@@ -286,7 +286,7 @@
    "nombre": "South China Morning Post",
    "ok": true,
    "notas": 100,
-   "vigentes": 18,
+   "vigentes": 19,
    "error": null
   },
   {
@@ -302,7 +302,7 @@
    "nombre": "VentureBeat",
    "ok": true,
    "notas": 100,
-   "vigentes": 22,
+   "vigentes": 21,
    "error": null
   },
   {
@@ -318,7 +318,7 @@
    "nombre": "Sifted",
    "ok": true,
    "notas": 100,
-   "vigentes": 13,
+   "vigentes": 12,
    "error": null
   },
   {
@@ -358,7 +358,7 @@
    "nombre": "Ars Technica",
    "ok": true,
    "notas": 20,
-   "vigentes": 6,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -366,7 +366,7 @@
    "nombre": "Genbeta",
    "ok": true,
    "notas": 16,
-   "vigentes": 15,
+   "vigentes": 16,
    "error": null
   },
   {
@@ -382,7 +382,7 @@
    "nombre": "Comisión Europea, estrategia digital",
    "ok": true,
    "notas": 10,
-   "vigentes": 0,
+   "vigentes": 2,
    "error": null
   },
   {
@@ -390,7 +390,7 @@
    "nombre": "NIST",
    "ok": true,
    "notas": 40,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -413,8 +413,8 @@
    "id": "openai",
    "nombre": "OpenAI",
    "ok": true,
-   "notas": 1470,
-   "vigentes": 17,
+   "notas": 1471,
+   "vigentes": 18,
    "error": null
   },
   {
@@ -446,7 +446,7 @@
    "nombre": "Meta AI",
    "ok": true,
    "notas": 8,
-   "vigentes": 4,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -454,7 +454,7 @@
    "nombre": "Microsoft AI",
    "ok": true,
    "notas": 100,
-   "vigentes": 5,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -518,7 +518,7 @@
    "nombre": "MIT News · IA",
    "ok": true,
    "notas": 50,
-   "vigentes": 7,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -653,8 +653,8 @@
    "id": "larepublica-economia",
    "nombre": "La República · Economía",
    "ok": true,
-   "notas": 20,
-   "vigentes": 12,
+   "notas": 19,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -678,7 +678,7 @@
    "nombre": "Expansión (México)",
    "ok": true,
    "notas": 44,
-   "vigentes": 20,
+   "vigentes": 22,
    "error": null
   },
   {
@@ -694,7 +694,7 @@
    "nombre": "Diario Financiero (Chile)",
    "ok": true,
    "notas": 100,
-   "vigentes": 36,
+   "vigentes": 34,
    "error": null
   },
   {
@@ -726,7 +726,7 @@
    "nombre": "Exame",
    "ok": true,
    "notas": 25,
-   "vigentes": 11,
+   "vigentes": 13,
    "error": null
   },
   {
@@ -734,7 +734,7 @@
    "nombre": "InfoMoney",
    "ok": true,
    "notas": 10,
-   "vigentes": 1,
+   "vigentes": 3,
    "error": null
   },
   {
@@ -742,7 +742,7 @@
    "nombre": "StartSe",
    "ok": true,
    "notas": 100,
-   "vigentes": 21,
+   "vigentes": 20,
    "error": null
   },
   {
@@ -758,15 +758,15 @@
    "nombre": "BBC Mundo",
    "ok": true,
    "notas": 34,
-   "vigentes": 8,
+   "vigentes": 6,
    "error": null
   },
   {
    "id": "dw-es",
    "nombre": "DW en español",
    "ok": true,
-   "notas": 15,
-   "vigentes": 4,
+   "notas": 16,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -782,7 +782,7 @@
    "nombre": "El País · Economía",
    "ok": true,
    "notas": 42,
-   "vigentes": 15,
+   "vigentes": 13,
    "error": null
   },
   {
@@ -790,7 +790,7 @@
    "nombre": "Reuters · Negocios",
    "ok": true,
    "notas": 100,
-   "vigentes": 25,
+   "vigentes": 27,
    "error": null
   },
   {
@@ -806,7 +806,7 @@
    "nombre": "Fortune",
    "ok": true,
    "notas": 10,
-   "vigentes": 7,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -814,7 +814,7 @@
    "nombre": "CNBC · Tecnología",
    "ok": true,
    "notas": 30,
-   "vigentes": 27,
+   "vigentes": 26,
    "error": null
   },
   {
@@ -846,7 +846,7 @@
    "nombre": "Andreessen Horowitz (a16z)",
    "ok": true,
    "notas": 100,
-   "vigentes": 47,
+   "vigentes": 50,
    "error": null
   },
   {
@@ -878,7 +878,7 @@
    "nombre": "Exponential View",
    "ok": true,
    "notas": 20,
-   "vigentes": 4,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -990,7 +990,7 @@
    "nombre": "OIT · IA y empleo",
    "ok": true,
    "notas": 100,
-   "vigentes": 6,
+   "vigentes": 4,
    "error": null
   },
   {
