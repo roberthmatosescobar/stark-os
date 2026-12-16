@@ -145,6 +145,44 @@ export function pendientes(compromisos: Compromiso[], movs: Movimiento[], hoy: s
   return out.sort((a, b) => (a.fecha === b.fecha ? a.nombre.localeCompare(b.nombre) : a.fecha < b.fecha ? -1 : 1));
 }
 
+/** Todas las cuotas de un mes, pagadas o no (0.22): para ver el mes completo y programar los siguientes. Un pago fijo
+ * ya terminado (inactivo) solo aparece con las cuotas que llegaste a pagar ese mes. */
+export interface CuotaDelMes {
+  compromiso_id: string;
+  nombre: string;
+  fecha: string;
+  monto: number | null; // la cuota pactada; null si varía
+  flexible: boolean;
+  pagada: { movimiento_id: string; monto: number; fecha: string } | null;
+  vencido: boolean;
+}
+export function calendarioMes(compromisos: Compromiso[], movs: Movimiento[], mes: string, hoy: string) {
+  const ini = `${mes}-01`;
+  const fin = finDeMes(ini);
+  const pagos = new Map<string, Movimiento>();
+  for (const m of movs) if (m.compromiso_id && m.periodo && m.periodo >= ini && m.periodo <= fin) pagos.set(`${m.compromiso_id}|${m.periodo}`, m);
+  const cuotas: CuotaDelMes[] = [];
+  for (const c of compromisos) {
+    for (const f of ocurrencias(c, ini, fin)) {
+      const p = pagos.get(`${c.id}|${f}`);
+      if (!c.activo && !p) continue;
+      cuotas.push({
+        compromiso_id: c.id,
+        nombre: c.nombre,
+        fecha: f,
+        monto: c.monto,
+        flexible: !!c.flexible,
+        pagada: p ? { movimiento_id: p.id, monto: p.monto, fecha: p.fecha } : null,
+        vencido: !p && (c.flexible ? sumarDias(f, 7) : f) < hoy,
+      });
+    }
+  }
+  cuotas.sort((a, b) => (a.fecha === b.fecha ? a.nombre.localeCompare(b.nombre) : a.fecha < b.fecha ? -1 : 1));
+  const pagado = cuotas.reduce((a, q) => a + (q.pagada?.monto ?? 0), 0);
+  const falta = cuotas.reduce((a, q) => a + (q.pagada ? 0 : (q.monto ?? 0)), 0);
+  return { mes, cuotas, pagado, falta, total: pagado + falta, por_confirmar: cuotas.filter((q) => !q.pagada && q.monto === null).length };
+}
+
 /** Semanas de lunes a domingo del mes de `f`, recortadas al mes: 4 a 6 tramos. */
 export function semanasDelMes(f: string): { desde: string; hasta: string }[] {
   const fin = finDeMes(f);

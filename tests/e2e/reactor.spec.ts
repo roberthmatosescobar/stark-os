@@ -101,6 +101,15 @@ async function api(page: Page, opciones: { configurado: boolean }) {
       const b = req.postDataJSON();
       return route.fulfill({ status: 201, json: { ok: true, movimiento: { ...movs[0], ...b, id: 'b1111111-1111-4111-8111-111111111111' }, repetido: false } });
     }
+    if (ruta === '/calendario') {
+      // Todas las cuotas del mes pedido (0.22): este mes con la del 1 ya pagada; los siguientes, todo por pagar.
+      const m = url.searchParams.get('mes')!;
+      const cuota = (f: string, pagada: boolean) => ({ compromiso_id: ID.junta, nombre: 'Junta quincenal', fecha: f, monto: 15_000, flexible: false, vencido: false, pagada: pagada ? { movimiento_id: pago.id, monto: 15_000, fecha: pago.fecha } : null });
+      const cuotas = m === mes ? [cuota(`${m}-01`, true), cuota(`${m}-16`, false), cuota(`${m}-28`, false)] : [cuota(`${m}-01`, false), cuota(`${m}-16`, false)];
+      const pagado = cuotas.filter((q) => q.pagada).length * 15_000;
+      const falta = cuotas.filter((q) => !q.pagada).length * 15_000;
+      return route.fulfill({ json: { ok: true, calendario: { mes: m, cuotas, pagado, falta, total: pagado + falta, por_confirmar: 0 } } });
+    }
     if (ruta.endsWith('/pagar') && req.method() === 'POST') {
       const b = req.postDataJSON();
       return route.fulfill({ status: 201, json: { ok: true, movimiento: { ...pago, ...b, id: 'b2222222-2222-4222-8222-222222222222' }, repetido: false } });
@@ -274,8 +283,10 @@ test('0.21: pestañas como en un banco, cada cuota quincenal por separado, la cu
   const recuadro = page.getByRole('button', { name: /Disponible para gastar/ });
   await expect(recuadro.getByText('En tus cuentas')).toBeVisible();
   await expect(recuadro.getByText('S/ 2,631.50')).toBeVisible();
-  // La junta quincenal aparece dos veces: la quincena y el fin de mes.
-  await expect(page.getByRole('region', { name: 'Próximos pagos' }).getByRole('button', { name: /Junta quincenal/ })).toHaveCount(2);
+  // Próximos pagos muestra todo el mes: la cuota ya pagada, la de la quincena y la de fin de mes (0.22).
+  const proximos = page.getByRole('region', { name: 'Próximos pagos' });
+  await expect(proximos.getByRole('button', { name: /Junta quincenal/ })).toHaveCount(3);
+  await expect(proximos.getByText(/✓ Pagado el 2 /)).toBeVisible();
   await expect(page.getByText('No incluye juntas ni pagos fijos: solo lo que gastas cada día.')).toBeVisible();
 
   // «Registrar» abre con Gasto elegido; al elegir Juntas ofrece marcarlo como la cuota.
@@ -311,5 +322,33 @@ test('0.21: pestañas como en un banco, cada cuota quincenal por separado, la cu
   await expect(page.getByText(/^[A-ZÁÉÍÓÚ][a-záéíóú]+ de \d{4}$/)).toBeVisible();
   await page.getByRole('button', { name: 'Entre cuentas' }).click();
   await expect(page.getByText('No moviste plata entre tus cuentas este mes.')).toBeVisible();
+  expect(errores).toEqual([]);
+});
+
+test('0.22: pagos del mes con meses para programarte y «Editar pago fijo»', async ({ page }) => {
+  const errores: string[] = [];
+  page.on('pageerror', (e) => errores.push(String(e)));
+  const enviados = await api(page, { configurado: true });
+  await page.goto('/reactor?vista=plan');
+  const delMes = page.getByRole('region', { name: 'Pagos del mes' });
+  await expect(delMes.getByRole('button', { name: 'Este mes', pressed: true })).toBeVisible();
+  await expect(delMes.getByText('S/ 450')).toBeVisible(); // total del mes: 3 cuotas de S/ 150
+  // El mes siguiente: dos cuotas por pagar, nada pagado.
+  await delMes.getByRole('group', { name: 'Mes' }).getByRole('button').nth(1).click();
+  await expect(delMes.getByRole('button', { name: /Junta quincenal/ })).toHaveCount(2);
+  await expect(delMes.getByText('Por pagar')).toHaveCount(2);
+  await expect(delMes.getByText('S/ 300')).toHaveCount(2); // total y lo que falta
+  // Editar el pago fijo: el formulario llega lleno y guarda solo con PATCH.
+  await delMes.getByRole('button', { name: /Junta quincenal/ }).first().click();
+  await page.getByRole('button', { name: 'Editar pago fijo' }).click();
+  const hoja = page.getByRole('dialog', { name: 'Editar pago fijo' });
+  await expect(hoja.getByPlaceholder('Junta quincenal, Gym, Benji…')).toHaveValue('Junta quincenal');
+  await expect(hoja.getByPlaceholder('S/ 150')).toHaveValue('150.00');
+  await expect(hoja.getByRole('button', { name: 'Quincenal', pressed: true })).toBeVisible();
+  await hoja.getByPlaceholder('S/ 150').fill('250');
+  await hoja.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByText('Junta quincenal: cambios guardados.')).toBeVisible();
+  const cambio = enviados.find((x) => x.ruta === `/compromisos/${ID.junta}`)!;
+  expect(cambio.cuerpo).toMatchObject({ nombre: 'Junta quincenal', monto: 25_000, dias: [1, 16] });
   expect(errores).toEqual([]);
 });

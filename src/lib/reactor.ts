@@ -88,6 +88,24 @@ export interface Sobre {
   pct: number;
   estado: EstadoSobre;
 }
+/** Una cuota de un mes, pagada o no (0.22). */
+export interface CuotaDelMes {
+  compromiso_id: string;
+  nombre: string;
+  fecha: string;
+  monto: number | null;
+  flexible: boolean;
+  pagada: { movimiento_id: string; monto: number; fecha: string } | null;
+  vencido: boolean;
+}
+export interface CalendarioMes {
+  mes: string;
+  cuotas: CuotaDelMes[];
+  pagado: number;
+  falta: number;
+  total: number;
+  por_confirmar: number;
+}
 export interface Resumen {
   hoy: string;
   corte: string;
@@ -338,6 +356,7 @@ export const reactorApi = {
   categoria: (b: unknown) => api.post(`${BASE}/categorias`, b),
   editarCategoria: (id: string, b: unknown) => api.request(`${BASE}/categorias/${id}`, 'PATCH', b),
   compromiso: (b: unknown) => api.post(`${BASE}/compromisos`, b),
+  calendario: (mes: string) => api.get<{ calendario: CalendarioMes }>(`${BASE}/calendario?mes=${mes}`),
   editarCompromiso: (id: string, b: unknown) => api.request(`${BASE}/compromisos/${id}`, 'PATCH', b),
   etiqueta: (nombre: string) => api.post<{ id: string }>(`${BASE}/etiquetas`, { nombre }),
   editarEtiqueta: (id: string, b: unknown) => api.request(`${BASE}/etiquetas/${id}`, 'PATCH', b),
