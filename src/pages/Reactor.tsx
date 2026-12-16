@@ -411,6 +411,8 @@ function PagosDelMes({ ctx, completo }: { ctx: Ctx; completo?: boolean }) {
   }, [mes, e]);
   const actual = cal?.mes === mes ? cal : null;
   const esteMes = mes === hoyMes;
+  const [filtro, setFiltro] = useState<'todo' | 'pagado' | 'falta'>('todo');
+  const cuotas = (actual?.cuotas ?? []).filter((q) => filtro === 'todo' || (filtro === 'pagado' ? !!q.pagada : !q.pagada));
   return (
     <div className="min-w-0">
       <div className="-mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="Mes">
@@ -419,7 +421,7 @@ function PagosDelMes({ ctx, completo }: { ctx: Ctx; completo?: boolean }) {
             key={m}
             type="button"
             aria-pressed={mes === m}
-            onClick={() => setMes(m)}
+            onClick={() => (setMes(m), setFiltro('todo'))}
             className={`min-h-9 shrink-0 rounded-full border px-3 text-[13px] ${mes === m ? 'border-accent bg-accent/15 font-semibold text-accent' : 'border-white/15 text-muted'}`}
           >
             {etiquetaMes(m, hoyMes)}
@@ -434,19 +436,55 @@ function PagosDelMes({ ctx, completo }: { ctx: Ctx; completo?: boolean }) {
         <p className="mt-3 text-[14px] text-muted">Cargando…</p>
       ) : (
         <>
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <Dato titulo={`Total de ${soloMes(`${mes}-01`)}`} valor={soles(actual.total, oculto)} />
-            <Dato titulo="Pagado" valor={soles(actual.pagado, oculto)} />
-            <Dato titulo="Falta" valor={soles(actual.falta, oculto)} />
+          {/* Resumen del mes como en una app de banco (0.22.1): el total en grande, una barra de avance y dos botones
+              que filtran la lista. Tocar uno muestra solo esas cuotas; tocarlo otra vez vuelve a mostrar todo. */}
+          <div className="mt-3 rounded-2xl bg-card p-3.5">
+            <button type="button" aria-pressed={filtro === 'todo'} onClick={() => setFiltro('todo')} className="block w-full text-left">
+              <span className="block text-[12px] text-muted">Total de {soloMes(`${mes}-01`)} · {actual.cuotas.length} {actual.cuotas.length === 1 ? 'cuota' : 'cuotas'}</span>
+              <span className="block whitespace-nowrap text-[24px] font-extrabold leading-tight tabular-nums">{soles(actual.total, oculto)}</span>
+            </button>
+            <div className="mt-2.5 h-2 overflow-hidden rounded-full" style={{ background: 'color-mix(in srgb, var(--color-white) 8%, transparent)' }} aria-hidden="true">
+              <div className="h-full rounded-full" style={{ width: `${actual.total ? Math.round((actual.pagado / actual.total) * 100) : 0}%`, background: 'var(--arc-p1)' }} />
+            </div>
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              {(
+                [
+                  ['pagado', 'Pagado', actual.pagado, actual.cuotas.filter((q) => q.pagada).length, 'var(--arc-p1)'],
+                  ['falta', 'Falta pagar', actual.falta, actual.cuotas.filter((q) => !q.pagada).length, actual.cuotas.some((q) => q.vencido) ? 'var(--arc-p3)' : 'var(--color-accent)'],
+                ] as const
+              ).map(([id, titulo, monto, n, col]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={filtro === id}
+                  onClick={() => setFiltro(filtro === id ? 'todo' : id)}
+                  className={`min-w-0 rounded-xl border px-3 py-2 text-left ${filtro === id ? 'border-accent bg-accent/10' : 'border-white/10'}`}
+                >
+                  <span className="flex items-center gap-1.5 text-[12px] text-muted">
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: col }} aria-hidden="true" />
+                    {titulo} · {n}
+                  </span>
+                  <span className="block truncate text-[17px] font-bold tabular-nums">{soles(monto, oculto)}</span>
+                </button>
+              ))}
+            </div>
           </div>
           {actual.por_confirmar > 0 && (
             <p className="mt-2 text-[12px]" style={{ color: 'var(--arc-p2)' }}>
               ▲ {actual.por_confirmar === 1 ? '1 pago' : `${actual.por_confirmar} pagos`} con monto por confirmar: no se suman hasta que los pagues.
             </p>
           )}
-          {actual.cuotas.length ? (
+          {filtro !== 'todo' && (
+            <p className="mt-3 flex items-center justify-between text-[13px] text-muted">
+              <span>{filtro === 'pagado' ? 'Solo lo que ya pagaste' : 'Solo lo que falta pagar'}</span>
+              <button type="button" onClick={() => setFiltro('todo')} className="text-accent">
+                Ver todo
+              </button>
+            </p>
+          )}
+          {cuotas.length ? (
             <ul className="mt-2 divide-y divide-white/5">
-              {actual.cuotas.map((q) => {
+              {cuotas.map((q) => {
                 const estado = q.pagada
                   ? { t: `✓ Pagado el ${diaMes(q.pagada.fecha)}`, col: 'var(--arc-p1)' }
                   : q.vencido
@@ -475,7 +513,9 @@ function PagosDelMes({ ctx, completo }: { ctx: Ctx; completo?: boolean }) {
               })}
             </ul>
           ) : (
-            <p className="mt-3 text-[14px] text-muted">No tienes pagos fijos en {soloMes(`${mes}-01`)}.</p>
+            <p className="mt-3 text-[14px] text-muted">
+              {filtro === 'pagado' ? `Aún no pagas nada de ${soloMes(`${mes}-01`)}.` : filtro === 'falta' ? `Ya pagaste todo lo de ${soloMes(`${mes}-01`)}.` : `No tienes pagos fijos en ${soloMes(`${mes}-01`)}.`}
+            </p>
           )}
         </>
       )}
@@ -2504,9 +2544,9 @@ function Seccion({ titulo, extra, children }: { titulo: string; extra?: string; 
 
 function Dato({ titulo, valor, grande }: { titulo: string; valor: string; grande?: boolean }) {
   return (
-    <div className={`rounded-2xl ${grande ? 'bg-surface p-4' : 'bg-card px-3 py-2.5'}`}>
-      <p className="text-[12px] text-muted">{titulo}</p>
-      <p className={`mt-0.5 font-bold tabular-nums ${grande ? 'text-[19px]' : 'text-[17px]'}`}>{valor}</p>
+    <div className={`min-w-0 overflow-hidden rounded-2xl ${grande ? 'bg-surface p-4' : 'bg-card px-3 py-2.5'}`}>
+      <p className="truncate text-[12px] text-muted">{titulo}</p>
+      <p className={`mt-0.5 whitespace-nowrap font-bold tabular-nums ${grande ? 'text-[19px]' : valor.length > 9 ? 'text-[15px]' : 'text-[17px]'}`}>{valor}</p>
     </div>
   );
 }
