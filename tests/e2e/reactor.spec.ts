@@ -333,6 +333,14 @@ test('0.22: pagos del mes con meses para programarte y «Editar pago fijo»', as
   const delMes = page.getByRole('region', { name: 'Pagos del mes' });
   await expect(delMes.getByRole('button', { name: 'Este mes', pressed: true })).toBeVisible();
   await expect(delMes.getByText('S/ 450')).toBeVisible(); // total del mes: 3 cuotas de S/ 150
+  // Tocar «Pagado» o «Falta pagar» muestra solo esas cuotas; «Ver todo» vuelve a la lista completa (0.22.1).
+  await delMes.getByRole('button', { name: /Pagado · 1/ }).click();
+  await expect(delMes.getByRole('button', { name: /Junta quincenal/ })).toHaveCount(1);
+  await delMes.getByRole('button', { name: /Falta pagar · 2/ }).click();
+  await expect(delMes.getByRole('button', { name: /Junta quincenal/ })).toHaveCount(2);
+  await expect(delMes.getByText('Solo lo que falta pagar')).toBeVisible();
+  await delMes.getByRole('button', { name: 'Ver todo' }).click();
+  await expect(delMes.getByRole('button', { name: /Junta quincenal/ })).toHaveCount(3);
   // El mes siguiente: dos cuotas por pagar, nada pagado.
   await delMes.getByRole('group', { name: 'Mes' }).getByRole('button').nth(1).click();
   await expect(delMes.getByRole('button', { name: /Junta quincenal/ })).toHaveCount(2);
