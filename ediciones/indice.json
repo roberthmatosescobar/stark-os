@@ -1,6 +1,15 @@
 {
  "ediciones": [
   {
+   "id": "2026-12-17-1900",
+   "fechaLima": "2026-12-17",
+   "slot": "1900",
+   "nombre": "Panorama mundial",
+   "generado": "2026-12-17T23:51:57.818Z",
+   "articulos": 148,
+   "ruta": "2026/12/17/1900.json"
+  },
+  {
    "id": "2026-12-17-1530",
    "fechaLima": "2026-12-17",
    "slot": "1530",
