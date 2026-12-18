@@ -39,6 +39,7 @@ function servirEdiciones(port) {
     telegramModo: 'ok',
     ntfy: [],
     clases: [],
+    ingles: [],
     whisper: [],
     whisperTexto: 'Bueno, mi propuesta es aprobar el piloto. Este, o sea, tenemos tres razones, ¿no?',
     whisperModo: 'ok',
@@ -68,6 +69,29 @@ function servirEdiciones(port) {
             cuerpo: JSON.parse(cuerpo || '{}'),
           });
           if (estado.geminiModo === 'cuota') return res.writeHead(429).end('{}');
+          // Corrección de inglés: JSON con marcas (autocorrección) y versión corregida.
+          if ((JSON.parse(cuerpo || '{}')?.contents?.[0]?.parts?.[0]?.text ?? '').startsWith('STARK-ENGLISH-CORRECCION'))
+            return res.writeHead(200, { 'Content-Type': 'application/json' }).end(
+              JSON.stringify({
+                candidates: [
+                  {
+                    content: {
+                      parts: [
+                        {
+                          text: JSON.stringify({
+                            bien: 'Usaste I am y from.',
+                            marcas: [{ fragmento: 'I from Lima', tipo: 'gramatica', pista: 'Falta el verbo to be.' }],
+                            corregido: "Hello, I'm Roberth. I'm from Lima.",
+                            explicacion: 'En inglés el verbo to be no se omite.',
+                            siguiente: 'Repite usando I am en cada frase.',
+                          }),
+                        },
+                      ],
+                    },
+                  },
+                ],
+              }),
+            );
           // Borradores de LinkedIn: uno que respeta las cifras de la fuente y otro que inventa una.
           if (estado.geminiModo === 'post' || estado.geminiModo === 'post_inventado') {
             const texto =
@@ -153,11 +177,15 @@ function servirEdiciones(port) {
     if (req.method === 'GET' && req.url?.startsWith('/repos/') && req.url.includes('/contents/')) {
       if (req.headers.authorization !== 'Bearer token-privado-de-prueba') return res.writeHead(401).end('{}');
       const ruta = decodeURIComponent(req.url.split('/contents/')[1].split('?')[0]);
+      if (ruta === 'academia/ingles')
+        return res
+          .writeHead(200, { 'Content-Type': 'application/json' })
+          .end(JSON.stringify(estado.ingles.map((c) => ({ name: c.path.split('/').pop(), path: c.path, sha: c.sha, type: 'file' }))));
       if (ruta === 'academia/clases')
         return res
           .writeHead(200, { 'Content-Type': 'application/json' })
           .end(JSON.stringify(estado.clases.map((c) => ({ name: c.path.split('/').pop(), path: c.path, sha: c.sha, type: 'file' }))));
-      const c = estado.clases.find((x) => x.path === ruta);
+      const c = [...estado.clases, ...estado.ingles].find((x) => x.path === ruta);
       return c ? res.writeHead(200, { 'Content-Type': 'text/plain' }).end(c.contenido) : res.writeHead(404).end('{}');
     }
     // Whisper simulado (laboratorio de voz): devuelve un texto fijo y registra el tamaño del audio recibido.

@@ -61,9 +61,9 @@ function aBase64(datos: ArrayBuffer): string {
 }
 
 /** Envía el WAV a Whisper. En pruebas locales, WHISPER_API apunta a un servidor simulado. */
-async function transcribir(env: Env, audio: ArrayBuffer): Promise<{ ok: true; texto: string } | { ok: false; codigo: string }> {
+export async function transcribir(env: Env, audio: ArrayBuffer, idioma: 'es' | 'en' = 'es'): Promise<{ ok: true; texto: string } | { ok: false; codigo: string }> {
   const base64 = aBase64(audio);
-  const entrada = { audio: base64, language: 'es', condition_on_previous_text: false };
+  const entrada = { audio: base64, language: idioma, condition_on_previous_text: false };
   try {
     if (env.WHISPER_API) {
       const r = await fetch(`${env.WHISPER_API}/whisper`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entrada) });
@@ -84,7 +84,7 @@ async function transcribir(env: Env, audio: ArrayBuffer): Promise<{ ok: true; te
   }
 }
 
-const MENSAJES: Record<string, [number, string]> = {
+export const MENSAJES: Record<string, [number, string]> = {
   cuota: [429, 'Se acabó la transcripción gratuita de hoy. Se renueva a las 7:00 p. m. (hora de Lima). Tus mediciones de pausas y volumen se guardan igual.'],
   servicio: [502, 'Whisper no respondió. Tus mediciones de pausas y volumen se guardan igual; puedes transcribir más tarde.'],
   sin_servicio: [503, 'La transcripción no está disponible en este entorno.'],

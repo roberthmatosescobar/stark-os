@@ -1,0 +1,210 @@
+// Stark English Academy (0.24): tipos, API, voz en inglés del iPhone y cronómetro de tiempo real.
+import { useEffect, useRef, useState } from 'react';
+import { api } from './api';
+import type { Leccion } from '../../worker/ingles-leccion';
+import type { TipoPractica } from '../../worker/ingles-calculo';
+
+export type { Leccion, Actividad, Item, Bloque } from '../../worker/ingles-leccion';
+
+const base = '/api/private/ingles';
+export const BASE_INGLES = '/explorar/ingles';
+
+export interface ResumenIngles {
+  total_ms: number;
+  lecciones: { id: string; version: string; titulo: string; nivel: string; semana: number; dia: number; minutos: number; actividades: number; hechas: number }[];
+  cursor: { leccion_id: string; actividad_id: string; item: number; actualizado: string } | null;
+  hoy: { fecha: string; plan: [number, number, number]; por_bloque: Record<string, number> };
+  semana: { desde: string; por_tipo: Partial<Record<TipoPractica, number>>; total: number; inmersion_min: number };
+  plan: { inicio: string; metaEnglishIV: string; horasSemana: number; inmersionSemana: number; dia_del_plan: number | null; empieza_en: number; resumen: { dias: number; semanas: number; horas: number; inmersion: number } };
+  repasos_hoy: number;
+  errores: { abiertos: number; hoy: number };
+  sync: { estado: string; cargados: string[]; errores: { archivo: string; motivo: string }[]; momento: string } | null;
+  sync_configurado: boolean;
+}
+export interface ProgresoActividad {
+  actividad_id: string;
+  estado: 'en_curso' | 'hecha';
+  item: number;
+  borrador: string | null;
+  datos: Record<string, unknown> | null;
+}
+export interface Correccion {
+  bien: string;
+  marcas: { fragmento: string; tipo: string; pista: string }[];
+  corregido: string;
+  explicacion: string;
+  siguiente: string;
+}
+export interface Toma {
+  id: string;
+  actividad_id: string;
+  item_id: string | null;
+  ronda: number | null;
+  duracion_ms: number;
+  habla_ms: number;
+  pausas: number;
+  texto: string | null;
+  palabras: number | null;
+  faltan: string[] | null;
+  correccion: Correccion | null;
+  creado: string;
+}
+export interface DetalleLeccion {
+  leccion: Leccion;
+  progreso: Record<string, ProgresoActividad>;
+  items: { actividad_id: string; item_id: string; correcto: number | null; ayuda: number; intentos: number }[];
+  tomas: Toma[];
+}
+export interface Practica {
+  hoy: string;
+  tarjetas: { id: string; leccion_id: string; es: string; paso: number; vence: string }[];
+  futuras: { n: number; proxima: string | null };
+  errores: {
+    id: string; leccion_id: string; actividad_id: string; item_id: string; habilidad: string; enunciado: string; esperado: string;
+    ultima_respuesta: string; aciertos: string[]; cerrado: boolean; recurrencia: number; siguiente: string; toca_hoy: boolean;
+  }[];
+}
+export interface ProgresoIngles {
+  total_ms: number;
+  por_dia: Record<string, number>;
+  por_tipo: Partial<Record<TipoPractica, number>>;
+  balance: { total: number; partes: Record<TipoPractica, number> | null; falta: TipoPractica | null };
+  por_habilidad: Record<string, number>;
+  primer_intento: { modo: string; correcto: number; n: number }[];
+  errores_por_habilidad: { habilidad: string; cerrados: number; total: number }[];
+  habla_ms: number;
+  tomas: number;
+  inmersion: { fecha: string; m: number }[];
+  evaluacion: Record<string, number | null>;
+}
+
+export const inglesApi = {
+  resumen: () => api.get<ResumenIngles>(base),
+  leccion: (id: string) => api.get<DetalleLeccion>(`${base}/leccion/${id}`),
+  sincronizar: () => api.post<{ sync: ResumenIngles['sync'] }>(`${base}/sincronizar`),
+  progreso: (b: { leccion_id: string; actividad_id: string; item?: number; estado?: 'hecha'; borrador?: string; datos?: Record<string, unknown> }) =>
+    api.post<{ tarjetas_nuevas: number }>(`${base}/progreso`, b),
+  intento: (b: { cliente_id: string; leccion_id: string; actividad_id: string; item_id: string; respuesta: string; ayuda?: boolean; origen?: 'clase' | 'error' }) =>
+    api.post<{ correcto: boolean | null; modo: string; error: { cerrado: boolean; aciertos: number } | null; solucion: string | null; explicacion: string | null }>(`${base}/intento`, b),
+  practica: () => api.get<Practica>(`${base}/practica`),
+  tarjeta: (id: string, respuesta: string, ayuda = false) =>
+    api.post<{ correcto: boolean; respuestas: string[]; vence: string; otra_vez_hoy: boolean }>(`${base}/tarjeta/${encodeURIComponent(id)}`, { respuesta, ayuda }),
+  toma: (b: Record<string, unknown>) => api.post<{ id: string; faltan: string[] | null; palabras: number | null }>(`${base}/toma`, b),
+  corregir: (b: { leccion_id: string; actividad_id: string; item_id?: string; texto: string; oral: boolean; toma_id?: string }) =>
+    api.post<{ correccion: Correccion }>(`${base}/corregir`, b),
+  inmersion: (b: { cliente_id: string; minutos: number; tipo: string; detalle?: string; fecha?: string }) => api.post<{ ok: true }>(`${base}/inmersion`, b),
+  estadisticas: () => api.get<ProgresoIngles>(`${base}/progreso`),
+};
+
+export const uid = () => crypto.randomUUID();
+export const minutos = (ms: number) => Math.round(ms / 60_000);
+export const reloj = (ms: number) => {
+  const s = Math.floor(ms / 1000);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`;
+};
+
+// ── Voz en inglés del iPhone ─────────────────────────────────────────────────
+// Se prefieren voces mejoradas (Ajustes → Accesibilidad → Contenido leído → Voces → Inglés).
+const CALIDAD = /premium|enhanced|mejorada|neural|natural/i;
+export function vozIngles(voces: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+  const en = voces.filter((v) => v.lang.toLowerCase().startsWith('en'));
+  const puntaje = (v: SpeechSynthesisVoice) =>
+    (CALIDAD.test(v.name) || CALIDAD.test(v.voiceURI) ? 50 : 0) + (/en-us/i.test(v.lang) ? 10 : /en-gb/i.test(v.lang) ? 5 : 0) + (/samantha|ava|alex|daniel|karen/i.test(v.name) ? 3 : 0);
+  return en.sort((a, b) => puntaje(b) - puntaje(a))[0];
+}
+
+let hablandoId: string | null = null;
+const oyentes = new Set<() => void>();
+const avisar = () => oyentes.forEach((f) => f());
+
+/** Lee un texto en inglés. Velocidad 1 = natural; 0,75 = lenta. Hay que llamarlo dentro de un toque (iOS). */
+export function useHablar(id: string) {
+  const [, setV] = useState(0);
+  const disponible = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  useEffect(() => {
+    const f = () => setV((v) => v + 1);
+    oyentes.add(f);
+    if (disponible) window.speechSynthesis.getVoices();
+    return () => {
+      oyentes.delete(f);
+      if (hablandoId === id && disponible) {
+        window.speechSynthesis.cancel();
+        hablandoId = null;
+      }
+    };
+  }, [id, disponible]);
+  function hablar(texto: string, velocidad = 1) {
+    if (!disponible) return;
+    const s = window.speechSynthesis;
+    if (s.speaking || s.pending) s.cancel();
+    if (hablandoId === id) {
+      hablandoId = null;
+      avisar();
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(texto);
+    const voz = vozIngles(s.getVoices());
+    if (voz) u.voice = voz;
+    u.lang = voz?.lang ?? 'en-US';
+    u.rate = velocidad * 0.95;
+    u.onend = u.onerror = () => {
+      if (hablandoId === id) {
+        hablandoId = null;
+        avisar();
+      }
+    };
+    hablandoId = id;
+    s.speak(u);
+    avisar();
+  }
+  return { hablar, hablando: hablandoId === id, disponible };
+}
+
+// ── Tiempo real ──────────────────────────────────────────────────────────────
+/**
+ * Mide el tiempo con la actividad en pantalla. Cada 15 s envía un latido que alarga el intervalo.
+ * Si el iPhone se bloquea o cambias de app, el intervalo se cierra; al volver empieza otro.
+ */
+export function useTiempoReal(leccionId: string, actividadId: string | null) {
+  const [ms, setMs] = useState(0);
+  const intervalo = useRef<{ id: string; inicio: number } | null>(null);
+  const acumulado = useRef(0);
+  useEffect(() => {
+    if (!actividadId) return;
+    acumulado.current = 0;
+    setMs(0);
+    const enviar = (fin = Date.now()) => {
+      const i = intervalo.current;
+      if (!i || fin - i.inicio < 1000) return;
+      void api
+        .post(`${base}/sesion`, { id: i.id, leccion_id: leccionId, actividad_id: actividadId, inicio: new Date(i.inicio).toISOString(), fin: new Date(fin).toISOString() })
+        .catch(() => undefined);
+    };
+    const abrir = () => {
+      if (document.visibilityState === 'visible' && !intervalo.current) intervalo.current = { id: uid(), inicio: Date.now() };
+    };
+    const cerrar = () => {
+      const i = intervalo.current;
+      if (!i) return;
+      enviar();
+      acumulado.current += Date.now() - i.inicio;
+      intervalo.current = null;
+    };
+    const visibilidad = () => (document.visibilityState === 'visible' ? abrir() : cerrar());
+    abrir();
+    document.addEventListener('visibilitychange', visibilidad);
+    window.addEventListener('pagehide', cerrar);
+    const latido = window.setInterval(() => enviar(), 15_000);
+    const tic = window.setInterval(() => setMs(acumulado.current + (intervalo.current ? Date.now() - intervalo.current.inicio : 0)), 1000);
+    return () => {
+      cerrar();
+      document.removeEventListener('visibilitychange', visibilidad);
+      window.removeEventListener('pagehide', cerrar);
+      window.clearInterval(latido);
+      window.clearInterval(tic);
+    };
+  }, [leccionId, actividadId]);
+  return ms;
+}

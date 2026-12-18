@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useRouter } from '../lib/router';
 import { ApiError } from '../lib/api';
 import { arcApi, abierto, cuando, diaLima, etiquetaLarga, porHora, TEMAS, vencido, type Pendiente } from '../lib/arc';
+import { inglesApi, type ResumenIngles } from '../lib/ingles';
 import { ESTADO_CLASE, PROGRAMAS, estadoDe, executiveApi, type Programa, type Resumen } from '../lib/executive';
 import { usePublico } from '../components/EstadoEdicion';
 import type { RespuestaEdicion } from '../lib/noticias';
@@ -114,7 +115,36 @@ function ClasesDeHoy() {
     <>
       <ClaseDeHoy p={PROGRAMAS.SEA} r={r} />
       <ClaseDeHoy p={PROGRAMAS.SAI} r={r} />
+      <InglesDeHoy />
     </>
+  );
+}
+
+/** English Academy: vuelve exactamente a la actividad donde quedaste. */
+function InglesDeHoy() {
+  const { estado, datos: r } = useCarga<ResumenIngles>(() => inglesApi.resumen());
+  if (estado !== 'ok' || !r || !r.lecciones.length) return null;
+  const actual = (r.cursor && r.lecciones.find((l) => l.id === r.cursor!.leccion_id)) || r.lecciones.find((l) => l.hechas < l.actividades) || r.lecciones[0];
+  const enCurso = r.cursor?.leccion_id === actual.id;
+  const hoyMs = Object.values(r.hoy.por_bloque).reduce((a, b) => a + b, 0);
+  const plan = r.hoy.plan.reduce((a, b) => a + b, 0);
+  const pendientes = r.repasos_hoy + r.errores.hoy;
+  return (
+    <Tarjeta titulo="English Academy">
+      <p className="mt-2 text-[13px] text-muted">
+        {actual.id} · hoy {Math.round(hoyMs / 60_000)} de {plan} min
+      </p>
+      <p className="font-display text-[21px] font-semibold leading-snug">{actual.titulo}</p>
+      <p className="mt-1 text-[14px] text-muted">
+        {actual.hechas} de {actual.actividades} actividades{pendientes > 0 && ` · ${pendientes} repasos pendientes`}
+      </p>
+      <Link
+        to={enCurso ? `/explorar/ingles?leccion=${actual.id}&actividad=${r.cursor!.actividad_id}` : `/explorar/ingles?leccion=${actual.id}`}
+        className="mt-3 flex min-h-12 items-center justify-center rounded-full bg-accent font-semibold text-bg"
+      >
+        {enCurso ? 'Continuar donde quedaste' : 'Abrir la clase'}
+      </Link>
+    </Tarjeta>
   );
 }
 
