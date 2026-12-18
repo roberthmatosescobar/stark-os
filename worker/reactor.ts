@@ -194,8 +194,8 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
     const v = validarCuenta(await cuerpo());
     if (typeof v === 'string') return invalido(v);
     const id = crypto.randomUUID();
-    await env.DB.prepare('INSERT INTO reactor_cuenta (id, nombre, tipo, saldo_inicial, en_disponible, orden, archivada, creado, fecha_meta) VALUES (?1, ?2, ?3, ?4, ?5, 99, 0, ?6, ?7)')
-      .bind(id, v.nombre, v.tipo, v.saldo_inicial, v.en_disponible, iso(), v.fecha_meta)
+    await env.DB.prepare('INSERT INTO reactor_cuenta (id, nombre, tipo, saldo_inicial, en_disponible, orden, archivada, creado, fecha_meta, fecha_inicio) VALUES (?1, ?2, ?3, ?4, ?5, 99, 0, ?6, ?7, ?8)')
+      .bind(id, v.nombre, v.tipo, v.saldo_inicial, v.en_disponible, iso(), v.fecha_meta, v.fecha_inicio)
       .run();
     return ok({ id }, 201);
   }
@@ -218,8 +218,13 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
       else if (esFecha(b.fecha_meta)) n.fecha_meta = b.fecha_meta;
       else return invalido('La fecha meta no es válida.');
     }
-    await env.DB.prepare('UPDATE reactor_cuenta SET nombre = ?2, en_disponible = ?3, archivada = ?4, saldo_inicial = ?5, fecha_meta = ?6 WHERE id = ?1')
-      .bind(n.id, n.nombre, n.en_disponible, n.archivada, n.saldo_inicial, n.fecha_meta ?? null)
+    if ('fecha_inicio' in b) {
+      if (b.fecha_inicio === null || b.fecha_inicio === '') n.fecha_inicio = null;
+      else if (esFecha(b.fecha_inicio) && b.fecha_inicio <= hoyLima()) n.fecha_inicio = b.fecha_inicio;
+      else return invalido('La fecha de la deuda no es válida.');
+    }
+    await env.DB.prepare('UPDATE reactor_cuenta SET nombre = ?2, en_disponible = ?3, archivada = ?4, saldo_inicial = ?5, fecha_meta = ?6, fecha_inicio = ?7 WHERE id = ?1')
+      .bind(n.id, n.nombre, n.en_disponible, n.archivada, n.saldo_inicial, n.fecha_meta ?? null, n.fecha_inicio ?? null)
       .run();
     return ok({});
   }
@@ -559,7 +564,7 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
       env.DB.prepare('DELETE FROM reactor_config'),
     ];
     for (const c of v.cuentas)
-      st.push(env.DB.prepare('INSERT INTO reactor_cuenta (id, nombre, tipo, saldo_inicial, en_disponible, orden, archivada, creado, fecha_meta) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)').bind(c.id, c.nombre, c.tipo, c.saldo_inicial, c.en_disponible, c.orden, c.archivada, c.creado, c.fecha_meta ?? null));
+      st.push(env.DB.prepare('INSERT INTO reactor_cuenta (id, nombre, tipo, saldo_inicial, en_disponible, orden, archivada, creado, fecha_meta, fecha_inicio) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)').bind(c.id, c.nombre, c.tipo, c.saldo_inicial, c.en_disponible, c.orden, c.archivada, c.creado, c.fecha_meta ?? null, c.fecha_inicio ?? null));
     for (const c of v.categorias)
       st.push(env.DB.prepare('INSERT INTO reactor_categoria (id, nombre, limite_mes, orden, archivada, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(c.id, c.nombre, c.limite_mes, c.orden, c.archivada, c.creado));
     for (const c of v.compromisos)
@@ -600,7 +605,10 @@ function validarCuenta(b: Record<string, unknown>) {
   const en = 'en_disponible' in b ? uno(b.en_disponible) : tipo === 'ahorro' || tipo === 'persona' ? 0 : 1;
   const meta = b.fecha_meta === undefined || b.fecha_meta === null || b.fecha_meta === '' ? null : esFecha(b.fecha_meta) ? b.fecha_meta : undefined;
   if (meta === undefined) return 'La fecha meta no es válida.';
-  return { nombre, tipo, saldo_inicial: saldo, en_disponible: tipo === 'ahorro' ? 0 : en, fecha_meta: tipo === 'persona' ? meta : null };
+  // La fecha en que empezó la deuda (el préstamo): por defecto, hoy.
+  const inicio = b.fecha_inicio === undefined || b.fecha_inicio === null || b.fecha_inicio === '' ? hoyLima() : esFecha(b.fecha_inicio) && b.fecha_inicio <= hoyLima() ? b.fecha_inicio : undefined;
+  if (inicio === undefined) return 'La fecha de la deuda no es válida.';
+  return { nombre, tipo, saldo_inicial: saldo, en_disponible: tipo === 'ahorro' ? 0 : en, fecha_meta: tipo === 'persona' ? meta : null, fecha_inicio: tipo === 'persona' ? inicio : null };
 }
 
 function validarCategoria(b: Record<string, unknown>) {

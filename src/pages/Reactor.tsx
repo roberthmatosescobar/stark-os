@@ -59,6 +59,8 @@ type Hoja =
   | { tipo: 'nuevo_compromiso' }
   | { tipo: 'editar_compromiso'; id: string }
   | { tipo: 'movimiento'; mov: Movimiento }
+  | { tipo: 'deuda'; id: string }
+  | { tipo: 'subio_deuda'; id: string }
   | { tipo: 'cuenta'; cuenta?: Cuenta; tipoInicial?: TipoCuenta }
   | { tipo: 'categoria'; categoria?: Categoria }
   | { tipo: 'por_cobrar'; item?: PorCobrar }
@@ -179,6 +181,8 @@ export function Reactor() {
       {hoja?.tipo === 'nuevo_compromiso' && <HojaNuevoCompromiso ctx={ctx} cerrar={cerrar} />}
       {hoja?.tipo === 'editar_compromiso' && <HojaNuevoCompromiso ctx={ctx} cerrar={cerrar} editar={ctx.e.compromisos.find((c) => c.id === hoja.id)} />}
       {hoja?.tipo === 'movimiento' && <HojaMovimiento ctx={ctx} cerrar={cerrar} mov={hoja.mov} />}
+      {hoja?.tipo === 'deuda' && <HojaDeuda ctx={ctx} cerrar={cerrar} id={hoja.id} />}
+      {hoja?.tipo === 'subio_deuda' && <HojaSubioDeuda ctx={ctx} cerrar={cerrar} id={hoja.id} />}
       {hoja?.tipo === 'cuenta' && <HojaCuenta ctx={ctx} cerrar={cerrar} cuenta={hoja.cuenta} tipoInicial={hoja.tipoInicial} />}
       {hoja?.tipo === 'categoria' && <HojaCategoria ctx={ctx} cerrar={cerrar} categoria={hoja.categoria} />}
       {hoja?.tipo === 'por_cobrar' && <HojaPorCobrar ctx={ctx} cerrar={cerrar} item={hoja.item} />}
@@ -772,11 +776,12 @@ function VistaPatrimonio({ e, oculto, abrir }: Ctx) {
           <ul className="divide-y divide-white/5">
             {deudas.map((c) => (
               <li key={c.id} className="py-2.5">
-                <button type="button" onClick={() => abrir({ tipo: 'cuenta', cuenta: c })} className="flex w-full items-center justify-between gap-3 text-left">
+                <button type="button" onClick={() => abrir({ tipo: 'deuda', id: c.id })} className="flex w-full items-center justify-between gap-3 text-left">
                   <span className="min-w-0">
                     <span className="block truncate text-[15px] font-semibold">{c.nombre}</span>
                     <span className="block text-[12px] text-muted">
-                      {c.saldo <= 0 ? 'Pagada' : c.fecha_meta ? `Meta: terminar el ${diaMes(c.fecha_meta)}` : 'Sin fecha meta'}
+                      {c.fecha_inicio ? `Desde el ${diaMes(c.fecha_inicio)} · ` : ''}
+                      {c.saldo <= 0 ? 'Pagada' : c.fecha_meta ? `meta: ${diaMes(c.fecha_meta)}` : 'toca para ver el historial'}
                       {c.en_disponible ? ' · se reserva en tu Disponible' : ''}
                     </span>
                   </span>
@@ -787,7 +792,7 @@ function VistaPatrimonio({ e, oculto, abrir }: Ctx) {
                     <button type="button" onClick={() => abrir({ tipo: 'registro', mov: 'transferencia', destino: c.id })} className="min-h-10 rounded-xl bg-accent text-[14px] font-semibold text-bg">
                       Pagar una parte
                     </button>
-                    <button type="button" onClick={() => abrir({ tipo: 'cuenta', cuenta: c })} className="min-h-10 rounded-xl border border-white/15 text-[14px]">
+                    <button type="button" onClick={() => abrir({ tipo: 'subio_deuda', id: c.id })} className="min-h-10 rounded-xl border border-white/15 text-[14px]">
                       Subió la deuda
                     </button>
                   </div>
@@ -1906,12 +1911,202 @@ function HojaMovimiento({ ctx, cerrar, mov }: { ctx: Ctx; cerrar: () => void; mo
   );
 }
 
+// ═══ LE DEBO A · historial de una deuda (0.23) ═══════════════════════════════════
+/** Todo lo que pasó con una deuda, en orden: cuándo empezó, cada vez que subió y cada pago, con lo que quedó debiendo. */
+function HojaDeuda({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id: string }) {
+  const c = ctx.e.cuentas.find((x) => x.id === id);
+  const [movs, setMovs] = useState<Movimiento[] | null>(null);
+  useEffect(() => {
+    reactorApi
+      .movimientos({ cuenta_id: id })
+      .then((r) => setMovs(r.movimientos))
+      .catch(() => setMovs([]));
+  }, [id, ctx.e]);
+  if (!c) return null;
+  const o = ctx.oculto;
+  const inicio = c.fecha_inicio ?? c.creado?.slice(0, 10) ?? null;
+  // Del más antiguo al más nuevo para calcular lo que quedó debiendo después de cada movimiento.
+  const asc = [...(movs ?? [])].sort((a, b) => (a.fecha === b.fecha ? ((a.creado ?? '') < (b.creado ?? '') ? -1 : 1) : a.fecha < b.fecha ? -1 : 1));
+  let saldo = c.saldo_inicial;
+  const filas = asc.map((m) => {
+    const sube = m.cuenta_id === id; // un gasto o un préstamo que sale de la deuda la sube; un pago hacia ella la baja
+    saldo += sube ? m.monto : -m.monto;
+    return { m, sube, queda: saldo };
+  });
+  const pagado = filas.filter((f) => !f.sube).reduce((a, f) => a + f.m.monto, 0);
+  const prestado = c.saldo_inicial + filas.filter((f) => f.sube).reduce((a, f) => a + f.m.monto, 0);
+  const pct = prestado > 0 ? Math.min(100, Math.round((pagado / prestado) * 100)) : 0;
+  const cuenta = (x: string | null) => ctx.e.cuentas.find((k) => k.id === x)?.nombre ?? '';
+  const cat = (x: string | null) => ctx.e.categorias.find((k) => k.id === x)?.nombre;
+  return (
+    <HojaBase titulo={`Le debo a ${c.nombre}`} cerrar={cerrar}>
+      <p className="text-[13px] text-muted">
+        {inicio ? `Desde el ${diaMes(inicio)}` : 'Deuda'}
+        {c.fecha_meta ? ` · meta: terminar el ${diaMes(c.fecha_meta)}` : ''}
+      </p>
+      <p className="mt-1 text-[13px] text-muted">{c.saldo > 0 ? 'Te falta pagar' : 'Deuda pagada'}</p>
+      <p className="text-[32px] font-extrabold leading-tight tabular-nums" style={c.saldo <= 0 ? { color: 'var(--arc-p1)' } : undefined}>
+        {soles(Math.max(0, c.saldo), o)}
+      </p>
+      <div className="mt-3 h-2 overflow-hidden rounded-full" style={{ background: 'color-mix(in srgb, var(--color-white) 8%, transparent)' }} aria-hidden="true">
+        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--arc-p1)' }} />
+      </div>
+      <p className="mt-1.5 text-[13px] text-muted">
+        Pagaste {soles(pagado, o)} de {soles(prestado, o)} ({pct}%)
+      </p>
+      {c.saldo > 0 && (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => ctx.abrir({ tipo: 'registro', mov: 'transferencia', destino: c.id })} className="min-h-11 rounded-xl bg-accent text-[15px] font-semibold text-bg">
+            Pagar una parte
+          </button>
+          <button type="button" onClick={() => ctx.abrir({ tipo: 'subio_deuda', id: c.id })} className="min-h-11 rounded-xl border border-white/15 text-[15px]">
+            Subió la deuda
+          </button>
+        </div>
+      )}
+      <p className="etiqueta mt-5">Historial · lo más reciente arriba</p>
+      {!movs ? (
+        <p className="text-[14px] text-muted">Cargando…</p>
+      ) : (
+        <ul className="divide-y divide-white/5">
+          {[...filas].reverse().map(({ m, sube, queda }) => (
+            <li key={m.id}>
+              <button type="button" onClick={() => ctx.abrir({ tipo: 'movimiento', mov: m })} className="flex w-full items-center gap-3 py-2.5 text-left">
+                <Fecha f={m.fecha} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold">{sube ? (m.tipo === 'transferencia' ? 'Te prestó más' : 'Pagó algo por ti') : 'Pago'}</span>
+                  <span className="block truncate text-[12px] text-muted">
+                    {[m.concepto && !/^(Transferencia entre cuentas|Gasto)$/.test(m.concepto) ? m.concepto : null, sube ? (m.tipo === 'transferencia' ? `entró a ${cuenta(m.destino_id)}` : cat(m.categoria_id)) : `desde ${cuenta(m.cuenta_id)}`]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                  <span className="block text-[12px] text-muted">Quedó en {soles(Math.max(0, queda), o)}</span>
+                </span>
+                <span className="text-[15px] font-semibold tabular-nums" style={{ color: sube ? 'var(--arc-p3)' : 'var(--arc-p1)' }}>
+                  {sube ? '+' : '−'} {soles(m.monto, o)}
+                </span>
+              </button>
+            </li>
+          ))}
+          <li className="flex items-center gap-3 py-2.5">
+            {inicio ? <Fecha f={inicio} /> : <span className="w-11" />}
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold">Deuda inicial</span>
+              <span className="block text-[12px] text-muted">Lo que le debías al anotarla</span>
+            </span>
+            <span className="text-[15px] font-semibold tabular-nums">{soles(c.saldo_inicial, o)}</span>
+          </li>
+        </ul>
+      )}
+      <button type="button" onClick={() => ctx.abrir({ tipo: 'cuenta', cuenta: c })} className="mt-4 min-h-11 w-full rounded-xl border border-white/15 text-[14px] text-muted">
+        Editar nombre, fechas o el monto inicial
+      </button>
+    </HojaBase>
+  );
+}
+
+/** «Subió la deuda»: queda anotado con su fecha, como un préstamo más (entra plata a tu cuenta) o algo que pagó por ti. */
+function HojaSubioDeuda({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id: string }) {
+  const c = ctx.e.cuentas.find((x) => x.id === id);
+  const [como, setComo] = useState<'presto' | 'pago'>('presto');
+  const [monto, setMonto] = useState('');
+  const [fecha, setFecha] = useState(hoyLima());
+  const [concepto, setConcepto] = useState('');
+  const cuentas = ctx.e.cuentas.filter((k) => !k.archivada && !esDeuda(k.tipo));
+  const [destino, setDestino] = useState(cuentas.find((k) => k.tipo === 'efectivo')?.id ?? cuentas[0]?.id ?? '');
+  const [categoria, setCategoria] = useState('');
+  const [error, setError] = useState('');
+  if (!c) return null;
+  const guardar = async () => {
+    setError('');
+    const cent = aCentimos(monto);
+    if (!cent) return setError('Escribe el monto, por ejemplo 50 o 50.50.');
+    if (como === 'pago' && !categoria) return setError('Elige en qué pagó por ti.');
+    try {
+      const r = await enviarMovimiento(
+        `${BASE}/movimientos`,
+        como === 'presto'
+          ? { tipo: 'transferencia', monto: cent, fecha, cuenta_id: c.id, destino_id: destino, concepto: concepto.trim() || `Préstamo de ${c.nombre}` }
+          : { tipo: 'gasto', monto: cent, fecha, cuenta_id: c.id, categoria_id: categoria, concepto: concepto.trim() || `Pagó ${c.nombre}` },
+      );
+      cerrar();
+      await ctx.recargar();
+      ctx.avisar(r.enCola ? 'Sin señal: quedó guardado en tu iPhone.' : `La deuda con ${c.nombre} subió ${soles(cent)}.`);
+    } catch (err) {
+      setError(mensajeDe(err));
+    }
+  };
+  return (
+    <HojaBase titulo={`Subió la deuda con ${c.nombre}`} cerrar={cerrar}>
+      <div className="grid grid-cols-2 gap-2">
+        {(
+          [
+            ['presto', 'Me prestó plata', 'Entra a una de tus cuentas'],
+            ['pago', 'Pagó algo por mí', 'Cuenta como un gasto tuyo'],
+          ] as const
+        ).map(([v, t, ayuda]) => (
+          <button key={v} type="button" aria-pressed={como === v} onClick={() => setComo(v)} className={`rounded-xl border p-3 text-left ${como === v ? 'border-accent bg-accent/10' : 'border-white/15'}`}>
+            <span className={`block text-[15px] font-semibold ${como === v ? 'text-accent' : ''}`}>{t}</span>
+            <span className="block text-[12px] text-muted">{ayuda}</span>
+          </button>
+        ))}
+      </div>
+      <label className="mt-3 block">
+        <span className="etiqueta">Monto (S/)</span>
+        <input inputMode="decimal" value={monto} onChange={(ev) => setMonto(ev.target.value)} className="campo" placeholder="0.00" aria-label="Monto en soles" />
+      </label>
+      {como === 'presto' ? (
+        <label className="mt-3 block">
+          <span className="etiqueta">Entró a</span>
+          <select value={destino} onChange={(ev) => setDestino(ev.target.value)} className="campo">
+            {cuentas.map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <div className="mt-3">
+          <span className="etiqueta">¿En qué pagó por ti?</span>
+          <div className="flex flex-wrap gap-2">
+            {ctx.e.categorias
+              .filter((k) => !k.archivada)
+              .map((k) => (
+                <button key={k.id} type="button" aria-pressed={categoria === k.id} onClick={() => setCategoria(k.id)} className={`min-h-10 rounded-full border px-3 text-[14px] ${categoria === k.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+                  {k.nombre}
+                </button>
+              ))}
+          </div>
+        </div>
+      )}
+      <label className="mt-3 block min-w-0">
+        <span className="etiqueta">Fecha</span>
+        <input type="date" value={fecha} max={hoyLima()} onChange={(ev) => setFecha(ev.target.value)} className="campo" />
+      </label>
+      <label className="mt-3 block">
+        <span className="etiqueta">Detalle (opcional)</span>
+        <input value={concepto} onChange={(ev) => setConcepto(ev.target.value)} className="campo" maxLength={80} placeholder={como === 'presto' ? 'Para el pasaje, para el mercado…' : 'Mercado, medicinas…'} />
+      </label>
+      {error && (
+        <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
+          {error}
+        </p>
+      )}
+      <button type="button" onClick={() => void guardar()} className="mt-4 min-h-12 w-full rounded-2xl bg-accent font-bold text-bg">
+        Guardar
+      </button>
+    </HojaBase>
+  );
+}
+
 function HojaCuenta({ ctx, cerrar, cuenta, tipoInicial }: { ctx: Ctx; cerrar: () => void; cuenta?: Cuenta; tipoInicial?: TipoCuenta }) {
   const [nombre, setNombre] = useState(cuenta?.nombre ?? '');
   const [tipo, setTipo] = useState<TipoCuenta>(cuenta?.tipo ?? tipoInicial ?? 'banco');
   const [saldo, setSaldo] = useState(cuenta ? (cuenta.saldo / 100).toFixed(2) : '');
   const [enDisp, setEnDisp] = useState(cuenta ? !!cuenta.en_disponible : tipoInicial !== 'persona');
   const [meta, setMeta] = useState(cuenta?.fecha_meta ?? '');
+  const [inicio, setInicio] = useState(cuenta?.fecha_inicio ?? (cuenta ? '' : hoyLima()));
   const [error, setError] = useState('');
   const guardar = async () => {
     setError('');
@@ -1920,8 +2115,8 @@ function HojaCuenta({ ctx, cerrar, cuenta, tipoInicial }: { ctx: Ctx; cerrar: ()
     try {
       if (cuenta) {
         // Ajustar el saldo actual: se corrige el saldo inicial por la diferencia, sin tocar tus movimientos.
-        await reactorApi.editarCuenta(cuenta.id, { nombre, en_disponible: enDisp, saldo_inicial: cuenta.saldo_inicial + (s - cuenta.saldo), ...(tipo === 'persona' ? { fecha_meta: meta || null } : {}) });
-      } else await reactorApi.cuenta({ nombre, tipo, saldo_inicial: s, en_disponible: enDisp, fecha_meta: tipo === 'persona' ? meta || null : null });
+        await reactorApi.editarCuenta(cuenta.id, { nombre, en_disponible: enDisp, saldo_inicial: cuenta.saldo_inicial + (s - cuenta.saldo), ...(tipo === 'persona' ? { fecha_meta: meta || null, fecha_inicio: inicio || null } : {}) });
+      } else await reactorApi.cuenta({ nombre, tipo, saldo_inicial: s, en_disponible: enDisp, fecha_meta: tipo === 'persona' ? meta || null : null, fecha_inicio: tipo === 'persona' ? inicio || null : null });
       cerrar();
       await ctx.recargar();
       ctx.avisar(cuenta ? 'Cuenta actualizada.' : 'Cuenta agregada.');
@@ -1949,15 +2144,21 @@ function HojaCuenta({ ctx, cerrar, cuenta, tipoInicial }: { ctx: Ctx; cerrar: ()
         </div>
       )}
       <label className="mt-3 block">
-        <span className="etiqueta">{tipo === 'persona' ? 'Lo que le debes hoy (S/)' : tipo === 'credito' ? 'Lo que debes hoy (S/)' : 'Saldo actual (S/)'}</span>
+        <span className="etiqueta">{tipo === 'persona' ? (cuenta ? 'Lo que le debes hoy (S/)' : 'Cuánto te prestó (S/)') : tipo === 'credito' ? 'Lo que debes hoy (S/)' : 'Saldo actual (S/)'}</span>
         <input inputMode="decimal" value={saldo} onChange={(ev) => setSaldo(ev.target.value)} className="campo" placeholder="0.00" />
       </label>
       {cuenta && (
         <p className="mt-1 text-[13px] text-muted">
           {tipo === 'persona'
-            ? 'Si la deuda subió, escribe el total nuevo. Para pagarle una parte usa «Pagar una parte» en Cuentas.'
+            ? 'Cambiar este total corrige la deuda inicial. Si te prestó más, usa mejor «Subió la deuda»: así queda con su fecha en el historial.'
             : 'Si cambias el saldo, REACTOR lo ajusta sin borrar tus movimientos.'}
         </p>
+      )}
+      {tipo === 'persona' && (
+        <label className="mt-3 block min-w-0">
+          <span className="etiqueta">Fecha de la deuda (cuándo te prestó)</span>
+          <input type="date" value={inicio} max={hoyLima()} onChange={(ev) => setInicio(ev.target.value)} className="campo" />
+        </label>
       )}
       {tipo === 'persona' && (
         <label className="mt-3 block min-w-0">
