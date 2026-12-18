@@ -9,6 +9,7 @@ import { NoEncontrado } from './pages/Modules';
 // Hoy se carga de entrada; el resto de páginas, al visitarlas (y el service worker las guarda para usarlas sin conexión).
 const Inteligencia = lazy(() => import('./pages/Inteligencia').then((m) => ({ default: m.Inteligencia })));
 const Ingles = lazy(() => import('./pages/Ingles').then((m) => ({ default: m.Ingles })));
+const LabIngles = lazy(() => import('./pages/LabIngles').then((m) => ({ default: m.LabIngles })));
 const Caene = lazy(() => import('./pages/Caene').then((m) => ({ default: m.Caene })));
 const Compartir = lazy(() => import('./pages/Compartir').then((m) => ({ default: m.Compartir })));
 const Guardados = lazy(() => import('./pages/Guardados').then((m) => ({ default: m.Guardados })));
@@ -52,6 +53,7 @@ const routes: Record<string, React.ComponentType> = {
   '/explorar/executive/laboratorio': LabVoz,
   '/explorar/ia': AcademiaIA,
   '/explorar/ingles': Ingles,
+  '/explorar/ingles/laboratorio': LabIngles,
   '/explorar/ia/aula': Aula,
   '/explorar/ia/laboratorio': LabIA,
   '/explorar/catalogo': Catalogo,
@@ -78,8 +80,7 @@ export function App() {
           <Page key={ubicacion} />
         </Suspense>
       </main>
-      {/* La English Academy trae su propia barra (Clase, Ruta, Práctica, Progreso). */}
-      {!path.startsWith('/explorar/ingles') && <BottomNav />}
+      <BottomNav />
     </>
   );
 }

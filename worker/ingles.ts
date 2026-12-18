@@ -7,6 +7,7 @@ import type { Env } from './env';
 import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
 import { gemini } from './jarvis';
+import { MINUTOS_SQL } from './pomodoro';
 import { MAX_AUDIO_BYTES, MENSAJES, transcribir } from './voz';
 import { contarPalabras } from './voz-texto';
 import {
@@ -99,6 +100,19 @@ async function estadoSyncIngles(env: Env): Promise<ResultadoSyncIngles | null> {
 }
 
 // ── Lectura ─────────────────────────────────────────────────────────────────────
+/** Práctica libre del laboratorio: no pertenece a ninguna lección. */
+export const LIBRE = 'LIBRE';
+const ACTIVIDAD_LIBRE = {
+  id: 'libre', bloque: 'comunicacion', tipo: 'produccion', modo: 'oral', practica: 'output', habilidad: 'speaking', titulo: 'Práctica libre', minutos: 0,
+  objetivo: 'Hablar en inglés sobre el tema que elijas.', ensenanza: '', ejemplo: { en: '', es: '' }, pista: '', solucion: '', ejemplo2: { en: '', es: '' },
+  evidencia: '', consigna: 'Habla en inglés sobre el tema que elegiste.', claves: [] as string[],
+} as unknown as Actividad & { bloque: string };
+async function actividadDe(env: Env, leccionId: unknown, actividadId: unknown): Promise<{ l: Leccion | null; act: (Actividad & { bloque: string }) | undefined; nivel: string }> {
+  if (leccionId === LIBRE) return { l: null, act: ACTIVIDAD_LIBRE, nivel: 'A1' };
+  const l = typeof leccionId === 'string' ? await leccion(env, leccionId) : null;
+  return { l, act: l ? actividades(l).find((a) => a.id === actividadId) : undefined, nivel: l?.nivel ?? 'A1' };
+}
+
 async function leccion(env: Env, id: string): Promise<Leccion | null> {
   const f = await env.DB.prepare('SELECT contenido FROM in_leccion WHERE id = ?1 AND vigente = 1').bind(id).first<{ contenido: string }>();
   return f ? (JSON.parse(f.contenido) as Leccion) : null;
@@ -162,6 +176,71 @@ function leerCorreccion(t: string) {
   }
 }
 
+// ── Voz en inglés (Workers AI, gratis dentro de la asignación diaria) ─────────────
+// Cada frase se genera una sola vez y se guarda en D1: las lecciones repiten siempre los mismos textos.
+const MODELOS_VOZ = ['@cf/myshell-ai/melotts', '@cf/deepgram/aura-2-en'] as const;
+
+function deBase64(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function aBase64(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+/** Los modelos responden de formas distintas: flujo binario, bytes o JSON con «audio» en base64. */
+async function bytesDe(r: unknown): Promise<Uint8Array | null> {
+  if (!r) return null;
+  if (r instanceof ReadableStream) return new Uint8Array(await new Response(r).arrayBuffer());
+  if (r instanceof ArrayBuffer) return new Uint8Array(r);
+  if (r instanceof Uint8Array) return r;
+  if (r instanceof Response) return new Uint8Array(await r.arrayBuffer());
+  const audio = (r as { audio?: unknown }).audio;
+  if (typeof audio === 'string') return deBase64(audio);
+  return null;
+}
+async function claveTexto(t: string) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function vozIngles(env: Env, texto: string): Promise<{ ok: true; mp3: Uint8Array; modelo: string } | { ok: false; codigo: 'cuota' | 'servicio' | 'sin_servicio' }> {
+  const limpio = texto.replace(/\s+/g, ' ').trim();
+  const clave = await claveTexto(limpio);
+  const guardado = await env.DB.prepare('SELECT mp3, modelo FROM in_audio WHERE clave = ?1').bind(clave).first<{ mp3: string; modelo: string }>();
+  if (guardado) return { ok: true, mp3: deBase64(guardado.mp3), modelo: guardado.modelo };
+  let ultimo: 'cuota' | 'servicio' | 'sin_servicio' = 'sin_servicio';
+  for (const modelo of MODELOS_VOZ) {
+    try {
+      let bytes: Uint8Array | null = null;
+      if (env.WHISPER_API) {
+        // Pruebas locales: servidor simulado.
+        const r = await fetch(`${env.WHISPER_API}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modelo, prompt: limpio }) });
+        if (r.status === 429) return { ok: false, codigo: 'cuota' };
+        bytes = r.ok ? await bytesDe(await r.json()) : null;
+      } else if (env.AI) {
+        const entrada = modelo.includes('melotts') ? { prompt: limpio, lang: 'en' } : { text: limpio };
+        bytes = await bytesDe(await env.AI.run(modelo as Parameters<Ai['run']>[0], entrada as never));
+      } else return { ok: false, codigo: 'sin_servicio' };
+      if (bytes && bytes.length > 200) {
+        await env.DB.prepare('INSERT OR REPLACE INTO in_audio (clave, texto, modelo, mp3, bytes, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
+          .bind(clave, limpio, modelo, aBase64(bytes), bytes.length, iso())
+          .run();
+        return { ok: true, mp3: bytes, modelo };
+      }
+      ultimo = 'servicio';
+    } catch (e) {
+      const m = e instanceof Error ? e.message : '';
+      ultimo = /limit|quota|neuron|429|capacity/i.test(m) ? 'cuota' : 'servicio';
+      console.error(JSON.stringify({ level: 'warn', evento: 'tts', modelo, detalle: m.slice(0, 200) }));
+    }
+  }
+  return { ok: false, codigo: ultimo };
+}
+
 const entero = (v: unknown, min: number, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : null);
 const idCliente = (v: unknown) => (typeof v === 'string' && /^[\w-]{8,64}$/.test(v) ? v : null);
 
@@ -189,7 +268,14 @@ export async function rutasIngles(request: Request, env: Env, path: string): Pro
     const inmersion = await env.DB.prepare('SELECT COALESCE(SUM(minutos), 0) AS m FROM in_inmersion WHERE fecha >= ?1').bind(lunes).first<{ m: number }>();
     const dia = diasEntre(PLAN.inicio, hoy);
     const todas = await env.DB.prepare('SELECT inicio, fin FROM in_sesion').all<{ inicio: string; fin: string }>();
+    const inicioHoy = new Date(Date.parse(`${hoy}T00:00:00-05:00`)).toISOString();
+    const pomodoro = await env.DB.prepare(
+      `SELECT COALESCE(SUM(${MINUTOS_SQL}), 0) AS m, COUNT(*) AS n FROM pomodoro WHERE clase_id LIKE 'ENG-%' AND tipo = 'enfoque' AND estado = 'completado' AND inicio >= ?1`,
+    )
+      .bind(inicioHoy)
+      .first<{ m: number; n: number }>();
     return ok({
+      pomodoro_hoy: { minutos: Math.round(pomodoro?.m ?? 0), pomodoros: pomodoro?.n ?? 0 },
       total_ms: tiempoEfectivo(todas.results.map((s) => ({ inicio: Date.parse(s.inicio), fin: Date.parse(s.fin) }))),
       lecciones: lecciones.results.map(({ contenido, ...l }) => ({
         ...l,
@@ -407,6 +493,29 @@ export async function rutasIngles(request: Request, env: Env, path: string): Pro
     return ok({});
   }
 
+  // Audio de una frase en inglés (MP3). Se genera una vez y queda guardado.
+  if (path === '/api/private/ingles/voz' && request.method === 'POST') {
+    const b = await cuerpo();
+    const texto = typeof b.texto === 'string' ? b.texto.trim() : '';
+    if (!texto || texto.length > 600) return invalido('El texto debe tener entre 1 y 600 caracteres.');
+    const r = await vozIngles(env, texto);
+    if (!r.ok) {
+      const m = { cuota: [429, 'Se acabó el audio gratuito de hoy; se usará la voz del iPhone.'], servicio: [502, 'El servicio de voz no respondió.'], sin_servicio: [503, 'La voz no está disponible en este entorno.'] }[r.codigo] as [number, string];
+      return error(m[0], r.codigo, 'private', m[1]);
+    }
+    return new Response(r.mp3, {
+      headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'private, max-age=604800', 'X-Content-Type-Options': 'nosniff', 'X-Modelo-Voz': r.modelo },
+    });
+  }
+
+  // Laboratorio: tus últimas tomas (todas las lecciones y la práctica libre).
+  if (path === '/api/private/ingles/laboratorio' && request.method === 'GET') {
+    const tomas = await env.DB.prepare(
+      'SELECT id, cliente_id, leccion_id, actividad_id, item_id, ronda, duracion_ms, habla_ms, pausas, texto, palabras, faltan, correccion, creado FROM in_toma ORDER BY creado DESC LIMIT 60',
+    ).all<Record<string, any>>();
+    return ok({ tomas: tomas.results.map((t) => ({ ...t, faltan: t.faltan ? JSON.parse(t.faltan) : null, correccion: t.correccion ? JSON.parse(t.correccion) : null })) });
+  }
+
   // Transcripción en inglés. El audio no se guarda.
   if (path === '/api/private/ingles/transcribir' && request.method === 'POST') {
     const tipo = request.headers.get('Content-Type') ?? '';
@@ -429,9 +538,8 @@ export async function rutasIngles(request: Request, env: Env, path: string): Pro
     if (!cid) return invalido('Falta el id de la toma.');
     const ya = await env.DB.prepare('SELECT id FROM in_toma WHERE cliente_id = ?1').bind(cid).first<{ id: string }>();
     if (ya) return ok({ id: ya.id, repetido: true });
-    const l = typeof b.leccion_id === 'string' ? await leccion(env, b.leccion_id) : null;
-    const act = l ? actividades(l).find((a) => a.id === b.actividad_id) : undefined;
-    if (!l || !act) return invalido('La actividad no existe.');
+    const { act } = await actividadDe(env, b.leccion_id, b.actividad_id);
+    if (!act) return invalido('La actividad no existe.');
     const duracion = entero(b.duracion_ms, 500, 200_000);
     const habla = entero(b.habla_ms, 0, 200_000);
     const pausas = entero(b.pausas, 0, 2000);
@@ -445,7 +553,7 @@ export async function rutasIngles(request: Request, env: Env, path: string): Pro
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`,
     )
       .bind(
-        id, cid, l.id, act.id, it?.id ?? null, entero(b.ronda, 1, 3), duracion, habla, pausas, texto,
+        id, cid, b.leccion_id, act.id, it?.id ?? null, entero(b.ronda, 1, 3), duracion, habla, pausas, texto,
         texto ? contarPalabras(texto) : null, texto ? JSON.stringify(faltantes(texto, claves)) : null, iso(),
       )
       .run();
@@ -455,16 +563,16 @@ export async function rutasIngles(request: Request, env: Env, path: string): Pro
   // JARVIS corrige un texto escrito o la transcripción de una toma. Primero marca, después corrige.
   if (path === '/api/private/ingles/corregir' && request.method === 'POST') {
     const b = await cuerpo();
-    const l = typeof b.leccion_id === 'string' ? await leccion(env, b.leccion_id) : null;
-    const act = l ? actividades(l).find((a) => a.id === b.actividad_id) : undefined;
-    if (!l || !act) return invalido('La actividad no existe.');
+    const { act, nivel } = await actividadDe(env, b.leccion_id, b.actividad_id);
+    if (!act) return invalido('La actividad no existe.');
     const texto = typeof b.texto === 'string' ? b.texto.trim().slice(0, 4000) : '';
+    const tema = typeof b.tema === 'string' ? b.tema.trim().slice(0, 200) : '';
     if (contarPalabras(texto) < 2) return invalido('Escribe o graba algo primero.');
     const oral = b.oral === true;
     const it = typeof b.item_id === 'string' ? act.guiada?.find((x) => x.id === b.item_id) : undefined;
     const r = await gemini(
       env,
-      instruccionesCorreccion({ texto, consigna: act.consigna ?? it?.audio ?? act.objetivo, claves: it?.claves ?? act.claves ?? [], nivel: l.nivel, oral }),
+      instruccionesCorreccion({ texto, consigna: tema ? `Hablar sobre: ${tema}` : (act.consigna ?? it?.audio ?? act.objetivo), claves: it?.claves ?? act.claves ?? [], nivel, oral }),
       { json: true, max: 1200 },
     );
     if (!r.ok) {

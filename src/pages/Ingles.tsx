@@ -1,19 +1,21 @@
 // Stark English Academy (0.24): Mi espacio → Formación. Cuatro pestañas propias (Clase, Ruta, Práctica, Progreso)
-// que reemplazan la barra global mientras estás dentro. Solo cifras medidas: lo que no se evaluó dice «sin evaluar».
+// arriba, debajo del encabezado; la barra global de STARK OS sigue visible. Solo cifras medidas: lo que no se evaluó dice «sin evaluar».
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from '../lib/router';
 import { ApiError } from '../lib/api';
 import { ActividadIngles } from '../components/ActividadIngles';
+import { BarraPomodoro, PantallaPomodoro, usePomodoro } from './ArcPomodoro';
+import { pomodoroApi } from '../lib/arc';
 import { BASE_INGLES, inglesApi, minutos, reloj, uid, type DetalleLeccion, type Practica, type ResumenIngles } from '../lib/ingles';
 import { TECNICAS, METAS_VOCABULARIO } from '../lib/ingles-tecnicas';
 import { HORAS_MCER, NIVELES, NOMBRE_TIPO, TIPOS_PRACTICA, semanasHasta } from '../../worker/ingles-calculo';
 
 type Pestana = 'clase' | 'ruta' | 'practica' | 'progreso';
-const PESTANAS: { id: Pestana; nombre: string; icono: string }[] = [
-  { id: 'clase', nombre: 'Clase', icono: '📘' },
-  { id: 'ruta', nombre: 'Ruta', icono: '🧭' },
-  { id: 'practica', nombre: 'Práctica', icono: '🔁' },
-  { id: 'progreso', nombre: 'Progreso', icono: '📈' },
+const PESTANAS: { id: Pestana; nombre: string }[] = [
+  { id: 'clase', nombre: 'Clase' },
+  { id: 'ruta', nombre: 'Ruta' },
+  { id: 'practica', nombre: 'Práctica' },
+  { id: 'progreso', nombre: 'Progreso' },
 ];
 const caja = 'mt-3 rounded-2xl border border-white/10 bg-card/70 p-4';
 const etiqueta = 'text-[12px] font-semibold uppercase tracking-[0.12em] text-muted';
@@ -62,7 +64,7 @@ function Barra({ valor, max }: { valor: number; max: number }) {
 }
 
 // ── Clase ────────────────────────────────────────────────────────────────────
-function Clase({ r, leccionId, actividadId }: { r: ResumenIngles; leccionId: string | null; actividadId: string | null }) {
+function Clase({ r, leccionId, actividadId, pomodoro }: { r: ResumenIngles; leccionId: string | null; actividadId: string | null; pomodoro: (id: string, titulo: string) => ReactNode }) {
   const elegida = leccionId ?? r.cursor?.leccion_id ?? r.lecciones.find((l) => l.hechas < l.actividades)?.id ?? r.lecciones[0]?.id ?? null;
   const [d, setD] = useState<DetalleLeccion | null>(null);
   const [error, setError] = useState('');
@@ -84,7 +86,7 @@ function Clase({ r, leccionId, actividadId }: { r: ResumenIngles; leccionId: str
   if (!d) return <p role="status" className="mt-8 text-center text-muted">Cargando la clase…</p>;
   const l = d.leccion;
   const act = l.bloques.flatMap((b) => b.actividades.map((a) => ({ ...a, bloque: b.id }))).find((a) => a.id === actividadId);
-  if (act) return <ActividadIngles key={act.id} d={d} a={act} onCambio={cargar} />;
+  if (act) return <ActividadIngles key={act.id} d={d} a={act} onCambio={cargar} pomodoro={pomodoro(l.id, `${l.id} · ${act.titulo}`)} />;
 
   const total = l.bloques.reduce((n, b) => n + b.actividades.length, 0);
   const hechas = Object.values(d.progreso).filter((p) => p.estado === 'hecha').length;
@@ -101,6 +103,12 @@ function Clase({ r, leccionId, actividadId }: { r: ResumenIngles; leccionId: str
           {hechas} de {total} actividades
         </p>
         <Barra valor={hechas} max={total} />
+        {r.pomodoro_hoy.minutos > 0 && (
+          <p className="mt-2 text-[13px] text-muted">
+            ⏱️ Hoy con Pomodoro: {r.pomodoro_hoy.minutos} min ({r.pomodoro_hoy.pomodoros} {r.pomodoro_hoy.pomodoros === 1 ? 'pomodoro' : 'pomodoros'})
+          </p>
+        )}
+        {pomodoro(l.id, `${l.id} · ${l.titulo}`)}
       </header>
       {continuar && (
         <Link to={`${BASE_INGLES}?leccion=${l.id}&actividad=${continuar}`} className="mt-4 flex min-h-12 items-center justify-center rounded-full bg-accent font-semibold text-bg">
@@ -536,12 +544,41 @@ export function Ingles() {
   const leccion = /^ENG-[A-Z0-9]{2}-\d{3}$/.test(params.get('leccion') ?? '') ? params.get('leccion') : null;
   const actividad = params.get('actividad');
   const { datos: r, estado, error, cargar } = useDatos(() => inglesApi.resumen());
+  const uso = usePomodoro();
+  const [pantalla, setPantalla] = useState(false);
+  const [avisoPomodoro, setAvisoPomodoro] = useState('');
+
+  async function estudiar(id: string, titulo: string) {
+    try {
+      uso.aplicar(await pomodoroApi.iniciar({ tipo: 'enfoque', clase_id: id, titulo }));
+      setPantalla(true);
+    } catch (e) {
+      setAvisoPomodoro(e instanceof Error ? e.message : 'No se pudo iniciar el Pomodoro.');
+    }
+  }
+  const botonPomodoro = (id: string, titulo: string) =>
+    uso.activo ? null : (
+      <>
+        <button type="button" onClick={() => void estudiar(id, titulo)} className="mt-3 min-h-11 rounded-full border border-white/15 px-4 text-[14px] font-semibold">
+          ⏱️ Estudiar con Pomodoro
+        </button>
+        {avisoPomodoro && <p role="alert" className="mt-1 text-[13px] text-amber-200">{avisoPomodoro}</p>}
+      </>
+    );
 
   let contenido: ReactNode = <Estado estado={estado} error={error} />;
   if (r) {
     const horas = (r.total_ms || 0) / 3_600_000;
     contenido =
-      tab === 'ruta' ? <Ruta r={r} horasHechas={horas} /> : tab === 'practica' ? <PracticaTab r={r} recargarResumen={cargar} /> : tab === 'progreso' ? <ProgresoTab r={r} /> : <Clase r={r} leccionId={leccion} actividadId={actividad} />;
+      tab === 'ruta' ? (
+        <Ruta r={r} horasHechas={horas} />
+      ) : tab === 'practica' ? (
+        <PracticaTab r={r} recargarResumen={cargar} />
+      ) : tab === 'progreso' ? (
+        <ProgresoTab r={r} />
+      ) : (
+        <Clase r={r} leccionId={leccion} actividadId={actividad} pomodoro={botonPomodoro} />
+      );
   }
   return (
     <div data-testid="ingles">
@@ -551,24 +588,29 @@ export function Ingles() {
         </Link>
         <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Stark English Academy</span>
       </div>
-      {contenido}
-      <nav aria-label="Secciones de la academia" className="glass fixed inset-x-0 bottom-0 z-30 border-t border-white/5 pb-[var(--safe-bottom)]">
-        <ul className="mx-auto grid h-[var(--nav-height)] max-w-xl grid-cols-4 items-center px-1">
+      <nav aria-label="Secciones de la academia" className="mt-3">
+        <ul className="grid grid-cols-4 gap-1 rounded-2xl border border-white/10 bg-surface p-1">
           {PESTANAS.map((p) => (
-            <li key={p.id} className="flex justify-center">
+            <li key={p.id}>
               <Link
                 to={`${BASE_INGLES}${p.id === 'clase' ? '' : `?tab=${p.id}`}`}
                 aria-current={tab === p.id ? 'page' : undefined}
-                className={`flex min-h-11 min-w-16 flex-col items-center justify-center gap-0.5 rounded-xl text-[12px] ${tab === p.id ? 'text-accent' : 'text-muted'}`}
+                className={`flex min-h-11 items-center justify-center rounded-xl text-[14px] font-semibold ${tab === p.id ? 'bg-accent text-bg' : 'text-muted'}`}
               >
-                <span aria-hidden="true" className="text-[20px] leading-none">{p.icono}</span>
                 {p.nombre}
-                {p.id === 'practica' && r && r.repasos_hoy + r.errores.hoy > 0 && <span className="sr-only">, {r.repasos_hoy + r.errores.hoy} pendientes</span>}
+                {p.id === 'practica' && r && r.repasos_hoy + r.errores.hoy > 0 && (
+                  <span className={`ml-1 rounded-full px-1.5 text-[11px] ${tab === p.id ? 'bg-bg/20' : 'bg-accent/20 text-accent'}`} aria-label={`${r.repasos_hoy + r.errores.hoy} pendientes`}>
+                    {r.repasos_hoy + r.errores.hoy}
+                  </span>
+                )}
               </Link>
             </li>
           ))}
         </ul>
       </nav>
+      {contenido}
+      {!pantalla && <BarraPomodoro uso={uso} abrir={() => setPantalla(true)} />}
+      {pantalla && <PantallaPomodoro uso={uso} pendientes={[]} cerrar={() => (setPantalla(false), cargar())} completarPendiente={() => {}} />}
     </div>
   );
 }

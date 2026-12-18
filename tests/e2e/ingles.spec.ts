@@ -23,12 +23,12 @@ const leccion = {
 };
 
 async function simularApi(page: Page) {
-  const enviados: Record<string, any[]> = { intento: [], progreso: [], sesion: [], corregir: [] };
+  const enviados: Record<string, any[]> = { intento: [], progreso: [], sesion: [], corregir: [], pomodoro: [], voz: [] };
   let progreso: Record<string, any> = {};
   await page.route('**/api/private/ingles', (route) =>
     route.fulfill({
       json: {
-        ok: true, total_ms: 0,
+        ok: true, total_ms: 0, pomodoro_hoy: { minutos: 25, pomodoros: 1 },
         lecciones: [{ id: 'ENG-A1-900', version: '1.0', titulo: 'Lección de prueba', nivel: 'A1', semana: 1, dia: 1, minutos: 180, actividades: 4, hechas: Object.keys(progreso).length }],
         cursor: null,
         hoy: { fecha: '2026-12-21', plan: [90, 30, 60], por_bloque: {} },
@@ -67,6 +67,18 @@ async function simularApi(page: Page) {
   await page.route('**/api/private/ingles/practica', (route) =>
     route.fulfill({ json: { ok: true, hoy: '2026-12-21', tarjetas: [{ id: 'ENG-A1-900|t1', leccion_id: 'ENG-A1-900', es: 'Mucho gusto.', paso: 0, vence: '2026-12-21' }], futuras: { n: 0, proxima: null }, errores: [] } }),
   );
+  await page.route('**/api/private/pomodoro', (route) => route.fulfill({ json: { ok: true, ahora: new Date().toISOString(), activo: null, hoy: { pomodoros: 0, minutos: 0 }, ajustes: {} } }));
+  await page.route('**/api/private/pomodoro/iniciar', async (route) => {
+    enviados.pomodoro = [...(enviados.pomodoro ?? []), route.request().postDataJSON()];
+    await route.fulfill({ status: 400, json: { ok: false, error: 'invalid', message: 'Prueba: no se inicia.' } });
+  });
+  await page.route('**/api/private/ingles/voz', async (route) => {
+    enviados.voz = [...(enviados.voz ?? []), route.request().postDataJSON()];
+    await route.fulfill({ status: 503, json: { ok: false, error: 'sin_servicio', message: 'Sin voz en pruebas.' } });
+  });
+  await page.route('**/api/private/ingles/laboratorio', (route) =>
+    route.fulfill({ json: { ok: true, tomas: [{ id: 't1', cliente_id: 'c1', leccion_id: 'LIBRE', actividad_id: 'libre', item_id: null, ronda: null, duracion_ms: 9000, habla_ms: 7000, pausas: 2, texto: 'I am from Lima.', palabras: 4, faltan: [], correccion: { corregido: "I'm from Lima." }, creado: '2026-12-18T15:00:00Z' }] } }),
+  );
   await page.route('**/api/private/ingles/tarjeta/**', (route) => route.fulfill({ json: { ok: true, correcto: true, respuestas: ['Nice to meet you'], vence: '2026-12-24', otra_vez_hoy: false } }));
   return enviados;
 }
@@ -78,16 +90,23 @@ test('desde Formación se abre la academia, con su propia barra, y se hace una c
   await page.goto('/explorar');
   await page.getByRole('link', { name: /Stark English Academy/ }).click();
   await expect(page.getByRole('heading', { name: 'Lección de prueba' })).toBeVisible();
-  // La barra global se oculta y aparece la de la academia.
-  await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toHaveCount(0);
+  // La barra global de STARK OS sigue visible; las secciones de la academia van arriba.
+  await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Secciones de la academia' });
   await expect(nav.getByRole('link')).toHaveText([/Clase/, /Ruta/, /Práctica/, /Progreso/]);
+  await expect(page.getByText('Hoy con Pomodoro: 25 min (1 pomodoro)')).toBeVisible();
+  await page.getByRole('button', { name: '⏱️ Estudiar con Pomodoro' }).click();
+  expect(enviados.pomodoro.at(-1)).toMatchObject({ tipo: 'enfoque', clase_id: 'ENG-A1-900' });
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/ingles-clase.png`, fullPage: true });
 
   // Elección: el servidor corrige; la técnica se explica en la misma actividad.
   await page.getByRole('link', { name: 'Empezar la clase' }).click();
   await expect(page.getByRole('heading', { name: 'Actividad a1' })).toBeVisible();
   await expect(page.getByTestId('ingles-tecnica')).toContainText('Aprender en bloques');
+  // Escuchar pide el audio al servidor (suena aunque el iPhone esté en silencio).
+  await page.getByRole('button', { name: 'Escuchar a velocidad normal' }).first().click();
+  await expect.poll(() => enviados.voz?.length ?? 0).toBeGreaterThan(0);
+  expect(enviados.voz[0]).toEqual({ texto: 'Hello.' });
   await page.getByRole('button', { name: 'Good morning' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Correcto' })).toContainText('Morning = mañana.');
   await page.getByRole('button', { name: 'Terminar práctica' }).click();
@@ -130,15 +149,29 @@ test('Ruta, Práctica y Progreso muestran solo datos medidos y las técnicas con
   await expect(page.getByText(/Shadowing for pronunciation/)).toBeVisible();
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/ingles-ruta.png` });
 
-  await page.getByRole('link', { name: /Práctica/ }).click();
+  await page.getByRole('navigation', { name: 'Secciones de la academia' }).getByRole('link', { name: /Práctica/ }).click();
   await expect(page.getByText('Mucho gusto.')).toBeVisible();
   await page.getByLabel('Respuesta en inglés').fill('Nice to meet you');
   await page.getByRole('button', { name: 'Comprobar' }).click();
   await expect(page.getByText('✓ Correcto')).toBeVisible();
   await expect(page.getByText('45 de 420 min')).toBeVisible();
 
-  await page.getByRole('link', { name: /Progreso/ }).click();
+  await page.getByRole('navigation', { name: 'Secciones de la academia' }).getByRole('link', { name: /Progreso/ }).click();
   await expect(page.getByText('Sin tiempo medido todavía.')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Habilidades' })).toContainText('Listeningsin evaluar');
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/ingles-progreso.png` });
+});
+
+test('el laboratorio de inglés está debajo del curso en Formación y muestra práctica libre e historial', async ({ page }) => {
+  await simularApi(page);
+  await page.goto('/explorar');
+  await page.getByRole('link', { name: /Laboratorio de inglés/ }).click();
+  await expect(page.getByRole('heading', { name: 'Laboratorio de inglés' })).toBeVisible();
+  await page.getByRole('button', { name: 'Describe tu día' }).click();
+  await expect(page.getByLabel(/Tema/)).toHaveValue('Describe your typical day');
+  await expect(page.getByRole('button', { name: /Grabar \(hasta 2 min\)/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Ejercicios de tus clases' })).toContainText('Actividad c1'.replace('c1', 'b1'));
+  await expect(page.getByRole('region', { name: 'Historial' })).toContainText("Corregido: I'm from Lima.");
+  await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible();
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/ingles-laboratorio.png`, fullPage: true });
 });
