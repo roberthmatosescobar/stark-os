@@ -1,0 +1,528 @@
+// Stark English Academy (0.24). PRIVADO.
+// - Las lecciones se sincronizan desde el repositorio privado (academia/ingles/*.json) y viven en D1.
+// - Las respuestas se corrigen aquí, con la respuesta esperada de la lección: la app no decide si acertaste.
+// - El tiempo es real: intervalos con la actividad abierta y en primer plano, sumados sin solapes.
+// - El audio nunca llega a D1: solo se envía a Whisper para transcribir (en inglés) y se descarta.
+import type { Env } from './env';
+import { error, json } from './http/headers';
+import { sameOrigin } from './auth/guards';
+import { gemini } from './jarvis';
+import { MAX_AUDIO_BYTES, MENSAJES, transcribir } from './voz';
+import { contarPalabras } from './voz-texto';
+import {
+  HABILIDADES, PLAN, TIPOS_PRACTICA, actualizarError, balanceTipos, diasEntre, esFecha, faltantes, fechaLima, mismaRespuesta,
+  nuevasPermitidas, planDelDia, resumenPlan, siguienteRepaso, sumarDias, tiempoEfectivo, type EstadoError,
+} from './ingles-calculo';
+import { PATRON_LECCION, actividades, analizarLeccion, corregirItem, esperado, minutosLeccion, type Actividad, type Leccion } from './ingles-leccion';
+
+const CARPETA = 'academia/ingles';
+const iso = () => new Date().toISOString();
+const MAX_SESION_MS = 4 * 3_600_000;
+
+// ── Sincronización desde el repositorio privado ─────────────────────────────────
+export interface ResultadoSyncIngles {
+  estado: 'sin_token' | 'ok' | 'error';
+  revisados: number;
+  cargados: string[];
+  errores: { archivo: string; motivo: string }[];
+  momento: string;
+}
+
+export async function guardarLeccion(env: Env, crudo: string, ahora = iso()): Promise<Leccion | string> {
+  const l = analizarLeccion(crudo);
+  if (typeof l === 'string') return l;
+  await env.DB.batch([
+    env.DB.prepare('UPDATE in_leccion SET vigente = 0 WHERE id = ?1 AND version != ?2').bind(l.id, l.version),
+    env.DB.prepare(
+      `INSERT INTO in_leccion (id, version, titulo, nivel, semana, dia, minutos, contenido, vigente, importado)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1, ?9)
+       ON CONFLICT(id, version) DO UPDATE SET titulo = excluded.titulo, nivel = excluded.nivel, semana = excluded.semana,
+         dia = excluded.dia, minutos = excluded.minutos, contenido = excluded.contenido, vigente = 1, importado = excluded.importado`,
+    ).bind(l.id, l.version, l.titulo, l.nivel, l.semana, l.dia, minutosLeccion(l), JSON.stringify(l), ahora),
+  ]);
+  return l;
+}
+
+export async function sincronizarIngles(env: Env): Promise<ResultadoSyncIngles> {
+  const momento = iso();
+  const r: ResultadoSyncIngles = { estado: 'ok', revisados: 0, cargados: [], errores: [], momento };
+  if (!env.GH_PRIVADO_TOKEN) return { ...r, estado: 'sin_token' };
+  const api = env.GITHUB_API ?? 'https://api.github.com';
+  const repo = env.CLASES_REPO ?? 'roberthmatosescobar/stark-os-privado';
+  const cab = { Authorization: `Bearer ${env.GH_PRIVADO_TOKEN}`, 'User-Agent': 'stark-os', 'X-GitHub-Api-Version': '2022-11-28' };
+  try {
+    const res = await fetch(`${api}/repos/${repo}/contents/${CARPETA}`, { headers: { ...cab, Accept: 'application/vnd.github+json' } });
+    if (!res.ok) throw new Error(res.status === 404 ? 'No encontré la carpeta de inglés o el token no tiene acceso.' : `GitHub respondió ${res.status}.`);
+    const lista = ((await res.json()) as { name: string; path: string; sha: string; type: string }[]).filter((f) => f.type === 'file' && /\.json$/i.test(f.name));
+    const previos = await env.DB.prepare('SELECT archivo, sha FROM in_fuente').all<{ archivo: string; sha: string }>();
+    const conocido = new Map(previos.results.map((p) => [p.archivo, p.sha]));
+    for (const f of lista) {
+      r.revisados++;
+      if (conocido.get(f.path) === f.sha) continue;
+      const raw = await fetch(`${api}/repos/${repo}/contents/${f.path.split('/').map(encodeURIComponent).join('/')}`, {
+        headers: { ...cab, Accept: 'application/vnd.github.raw' },
+      });
+      let resultado = 'ok';
+      let id: string | null = null;
+      let version: string | null = null;
+      if (!raw.ok) resultado = `GitHub respondió ${raw.status}.`;
+      else {
+        const l = await guardarLeccion(env, await raw.text(), momento);
+        if (typeof l === 'string') resultado = l;
+        else ((id = l.id), (version = l.version), r.cargados.push(`${l.id} v${l.version}`));
+      }
+      if (resultado !== 'ok') r.errores.push({ archivo: f.name, motivo: resultado });
+      await env.DB.prepare(
+        `INSERT INTO in_fuente (archivo, sha, leccion_id, version, resultado, actualizado) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT(archivo) DO UPDATE SET sha = excluded.sha, leccion_id = excluded.leccion_id, version = excluded.version,
+           resultado = excluded.resultado, actualizado = excluded.actualizado`,
+      )
+        .bind(f.path, resultado === 'ok' ? f.sha : `error:${f.sha}`, id, version, resultado, momento)
+        .run();
+    }
+  } catch (e) {
+    r.estado = 'error';
+    r.errores.push({ archivo: CARPETA, motivo: e instanceof Error ? e.message : 'error' });
+  }
+  await env.DB.prepare(
+    `INSERT INTO sistema_estado (clave, valor, actualizado) VALUES ('ingles_sync', ?1, ?2)
+     ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor, actualizado = excluded.actualizado`,
+  )
+    .bind(JSON.stringify(r), momento)
+    .run();
+  return r;
+}
+
+async function estadoSyncIngles(env: Env): Promise<ResultadoSyncIngles | null> {
+  const f = await env.DB.prepare("SELECT valor FROM sistema_estado WHERE clave = 'ingles_sync'").first<{ valor: string }>();
+  return f ? (JSON.parse(f.valor) as ResultadoSyncIngles) : null;
+}
+
+// ── Lectura ─────────────────────────────────────────────────────────────────────
+async function leccion(env: Env, id: string): Promise<Leccion | null> {
+  const f = await env.DB.prepare('SELECT contenido FROM in_leccion WHERE id = ?1 AND vigente = 1').bind(id).first<{ contenido: string }>();
+  return f ? (JSON.parse(f.contenido) as Leccion) : null;
+}
+
+interface FilaSesion {
+  leccion_id: string;
+  bloque_id: string;
+  actividad_id: string;
+  practica: string;
+  habilidad: string;
+  inicio: string;
+  fin: string;
+  fecha: string;
+}
+/** Tiempo efectivo (ms) agrupado por una clave, sin contar dos veces intervalos que se solapan. */
+function sumarPor(filas: FilaSesion[], clave: (f: FilaSesion) => string) {
+  const grupos = new Map<string, { inicio: number; fin: number }[]>();
+  for (const f of filas) {
+    const k = clave(f);
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k)!.push({ inicio: Date.parse(f.inicio), fin: Date.parse(f.fin) });
+  }
+  return Object.fromEntries([...grupos].map(([k, v]) => [k, tiempoEfectivo(v)]));
+}
+
+function inicioSemana(hoy: string) {
+  const dow = new Date(`${hoy}T00:00:00Z`).getUTCDay();
+  return sumarDias(hoy, -((dow + 6) % 7));
+}
+
+// ── Corrección con JARVIS (Gemini gratuito) ─────────────────────────────────────
+function instruccionesCorreccion(d: { texto: string; consigna: string; claves: string[]; nivel: string; oral: boolean }) {
+  return `STARK-ENGLISH-CORRECCION
+Eres JARVIS, tutor de inglés de un estudiante hispanohablante de nivel ${d.nivel}. Corrige su ${d.oral ? 'respuesta hablada (es una transcripción automática: puede tener errores del reconocimiento, no del alumno; si algo parece error de transcripción, dilo así)' : 'texto escrito'}.
+Consigna: ${d.consigna}
+Debía usar: ${d.claves.join(', ') || '(libre)'}
+${d.oral ? 'No evalúes el acento ni la pronunciación: solo gramática, vocabulario, orden y si cumplió la consigna.' : ''}
+Primero quiero AUTOCORREGIRME: en "marcas" señala cada error con el fragmento exacto y una pista en español que NO revele la corrección.
+Responde SOLO JSON con esta forma:
+{"bien": "lo que hizo bien, en español, una frase", "marcas": [{"fragmento": "…", "tipo": "gramatica|vocabulario|orden|ortografia|consigna", "pista": "…"}], "corregido": "su texto corregido en inglés natural, cambiando lo mínimo", "explicacion": "por qué, en español, máximo 3 frases", "siguiente": "un consejo concreto para el próximo intento"}
+No inventes datos personales. Si no hay errores, "marcas" va vacío.
+
+Respuesta del alumno:
+"""${d.texto}"""`;
+}
+
+function leerCorreccion(t: string) {
+  try {
+    const d = JSON.parse(t.replace(/^```(json)?|```$/g, '').trim());
+    if (!Array.isArray(d.marcas) || typeof d.corregido !== 'string') return null;
+    return {
+      bien: String(d.bien ?? '').slice(0, 400),
+      marcas: d.marcas.slice(0, 12).map((m: any) => ({ fragmento: String(m.fragmento ?? '').slice(0, 200), tipo: String(m.tipo ?? ''), pista: String(m.pista ?? '').slice(0, 300) })),
+      corregido: d.corregido.slice(0, 3000),
+      explicacion: String(d.explicacion ?? '').slice(0, 800),
+      siguiente: String(d.siguiente ?? '').slice(0, 400),
+    };
+  } catch {
+    return null;
+  }
+}
+
+const entero = (v: unknown, min: number, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : null);
+const idCliente = (v: unknown) => (typeof v === 'string' && /^[\w-]{8,64}$/.test(v) ? v : null);
+
+export async function rutasIngles(request: Request, env: Env, path: string): Promise<Response | null> {
+  if (path !== '/api/private/ingles' && !path.startsWith('/api/private/ingles/')) return null;
+  if (request.method !== 'GET' && !sameOrigin(request)) return error(403, 'forbidden_origin', 'private', 'Origen no permitido.');
+  const invalido = (m: string) => error(400, 'invalid', 'private', m);
+  const ok = (d: Record<string, unknown>) => json({ ok: true, ...d }, { surface: 'private' });
+  const cuerpo = async () => ((await request.json().catch(() => null)) ?? {}) as Record<string, any>;
+  const hoy = fechaLima();
+
+  // Resumen: lecciones, avance, dónde quedaste, tiempo real de hoy y de la semana, repasos y errores pendientes.
+  if (path === '/api/private/ingles' && request.method === 'GET') {
+    const lecciones = await env.DB.prepare('SELECT id, version, titulo, nivel, semana, dia, minutos, contenido FROM in_leccion WHERE vigente = 1 ORDER BY semana, dia, id').all<{
+      id: string; version: string; titulo: string; nivel: string; semana: number; dia: number; minutos: number; contenido: string;
+    }>();
+    const prog = await env.DB.prepare("SELECT leccion_id, COUNT(*) AS hechas FROM in_progreso WHERE estado = 'hecha' GROUP BY leccion_id").all<{ leccion_id: string; hechas: number }>();
+    const hechas = new Map(prog.results.map((p) => [p.leccion_id, p.hechas]));
+    const lunes = inicioSemana(hoy);
+    const sesiones = await env.DB.prepare('SELECT * FROM in_sesion WHERE fecha >= ?1').bind(lunes).all<FilaSesion>();
+    const deHoy = sesiones.results.filter((s) => s.fecha === hoy);
+    const cursor = await env.DB.prepare("SELECT leccion_id, actividad_id, item, actualizado FROM in_cursor WHERE clave = 'actual'").first();
+    const repasos = await env.DB.prepare('SELECT COUNT(*) AS n FROM in_tarjeta WHERE vence <= ?1').bind(hoy).first<{ n: number }>();
+    const errores = await env.DB.prepare('SELECT COUNT(*) AS abiertos, SUM(CASE WHEN siguiente <= ?1 THEN 1 ELSE 0 END) AS hoy FROM in_error WHERE cerrado = 0').bind(hoy).first<{ abiertos: number; hoy: number | null }>();
+    const inmersion = await env.DB.prepare('SELECT COALESCE(SUM(minutos), 0) AS m FROM in_inmersion WHERE fecha >= ?1').bind(lunes).first<{ m: number }>();
+    const dia = diasEntre(PLAN.inicio, hoy);
+    return ok({
+      lecciones: lecciones.results.map(({ contenido, ...l }) => ({
+        ...l,
+        actividades: actividades(JSON.parse(contenido) as Leccion).length,
+        hechas: hechas.get(l.id) ?? 0,
+      })),
+      cursor: cursor ?? null,
+      hoy: { fecha: hoy, plan: planDelDia(hoy), por_bloque: sumarPor(deHoy, (s) => s.bloque_id) },
+      semana: {
+        desde: lunes,
+        por_tipo: sumarPor(sesiones.results, (s) => s.practica),
+        total: tiempoEfectivo(sesiones.results.map((s) => ({ inicio: Date.parse(s.inicio), fin: Date.parse(s.fin) }))),
+        inmersion_min: inmersion?.m ?? 0,
+      },
+      plan: { ...PLAN, dia_del_plan: dia >= 0 ? dia + 1 : null, empieza_en: dia < 0 ? -dia : 0, resumen: resumenPlan() },
+      repasos_hoy: repasos?.n ?? 0,
+      errores: { abiertos: errores?.abiertos ?? 0, hoy: errores?.hoy ?? 0 },
+      sync: await estadoSyncIngles(env),
+      sync_configurado: Boolean(env.GH_PRIVADO_TOKEN),
+    });
+  }
+
+  if (path === '/api/private/ingles/sincronizar' && request.method === 'POST') return ok({ sync: await sincronizarIngles(env) });
+
+  // Una lección con tu avance en cada actividad y tus grabaciones (solo metadatos).
+  const mLeccion = /^\/api\/private\/ingles\/leccion\/(ENG-[A-Z0-9]{2}-\d{3})$/.exec(path);
+  if (mLeccion && request.method === 'GET') {
+    const l = await leccion(env, mLeccion[1]);
+    if (!l) return error(404, 'not_found', 'private', 'La lección todavía no está cargada.');
+    const prog = await env.DB.prepare('SELECT actividad_id, estado, item, borrador, datos, actualizado FROM in_progreso WHERE leccion_id = ?1').bind(l.id).all();
+    const tomas = await env.DB.prepare(
+      'SELECT id, actividad_id, item_id, ronda, duracion_ms, habla_ms, pausas, texto, palabras, faltan, correccion, creado FROM in_toma WHERE leccion_id = ?1 ORDER BY creado',
+    )
+      .bind(l.id)
+      .all<Record<string, any>>();
+    const resueltos = await env.DB.prepare(
+      `SELECT actividad_id, item_id, MAX(correcto) AS correcto, MAX(CASE WHEN modo = 'asistido' THEN 1 ELSE 0 END) AS ayuda, COUNT(*) AS intentos
+       FROM in_intento WHERE leccion_id = ?1 AND origen = 'clase' GROUP BY actividad_id, item_id`,
+    )
+      .bind(l.id)
+      .all();
+    return ok({
+      leccion: l,
+      progreso: Object.fromEntries(prog.results.map((p: any) => [p.actividad_id, { ...p, datos: p.datos ? JSON.parse(p.datos) : null }])),
+      items: resueltos.results,
+      tomas: tomas.results.map((t) => ({ ...t, faltan: t.faltan ? JSON.parse(t.faltan) : null, correccion: t.correccion ? JSON.parse(t.correccion) : null })),
+    });
+  }
+
+  // Guardar dónde quedaste, tu borrador o marcar una actividad como hecha.
+  if (path === '/api/private/ingles/progreso' && request.method === 'POST') {
+    const b = await cuerpo();
+    const l = typeof b.leccion_id === 'string' ? await leccion(env, b.leccion_id) : null;
+    if (!l) return invalido('La lección no existe.');
+    const act = actividades(l).find((a) => a.id === b.actividad_id);
+    if (!act) return invalido('La actividad no existe.');
+    const item = entero(b.item, 0, 500) ?? 0;
+    const estado = b.estado === 'hecha' ? 'hecha' : 'en_curso';
+    const borrador = typeof b.borrador === 'string' ? b.borrador.slice(0, 8000) : null;
+    const datos = b.datos && typeof b.datos === 'object' ? JSON.stringify(b.datos).slice(0, 4000) : null;
+    const ahora = iso();
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO in_progreso (leccion_id, actividad_id, estado, item, borrador, datos, actualizado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT(leccion_id, actividad_id) DO UPDATE SET
+           estado = CASE WHEN in_progreso.estado = 'hecha' THEN 'hecha' ELSE excluded.estado END,
+           item = excluded.item, borrador = COALESCE(excluded.borrador, in_progreso.borrador),
+           datos = COALESCE(excluded.datos, in_progreso.datos), actualizado = excluded.actualizado`,
+      ).bind(l.id, act.id, estado, item, borrador, datos, ahora),
+      env.DB.prepare(
+        `INSERT INTO in_cursor (clave, leccion_id, actividad_id, item, actualizado) VALUES ('actual', ?1, ?2, ?3, ?4)
+         ON CONFLICT(clave) DO UPDATE SET leccion_id = excluded.leccion_id, actividad_id = excluded.actividad_id, item = excluded.item, actualizado = excluded.actualizado`,
+      ).bind(l.id, act.id, item, ahora),
+    ]);
+    // Al terminar todas las actividades, las tarjetas de la lección entran al repaso (máximo 15 nuevas por día).
+    let tarjetasNuevas = 0;
+    const total = actividades(l).length;
+    const hechas = await env.DB.prepare("SELECT COUNT(*) AS n FROM in_progreso WHERE leccion_id = ?1 AND estado = 'hecha'").bind(l.id).first<{ n: number }>();
+    if ((hechas?.n ?? 0) >= total) {
+      const yaHoy = await env.DB.prepare('SELECT COUNT(*) AS n FROM in_tarjeta WHERE introducida = ?1').bind(hoy).first<{ n: number }>();
+      const vencidos = await env.DB.prepare('SELECT COUNT(*) AS n FROM in_tarjeta WHERE vence <= ?1').bind(hoy).first<{ n: number }>();
+      const cupo = Math.max(0, nuevasPermitidas(vencidos?.n ?? 0) - (yaHoy?.n ?? 0));
+      const existentes = await env.DB.prepare('SELECT id FROM in_tarjeta WHERE leccion_id = ?1').bind(l.id).all<{ id: string }>();
+      const tiene = new Set(existentes.results.map((e) => e.id));
+      const nuevas = l.tarjetas.filter((t) => !tiene.has(`${l.id}|${t.id}`)).slice(0, cupo);
+      if (nuevas.length)
+        await env.DB.batch(
+          nuevas.map((t) =>
+            env.DB.prepare('INSERT OR IGNORE INTO in_tarjeta (id, leccion_id, es, en, paso, vence, introducida) VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6)').bind(
+              `${l.id}|${t.id}`, l.id, t.es, JSON.stringify(t.en), sumarDias(hoy, 1), hoy,
+            ),
+          ),
+        );
+      tarjetasNuevas = nuevas.length;
+    }
+    return ok({ tarjetas_nuevas: tarjetasNuevas });
+  }
+
+  // Responder un ítem de clase o de Mis errores. El servidor corrige y decide el modo del intento.
+  if (path === '/api/private/ingles/intento' && request.method === 'POST') {
+    const b = await cuerpo();
+    const cid = idCliente(b.cliente_id);
+    if (!cid) return invalido('Falta el id del intento.');
+    const previo = await env.DB.prepare('SELECT correcto, modo FROM in_intento WHERE cliente_id = ?1').bind(cid).first<{ correcto: number | null; modo: string }>();
+    if (previo) return ok({ correcto: previo.correcto === null ? null : previo.correcto === 1, modo: previo.modo, repetido: true });
+    const l = typeof b.leccion_id === 'string' ? await leccion(env, b.leccion_id) : null;
+    const act = l ? (actividades(l).find((a) => a.id === b.actividad_id) as Actividad | undefined) : undefined;
+    const it = act?.guiada?.find((x) => x.id === b.item_id);
+    if (!l || !act || !it) return invalido('El ítem no existe.');
+    const respuesta = typeof b.respuesta === 'string' ? b.respuesta.trim().slice(0, 2000) : '';
+    if (!respuesta) return invalido('Escribe una respuesta.');
+    const ayuda = b.ayuda === true;
+    const origen = b.origen === 'error' ? 'error' : 'clase';
+    const correcto = corregirItem(act, it, respuesta);
+    const antes = await env.DB.prepare('SELECT COUNT(*) AS n FROM in_intento WHERE leccion_id = ?1 AND actividad_id = ?2 AND item_id = ?3')
+      .bind(l.id, act.id, it.id)
+      .first<{ n: number }>();
+    const modo = ayuda ? 'asistido' : (antes?.n ?? 0) > 0 ? 'posterior' : 'primero';
+    const ahora = iso();
+    await env.DB.prepare(
+      'INSERT INTO in_intento (id, cliente_id, leccion_id, actividad_id, item_id, respuesta, correcto, modo, origen, fecha, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)',
+    )
+      .bind(crypto.randomUUID(), cid, l.id, act.id, it.id, respuesta, correcto === null ? null : correcto ? 1 : 0, modo, origen, hoy, ahora)
+      .run();
+    // Banco de errores.
+    let error_estado: { cerrado: boolean; aciertos: number } | null = null;
+    if (correcto !== null) {
+      const clave = `${l.id}|${act.id}|${it.id}`;
+      const e = await env.DB.prepare('SELECT * FROM in_error WHERE clave = ?1').bind(clave).first<Record<string, any>>();
+      const resultado = !correcto ? 'fallo' : ayuda ? 'ayuda' : 'autonomo';
+      if (e) {
+        // En clase, un acierto el mismo día en que fallaste no cierra nada: cuenta lo que haces en Mis errores o días después.
+        const previoEstado: EstadoError = { aciertos: JSON.parse(e.aciertos), cerrado: e.cerrado === 1, recurrencia: e.recurrencia, siguiente: e.siguiente };
+        if (resultado === 'fallo' && previoEstado.cerrado === false && fechaLima(Date.parse(e.actualizado)) === hoy && origen === 'clase') {
+          await env.DB.prepare('UPDATE in_error SET ultima_respuesta = ?1, actualizado = ?2 WHERE id = ?3').bind(respuesta, ahora, e.id).run();
+          error_estado = { cerrado: false, aciertos: previoEstado.aciertos.length };
+        } else {
+          const n = actualizarError(previoEstado, hoy, resultado);
+          await env.DB.prepare('UPDATE in_error SET aciertos = ?1, cerrado = ?2, recurrencia = ?3, siguiente = ?4, ultima_respuesta = ?5, actualizado = ?6 WHERE id = ?7')
+            .bind(JSON.stringify(n.aciertos), n.cerrado ? 1 : 0, n.recurrencia, n.siguiente, respuesta, ahora, e.id)
+            .run();
+          error_estado = { cerrado: n.cerrado, aciertos: n.aciertos.length };
+        }
+      } else if (!correcto) {
+        await env.DB.prepare(
+          `INSERT INTO in_error (id, clave, leccion_id, actividad_id, item_id, habilidad, enunciado, esperado, ultima_respuesta, siguiente, creado, actualizado)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)`,
+        )
+          .bind(crypto.randomUUID(), clave, l.id, act.id, it.id, act.habilidad, it.enunciado ?? it.audio ?? '', esperado(act, it), respuesta, sumarDias(hoy, 1), ahora)
+          .run();
+        error_estado = { cerrado: false, aciertos: 0 };
+      }
+    }
+    return ok({
+      correcto,
+      modo,
+      error: error_estado,
+      // La solución solo se devuelve después de responder.
+      solucion: correcto === false ? esperado(act, it) : null,
+      explicacion: it.explicacion ?? null,
+    });
+  }
+
+  // Práctica: repasos que vencen hoy y el banco de errores.
+  if (path === '/api/private/ingles/practica' && request.method === 'GET') {
+    const tarjetas = await env.DB.prepare('SELECT id, leccion_id, es, paso, vence FROM in_tarjeta WHERE vence <= ?1 ORDER BY vence, id LIMIT 100').bind(hoy).all();
+    const total = await env.DB.prepare('SELECT COUNT(*) AS n, MIN(vence) AS proxima FROM in_tarjeta WHERE vence > ?1').bind(hoy).first();
+    const errores = await env.DB.prepare(
+      'SELECT id, leccion_id, actividad_id, item_id, habilidad, enunciado, esperado, ultima_respuesta, aciertos, cerrado, recurrencia, siguiente, creado FROM in_error ORDER BY cerrado, siguiente, creado DESC LIMIT 200',
+    ).all<Record<string, any>>();
+    return ok({
+      hoy,
+      tarjetas: tarjetas.results,
+      futuras: total,
+      errores: errores.results.map((e) => ({ ...e, aciertos: JSON.parse(e.aciertos), cerrado: e.cerrado === 1, toca_hoy: e.cerrado === 0 && e.siguiente <= hoy })),
+    });
+  }
+
+  // Responder una tarjeta (del español al inglés). Fallo o ayuda → mañana otra vez.
+  const mTarjeta = /^\/api\/private\/ingles\/tarjeta\/(.+)$/.exec(path);
+  if (mTarjeta && request.method === 'POST') {
+    const t = await env.DB.prepare('SELECT * FROM in_tarjeta WHERE id = ?1').bind(decodeURIComponent(mTarjeta[1])).first<Record<string, any>>();
+    if (!t) return error(404, 'not_found', 'private', 'La tarjeta no existe.');
+    const b = await cuerpo();
+    const respuesta = typeof b.respuesta === 'string' ? b.respuesta.trim().slice(0, 500) : '';
+    const aceptadas = JSON.parse(t.en) as string[];
+    const correcto = respuesta ? aceptadas.some((r) => mismaRespuesta(r, respuesta)) : false;
+    const resultado = !correcto ? 'fallo' : b.ayuda === true ? 'ayuda' : 'autonomo';
+    // Una tarjeta que aún no vence se puede practicar, pero no avanza.
+    const n = siguienteRepaso({ paso: t.paso, vence: t.vence }, hoy, resultado);
+    await env.DB.prepare('UPDATE in_tarjeta SET paso = ?1, vence = ?2, ultima = ?3, aciertos = aciertos + ?4, fallos = fallos + ?5 WHERE id = ?6')
+      .bind(n.paso, n.vence, hoy, correcto ? 1 : 0, correcto ? 0 : 1, t.id)
+      .run();
+    return ok({ correcto, respuestas: aceptadas, vence: n.vence, otra_vez_hoy: n.otraVezHoy });
+  }
+
+  // Tiempo: la app manda un intervalo al empezar y lo extiende con un latido mientras la actividad está en pantalla.
+  if (path === '/api/private/ingles/sesion' && request.method === 'POST') {
+    const b = await cuerpo();
+    const id = idCliente(b.id);
+    const inicio = typeof b.inicio === 'string' ? Date.parse(b.inicio) : NaN;
+    const fin = typeof b.fin === 'string' ? Date.parse(b.fin) : NaN;
+    const ahora = Date.now();
+    if (!id || Number.isNaN(inicio) || Number.isNaN(fin) || fin <= inicio) return invalido('El intervalo no es válido.');
+    if (fin > ahora + 60_000 || fin - inicio > MAX_SESION_MS || inicio < ahora - 2 * 86_400_000) return invalido('El intervalo está fuera de rango.');
+    const l = typeof b.leccion_id === 'string' ? await leccion(env, b.leccion_id) : null;
+    const act = l ? actividades(l).find((a) => a.id === b.actividad_id) : undefined;
+    if (!l || !act) return invalido('La actividad no existe.');
+    await env.DB.prepare(
+      `INSERT INTO in_sesion (id, leccion_id, bloque_id, actividad_id, practica, habilidad, inicio, fin, fecha) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+       ON CONFLICT(id) DO UPDATE SET fin = MAX(in_sesion.fin, excluded.fin)`,
+    )
+      .bind(id, l.id, act.bloque, act.id, act.practica, act.habilidad, new Date(inicio).toISOString(), new Date(fin).toISOString(), fechaLima(inicio))
+      .run();
+    return ok({});
+  }
+
+  // Transcripción en inglés. El audio no se guarda.
+  if (path === '/api/private/ingles/transcribir' && request.method === 'POST') {
+    const tipo = request.headers.get('Content-Type') ?? '';
+    if (!/^audio\/(wav|x-wav)/.test(tipo)) return error(415, 'formato', 'private', 'Envía el audio como WAV.');
+    const audio = await request.arrayBuffer();
+    if (audio.byteLength > MAX_AUDIO_BYTES) return error(413, 'muy_grande', 'private', 'La grabación supera los 3 minutos.');
+    if (audio.byteLength < 1000) return invalido('La grabación está vacía.');
+    const r = await transcribir(env, audio, 'en');
+    if (!r.ok) {
+      const [estado, mensaje] = MENSAJES[r.codigo];
+      return error(estado, r.codigo, 'private', mensaje);
+    }
+    return ok({ texto: r.texto, palabras: contarPalabras(r.texto) });
+  }
+
+  // Guardar una toma: mediciones del iPhone y, si hubo, la transcripción. Se revisan las palabras clave.
+  if (path === '/api/private/ingles/toma' && request.method === 'POST') {
+    const b = await cuerpo();
+    const cid = idCliente(b.cliente_id);
+    if (!cid) return invalido('Falta el id de la toma.');
+    const ya = await env.DB.prepare('SELECT id FROM in_toma WHERE cliente_id = ?1').bind(cid).first<{ id: string }>();
+    if (ya) return ok({ id: ya.id, repetido: true });
+    const l = typeof b.leccion_id === 'string' ? await leccion(env, b.leccion_id) : null;
+    const act = l ? actividades(l).find((a) => a.id === b.actividad_id) : undefined;
+    if (!l || !act) return invalido('La actividad no existe.');
+    const duracion = entero(b.duracion_ms, 500, 200_000);
+    const habla = entero(b.habla_ms, 0, 200_000);
+    const pausas = entero(b.pausas, 0, 2000);
+    if (duracion === null || habla === null || pausas === null || habla > duracion) return invalido('Las mediciones no son válidas.');
+    const it = typeof b.item_id === 'string' ? act.guiada?.find((x) => x.id === b.item_id) : undefined;
+    const texto = typeof b.texto === 'string' && b.texto.trim() ? b.texto.trim().slice(0, 10_000) : null;
+    const claves = it?.claves ?? act.claves ?? [];
+    const id = crypto.randomUUID();
+    await env.DB.prepare(
+      `INSERT INTO in_toma (id, cliente_id, leccion_id, actividad_id, item_id, ronda, duracion_ms, habla_ms, pausas, texto, palabras, faltan, creado)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`,
+    )
+      .bind(
+        id, cid, l.id, act.id, it?.id ?? null, entero(b.ronda, 1, 3), duracion, habla, pausas, texto,
+        texto ? contarPalabras(texto) : null, texto ? JSON.stringify(faltantes(texto, claves)) : null, iso(),
+      )
+      .run();
+    return ok({ id, faltan: texto ? faltantes(texto, claves) : null, palabras: texto ? contarPalabras(texto) : null });
+  }
+
+  // JARVIS corrige un texto escrito o la transcripción de una toma. Primero marca, después corrige.
+  if (path === '/api/private/ingles/corregir' && request.method === 'POST') {
+    const b = await cuerpo();
+    const l = typeof b.leccion_id === 'string' ? await leccion(env, b.leccion_id) : null;
+    const act = l ? actividades(l).find((a) => a.id === b.actividad_id) : undefined;
+    if (!l || !act) return invalido('La actividad no existe.');
+    const texto = typeof b.texto === 'string' ? b.texto.trim().slice(0, 4000) : '';
+    if (contarPalabras(texto) < 2) return invalido('Escribe o graba algo primero.');
+    const oral = b.oral === true;
+    const it = typeof b.item_id === 'string' ? act.guiada?.find((x) => x.id === b.item_id) : undefined;
+    const r = await gemini(
+      env,
+      instruccionesCorreccion({ texto, consigna: act.consigna ?? it?.audio ?? act.objetivo, claves: it?.claves ?? act.claves ?? [], nivel: l.nivel, oral }),
+      { json: true, max: 1200 },
+    );
+    if (!r.ok) {
+      const m = { sin_clave: [503, 'JARVIS no está configurado.'], cuota: [429, 'Se agotó la cuota gratuita de JARVIS por ahora. Intenta más tarde.'], error: [502, 'JARVIS no respondió.'] }[r.motivo] as [number, string];
+      return error(m[0], r.motivo, 'private', m[1]);
+    }
+    const c = leerCorreccion(r.respuesta);
+    if (!c) return error(502, 'respuesta_invalida', 'private', 'JARVIS respondió en un formato que no entendí. Intenta de nuevo.');
+    const toma = idCliente(b.toma_id);
+    if (toma) await env.DB.prepare('UPDATE in_toma SET correccion = ?1 WHERE cliente_id = ?2').bind(JSON.stringify(c), toma).run();
+    return ok({ correccion: c });
+  }
+
+  // Inmersión: registro manual.
+  if (path === '/api/private/ingles/inmersion' && request.method === 'POST') {
+    const b = await cuerpo();
+    const cid = idCliente(b.cliente_id);
+    const minutos = entero(b.minutos, 1, 600);
+    const fecha = esFecha(b.fecha) ? b.fecha : hoy;
+    if (!cid || minutos === null) return invalido('Indica los minutos (1 a 600).');
+    if (fecha > hoy) return invalido('La fecha no puede ser futura.');
+    if (!['escuchar', 'leer', 'ver', 'conversar'].includes(b.tipo)) return invalido('Elige qué hiciste.');
+    await env.DB.prepare('INSERT OR IGNORE INTO in_inmersion (id, cliente_id, fecha, minutos, tipo, detalle, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)')
+      .bind(crypto.randomUUID(), cid, fecha, minutos, b.tipo, typeof b.detalle === 'string' ? b.detalle.slice(0, 300) : null, iso())
+      .run();
+    return ok({});
+  }
+
+  // Progreso: solo cifras medidas. Lo que no se evaluó queda «sin evaluar».
+  if (path === '/api/private/ingles/progreso' && request.method === 'GET') {
+    const desde = sumarDias(hoy, -13);
+    const sesiones = await env.DB.prepare('SELECT * FROM in_sesion').all<FilaSesion>();
+    const recientes = sesiones.results.filter((s) => s.fecha >= desde);
+    const intentos = await env.DB.prepare(
+      "SELECT modo, correcto, COUNT(*) AS n FROM in_intento WHERE correcto IS NOT NULL AND origen = 'clase' GROUP BY modo, correcto",
+    ).all<{ modo: string; correcto: number; n: number }>();
+    const habilidad = await env.DB.prepare(
+      `SELECT e.habilidad AS habilidad, SUM(e.cerrado) AS cerrados, COUNT(*) AS total FROM in_error e GROUP BY e.habilidad`,
+    ).all<{ habilidad: string; cerrados: number; total: number }>();
+    const tomas = await env.DB.prepare('SELECT COUNT(*) AS n, SUM(habla_ms) AS habla FROM in_toma').first<{ n: number; habla: number | null }>();
+    const inmersion = await env.DB.prepare('SELECT fecha, SUM(minutos) AS m FROM in_inmersion WHERE fecha >= ?1 GROUP BY fecha').bind(desde).all();
+    const total = tiempoEfectivo(sesiones.results.map((s) => ({ inicio: Date.parse(s.inicio), fin: Date.parse(s.fin) })));
+    const porTipo = sumarPor(sesiones.results, (s) => s.practica);
+    return ok({
+      total_ms: total,
+      por_dia: sumarPor(recientes, (s) => s.fecha),
+      por_tipo: porTipo,
+      balance: balanceTipos(porTipo),
+      por_habilidad: sumarPor(sesiones.results, (s) => s.habilidad),
+      primer_intento: intentos.results,
+      errores_por_habilidad: habilidad.results,
+      habla_ms: tomas?.habla ?? 0,
+      tomas: tomas?.n ?? 0,
+      inmersion: inmersion.results,
+      // Nada de esto es una evaluación: las pruebas de nivel aún no existen.
+      evaluacion: Object.fromEntries(HABILIDADES.map((h) => [h, null])),
+      tipos: TIPOS_PRACTICA,
+    });
+  }
+
+  if (/^\/api\/private\/ingles\/leccion\//.test(path) && !PATRON_LECCION.test(path.split('/').pop() ?? '')) return error(404, 'not_found', 'private', 'La lección no existe.');
+  return error(404, 'not_found', 'private', 'Ruta no encontrada.');
+}

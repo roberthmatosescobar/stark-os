@@ -1,0 +1,166 @@
+// Stark English Academy (0.24): sincronización, corrección en el servidor, errores, repasos, tiempo y JARVIS.
+// La lección de prueba es sintética: el contenido real vive solo en el repositorio privado.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+// @ts-expect-error módulo JS de pruebas
+import { startServer } from '../server.mjs';
+import { analizarLeccion } from '../../worker/ingles-leccion';
+import { fechaLima, sumarDias } from '../../worker/ingles-calculo';
+
+let server: any;
+let cookie = '';
+const llamar = (path: string, init: RequestInit = {}) =>
+  fetch(server.url + path, { ...init, headers: { 'Content-Type': 'application/json', Origin: server.url, Cookie: cookie, ...(init.headers ?? {}) } }).then(
+    async (r) => ({ status: r.status, body: (await r.json().catch(() => null)) as any }),
+  );
+const post = (path: string, body: unknown) => llamar(path, { method: 'POST', body: JSON.stringify(body) });
+const uid = () => crypto.randomUUID();
+
+const ej = { en: 'Hello.', es: 'Hola.', nota: '' };
+const base = (id: string, tipo: string, practica: string, habilidad: string, minutos: number, extra: object) => ({
+  id, tipo, practica, habilidad, titulo: `Actividad ${id}`, minutos, objetivo: 'o', ensenanza: 'e', ejemplo: ej, pista: 'p', solucion: 's', ejemplo2: ej, evidencia: 'v', ...extra,
+});
+export function leccionPrueba(version = '1.0') {
+  return {
+    formato: 'stark-english/1', id: 'ENG-A1-900', version, nivel: 'A1', curso: 'Prueba', unidad: '0', semana: 1, dia: 1,
+    titulo: 'Lección de prueba', meta: 'Probar', estado: 'prueba', fuente: 'sintética',
+    bloques: [
+      {
+        id: 'academico', nombre: 'Académico', minutos: 90,
+        actividades: [
+          base('a1', 'eleccion', 'lengua', 'vocabulary', 45, { guiada: [{ id: '1', enunciado: 'Mañana', opciones: ['Good morning', 'Good night'], correcta: 0 }] }),
+          base('a2', 'escribir', 'lengua', 'grammar', 45, { guiada: [{ id: '1', enunciado: 'Soy de Lima.', respuestas: ["I'm from Lima"], explicacion: 'I am + from.' }] }),
+        ],
+      },
+      { id: 'escucha', nombre: 'Escucha', minutos: 30, actividades: [base('b1', 'shadowing', 'fluidez', 'pronunciation', 30, { frases: ['Hello.'] })] },
+      {
+        id: 'comunicacion', nombre: 'Comunicación', minutos: 60,
+        actividades: [base('c1', 'produccion', 'output', 'speaking', 60, { modo: 'oral', consigna: 'Preséntate', claves: ["I'm", 'from'] })],
+      },
+    ],
+    tarjetas: [{ id: 't1', es: 'Mucho gusto.', en: ['Nice to meet you'] }, { id: 't2', es: 'Buenos días.', en: ['Good morning'] }],
+  };
+}
+
+const hoy = () => fechaLima(server.ahora());
+
+beforeAll(async () => {
+  server = await startServer(8811);
+  cookie = server.crearSesion();
+}, 120_000);
+afterAll(() => server?.stop());
+
+describe('Lecciones', () => {
+  it('el validador rechaza bloques que no suman y respuestas correctas fuera de rango', () => {
+    expect(typeof analizarLeccion(JSON.stringify(leccionPrueba()))).toBe('object');
+    const mal = leccionPrueba();
+    mal.bloques[0].minutos = 80;
+    expect(analizarLeccion(JSON.stringify(mal))).toMatch(/suman 90 min, no 80/);
+    const mal2 = leccionPrueba();
+    (mal2.bloques[0].actividades[0] as any).guiada[0].correcta = 5;
+    expect(analizarLeccion(JSON.stringify(mal2))).toMatch(/respuesta correcta/);
+    expect(analizarLeccion('{nope')).toMatch(/JSON/);
+  });
+
+  it('sincroniza desde el repositorio privado y solo vuelve a descargar lo que cambió', async () => {
+    server.ediciones.ingles.push({ path: 'academia/ingles/ENG-A1-900.json', sha: 'a1', contenido: JSON.stringify(leccionPrueba()) });
+    server.ediciones.ingles.push({ path: 'academia/ingles/roto.json', sha: 'b1', contenido: '{"formato":"otro"}' });
+    const r = await post('/api/private/ingles/sincronizar', {});
+    expect(r.body.sync).toMatchObject({ estado: 'ok', revisados: 2, cargados: ['ENG-A1-900 v1.0'] });
+    expect(r.body.sync.errores[0]).toMatchObject({ archivo: 'roto.json' });
+    const r2 = await post('/api/private/ingles/sincronizar', {});
+    expect(r2.body.sync.cargados).toEqual([]);
+    const res = (await llamar('/api/private/ingles')).body;
+    expect(res.lecciones).toEqual([expect.objectContaining({ id: 'ENG-A1-900', minutos: 180, actividades: 4, hechas: 0 })]);
+    expect(res.plan).toMatchObject({ inicio: '2026-12-21', resumen: { horas: 525 } });
+  });
+});
+
+describe('Clase', () => {
+  it('el servidor corrige: un fallo crea un error y devuelve la solución; el modo distingue primero, asistido y posterior', async () => {
+    const f = await post('/api/private/ingles/intento', { cliente_id: uid(), leccion_id: 'ENG-A1-900', actividad_id: 'a2', item_id: '1', respuesta: 'I from Lima' });
+    expect(f.body).toMatchObject({ correcto: false, modo: 'primero', solucion: "I'm from Lima", error: { cerrado: false, aciertos: 0 } });
+    const a = await post('/api/private/ingles/intento', { cliente_id: uid(), leccion_id: 'ENG-A1-900', actividad_id: 'a2', item_id: '1', respuesta: 'i am from lima', ayuda: true });
+    expect(a.body).toMatchObject({ correcto: true, modo: 'asistido', solucion: null });
+    const e = await post('/api/private/ingles/intento', { cliente_id: uid(), leccion_id: 'ENG-A1-900', actividad_id: 'a1', item_id: '1', respuesta: '0' });
+    expect(e.body).toMatchObject({ correcto: true, modo: 'primero', error: null });
+  });
+
+  it('un intento repetido (mismo id) no se cuenta dos veces', async () => {
+    const id = uid();
+    await post('/api/private/ingles/intento', { cliente_id: id, leccion_id: 'ENG-A1-900', actividad_id: 'a1', item_id: '1', respuesta: '1' });
+    const r = await post('/api/private/ingles/intento', { cliente_id: id, leccion_id: 'ENG-A1-900', actividad_id: 'a1', item_id: '1', respuesta: '1' });
+    expect(r.body).toMatchObject({ repetido: true, modo: 'posterior' });
+  });
+
+  it('el error se cierra con dos aciertos autónomos en días distintos', async () => {
+    const p = (await llamar('/api/private/ingles/practica')).body;
+    const err = p.errores.find((e: any) => e.actividad_id === 'a2');
+    expect(err).toMatchObject({ esperado: "I'm from Lima", cerrado: false, toca_hoy: false });
+    // Simula que el acierto anterior fue ayer.
+    server.sql(`UPDATE in_error SET aciertos = '["${sumarDias(hoy(), -1)}"]', siguiente = '${hoy()}' WHERE id = '${err.id}'`);
+    const r = await post('/api/private/ingles/intento', { cliente_id: uid(), leccion_id: 'ENG-A1-900', actividad_id: 'a2', item_id: '1', respuesta: "I'm from Lima", origen: 'error' });
+    expect(r.body.error).toEqual({ cerrado: true, aciertos: 2 });
+  });
+
+  it('guarda dónde quedaste y, al terminar todo, las tarjetas entran al repaso para mañana', async () => {
+    await post('/api/private/ingles/progreso', { leccion_id: 'ENG-A1-900', actividad_id: 'a2', item: 0, borrador: 'mi borrador' });
+    expect((await llamar('/api/private/ingles')).body.cursor).toMatchObject({ leccion_id: 'ENG-A1-900', actividad_id: 'a2' });
+    for (const a of ['a1', 'a2', 'b1']) await post('/api/private/ingles/progreso', { leccion_id: 'ENG-A1-900', actividad_id: a, estado: 'hecha' });
+    const r = await post('/api/private/ingles/progreso', { leccion_id: 'ENG-A1-900', actividad_id: 'c1', estado: 'hecha' });
+    expect(r.body.tarjetas_nuevas).toBe(2);
+    const l = (await llamar('/api/private/ingles/leccion/ENG-A1-900')).body;
+    expect(l.progreso.a2).toMatchObject({ estado: 'hecha', borrador: 'mi borrador' });
+    expect((await llamar('/api/private/ingles/practica')).body.tarjetas).toEqual([]);
+  });
+
+  it('tarjeta: acierto sube el intervalo; fallo vuelve a mañana', async () => {
+    server.sql(`UPDATE in_tarjeta SET vence = '${hoy()}'`);
+    const t = (await llamar('/api/private/ingles/practica')).body.tarjetas;
+    expect(t).toHaveLength(2);
+    const ok = await post(`/api/private/ingles/tarjeta/${encodeURIComponent('ENG-A1-900|t1')}`, { respuesta: 'nice to meet you!' });
+    expect(ok.body).toMatchObject({ correcto: true, vence: sumarDias(hoy(), 3) });
+    const mal = await post(`/api/private/ingles/tarjeta/${encodeURIComponent('ENG-A1-900|t2')}`, { respuesta: 'good night' });
+    expect(mal.body).toMatchObject({ correcto: false, vence: sumarDias(hoy(), 1), otra_vez_hoy: true, respuestas: ['Good morning'] });
+  });
+});
+
+describe('Tiempo, voz y JARVIS', () => {
+  it('suma el tiempo real sin contar solapes y lo reparte por tipo de práctica', async () => {
+    const ahora = server.ahora();
+    const s = (id: string, act: string, ini: number, fin: number) =>
+      post('/api/private/ingles/sesion', { id, leccion_id: 'ENG-A1-900', actividad_id: act, inicio: new Date(ahora - ini).toISOString(), fin: new Date(ahora - fin).toISOString() });
+    expect((await s('sesion-aaaa-1', 'a1', 600_000, 300_000)).status).toBe(200);
+    await s('sesion-aaaa-1', 'a1', 600_000, 240_000); // latido: extiende el mismo intervalo
+    await s('sesion-bbbb-2', 'c1', 300_000, 0); // se solapa 60 s con el anterior
+    expect((await s('sesion-cccc-3', 'a1', 0, -3_600_000)).status).toBe(400); // fin en el futuro
+    const p = (await llamar('/api/private/ingles/progreso')).body;
+    expect(p.total_ms).toBe(600_000);
+    expect(p.por_tipo).toEqual({ lengua: 360_000, output: 300_000 });
+    expect(p.evaluacion.listening).toBeNull();
+  });
+
+  it('transcribe en inglés y revisa las palabras clave; el audio no se guarda', async () => {
+    server.ediciones.whisperTexto = "Hello, I'm Roberth.";
+    const wav = new Uint8Array(4000);
+    const r = await fetch(server.url + '/api/private/ingles/transcribir', { method: 'POST', body: wav, headers: { 'Content-Type': 'audio/wav', Origin: server.url, Cookie: cookie } });
+    expect(await r.json()).toMatchObject({ ok: true, texto: "Hello, I'm Roberth.", palabras: 3 });
+    expect(server.ediciones.whisper.at(-1).language).toBe('en');
+    const t = await post('/api/private/ingles/toma', { cliente_id: 'toma-aaaa-0001', leccion_id: 'ENG-A1-900', actividad_id: 'c1', duracion_ms: 9000, habla_ms: 7000, pausas: 2, texto: "Hello, I'm Roberth." });
+    expect(t.body.faltan).toEqual(['from']);
+  });
+
+  it('JARVIS marca primero (pistas sin la respuesta) y luego entrega la corrección', async () => {
+    const r = await post('/api/private/ingles/corregir', { leccion_id: 'ENG-A1-900', actividad_id: 'c1', texto: 'Hello I Roberth, I from Lima', oral: true, toma_id: 'toma-aaaa-0001' });
+    expect(r.body.correccion.marcas[0]).toMatchObject({ fragmento: 'I from Lima', pista: 'Falta el verbo to be.' });
+    const prompt = server.ediciones.gemini.at(-1).cuerpo.contents[0].parts[0].text;
+    expect(prompt).toMatch(/No evalúes el acento/);
+    const l = (await llamar('/api/private/ingles/leccion/ENG-A1-900')).body;
+    expect(l.tomas[0].correccion.corregido).toBe("Hello, I'm Roberth. I'm from Lima.");
+  });
+
+  it('inmersión: minutos manuales, sin fechas futuras', async () => {
+    expect((await post('/api/private/ingles/inmersion', { cliente_id: uid(), minutos: 45, tipo: 'escuchar', detalle: 'podcast' })).status).toBe(200);
+    expect((await post('/api/private/ingles/inmersion', { cliente_id: uid(), minutos: 10, tipo: 'leer', fecha: sumarDias(hoy(), 2) })).status).toBe(400);
+    expect((await llamar('/api/private/ingles')).body.semana.inmersion_min).toBe(45);
+  });
+});
