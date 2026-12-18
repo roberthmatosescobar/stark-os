@@ -3,6 +3,7 @@
 // - Los diagramas Mermaid se dibujan con un componente propio (sin ejecutar código del archivo).
 // - Los controles descritos en la clase (agenda, simulador, gráficos, selector, casillas, prompts) se reconstruyen
 //   a partir de sus tablas y textos. Las fórmulas del simulador se evalúan con un intérprete aritmético mínimo.
+import { ejercicioDe } from '../lib/consigna';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { marked, type Token, type Tokens } from 'marked';
 import { claveDe } from '../lib/executive';
@@ -377,8 +378,7 @@ export function CabeceraSeccion({ titulo, franja }: { titulo: string; franja: st
   );
 }
 
-/** La línea base de SEA-001 es un ejercicio común a todas las clases; el resto se guarda con su nombre. */
-export const ejercicioDe = (nombre: string) => (/^l[ií]nea base$/i.test(nombre.trim()) ? 'linea_base' : nombre.trim());
+export { ejercicioDe };
 
 function BotonGrabar({ claseId, nombre, practicas }: { claseId: string; nombre: string; practicas?: Record<string, number> }) {
   const ejercicio = ejercicioDe(nombre);

@@ -1,3 +1,5 @@
+import { ConsignaEjercicio, TarjetaConsigna } from '../components/ConsignaEjercicio';
+import type { Consigna } from '../lib/consigna';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from '../lib/router';
 import { api, ApiError } from '../lib/api';
@@ -44,6 +46,16 @@ const EJERCICIOS: Record<string, string> = {
 };
 const nombreEjercicio = (e: string) => EJERCICIOS[e] ?? e;
 
+const CONSIGNA_LIBRE: Consigna = {
+  titulo: 'Práctica libre',
+  duracion: 'Hasta 3 minutos',
+  bloques: [
+    { tipo: 'parrafo', texto: 'Graba lo que quieras ensayar: una intervención, un pitch o la respuesta a una pregunta difícil.' },
+    { tipo: 'numerada', items: ['Decide antes de grabar qué quieres decir y a quién.', 'Pulsa **Grabar** y habla sin leer.', 'Escucha la grabación, revisa pausas y muletillas, y anota qué cambiarías.'] },
+    { tipo: 'parrafo', texto: 'No se compara con tu línea base: es para practicar sin presión.' },
+  ],
+};
+
 const PROMPT_GEMINI =
   'Transcribe literalmente este audio en español, sin corregir ni limpiar nada: escribe todas las muletillas y vacilaciones (eh, em, mmm, este, o sea, bueno, ¿no?), las repeticiones y las frases cortadas. Después, haz una tabla con cuántas veces aparece cada muletilla.';
 
@@ -72,7 +84,7 @@ const INDICADORES: Indicador[] = [
 export function LabVoz() {
   const params = new URLSearchParams(window.location.search);
   const ejercicioUrl = params.get('ejercicio')?.slice(0, 120) ?? '';
-  const claseUrl = /^SEA-\d{3}$/.test(params.get('clase') ?? '') ? params.get('clase') : null;
+  const claseUrl = /^(SEA|SAI)-\d{3}$/.test(params.get('clase') ?? '') ? params.get('clase') : null;
   const [lista, setLista] = useState<Grabacion[] | null>(null);
   const [estado, setEstado] = useState<'cargando' | 'ok' | 'sin_sesion' | 'error'>('cargando');
   const [error, setError] = useState('');
@@ -145,6 +157,11 @@ export function LabVoz() {
             <p className="mt-2 max-w-[68ch] text-[13px] text-muted">
               Responde siempre la misma pregunta de tu línea base de SEA-001, sin preparación, durante unos 2 minutos. Así la comparación es justa: cambia tu forma de hablar, no la tarea.
             </p>
+          )}
+          {ejercicio === 'libre' ? (
+            <TarjetaConsigna consigna={CONSIGNA_LIBRE} />
+          ) : (
+            <ConsignaEjercicio clase={ejercicio === 'linea_base' ? 'SEA-001' : (claseUrl ?? 'SEA-001')} ejercicio={ejercicio} marcador="Grabar" />
           )}
 
           <Grabador ejercicio={ejercicio} claseId={claseUrl} base={base} onGuardado={cargar} />
