@@ -91,6 +91,15 @@ export function Explorar() {
           <h3 className="text-[16px] font-medium">🎙️ Laboratorio de voz</h3>
           <p className="mt-0.5 text-[14px] text-muted">Graba, mide tu velocidad y tus pausas, y compara con tu línea base.</p>
         </Link>
+
+        <Link to="/explorar/ingles" className={`${tarjeta} mt-5 p-5`}>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Stark English Academy</p>
+          <h3 className="mt-1 font-display text-[22px] font-semibold leading-snug">Del English I al C2</h3>
+          <p className="mt-2 text-[15px] text-muted">
+            Clases diarias en tres bloques, repasos espaciados, tus errores hasta resolverlos y JARVIS corrigiendo lo que escribes y lo que dices.
+          </p>
+          <p className="mt-3 text-[15px] font-semibold text-accent">Ir a la clase →</p>
+        </Link>
       </Grupo>
 
       <Grupo titulo="Biblioteca">

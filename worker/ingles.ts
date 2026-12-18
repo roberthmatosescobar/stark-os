@@ -188,7 +188,9 @@ export async function rutasIngles(request: Request, env: Env, path: string): Pro
     const errores = await env.DB.prepare('SELECT COUNT(*) AS abiertos, SUM(CASE WHEN siguiente <= ?1 THEN 1 ELSE 0 END) AS hoy FROM in_error WHERE cerrado = 0').bind(hoy).first<{ abiertos: number; hoy: number | null }>();
     const inmersion = await env.DB.prepare('SELECT COALESCE(SUM(minutos), 0) AS m FROM in_inmersion WHERE fecha >= ?1').bind(lunes).first<{ m: number }>();
     const dia = diasEntre(PLAN.inicio, hoy);
+    const todas = await env.DB.prepare('SELECT inicio, fin FROM in_sesion').all<{ inicio: string; fin: string }>();
     return ok({
+      total_ms: tiempoEfectivo(todas.results.map((s) => ({ inicio: Date.parse(s.inicio), fin: Date.parse(s.fin) }))),
       lecciones: lecciones.results.map(({ contenido, ...l }) => ({
         ...l,
         actividades: actividades(JSON.parse(contenido) as Leccion).length,

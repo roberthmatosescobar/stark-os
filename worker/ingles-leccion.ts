@@ -46,6 +46,8 @@ export interface Actividad {
   solucion: string;
   ejemplo2: Ejemplo;
   evidencia: string;
+  /** Técnica de estudio que entrena esta actividad (id del catálogo de técnicas de la app). */
+  tecnica?: string;
 }
 export interface Bloque {
   id: 'academico' | 'escucha' | 'comunicacion';

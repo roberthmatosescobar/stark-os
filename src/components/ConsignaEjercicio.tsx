@@ -4,7 +4,7 @@ import { consignaDe, type Consigna } from '../lib/consigna';
 import { executiveApi } from '../lib/executive';
 
 /** Negritas, cursivas y enlaces como texto; nada de HTML. */
-function enLinea(t: string): ReactNode[] {
+export function enLinea(t: string): ReactNode[] {
   const partes = t.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return partes.map((p, i) =>
     /^\*\*[^*]+\*\*$/.test(p) ? <strong key={i} className="font-semibold text-ink">{p.slice(2, -2)}</strong> : /^\*[^*]+\*$/.test(p) ? <em key={i}>{p.slice(1, -1)}</em> : p,
