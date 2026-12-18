@@ -23,18 +23,20 @@ function Parrafos({ texto }: { texto: string }) {
   );
 }
 
-function Escuchar({ id, texto, etiqueta = 'Escuchar' }: { id: string; texto: string; etiqueta?: string }) {
-  const { hablar, hablando, disponible } = useHablar(id);
+export function Escuchar({ id, texto, etiqueta = 'Escuchar' }: { id: string; texto: string; etiqueta?: string }) {
+  const { hablar, hablando, aviso } = useHablar(id);
   const lento = useHablar(`${id}-lento`);
-  if (!disponible) return <p className="text-[13px] text-muted">Este navegador no puede leer en voz alta.</p>;
   return (
-    <div className="flex flex-wrap gap-2">
-      <button type="button" onClick={() => hablar(texto, 1)} className={`${boton} ${hablando ? 'border-accent text-accent' : ''}`} aria-label={`${etiqueta} a velocidad normal`}>
-        {hablando ? '■ Detener' : `▶ ${etiqueta}`}
-      </button>
-      <button type="button" onClick={() => lento.hablar(texto, 0.75)} className={`${boton} ${lento.hablando ? 'border-accent text-accent' : ''}`} aria-label={`${etiqueta} lento`}>
-        {lento.hablando ? '■ Detener' : '▶ Lento'}
-      </button>
+    <div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => hablar(texto, 1)} className={`${boton} ${hablando ? 'border-accent text-accent' : ''}`} aria-label={`${etiqueta} a velocidad normal`}>
+          {hablando ? '■ Detener' : `▶ ${etiqueta}`}
+        </button>
+        <button type="button" onClick={() => lento.hablar(texto, 0.75)} className={`${boton} ${lento.hablando ? 'border-accent text-accent' : ''}`} aria-label={`${etiqueta} lento`}>
+          {lento.hablando ? '■ Detener' : '▶ Lento'}
+        </button>
+      </div>
+      {(aviso || lento.aviso) && <p role="alert" className="mt-1 text-[13px] text-amber-200">{aviso || lento.aviso}</p>}
     </div>
   );
 }
@@ -57,7 +59,7 @@ function Ejemplo({ titulo, e, id }: { titulo: string; e: Actividad['ejemplo']; i
 }
 
 /** JARVIS: primero marca dónde está el error (para que te corrijas), luego muestra la corrección. */
-function Jarvis({ leccionId, a, itemId, texto, oral, tomaId, inicial }: { leccionId: string; a: Actividad; itemId?: string; texto: string; oral: boolean; tomaId?: string; inicial?: Correccion | null }) {
+export function Jarvis({ leccionId, a, itemId, texto, oral, tomaId, inicial, tema }: { leccionId: string; a: Actividad; itemId?: string; texto: string; oral: boolean; tomaId?: string; inicial?: Correccion | null; tema?: string }) {
   const [c, setC] = useState<Correccion | null>(inicial ?? null);
   const [ver, setVer] = useState(false);
   const [estado, setEstado] = useState<'' | 'pidiendo'>('');
@@ -66,7 +68,7 @@ function Jarvis({ leccionId, a, itemId, texto, oral, tomaId, inicial }: { leccio
     setEstado('pidiendo');
     setAviso('');
     try {
-      setC((await inglesApi.corregir({ leccion_id: leccionId, actividad_id: a.id, item_id: itemId, texto, oral, toma_id: tomaId })).correccion);
+      setC((await inglesApi.corregir({ leccion_id: leccionId, actividad_id: a.id, item_id: itemId, texto, oral, toma_id: tomaId, tema })).correccion);
       setVer(false);
     } catch (e) {
       setAviso(e instanceof Error ? e.message : 'JARVIS no respondió.');
@@ -281,7 +283,7 @@ function Guiada({ leccionId, a, inicio, resueltos, onAvance }: { leccionId: stri
   );
 }
 
-export function ActividadIngles({ d, a, onCambio }: { d: DetalleLeccion; a: Actividad & { bloque: string }; onCambio: () => void }) {
+export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccion; a: Actividad & { bloque: string }; onCambio: () => void; pomodoro?: ReactNode }) {
   const l = d.leccion;
   const prog = d.progreso[a.id];
   const hecha = prog?.estado === 'hecha';
@@ -498,6 +500,7 @@ export function ActividadIngles({ d, a, onCambio }: { d: DetalleLeccion; a: Acti
         <button type="button" onClick={() => setVerReloj(!verReloj)} className="mt-2 text-[13px] text-muted" aria-label={verReloj ? 'Ocultar cronómetro' : 'Mostrar cronómetro'}>
           ⏱ {verReloj ? `${reloj(ms)} en esta actividad · se pausa si sales` : 'Mostrar cronómetro'}
         </button>
+        {pomodoro}
       </header>
 
       <section aria-label="Aprende" className={caja}>

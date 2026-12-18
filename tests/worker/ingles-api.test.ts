@@ -164,3 +164,36 @@ describe('Tiempo, voz y JARVIS', () => {
     expect((await llamar('/api/private/ingles')).body.semana.inmersion_min).toBe(45);
   });
 });
+
+describe('0.24.1: voz, laboratorio y Pomodoro', () => {
+  it('genera el audio de una frase una sola vez y luego lo sirve desde D1', async () => {
+    const pedir = () => fetch(server.url + '/api/private/ingles/voz', { method: 'POST', body: JSON.stringify({ texto: 'Nice to meet you.' }), headers: { 'Content-Type': 'application/json', Origin: server.url, Cookie: cookie } });
+    const a = await pedir();
+    expect(a.headers.get('content-type')).toBe('audio/mpeg');
+    expect((await a.arrayBuffer()).byteLength).toBe(400);
+    const antes = server.ediciones.tts.length;
+    expect((await (await pedir()).arrayBuffer()).byteLength).toBe(400);
+    expect(server.ediciones.tts.length).toBe(antes);
+    expect(server.ediciones.tts[0]).toMatchObject({ modelo: '@cf/myshell-ai/melotts', prompt: 'Nice to meet you.' });
+  });
+
+  it('la práctica libre del laboratorio guarda tomas y JARVIS las corrige con el tema elegido', async () => {
+    const t = await post('/api/private/ingles/toma', { cliente_id: 'libre-aaaa-0001', leccion_id: 'LIBRE', actividad_id: 'libre', duracion_ms: 8000, habla_ms: 6000, pausas: 1, texto: 'I from Lima' });
+    expect(t.status).toBe(200);
+    const c = await post('/api/private/ingles/corregir', { leccion_id: 'LIBRE', actividad_id: 'libre', texto: 'I from Lima and I like', oral: true, tema: 'my city', toma_id: 'libre-aaaa-0001' });
+    expect(c.body.correccion.marcas).toHaveLength(1);
+    expect(server.ediciones.gemini.at(-1).cuerpo.contents[0].parts[0].text).toMatch(/Hablar sobre: my city/);
+    const lab = (await llamar('/api/private/ingles/laboratorio')).body;
+    expect(lab.tomas[0]).toMatchObject({ leccion_id: 'LIBRE', texto: 'I from Lima' });
+    expect(lab.tomas[0].correccion.corregido).toBeTruthy();
+  });
+
+  it('el Pomodoro acepta una lección de inglés y su tiempo aparece en el resumen', async () => {
+    const r = await post('/api/private/pomodoro/iniciar', { tipo: 'enfoque', clase_id: 'ENG-A1-900', minutos: 25 });
+    expect(r.status).toBe(200);
+    expect(r.body.activo).toMatchObject({ clase_id: 'ENG-A1-900' });
+    expect(r.body.activo.titulo).toContain('Lección de prueba');
+    expect((await post('/api/private/pomodoro/iniciar', { tipo: 'enfoque', clase_id: 'ENG-XX-1' })).status).toBe(400);
+    expect((await llamar('/api/private/ingles')).body.pomodoro_hoy).toMatchObject({ minutos: expect.any(Number) });
+  });
+});

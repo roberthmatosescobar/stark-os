@@ -40,6 +40,7 @@ function servirEdiciones(port) {
     ntfy: [],
     clases: [],
     ingles: [],
+    tts: [],
     whisper: [],
     whisperTexto: 'Bueno, mi propuesta es aprobar el piloto. Este, o sea, tenemos tres razones, ¿no?',
     whisperModo: 'ok',
@@ -198,6 +199,17 @@ function servirEdiciones(port) {
           estado.whisper.push({ language: d.language, bytes: Math.floor(((d.audio ?? '').length * 3) / 4) });
           if (estado.whisperModo === 'cuota') return res.writeHead(429).end('{}');
           res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ text: estado.whisperTexto }));
+        });
+      return;
+    }
+    // Voz en inglés simulada (Workers AI): devuelve un MP3 falso en base64 y cuenta las llamadas.
+    if (req.method === 'POST' && req.url === '/tts') {
+      let cuerpo = '';
+      req
+        .on('data', (d) => (cuerpo += d))
+        .on('end', () => {
+          estado.tts.push(JSON.parse(cuerpo || '{}'));
+          res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ audio: Buffer.alloc(400, 7).toString('base64') }));
         });
       return;
     }

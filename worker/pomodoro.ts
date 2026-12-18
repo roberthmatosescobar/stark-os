@@ -209,7 +209,9 @@ export async function iniciar(
     tema = a.tema;
     titulo = a.titulo;
   } else if (datos.clase_id) {
-    const c = await env.DB.prepare('SELECT titulo FROM ea_clase WHERE id = ?1 AND vigente = 1').bind(datos.clase_id).first<{ titulo: string }>();
+    // Clases de la Executive/IA (ea_clase) o lecciones de la English Academy (in_leccion).
+    const tabla = datos.clase_id.startsWith('ENG-') ? 'in_leccion' : 'ea_clase';
+    const c = await env.DB.prepare(`SELECT titulo FROM ${tabla} WHERE id = ?1 AND vigente = 1`).bind(datos.clase_id).first<{ titulo: string }>();
     if (!c) return 'La clase no existe.';
     tema = 'estudios';
     titulo = titulo ?? `${datos.clase_id} · ${c.titulo}`;
@@ -491,7 +493,7 @@ export async function rutasPomodoro(request: Request, env: Env, path: string): P
     const b = await cuerpo();
     if (b.tipo !== 'enfoque' && b.tipo !== 'descanso') return invalido('Elige enfoque o descanso.');
     if (b.aviso_id != null && (typeof b.aviso_id !== 'string' || !/^[0-9a-f-]{36}$/.test(b.aviso_id))) return invalido('Pendiente no válido.');
-    if (b.clase_id != null && (typeof b.clase_id !== 'string' || !CODIGO_CLASE.test(b.clase_id))) return invalido('Clase no válida.');
+    if (b.clase_id != null && (typeof b.clase_id !== 'string' || !(CODIGO_CLASE.test(b.clase_id) || /^ENG-[A-C][12]-\d{3}$/.test(b.clase_id)))) return invalido('Clase no válida.');
     if (b.serie != null && (!Number.isInteger(b.serie) || (b.serie as number) < 1 || (b.serie as number) > 12)) return invalido('Una serie puede tener de 1 a 12 pomodoros.');
     if (b.minutos != null && (!Number.isInteger(b.minutos) || (b.minutos as number) < 1 || (b.minutos as number) > 180)) return invalido('La duración debe ser de 1 a 180 minutos.');
     const p = await iniciar(env, { tipo: b.tipo, aviso_id: (b.aviso_id as string) ?? null, clase_id: (b.clase_id as string) ?? null, serie: (b.serie as number) ?? 1, minutos: b.minutos as number | undefined, titulo: typeof b.titulo === 'string' ? b.titulo : null }, ahoraMs);

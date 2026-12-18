@@ -100,6 +100,10 @@ export function Explorar() {
           </p>
           <p className="mt-3 text-[15px] font-semibold text-accent">Ir a la clase →</p>
         </Link>
+        <Link to="/explorar/ingles/laboratorio" className={`${tarjeta} ml-4 mt-2 border-l-2 border-l-accent/50`}>
+          <h3 className="text-[16px] font-medium">🎧 Laboratorio de inglés</h3>
+          <p className="mt-0.5 text-[14px] text-muted">Habla en inglés, escúchate y deja que JARVIS te corrija.</p>
+        </Link>
       </Grupo>
 
       <Grupo titulo="Biblioteca">
