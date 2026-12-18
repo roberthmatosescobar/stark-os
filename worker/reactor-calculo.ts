@@ -15,6 +15,7 @@ export interface Cuenta {
   orden: number;
   archivada: number;
   fecha_meta?: string | null;
+  fecha_inicio?: string | null;
 }
 export interface Categoria {
   id: string;

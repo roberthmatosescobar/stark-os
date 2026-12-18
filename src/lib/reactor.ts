@@ -18,6 +18,8 @@ export interface Cuenta {
   en_disponible: number;
   archivada: number;
   fecha_meta?: string | null;
+  fecha_inicio?: string | null;
+  creado?: string;
 }
 export interface Categoria {
   id: string;

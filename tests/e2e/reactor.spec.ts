@@ -31,7 +31,7 @@ function estadoConfigurado() {
     cuentas: [
       { id: ID.diario, nombre: 'BCP · Gasto diario', tipo: 'banco', saldo_inicial: 90_000, saldo: 88_150, en_disponible: 1, archivada: 0 },
       { id: ID.ingresos, nombre: 'BCP · Ingresos', tipo: 'banco', saldo_inicial: 190_000, saldo: 175_000, en_disponible: 1, archivada: 0 },
-      { id: ID.mama, nombre: 'Debo a mamá', tipo: 'persona', saldo_inicial: 39_020, saldo: 39_020, en_disponible: 0, archivada: 0, fecha_meta: null },
+      { id: ID.mama, nombre: 'Debo a mamá', tipo: 'persona', saldo_inicial: 39_020, saldo: 34_020, en_disponible: 0, archivada: 0, fecha_meta: null, fecha_inicio: `${mes}-01` },
     ],
     categorias: [
       { id: ID.alimentos, nombre: 'Alimentos', limite_mes: 45_000, archivada: 0 },
@@ -94,6 +94,15 @@ async function api(page: Page, opciones: { configurado: boolean }) {
     }
     if (ruta === '/movimientos' && req.method() === 'GET') {
       const q = url.searchParams;
+      // Historial de la deuda con mamá (0.23): un préstamo más el 5 y dos pagos, el 3 y el 6.
+      if (q.get('cuenta_id') === ID.mama) {
+        const t = (id: string, fecha: string, monto: number, desde: string, hacia: string, concepto: string) => ({ ...movs[0], id, cliente_id: id, fecha, monto, tipo: 'transferencia', cuenta_id: desde, destino_id: hacia, categoria_id: null, concepto, medio: null, etiqueta_id: null });
+        return route.fulfill({ json: { ok: true, movimientos: [
+          t('d3333333-3333-4333-8333-333333333333', `${mes}-06`, 4_000, ID.diario, ID.mama, 'Transferencia entre cuentas'),
+          t('d2222222-2222-4222-8222-222222222222', `${mes}-05`, 2_000, ID.mama, ID.ingresos, 'Para el pasaje'),
+          t('d1111111-1111-4111-8111-111111111111', `${mes}-03`, 3_000, ID.diario, ID.mama, 'Transferencia entre cuentas'),
+        ] } });
+      }
       const lista = q.get('compromiso_id') ? [pago] : q.get('etiqueta_id') ? [{ ...movs[1], etiqueta_id: ID.benji, concepto: 'Taxi con Benji' }] : movs.filter((m) => (!q.get('categoria_id') || m.categoria_id === q.get('categoria_id')) && (!q.get('desde') || m.fecha >= q.get('desde')!));
       return route.fulfill({ json: { ok: true, movimientos: lista } });
     }
@@ -358,5 +367,36 @@ test('0.22: pagos del mes con meses para programarte y «Editar pago fijo»', as
   await expect(page.getByText('Junta quincenal: cambios guardados.')).toBeVisible();
   const cambio = enviados.find((x) => x.ruta === `/compromisos/${ID.junta}`)!;
   expect(cambio.cuerpo).toMatchObject({ nombre: 'Junta quincenal', monto: 25_000, dias: [1, 16] });
+  expect(errores).toEqual([]);
+});
+
+test('0.23: el historial de una deuda muestra su fecha, cada pago y cada préstamo con lo que quedó', async ({ page }) => {
+  const errores: string[] = [];
+  page.on('pageerror', (e) => errores.push(String(e)));
+  const enviados = await api(page, { configurado: true });
+  await page.goto('/reactor?vista=patrimonio');
+  await page.getByRole('region', { name: 'Le debo a' }).getByRole('button', { name: /Debo a mamá/ }).click();
+  const hoja = page.getByRole('dialog', { name: 'Le debo a Debo a mamá' });
+  await expect(hoja.getByText(/^Desde el 1 /)).toBeVisible();
+  await expect(hoja.getByText('S/ 340.20', { exact: true })).toBeVisible();
+  // Pagaste 70 de 410.20 (390.20 iniciales + 20 que te prestó después).
+  await expect(hoja.getByText('Pagaste S/ 70 de S/ 410.20 (17%)')).toBeVisible();
+  const filas = hoja.getByRole('listitem');
+  await expect(filas).toHaveCount(4);
+  await expect(filas.nth(0)).toContainText('Pago');
+  await expect(filas.nth(0)).toContainText('Quedó en S/ 340.20');
+  await expect(filas.nth(1)).toContainText('Te prestó más');
+  await expect(filas.nth(1)).toContainText('Para el pasaje');
+  await expect(filas.nth(1)).toContainText('Quedó en S/ 380.20');
+  await expect(filas.nth(2)).toContainText('Quedó en S/ 360.20');
+  await expect(filas.nth(3)).toContainText('Deuda inicial');
+
+  // «Subió la deuda»: un préstamo nuevo queda como movimiento con su fecha.
+  await hoja.getByRole('button', { name: 'Subió la deuda' }).click();
+  const subio = page.getByRole('dialog', { name: 'Subió la deuda con Debo a mamá' });
+  await subio.getByLabel('Monto en soles').fill('50');
+  await subio.getByRole('button', { name: 'Guardar', exact: true }).click();
+  const prestamo = enviados.find((x) => x.ruta === '/movimientos')!;
+  expect(prestamo.cuerpo).toMatchObject({ tipo: 'transferencia', monto: 5_000, cuenta_id: ID.mama, destino_id: ID.diario });
   expect(errores).toEqual([]);
 });

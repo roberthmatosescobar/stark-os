@@ -397,6 +397,27 @@ describe('REACTOR', () => {
     await enviar(`/api/private/reactor/compromisos/${c.body.id}`, 'PATCH', { activo: 0 });
   });
 
+  it('0.23 · historial de una deuda: fecha en que empezó, préstamos nuevos y pagos, en el mismo listado', async () => {
+    const ayer = sumarDias(hoy, -1);
+    expect((await enviar('/api/private/reactor/cuentas', 'POST', { nombre: 'X', tipo: 'persona', saldo_inicial: 100, fecha_inicio: sumarDias(hoy, 1) })).status).toBe(400);
+    const r = await enviar('/api/private/reactor/cuentas', 'POST', { nombre: 'Miluska', tipo: 'persona', saldo_inicial: 9_020, fecha_inicio: sumarDias(hoy, -10) });
+    expect(r.status).toBe(201);
+    // Te prestó más: sale de la deuda y entra a tu efectivo; la deuda y tu caja suben.
+    const antes = await estado();
+    await enviar('/api/private/reactor/movimientos', 'POST', { cliente_id: uid(), fecha: ayer, tipo: 'transferencia', monto: 2_000, cuenta_id: r.body.id, destino_id: ids.Efectivo, concepto: 'Préstamo de Miluska' });
+    await enviar('/api/private/reactor/movimientos', 'POST', { cliente_id: uid(), fecha: hoy, tipo: 'transferencia', monto: 5_000, cuenta_id: ids.Efectivo, destino_id: r.body.id });
+    const e = await estado();
+    const deuda = e.cuentas.find((c: any) => c.id === r.body.id);
+    expect(deuda).toMatchObject({ saldo: 6_020, fecha_inicio: sumarDias(hoy, -10) });
+    expect(e.cuentas.find((c: any) => c.id === ids.Efectivo).saldo).toBe(antes.cuentas.find((c: any) => c.id === ids.Efectivo).saldo - 3_000);
+    const hist = (await llamar(`/api/private/reactor/movimientos?cuenta_id=${r.body.id}`)).body.movimientos;
+    expect(hist.map((m: any) => [m.fecha, m.monto])).toEqual([[hoy, 5_000], [ayer, 2_000]]);
+    // La fecha de la deuda se corrige después.
+    await enviar(`/api/private/reactor/cuentas/${r.body.id}`, 'PATCH', { fecha_inicio: sumarDias(hoy, -20) });
+    expect((await estado()).cuentas.find((c: any) => c.id === r.body.id).fecha_inicio).toBe(sumarDias(hoy, -20));
+    await enviar(`/api/private/reactor/cuentas/${r.body.id}`, 'PATCH', { archivada: 1 });
+  });
+
   it('0.22 · el calendario de un mes por la API y editar un pago fijo sin crearlo de nuevo', async () => {
     const mes = hoy.slice(0, 7);
     const c = await enviar('/api/private/reactor/compromisos', 'POST', { nombre: 'Junta Fam. Matos', monto: 40_000, dias: [15], desde: `${mes}-01`, categoria_id: ids.Juntas });
@@ -432,8 +453,8 @@ describe('REACTOR', () => {
     expect((await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo: { esquema: 'otro' } })).status).toBe(400);
     expect((await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo: { ...respaldo, version: 9 } })).status).toBe(400);
     const vista = await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo });
-    // 0.21 suma la deuda con mamá (archivada) y cuatro pagos fijos de prueba (ya terminados).
-    expect(vista.body.vista).toMatchObject({ cuentas: 6, categorias: 4, compromisos: 6, por_cobrar: 2, etiquetas: 1 });
+    // 0.21 y 0.23 suman las deudas con mamá y Miluska (archivadas) y cuatro pagos fijos de prueba (ya terminados).
+    expect(vista.body.vista).toMatchObject({ cuentas: 7, categorias: 4, compromisos: 6, por_cobrar: 2, etiquetas: 1 });
     expect(vista.body.restaurado).toBeUndefined();
     const hecho = await enviar('/api/private/reactor/respaldo/restaurar', 'POST', { respaldo, confirmar: true });
     expect(hecho.body.restaurado).toBe(true);
@@ -442,6 +463,7 @@ describe('REACTOR', () => {
     expect(despues.cuentas.map((c: any) => c.saldo)).toEqual(antes.cuentas.map((c: any) => c.saldo));
     // Lo nuevo de 0.21 también vuelve igual: la fecha meta de la deuda y la fecha aproximada de un pago fijo.
     expect(despues.cuentas.map((c: any) => c.fecha_meta ?? null)).toEqual(antes.cuentas.map((c: any) => c.fecha_meta ?? null));
+    expect(despues.cuentas.map((c: any) => c.fecha_inicio ?? null)).toEqual(antes.cuentas.map((c: any) => c.fecha_inicio ?? null));
     expect(despues.compromisos.map((c: any) => c.flexible)).toEqual(antes.compromisos.map((c: any) => c.flexible));
     const copia = await llamar('/api/private/reactor/respaldo/copia');
     expect(copia.body.respaldo.movimientos.length).toBe(respaldo.movimientos.length + 1);
