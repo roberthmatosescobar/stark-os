@@ -1,3 +1,4 @@
+import { ConsignaEjercicio } from '../components/ConsignaEjercicio';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from '../lib/router';
 import { api, ApiError } from '../lib/api';
@@ -200,6 +201,7 @@ export function LabIA() {
                 Ejercicio de {clase}: {nombreEjercicio(ejercicioInicial || 'libre')}
               </p>
             )}
+            {clase && /^(SEA|SAI)-\d{3}$/.test(clase) && ejercicioInicial && <ConsignaEjercicio clase={clase} ejercicio={ejercicioInicial} marcador="Practicar" />}
 
             <p className="mt-3 text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Modelo</p>
             <div className="mt-1.5 grid grid-cols-4 gap-1.5" role="group" aria-label="Modelo">

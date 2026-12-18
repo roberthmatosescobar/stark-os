@@ -151,5 +151,21 @@ test.describe('botón Grabar en las clases', () => {
     const boton = page.getByRole('link', { name: /Grabar este ejercicio/ });
     await expect(boton).toContainText('6.2 Tres velocidades · 2 grabaciones en el laboratorio');
     await expect(boton).toHaveAttribute('href', '/explorar/executive/laboratorio?clase=SEA-099&ejercicio=6.2%20Tres%20velocidades');
+
+    // 0.23.1: el laboratorio explica en qué consiste el ejercicio, con el texto de la clase.
+    await page.unroute('**/api/private/voz');
+    await page.route('**/api/private/voz', (route) => route.fulfill({ json: { ok: true, grabaciones: [] } }));
+    await boton.click();
+    const consigna = page.getByRole('region', { name: 'Qué tienes que hacer' });
+    await expect(consigna).toContainText('6.2. Tres velocidades');
+    await expect(consigna).toContainText('De SEA-099 · 5 minutos');
+    await expect(consigna).toContainText('Lee el párrafo tres veces.');
+    if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/laboratorio-consigna.png` });
+    // Al cambiar de ejercicio, cambia la consigna.
+    await page.getByRole('combobox', { name: 'Ejercicio' }).selectOption('libre');
+    await expect(consigna).toContainText('Práctica libre');
+    await expect(consigna).toContainText('habla sin leer');
+    await consigna.getByRole('button').click();
+    await expect(consigna).not.toContainText('habla sin leer');
   });
 });
