@@ -178,6 +178,26 @@ test('Ruta, Práctica y Progreso muestran solo datos medidos y las técnicas con
   await expect(acento.getByRole('button', { name: 'Británico (USIL)' })).toHaveAttribute('aria-pressed', 'true');
   await acento.getByRole('button', { name: 'Estadounidense' }).click();
   expect(await page.evaluate(() => localStorage.getItem('stark-ingles-acento'))).toBe('us');
+  // 0.25.1: «Revisar el audio» muestra qué voz del servidor funciona y por qué falla otra.
+  await page.route('**/api/private/ingles/voz/probar', (route) =>
+    route.fulfill({
+      json: {
+        ok: true, ai_configurado: true, aura_usada_hoy: 120, tope_aura: 3000, guardados: [],
+        resultados: [
+          { modelo: '@cf/deepgram/aura-2-en', ok: false, bytes: 0, ms: 300, error: 'aura-2-en respondió 400: bad request' },
+          { modelo: '@cf/deepgram/aura-1', ok: true, bytes: 20480, ms: 400, error: null },
+          { modelo: '@cf/myshell-ai/melotts', ok: true, bytes: 10240, ms: 500, error: null },
+        ],
+        ultimo_fallo: { modelo: '@cf/deepgram/aura-2-en', mensaje: 'respondió 400', momento: '2026-12-19T07:00:00Z' },
+      },
+    }),
+  );
+  await acento.getByRole('button', { name: 'Revisar el audio' }).click();
+  const prueba = page.getByTestId('ingles-probar-audio');
+  await expect(prueba).toContainText('✗ Aura-2 (voz principal, británica)');
+  await expect(prueba).toContainText('aura-2-en respondió 400: bad request');
+  await expect(prueba).toContainText('✓ Aura-1 (respaldo)');
+  await expect(prueba).toContainText(/Voz principal usada hoy: 120 de 3.000 caracteres/);
   await page.getByText('Shadowing', { exact: true }).click();
   await expect(page.getByText(/Shadowing for pronunciation/)).toBeVisible();
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/ingles-ruta.png` });
