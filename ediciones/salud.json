@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-19T09:53:20.252Z",
+ "generado": "2026-12-19T13:22:44.069Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -22,7 +22,7 @@
    "nombre": "gob.pe · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 9,
+   "vigentes": 10,
    "error": null
   },
   {
@@ -38,14 +38,14 @@
    "nombre": "El Comercio",
    "ok": true,
    "notas": 100,
-   "vigentes": 15,
+   "vigentes": 9,
    "error": null
   },
   {
    "id": "elcomercio-tec",
    "nombre": "El Comercio Tecnología",
    "ok": true,
-   "notas": 20,
+   "notas": 21,
    "vigentes": 10,
    "error": null
   },
@@ -54,15 +54,15 @@
    "nombre": "Gestión",
    "ok": true,
    "notas": 100,
-   "vigentes": 36,
+   "vigentes": 35,
    "error": null
   },
   {
    "id": "gestion-economia",
    "nombre": "Gestión Economía",
    "ok": true,
-   "notas": 50,
-   "vigentes": 32,
+   "notas": 52,
+   "vigentes": 29,
    "error": null
   },
   {
@@ -134,7 +134,7 @@
    "nombre": "Prensa peruana · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 8,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -142,14 +142,14 @@
    "nombre": "Bloomberg Línea",
    "ok": true,
    "notas": 100,
-   "vigentes": 50,
+   "vigentes": 49,
    "error": null
   },
   {
    "id": "elpais-america",
    "nombre": "El País América",
    "ok": true,
-   "notas": 104,
+   "notas": 108,
    "vigentes": 18,
    "error": null
   },
@@ -230,7 +230,7 @@
    "nombre": "Reuters",
    "ok": true,
    "notas": 100,
-   "vigentes": 36,
+   "vigentes": 34,
    "error": null
   },
   {
@@ -294,7 +294,7 @@
    "nombre": "Nikkei Asia",
    "ok": true,
    "notas": 100,
-   "vigentes": 26,
+   "vigentes": 25,
    "error": null
   },
   {
@@ -318,7 +318,7 @@
    "nombre": "Sifted",
    "ok": true,
    "notas": 100,
-   "vigentes": 10,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -366,7 +366,7 @@
    "nombre": "Genbeta",
    "ok": true,
    "notas": 16,
-   "vigentes": 15,
+   "vigentes": 14,
    "error": null
   },
   {
@@ -374,7 +374,7 @@
    "nombre": "Comisión Europea · AI Act",
    "ok": true,
    "notas": 100,
-   "vigentes": 4,
+   "vigentes": 3,
    "error": null
   },
   {
@@ -398,7 +398,7 @@
    "nombre": "OCDE",
    "ok": true,
    "notas": 100,
-   "vigentes": 2,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -597,7 +597,7 @@
    "id": "ialtanto",
    "nombre": "IAltanto",
    "ok": true,
-   "notas": 22,
+   "notas": 21,
    "vigentes": 1,
    "error": null
   },
@@ -614,7 +614,7 @@
    "nombre": "gob.pe · MEF, PRODUCE, SUNAT, INEI",
    "ok": true,
    "notas": 100,
-   "vigentes": 7,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -653,8 +653,8 @@
    "id": "larepublica-economia",
    "nombre": "La República · Economía",
    "ok": true,
-   "notas": 11,
-   "vigentes": 7,
+   "notas": 10,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -694,7 +694,7 @@
    "nombre": "Diario Financiero (Chile)",
    "ok": true,
    "notas": 100,
-   "vigentes": 32,
+   "vigentes": 33,
    "error": null
   },
   {
@@ -726,7 +726,7 @@
    "nombre": "Exame",
    "ok": true,
    "notas": 25,
-   "vigentes": 7,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -734,7 +734,7 @@
    "nombre": "InfoMoney",
    "ok": true,
    "notas": 10,
-   "vigentes": 6,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -750,7 +750,7 @@
    "nombre": "Olhar Digital",
    "ok": true,
    "notas": 10,
-   "vigentes": 8,
+   "vigentes": 10,
    "error": null
   },
   {
@@ -790,7 +790,7 @@
    "nombre": "Reuters · Negocios",
    "ok": true,
    "notas": 100,
-   "vigentes": 33,
+   "vigentes": 31,
    "error": null
   },
   {
@@ -806,7 +806,7 @@
    "nombre": "Fortune",
    "ok": true,
    "notas": 10,
-   "vigentes": 8,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -814,7 +814,7 @@
    "nombre": "CNBC · Tecnología",
    "ok": true,
    "notas": 30,
-   "vigentes": 15,
+   "vigentes": 16,
    "error": null
   },
   {
@@ -862,7 +862,7 @@
    "nombre": "Gartner · Newsroom",
    "ok": true,
    "notas": 100,
-   "vigentes": 5,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -878,7 +878,7 @@
    "nombre": "Exponential View",
    "ok": true,
    "notas": 20,
-   "vigentes": 3,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -942,7 +942,7 @@
    "nombre": "Hipertextual",
    "ok": true,
    "notas": 15,
-   "vigentes": 11,
+   "vigentes": 13,
    "error": null
   },
   {
