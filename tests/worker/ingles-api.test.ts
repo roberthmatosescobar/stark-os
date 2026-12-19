@@ -225,7 +225,18 @@ describe('0.25: voces británicas, tope gratuito y pregeneración', () => {
     await expect.poll(() => server.ediciones.tts.length, { timeout: 15_000 }).toBeGreaterThan(antes);
     expect(server.ediciones.tts.slice(antes).every((x: any) => x.modelo === '@cf/deepgram/aura-2-en')).toBe(true);
     // Los textos de la lección (tarjeta «Nice to meet you») quedan guardados con la voz británica.
-    const guardados = server.sql("SELECT texto FROM in_audio WHERE modelo LIKE '%aura%'").map((r: any) => r.texto);
-    expect(guardados).toContain('Hello.');
+    await expect
+      .poll(() => server.sql("SELECT texto FROM in_audio WHERE modelo LIKE '%aura%'").map((r: any) => r.texto), { timeout: 20_000 })
+      .toContain('Hello.');
+  });
+});
+
+describe('0.25.1: diagnóstico de la voz', () => {
+  it('prueba cada modelo y devuelve el resultado y el tope del día', async () => {
+    const r = await post('/api/private/ingles/voz/probar', {});
+    expect(r.status).toBe(200);
+    expect(r.body.resultados.map((x: any) => x.modelo)).toEqual(['@cf/deepgram/aura-2-en', '@cf/deepgram/aura-1', '@cf/myshell-ai/melotts']);
+    expect(r.body.resultados.every((x: any) => x.ok)).toBe(true);
+    expect(r.body).toMatchObject({ tope_aura: 3000, ai_configurado: false });
   });
 });

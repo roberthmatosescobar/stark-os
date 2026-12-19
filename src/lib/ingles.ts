@@ -148,6 +148,7 @@ export function segmentos(texto: string, acento: Acento = leerAcento()): Segment
 let hablandoId: string | null = null;
 let cargandoId: string | null = null;
 let aviso = '';
+let ultimoId: string | null = null;
 let turnoReproduccion = 0;
 const oyentes = new Set<() => void>();
 const avisar = () => oyentes.forEach((f) => f());
@@ -201,7 +202,8 @@ export function obtenerAudio(texto: string, voz: string): Promise<string | null>
 
 /** Deja listos los audios de una pantalla para que suenen al primer toque (de dos en dos). */
 export async function precargar(textos: (string | undefined)[]) {
-  const pendientes = textos.filter((t): t is string => !!t && !!t.trim()).flatMap((t) => segmentos(t));
+  // Solo lo primero de la pantalla: precargar demasiado compite con el audio que tocas.
+  const pendientes = textos.filter((t): t is string => !!t && !!t.trim()).flatMap((t) => segmentos(t)).slice(0, 8);
   const trabajar = async () => {
     for (let s = pendientes.shift(); s; s = pendientes.shift()) await obtenerAudio(s.texto, s.voz);
   };
@@ -226,6 +228,8 @@ function detenerTodo() {
 
 /** Voz del iPhone (respaldo): no suena con el interruptor de silencio activado. */
 function hablarDispositivo(id: string, texto: string, velocidad: number, turno: number) {
+  aviso = 'No llegó el audio del servidor: se usa la voz del iPhone, que solo suena sin el modo silencio.';
+  avisar();
   if (!('speechSynthesis' in window)) {
     if (turno === turnoReproduccion) ((hablandoId = null), (aviso = 'No se pudo reproducir el audio.'), avisar());
     return;
@@ -239,14 +243,19 @@ function hablarDispositivo(id: string, texto: string, velocidad: number, turno: 
   u.onend = u.onerror = () => {
     if (turno === turnoReproduccion && hablandoId === id) ((hablandoId = null), avisar());
   };
+  // El aviso se mantiene visible mientras suene la voz del iPhone.
   s.speak(u);
   window.setTimeout(() => {
     if (turno === turnoReproduccion && hablandoId === id && !s.speaking) {
       hablandoId = null;
-      aviso = 'No se oyó nada: la voz del iPhone necesita quitar el modo silencio (interruptor lateral) y subir el volumen.';
+      aviso = 'El audio del servidor no llegó y la voz del iPhone no sonó: quita el modo silencio (interruptor lateral), sube el volumen y vuelve a tocar. Si sigue igual, usa «Revisar el audio» en Ruta.';
       avisar();
     }
   }, 2500);
+}
+
+function conLimite<T>(p: Promise<T>, ms: number): Promise<T | 'tarde'> {
+  return Promise.race([p, new Promise<'tarde'>((r) => window.setTimeout(() => r('tarde'), ms))]);
 }
 
 function tocar(a: HTMLAudioElement, url: string, velocidad: number): Promise<void> {
@@ -276,6 +285,8 @@ export function useHablar(id: string) {
     };
   }, [id]);
   async function hablar(texto: string, velocidad = 1) {
+    // Mientras carga, otro toque no cancela (antes eso obligaba a tocar 3 veces): se sigue esperando.
+    if (cargandoId === id) return;
     if (hablandoId === id) {
       detenerTodo();
       return avisar();
@@ -284,6 +295,7 @@ export function useHablar(id: string) {
     const turno = turnoReproduccion;
     const a = elReproductor();
     hablandoId = id;
+    ultimoId = id;
     aviso = '';
     const partes = segmentos(texto);
     const listo = listos.get(`${partes[0].voz}|${partes[0].texto}`);
@@ -301,9 +313,17 @@ export function useHablar(id: string) {
     avisar();
     try {
       for (let i = 0; i < partes.length; i++) {
-        const url = await (i === 0 ? primero : obtenerAudio(partes[i].texto, partes[i].voz));
+        const url = await conLimite(i === 0 ? primero : obtenerAudio(partes[i].texto, partes[i].voz), 15_000);
         if (turno !== turnoReproduccion) return;
+        if (url === 'tarde') {
+          // El audio sigue descargándose: el próximo toque sonará al instante.
+          hablandoId = null;
+          cargandoId = null;
+          aviso = 'El audio está tardando en generarse (solo pasa la primera vez). Toca «Escuchar» otra vez en unos segundos.';
+          return avisar();
+        }
         if (!url) throw new Error('sin audio');
+        aviso = '';
         if (i + 1 < partes.length) void obtenerAudio(partes[i + 1].texto, partes[i + 1].voz);
         cargandoId = null;
         avisar();
@@ -318,7 +338,7 @@ export function useHablar(id: string) {
       hablarDispositivo(id, texto, velocidad, turno);
     }
   }
-  return { hablar: (t: string, v = 1) => void hablar(t, v), hablando: hablandoId === id, cargando: cargandoId === id, disponible: true, aviso: hablandoId === null ? aviso : '' };
+  return { hablar: (t: string, v = 1) => void hablar(t, v), hablando: hablandoId === id, cargando: cargandoId === id, disponible: true, aviso: ultimoId === id ? aviso : '' };
 }
 
 // ── Tiempo real ──────────────────────────────────────────────────────────────

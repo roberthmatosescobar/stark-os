@@ -191,7 +191,7 @@ export type Voz = keyof typeof VOCES;
 export const esVoz = (v: unknown): v is Voz => typeof v === 'string' && v in VOCES;
 /** Caracteres de Aura-2 por día (≈2.727 neuronas por 1.000): deja margen para Whisper dentro de las 10.000 gratuitas. */
 export const TOPE_AURA_DIA = 3000;
-const RESPALDO = '@cf/myshell-ai/melotts';
+const RESPALDOS = ['@cf/deepgram/aura-1', '@cf/myshell-ai/melotts'];
 
 function deBase64(b64: string): Uint8Array {
   const bin = atob(b64);
@@ -213,8 +213,19 @@ async function bytesDe(r: unknown): Promise<Uint8Array | null> {
   if (r instanceof Response) return new Uint8Array(await r.arrayBuffer());
   const audio = (r as { audio?: unknown }).audio;
   if (typeof audio === 'string') return deBase64(audio);
+  if (audio && typeof audio === 'object') return bytesDe(audio);
   return null;
 }
+/** Formato real de los bytes: solo se acepta audio que el iPhone pueda reproducir. */
+export function formatoAudio(b: Uint8Array): 'audio/mpeg' | 'audio/wav' | 'audio/ogg' | null {
+  if (b.length < 4) return null;
+  if (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) return 'audio/mpeg'; // ID3
+  if (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) return 'audio/mpeg'; // cuadro MPEG
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46) return 'audio/wav'; // RIFF
+  if (b[0] === 0x4f && b[1] === 0x67 && b[2] === 0x67 && b[3] === 0x53) return 'audio/ogg'; // OggS
+  return null;
+}
+
 async function claveTexto(t: string) {
   const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -234,8 +245,29 @@ async function generar(env: Env, modelo: string, texto: string, speaker?: string
     return r.ok ? await bytesDe(await r.json()) : null;
   }
   if (!env.AI) return null;
-  const entrada = modelo.includes('melotts') ? { prompt: texto, lang: 'en' } : { text: texto, speaker, encoding: 'mp3' };
-  return bytesDe(await env.AI.run(modelo as Parameters<Ai['run']>[0], entrada as never));
+  if (modelo.includes('melotts')) return bytesDe(await env.AI.run(modelo as Parameters<Ai['run']>[0], { prompt: texto, lang: 'en' } as never));
+  // Deepgram (Aura): como en la documentación de Cloudflare, respuesta HTTP cruda con el MP3.
+  const entrada: Record<string, string> = { text: texto };
+  if (speaker) entrada.speaker = speaker;
+  const r = (await env.AI.run(modelo as Parameters<Ai['run']>[0], entrada as never, { returnRawResponse: true } as never)) as unknown;
+  if (r instanceof Response) {
+    if (!r.ok) throw new Error(`${modelo} respondió ${r.status}: ${(await r.text().catch(() => '')).slice(0, 160)}`);
+    const tipo = r.headers.get('content-type') ?? '';
+    if (tipo.includes('json')) throw new Error(`${modelo} devolvió JSON: ${(await r.text().catch(() => '')).slice(0, 160)}`);
+    return new Uint8Array(await r.arrayBuffer());
+  }
+  return bytesDe(r);
+}
+
+/** Último problema de la voz, para el diagnóstico en la app. */
+async function anotarFallo(env: Env, modelo: string, mensaje: string) {
+  await env.DB.prepare(
+    `INSERT INTO sistema_estado (clave, valor, actualizado) VALUES ('ingles_voz_fallo', ?1, ?2)
+     ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor, actualizado = excluded.actualizado`,
+  )
+    .bind(JSON.stringify({ modelo, mensaje: mensaje.slice(0, 300) }), iso())
+    .run()
+    .catch(() => undefined);
 }
 
 export async function vozIngles(
@@ -252,11 +284,12 @@ export async function vozIngles(
   const cupo = (await auraUsadaHoy(env)) + limpio.length <= TOPE_AURA_DIA;
   if (guardado && (guardado.modelo === v.modelo || !cupo)) return { ok: true, mp3: deBase64(guardado.mp3), modelo: guardado.modelo };
   if (!env.WHISPER_API && !env.AI) return { ok: false, codigo: 'sin_servicio' };
-  const intentos = cupo ? [v.modelo, ...(opciones.soloAura ? [] : [RESPALDO])] : opciones.soloAura ? [] : [RESPALDO];
+  const respaldos = RESPALDOS.filter((m) => cupo || m.includes('melotts'));
+  const intentos = opciones.soloAura ? (cupo ? [v.modelo] : []) : cupo ? [v.modelo, ...respaldos] : respaldos;
   let ultimo: 'cuota' | 'servicio' = 'cuota';
   for (const modelo of intentos) {
     try {
-      const bytes = await generar(env, modelo, limpio, modelo === v.modelo ? v.speaker : undefined);
+      const bytes = await generar(env, modelo, limpio, modelo === v.modelo ? v.speaker : modelo.includes('aura-1') ? (voz.endsWith('m') ? 'orion' : 'luna') : undefined);
       if (bytes && bytes.length > 200) {
         await env.DB.prepare('INSERT OR REPLACE INTO in_audio (clave, texto, modelo, mp3, bytes, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
           .bind(clave, limpio, modelo, aBase64(bytes), bytes.length, iso())
@@ -264,10 +297,12 @@ export async function vozIngles(
         return { ok: true, mp3: bytes, modelo };
       }
       ultimo = 'servicio';
+      await anotarFallo(env, modelo, bytes ? `audio demasiado corto (${bytes.length} bytes)` : 'sin audio en la respuesta');
     } catch (e) {
-      const m = e instanceof Error ? e.message : '';
+      const m = e instanceof Error ? e.message : String(e);
       ultimo = /limit|quota|neuron|429|capacity/i.test(m) ? 'cuota' : 'servicio';
       console.error(JSON.stringify({ level: 'warn', evento: 'tts', modelo, detalle: m.slice(0, 200) }));
+      await anotarFallo(env, modelo, m);
     }
   }
   if (guardado) return { ok: true, mp3: deBase64(guardado.mp3), modelo: guardado.modelo };
@@ -588,7 +623,35 @@ export async function rutasIngles(request: Request, env: Env, path: string): Pro
       return error(m[0], r.codigo, 'private', m[1]);
     }
     return new Response(r.mp3, {
-      headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'private, max-age=604800', 'X-Content-Type-Options': 'nosniff', 'X-Modelo-Voz': r.modelo },
+      headers: { 'Content-Type': formatoAudio(r.mp3) ?? 'audio/mpeg', 'Cache-Control': 'private, max-age=604800', 'X-Content-Type-Options': 'nosniff', 'X-Modelo-Voz': r.modelo },
+    });
+  }
+
+  // Diagnóstico de la voz: prueba cada modelo con una frase corta (sin usar lo guardado) y dice qué pasó.
+  if (path === '/api/private/ingles/voz/probar' && request.method === 'POST') {
+    const resultados: { modelo: string; ok: boolean; bytes: number; ms: number; error: string | null }[] = [];
+    for (const [modelo, speaker] of [
+      ['@cf/deepgram/aura-2-en', 'pandora'],
+      ['@cf/deepgram/aura-1', 'luna'],
+      ['@cf/myshell-ai/melotts', undefined],
+    ] as const) {
+      const t0 = Date.now();
+      try {
+        const b = await generar(env, modelo, 'Hello.', speaker);
+        resultados.push({ modelo, ok: !!b && b.length > 200, bytes: b?.length ?? 0, ms: Date.now() - t0, error: b && b.length > 200 ? null : 'sin audio' });
+      } catch (e) {
+        resultados.push({ modelo, ok: false, bytes: 0, ms: Date.now() - t0, error: (e instanceof Error ? e.message : String(e)).slice(0, 300) });
+      }
+    }
+    const fallo = await env.DB.prepare("SELECT valor, actualizado FROM sistema_estado WHERE clave = 'ingles_voz_fallo'").first<{ valor: string; actualizado: string }>();
+    const guardados = await env.DB.prepare('SELECT modelo, COUNT(*) AS n FROM in_audio GROUP BY modelo').all<{ modelo: string; n: number }>();
+    return ok({
+      resultados,
+      ultimo_fallo: fallo ? { ...JSON.parse(fallo.valor), momento: fallo.actualizado } : null,
+      aura_usada_hoy: await auraUsadaHoy(env),
+      tope_aura: TOPE_AURA_DIA,
+      guardados: guardados.results,
+      ai_configurado: Boolean(env.AI),
     });
   }
 

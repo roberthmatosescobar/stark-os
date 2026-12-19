@@ -2,12 +2,12 @@
 // arriba, debajo del encabezado; la barra global de STARK OS sigue visible. Solo cifras medidas: lo que no se evaluó dice «sin evaluar».
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from '../lib/router';
-import { ApiError } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { ActividadIngles } from '../components/ActividadIngles';
 import { InmersionClase, KitClase } from '../components/KitIngles';
 import { BarraPomodoro, PantallaPomodoro, usePomodoro } from './ArcPomodoro';
 import { pomodoroApi } from '../lib/arc';
-import { BASE_INGLES, guardarAcento, inglesApi, leerAcento, minutos, reloj, uid, type DetalleLeccion, type Practica, type ResumenIngles } from '../lib/ingles';
+import { BASE_INGLES, guardarAcento, inglesApi, leerAcento, useHablar, minutos, reloj, uid, type DetalleLeccion, type Practica, type ResumenIngles } from '../lib/ingles';
 import { TECNICAS, METAS_VOCABULARIO } from '../lib/ingles-tecnicas';
 import { HORAS_MCER, NIVELES, NOMBRE_TIPO, TIPOS_PRACTICA, semanasHasta } from '../../worker/ingles-calculo';
 
@@ -285,6 +285,66 @@ function Ruta({ r, horasHechas }: { r: ResumenIngles; horasHechas: number }) {
   );
 }
 
+type ResultadoVoz = { modelo: string; ok: boolean; bytes: number; ms: number; error: string | null };
+const NOMBRE_MODELO: Record<string, string> = {
+  '@cf/deepgram/aura-2-en': 'Aura-2 (voz principal, británica)',
+  '@cf/deepgram/aura-1': 'Aura-1 (respaldo)',
+  '@cf/myshell-ai/melotts': 'MeloTTS (respaldo)',
+};
+
+/** Prueba de audio: muestra qué voz del servidor funciona y deja escuchar una frase. */
+function ProbarAudio() {
+  const [estado, setEstado] = useState<'' | 'probando' | 'listo' | 'error'>('');
+  const [r, setR] = useState<{ resultados: ResultadoVoz[]; ultimo_fallo: { modelo: string; mensaje: string; momento: string } | null; aura_usada_hoy: number; tope_aura: number; ai_configurado: boolean } | null>(null);
+  const sonido = useHablar('prueba-audio');
+  return (
+    <div className="mt-4 border-t border-white/10 pt-3" data-testid="ingles-probar-audio">
+      <p className="text-[14px] text-muted">¿No se escucha? Toca «Escuchar» con el volumen alto. Si no suena, toca «Revisar el audio» y mándame una captura del resultado.</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" onClick={() => sonido.hablar('Hello! This is your English Academy. Can you hear me?', 1)} className="min-h-11 rounded-full border border-accent/50 px-4 text-[15px] text-accent">
+          {sonido.cargando ? 'Cargando…' : sonido.hablando ? '■ Detener' : '▶ Escuchar'}
+        </button>
+        <button
+          type="button"
+          disabled={estado === 'probando'}
+          onClick={() => {
+            setEstado('probando');
+            api
+              .post<NonNullable<typeof r>>('/api/private/ingles/voz/probar')
+              .then((d) => (setR(d), setEstado('listo')))
+              .catch(() => setEstado('error'));
+          }}
+          className="min-h-11 rounded-full border border-white/15 px-4 text-[15px] disabled:opacity-60"
+        >
+          {estado === 'probando' ? 'Revisando…' : 'Revisar el audio'}
+        </button>
+      </div>
+      {sonido.aviso && <p role="alert" className="mt-2 text-[13px] text-amber-200">{sonido.aviso}</p>}
+      {estado === 'error' && <p role="alert" className="mt-2 text-[13px] text-red-300">No se pudo revisar. Revisa tu conexión.</p>}
+      {r && (
+        <ul className="mt-3 space-y-1.5 text-[13px]">
+          {!r.ai_configurado && <li className="text-red-300">Workers AI no está configurado en el servidor.</li>}
+          {r.resultados.map((x) => (
+            <li key={x.modelo}>
+              <span className={x.ok ? 'text-emerald-300' : 'text-red-300'}>{x.ok ? '✓' : '✗'}</span> {NOMBRE_MODELO[x.modelo] ?? x.modelo}
+              <span className="text-muted"> · {x.ms} ms{x.ok ? ` · ${Math.round(x.bytes / 1024)} KB` : ''}</span>
+              {x.error && <span className="block break-words pl-4 text-muted">{x.error}</span>}
+            </li>
+          ))}
+          <li className="text-muted">
+            Voz principal usada hoy: {r.aura_usada_hoy.toLocaleString('es-PE')} de {r.tope_aura.toLocaleString('es-PE')} caracteres.
+          </li>
+          {r.ultimo_fallo && (
+            <li className="break-words text-muted">
+              Último fallo: {NOMBRE_MODELO[r.ultimo_fallo.modelo] ?? r.ultimo_fallo.modelo} — {r.ultimo_fallo.mensaje}
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function Acento() {
   const [a, setA] = useState<'gb' | 'us'>(leerAcento());
   return (
@@ -310,6 +370,7 @@ function Acento() {
           </button>
         ))}
       </div>
+      <ProbarAudio />
     </section>
   );
 }

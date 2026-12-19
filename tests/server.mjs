@@ -209,7 +209,7 @@ function servirEdiciones(port) {
         .on('data', (d) => (cuerpo += d))
         .on('end', () => {
           estado.tts.push(JSON.parse(cuerpo || '{}'));
-          res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ audio: Buffer.alloc(400, 7).toString('base64') }));
+          res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ audio: Buffer.concat([Buffer.from('ID3'), Buffer.alloc(397, 7)]).toString('base64') }));
         });
       return;
     }
