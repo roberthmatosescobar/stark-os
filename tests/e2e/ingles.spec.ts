@@ -221,7 +221,7 @@ test('el laboratorio de inglés está debajo del curso en Formación: menú de e
   await page.getByRole('link', { name: /Laboratorio de inglés/ }).click();
   await expect(page.getByRole('heading', { name: 'Laboratorio de inglés' })).toBeVisible();
   const menu = page.getByRole('list', { name: 'Ejercicios' });
-  await expect(menu.getByRole('button')).toHaveCount(7);
+  await expect(menu.getByRole('button')).toHaveCount(9);
   await expect(page.getByRole('region', { name: 'Subtítulos en vivo' })).toContainText('envía tu audio a Apple');
   await expect(page.getByRole('checkbox', { name: /Subtítulos en vivo/ })).not.toBeChecked();
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/ingles-laboratorio.png`, fullPage: true });

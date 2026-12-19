@@ -9,6 +9,7 @@ import { NOMBRE_TIPO, faltantes, progreso432 } from '../../worker/ingles-calculo
 import { tecnica } from '../lib/ingles-tecnicas';
 import { IlustracionIngles } from './IlustracionIngles';
 import { Diferencias, PalabrasTocables } from './HablaIngles';
+import { GuardarFrase } from './CuadernoIngles';
 
 const NOMBRE_BLOQUE: Record<string, string> = { academico: 'Bloque académico', escucha: 'Bloque de escucha', comunicacion: 'Bloque de comunicación' };
 const caja = 'mt-3 rounded-2xl border border-white/10 bg-card/70 p-4';
@@ -152,6 +153,9 @@ export function Jarvis({ leccionId, a, itemId, texto, oral, tomaId, inicial, tem
       {ver ? (
         <div className="mt-2">
           <p className="text-[16px] font-medium" lang="en">{c.corregido}</p>
+          <div className="mt-1">
+            <GuardarFrase en={c.corregido} origen="correccion" nota={c.explicacion || undefined} />
+          </div>
           {c.explicacion && <p className="mt-1 text-[14px]">{c.explicacion}</p>}
           {c.siguiente && <p className="mt-1 text-[14px] text-muted">Próximo intento: {c.siguiente}</p>}
         </div>

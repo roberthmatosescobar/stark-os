@@ -15,6 +15,8 @@ import {
   nuevasPermitidas, planDelDia, resumenPlan, siguienteRepaso, sumarDias, tiempoEfectivo, type EstadoError,
 } from './ingles-calculo';
 import { alinear, contarMuletillas, pausasDeTiempos } from './ingles-voz';
+import { actividadVirtual, guardarLectura, rutasInglesExtra } from './ingles-extra';
+import { esFormatoLectura } from './ingles-lecturas';
 import { PATRON_LECCION, actividades, analizarLeccion, turnos, corregirItem, esperado, minutosLeccion, type Actividad, type Leccion } from './ingles-leccion';
 
 const CARPETA = 'academia/ingles';
@@ -69,7 +71,8 @@ export async function sincronizarIngles(env: Env): Promise<ResultadoSyncIngles> 
       let version: string | null = null;
       if (!raw.ok) resultado = `GitHub respondió ${raw.status}.`;
       else {
-        const l = await guardarLeccion(env, await raw.text(), momento);
+        const crudo = await raw.text();
+        const l = esFormatoLectura(crudo) ? await guardarLectura(env, crudo, momento) : await guardarLeccion(env, crudo, momento);
         if (typeof l === 'string') resultado = l;
         else ((id = l.id), (version = l.version), r.cargados.push(`${l.id} v${l.version}`));
       }
@@ -485,6 +488,8 @@ export async function rutasIngles(request: Request, env: Env, path: string): Pro
   const ok = (d: Record<string, unknown>) => json({ ok: true, ...d }, { surface: 'private' });
   const cuerpo = async () => ((await request.json().catch(() => null)) ?? {}) as Record<string, any>;
   const hoy = fechaLima();
+  const extra = await rutasInglesExtra(request, env, path);
+  if (extra) return extra;
 
   // Resumen: lecciones, avance, dónde quedaste, tiempo real de hoy y de la semana, repasos y errores pendientes.
   if (path === '/api/private/ingles' && request.method === 'GET') {
@@ -715,14 +720,16 @@ export async function rutasIngles(request: Request, env: Env, path: string): Pro
     const ahora = Date.now();
     if (!id || Number.isNaN(inicio) || Number.isNaN(fin) || fin <= inicio) return invalido('El intervalo no es válido.');
     if (fin > ahora + 60_000 || fin - inicio > MAX_SESION_MS || inicio < ahora - 2 * 86_400_000) return invalido('El intervalo está fuera de rango.');
-    const l = typeof b.leccion_id === 'string' ? await leccion(env, b.leccion_id) : null;
-    const act = l ? actividades(l).find((a) => a.id === b.actividad_id) : undefined;
-    if (!l || !act) return invalido('La actividad no existe.');
+    // Plan B, laboratorio y lecturas graduadas no pertenecen a una lección, pero su tiempo también es real.
+    const virtual = actividadVirtual(b.leccion_id, b.actividad_id);
+    const l = !virtual && typeof b.leccion_id === 'string' ? await leccion(env, b.leccion_id) : null;
+    const act = virtual ? { ...virtual, id: b.actividad_id as string } : l ? actividades(l).find((a) => a.id === b.actividad_id) : undefined;
+    if (!act) return invalido('La actividad no existe.');
     await env.DB.prepare(
       `INSERT INTO in_sesion (id, leccion_id, bloque_id, actividad_id, practica, habilidad, inicio, fin, fecha) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
        ON CONFLICT(id) DO UPDATE SET fin = MAX(in_sesion.fin, excluded.fin)`,
     )
-      .bind(id, l.id, act.bloque, act.id, act.practica, act.habilidad, new Date(inicio).toISOString(), new Date(fin).toISOString(), fechaLima(inicio))
+      .bind(id, l?.id ?? b.leccion_id, act.bloque, act.id, act.practica, act.habilidad, new Date(inicio).toISOString(), new Date(fin).toISOString(), fechaLima(inicio))
       .run();
     return ok({});
   }
@@ -877,7 +884,7 @@ export async function rutasIngles(request: Request, env: Env, path: string): Pro
       const [estado, mensaje] = MENSAJES[r.codigo];
       return error(estado, r.codigo, 'private', mensaje);
     }
-    return ok({ texto: r.texto, palabras: contarPalabras(r.texto), ritmo: r.tiempos ? pausasDeTiempos(r.tiempos) : null, muletillas: contarMuletillas(r.texto) });
+    return ok({ texto: r.texto, palabras: contarPalabras(r.texto), ritmo: r.tiempos ? pausasDeTiempos(r.tiempos) : null, tiempos: r.tiempos, muletillas: contarMuletillas(r.texto) });
   }
 
   // Guardar una toma: mediciones del iPhone y, si hubo, la transcripción. Se revisan las palabras clave.
@@ -889,8 +896,9 @@ export async function rutasIngles(request: Request, env: Env, path: string): Pro
     if (ya) return ok({ id: ya.id, repetido: true });
     const { act } = await actividadDe(env, b.leccion_id, b.actividad_id);
     if (!act) return invalido('La actividad no existe.');
-    const duracion = entero(b.duracion_ms, 500, 200_000);
-    const habla = entero(b.habla_ms, 0, 200_000);
+    // Hasta 5 min y medio: las tomas largas (3–5 min) se transcriben por tramos.
+    const duracion = entero(b.duracion_ms, 500, 330_000);
+    const habla = entero(b.habla_ms, 0, 330_000);
     const pausas = entero(b.pausas, 0, 2000);
     if (duracion === null || habla === null || pausas === null || habla > duracion) return invalido('Las mediciones no son válidas.');
     const it = typeof b.item_id === 'string' ? act.guiada?.find((x) => x.id === b.item_id) : undefined;
@@ -899,15 +907,16 @@ export async function rutasIngles(request: Request, env: Env, path: string): Pro
     const id = crypto.randomUUID();
     const esperadoTexto = typeof b.esperado === 'string' && b.esperado.trim() ? b.esperado.trim().slice(0, 1200) : null;
     const reconocido = esperadoTexto && texto ? alinear(esperadoTexto, texto).reconocido : null;
-    const tipoToma = ['clase', 'shadowing', 'lectura', 'sonidos', 'libre'].includes(b.tipo) ? b.tipo : 'clase';
+    const tipoToma = ['clase', 'shadowing', 'lectura', 'sonidos', 'libre', 'muestra', 'larga'].includes(b.tipo) ? b.tipo : 'clase';
     await env.DB.prepare(
-      `INSERT INTO in_toma (id, cliente_id, leccion_id, actividad_id, item_id, ronda, duracion_ms, habla_ms, pausas, texto, palabras, faltan, creado, esperado, reconocido, muletillas, tipo)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)`,
+      `INSERT INTO in_toma (id, cliente_id, leccion_id, actividad_id, item_id, ronda, duracion_ms, habla_ms, pausas, texto, palabras, faltan, creado, esperado, reconocido, muletillas, tipo, ppm, pausas_mitad)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)`,
     )
       .bind(
-        id, cid, b.leccion_id, act.id, it?.id ?? null, entero(b.ronda, 1, 3), duracion, habla, pausas, texto,
+        id, cid, b.leccion_id, b.leccion_id === LIBRE && typeof b.actividad_id === 'string' && /^[\w-]{1,40}$/.test(b.actividad_id) ? b.actividad_id : act.id,
+        it?.id ?? null, entero(b.ronda, 1, 3), duracion, habla, pausas, texto,
         texto ? contarPalabras(texto) : null, texto ? JSON.stringify(faltantes(texto, claves)) : null, iso(),
-        esperadoTexto, reconocido, texto ? contarMuletillas(texto).total : null, tipoToma,
+        esperadoTexto, reconocido, texto ? contarMuletillas(texto).total : null, tipoToma, entero(b.ppm, 1, 400), entero(b.pausas_mitad, 0, 500),
       )
       .run();
     return ok({ id, faltan: texto ? faltantes(texto, claves) : null, palabras: texto ? contarPalabras(texto) : null, reconocido });

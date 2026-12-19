@@ -1,6 +1,7 @@
 // Stark English Academy (0.24): tipos, API, voz en inglés del iPhone y cronómetro de tiempo real.
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api';
+import type { Lectura } from '../../worker/ingles-lecturas';
 import { turnos, type Leccion } from '../../worker/ingles-leccion';
 import type { TipoPractica } from '../../worker/ingles-calculo';
 
@@ -105,7 +106,86 @@ export const inglesApi = {
     api.post<{ id: string; mensajes: MensajeConversacion[]; terminado: boolean }>(`${base}/conversar`, b),
   cierre: (id: string) => api.post<{ cierre: CierreConversacion }>(`${base}/conversar/cierre`, { id }),
   diccionario: (p: string) => api.get<{ entrada: EntradaDiccionario }>(`${base}/diccionario?p=${encodeURIComponent(p)}`),
+  cuaderno: () => api.get<{ frases: FraseCuaderno[] }>(`${base}/cuaderno`),
+  guardarFrase: (b: { cliente_id: string; en: string; es?: string | null; nota?: string; origen: FraseCuaderno['origen']; repasar?: boolean }) =>
+    api.post<{ id: string; repetido?: true; repasar?: boolean }>(`${base}/cuaderno`, b),
+  editarFrase: (id: string, b: { es?: string; repasar?: boolean }) => api.post<Record<string, never>>(`${base}/cuaderno/${id}`, b),
+  borrarFrase: (id: string) => api.del<Record<string, never>>(`${base}/cuaderno/${id}`),
+  lecturas: () => api.get<{ lecturas: ResumenLectura[] }>(`${base}/lecturas`),
+  lectura: (id: string) => api.get<{ lectura: LecturaSinRespuestas }>(`${base}/lectura/${id}`),
+  lecturaHecha: (id: string, b: { cliente_id: string; respuestas: Record<string, number> }) =>
+    api.post<{ aciertos: number; total: number; resultado: { id: string; correcta: number; elegida: number; explicacion: string }[] }>(`${base}/lectura/${id}/hecha`, b),
+  muestras: () => api.get<{ muestras: MuestraVoz[]; cada_dias: number }>(`${base}/muestras`),
+  semanal: () => api.get<{ resumenes: ResumenSemanal[] }>(`${base}/semanal`),
+  generarSemanal: (semana?: string) => api.post<ResumenSemanal & { aviso?: string }>(`${base}/semanal`, semana ? { semana } : {}),
+  avisos: () => api.get<{ avisos: AjustesAvisos; ntfy: boolean }>(`${base}/avisos`),
+  guardarAvisos: (b: Partial<AjustesAvisos>) => api.post<{ avisos: AjustesAvisos }>(`${base}/avisos`, b),
+  probarAviso: () => api.post<{ enviado: boolean }>(`${base}/avisos/probar`),
 };
+
+export interface FraseCuaderno {
+  id: string;
+  en: string;
+  es: string | null;
+  nota: string | null;
+  origen: 'manual' | 'diccionario' | 'conversacion' | 'correccion' | 'lectura';
+  repasar: boolean;
+  creado: string;
+}
+export interface ResumenLectura {
+  id: string;
+  nivel: string;
+  titulo: string;
+  tema: string;
+  palabras: number;
+  veces: number;
+  mejor: number | null;
+}
+export type LecturaSinRespuestas = Omit<Lectura, 'preguntas'> & { preguntas: { id: string; enunciado: string; opciones: string[] }[] };
+export interface MuestraVoz {
+  cliente_id: string;
+  actividad_id: 'muestra-lectura' | 'muestra-habla';
+  duracion_ms: number;
+  habla_ms: number;
+  pausas: number;
+  palabras: number | null;
+  reconocido: number | null;
+  ppm: number | null;
+  pausas_mitad: number | null;
+  muletillas: number | null;
+  texto: string | null;
+  creado: string;
+}
+export interface DatosSemana {
+  semana: string;
+  hasta: string;
+  dias_con_estudio: number;
+  estudio_min: number;
+  plan_min: number;
+  por_tipo_min: Record<string, number>;
+  inmersion_min: number;
+  tomas: number;
+  habla_min: number;
+  reconocido_medio: number | null;
+  muletillas: number;
+  primer_intento: { aciertos: number; total: number };
+  errores_nuevos: number;
+  errores_cerrados: number;
+  tarjetas_repasadas: number;
+  lecturas: number;
+  conversaciones: number;
+}
+export interface ResumenSemanal {
+  semana: string;
+  datos: DatosSemana;
+  texto: string | null;
+  foco: string | null;
+}
+export interface AjustesAvisos {
+  activo: boolean;
+  estudio: string;
+  repasos: string;
+}
 
 export interface EscenarioIngles {
   id: string;

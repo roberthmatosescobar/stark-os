@@ -299,3 +299,94 @@ describe('0.26: habla, conversación y diccionario', () => {
     expect((await llamar('/api/private/ingles/diccionario?p=12%3B')).status).toBe(400);
   });
 });
+
+export function lecturaPrueba(version = '1.0') {
+  return {
+    formato: 'stark-english-lectura/1', id: 'LEC-A1-900', version, nivel: 'A1', titulo: 'A new job', tema: 'Trabajo',
+    texto: 'Anna is from Manchester. She is a nurse at a big hospital in the city centre. Her husband, Tom, is a teacher. They have got two children. Every morning Anna gets up at six o’clock and takes the bus to work. She likes her job because she helps people every day.',
+    glosario: [{ en: 'nurse', es: 'enfermera' }],
+    preguntas: [
+      { id: 'p1', enunciado: 'Where is Anna from?', opciones: ['London', 'Manchester'], correcta: 1, explicacion: 'Anna is from Manchester.' },
+      { id: 'p2', enunciado: 'What is Tom’s job?', opciones: ['A teacher', 'A nurse', 'A driver'], correcta: 0, explicacion: 'Tom is a teacher.' },
+    ],
+    fuente: 'Texto original de prueba.',
+  };
+}
+
+describe('0.27: cuaderno, lecturas, muestras, resumen semanal y recordatorios', () => {
+  it('cuaderno: guarda sin duplicar y crea la tarjeta de repaso solo si hay español', async () => {
+    const a = await post('/api/private/ingles/cuaderno', { cliente_id: uid(), en: 'on business', origen: 'diccionario', repasar: true });
+    expect(a.body.repasar).toBe(false);
+    const dup = await post('/api/private/ingles/cuaderno', { cliente_id: uid(), en: 'On business' });
+    expect(dup.body).toMatchObject({ id: a.body.id, repetido: true });
+    expect((await post(`/api/private/ingles/cuaderno/${a.body.id}`, { repasar: true })).status).toBe(400);
+    expect((await post(`/api/private/ingles/cuaderno/${a.body.id}`, { es: 'por trabajo', repasar: true })).status).toBe(200);
+    const lista = (await llamar('/api/private/ingles/cuaderno')).body.frases;
+    expect(lista.find((f: any) => f.id === a.body.id)).toMatchObject({ es: 'por trabajo', repasar: true, origen: 'diccionario' });
+    // La tarjeta entra desde mañana, como las de las clases.
+    const p = (await llamar('/api/private/ingles/practica')).body;
+    expect(p.tarjetas.find((t: any) => t.id === `CUADERNO|${a.body.id}`)).toBeUndefined();
+    await llamar(`/api/private/ingles/cuaderno/${a.body.id}`, { method: 'DELETE' });
+    expect((await llamar('/api/private/ingles/cuaderno')).body.frases.find((f: any) => f.id === a.body.id)).toBeUndefined();
+  });
+
+  it('lecturas graduadas: se sincronizan, se leen sin las respuestas y se corrigen en el servidor', async () => {
+    server.ediciones.ingles.push({ path: 'academia/ingles/LEC-A1-900.json', sha: 'l1', contenido: JSON.stringify(lecturaPrueba()) });
+    const mal = { ...lecturaPrueba(), id: 'LEC-A1-901', preguntas: [lecturaPrueba().preguntas[0]] };
+    server.ediciones.ingles.push({ path: 'academia/ingles/LEC-A1-901.json', sha: 'l2', contenido: JSON.stringify(mal) });
+    const s = await post('/api/private/ingles/sincronizar', {});
+    expect(s.body.sync.cargados).toContain('LEC-A1-900 v1.0');
+    expect(s.body.sync.errores.find((e: any) => e.archivo === 'LEC-A1-901.json').motivo).toMatch(/2 a 8 preguntas/);
+    const lista = (await llamar('/api/private/ingles/lecturas')).body.lecturas;
+    expect(lista[0]).toMatchObject({ id: 'LEC-A1-900', nivel: 'A1', veces: 0, mejor: null });
+    expect(lista[0].palabras).toBeGreaterThan(40);
+    const l = (await llamar('/api/private/ingles/lectura/LEC-A1-900')).body.lectura;
+    expect(l.preguntas[0].correcta).toBeUndefined();
+    expect((await post('/api/private/ingles/lectura/LEC-A1-900/hecha', { cliente_id: uid(), respuestas: { p1: 1 } })).status).toBe(400);
+    const r = await post('/api/private/ingles/lectura/LEC-A1-900/hecha', { cliente_id: uid(), respuestas: { p1: 1, p2: 1 } });
+    expect(r.body).toMatchObject({ aciertos: 1, total: 2 });
+    expect(r.body.resultado[1]).toMatchObject({ correcta: 0, elegida: 1, explicacion: 'Tom is a teacher.' });
+    expect((await llamar('/api/private/ingles/lecturas')).body.lecturas[0]).toMatchObject({ veces: 1, mejor: 50 });
+  });
+
+  it('el tiempo del Plan B, el laboratorio y las lecturas cuenta en su bloque', async () => {
+    const fin = server.ahora();
+    const inicio = new Date(fin - 120_000).toISOString();
+    for (const [leccion_id, actividad_id] of [['PLANB', 'shadowing'], ['LAB', 'conversacion'], ['LECTURAS', 'LEC-A1-900']])
+      expect((await post('/api/private/ingles/sesion', { id: uid(), leccion_id, actividad_id, inicio, fin: new Date(fin).toISOString() })).status).toBe(200);
+    expect((await post('/api/private/ingles/sesion', { id: uid(), leccion_id: 'PLANB', actividad_id: 'otra', inicio, fin: new Date(fin).toISOString() })).status).toBe(400);
+    const r = (await llamar('/api/private/ingles')).body;
+    expect(r.hoy.por_bloque.escucha).toBeGreaterThanOrEqual(120_000);
+    expect(r.semana.por_tipo.input).toBeGreaterThanOrEqual(120_000);
+  });
+
+  it('muestras de voz: guardan ritmo y se listan en orden', async () => {
+    await post('/api/private/ingles/toma', { cliente_id: uid(), leccion_id: 'LIBRE', actividad_id: 'muestra-lectura', tipo: 'muestra', duracion_ms: 40_000, habla_ms: 36_000, pausas: 6, texto: 'Good morning everyone', esperado: 'Good morning, everyone.', ppm: 110, pausas_mitad: 3 });
+    const larga = await post('/api/private/ingles/toma', { cliente_id: uid(), leccion_id: 'LIBRE', actividad_id: 'larga', tipo: 'larga', duracion_ms: 290_000, habla_ms: 250_000, pausas: 30, texto: 'A long take.' });
+    expect(larga.status).toBe(200);
+    const m = (await llamar('/api/private/ingles/muestras')).body;
+    expect(m.cada_dias).toBe(14);
+    expect(m.muestras.at(-1)).toMatchObject({ actividad_id: 'muestra-lectura', reconocido: 100, ppm: 110, pausas_mitad: 3 });
+  });
+
+  it('resumen semanal: cifras medidas y texto de JARVIS', async () => {
+    const r = await post('/api/private/ingles/semanal', {});
+    expect(r.body.datos).toMatchObject({ lecturas: 1 });
+    expect(r.body.datos.estudio_min).toBeGreaterThanOrEqual(2);
+    expect(r.body.texto).toMatch(/Semana medida/);
+    const prompt = server.ediciones.gemini.at(-1).cuerpo.contents[0].parts[0].text;
+    expect(prompt).toMatch(/Usa SOLO estas cifras/);
+    const lista = (await llamar('/api/private/ingles/semanal')).body.resumenes;
+    expect(lista[0]).toMatchObject({ semana: r.body.semana, foco: 'Dale más tiempo a escuchar.' });
+  });
+
+  it('recordatorios: se guardan, validan la hora y envían una prueba por ntfy', async () => {
+    expect((await llamar('/api/private/ingles/avisos')).body.avisos).toEqual({ activo: false, estudio: '19:00', repasos: '21:00' });
+    expect((await post('/api/private/ingles/avisos', { estudio: '25:00' })).status).toBe(400);
+    expect((await post('/api/private/ingles/avisos', { activo: true, estudio: '18:30' })).body.avisos).toEqual({ activo: true, estudio: '18:30', repasos: '21:00' });
+    const antes = server.ediciones.ntfy.length;
+    expect((await post('/api/private/ingles/avisos/probar', {})).status).toBe(200);
+    expect(server.ediciones.ntfy.length).toBe(antes + 1);
+    expect(server.ediciones.ntfy.at(-1).title).toBe('Stark English · prueba');
+  });
+});

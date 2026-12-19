@@ -6,6 +6,56 @@ import { aMono16k, aWav, audiosLocales, formatoGrabacion, nuevoContexto } from '
 import { medir, type Medicion } from '../lib/voz-analisis';
 import { iniciarSubtitulos, inglesApi, leerSubtitulos, uid } from '../lib/ingles';
 import { Diferencias, EscuchaComparada, RitmoHabla, type Ritmo } from './HablaIngles';
+import { contarMuletillas, pausasDeTiempos, type TiempoPalabra } from '../../worker/ingles-voz';
+
+const HZ = 16_000;
+/** Whisper recibe hasta ~3 min por envío: las tomas largas se parten en tramos de 2,5 min, cortando en el momento más silencioso. */
+const TRAMO = 150 * HZ;
+function cortes(pcm: Float32Array, desde: number, hasta: number): [number, number][] {
+  const out: [number, number][] = [];
+  let i = desde;
+  while (i < hasta) {
+    let fin = Math.min(hasta, i + TRAMO);
+    if (fin < hasta) {
+      // Ventanas de 20 ms en los últimos 2 s del tramo: se corta en la más baja.
+      let mejor = fin;
+      let menor = Infinity;
+      for (let w = fin - 2 * HZ; w < fin; w += 320) {
+        let e = 0;
+        for (let k = w; k < w + 320; k++) e += pcm[k] * pcm[k];
+        if (e < menor) ((menor = e), (mejor = w + 160));
+      }
+      fin = mejor;
+    }
+    out.push([i, fin]);
+    i = fin;
+  }
+  return out;
+}
+
+async function transcribirTramos(pcm: Float32Array, desde: number, hasta: number) {
+  const textos: string[] = [];
+  let palabras = 0;
+  let tiempos: TiempoPalabra[] | null = [];
+  let ritmoServidor: Ritmo | null = null;
+  let muletillasServidor: ReturnType<typeof contarMuletillas> | null = null;
+  const tramos = cortes(pcm, desde, hasta);
+  for (const [a, b] of tramos) {
+    const res = await fetch('/api/private/ingles/transcribir', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'audio/wav' }, body: aWav(pcm.subarray(a, b)) });
+    const d = (await res.json().catch(() => ({}))) as { texto?: string; palabras?: number; message?: string; ritmo?: Ritmo | null; tiempos?: TiempoPalabra[] | null; muletillas?: ReturnType<typeof contarMuletillas> };
+    if (!res.ok) throw new Error(d.message ?? 'No se pudo transcribir.');
+    textos.push(d.texto ?? '');
+    palabras += d.palabras ?? 0;
+    ritmoServidor = d.ritmo ?? null;
+    muletillasServidor = d.muletillas ?? null;
+    const desfase = (a - desde) / HZ;
+    tiempos = tiempos && d.tiempos ? [...tiempos, ...d.tiempos.map((t) => ({ ...t, inicio: t.inicio + desfase, fin: t.fin + desfase }))] : null;
+  }
+  const texto = textos.join(' ').replace(/\s+/g, ' ').trim();
+  const ritmo: Ritmo | null = tiempos?.length ? pausasDeTiempos(tiempos) : tramos.length === 1 ? ritmoServidor : null;
+  // Con un solo tramo vale lo que midió el servidor; con varios, se cuentan sobre el texto completo.
+  return { texto, palabras, ritmo, muletillas: tramos.length === 1 && muletillasServidor ? muletillasServidor : contarMuletillas(texto) };
+}
 
 export interface TomaGuardada {
   cliente_id: string;
@@ -36,7 +86,7 @@ export function GrabadoraIngles({
   onGuardada: (t: TomaGuardada) => void;
   /** Lo que debías decir: muestra la comparación palabra por palabra y el % reconocido. */
   esperado?: string;
-  tipo?: 'clase' | 'shadowing' | 'lectura' | 'sonidos' | 'libre';
+  tipo?: 'clase' | 'shadowing' | 'lectura' | 'sonidos' | 'libre' | 'muestra' | 'larga';
   /** Ofrece «modelo y luego yo» con el texto esperado. */
   comparar?: boolean;
   guardarTexto?: string;
@@ -118,19 +168,12 @@ export function GrabadoraIngles({
     let ritmo: Ritmo | null = null;
     let muletillas: Muletillas = null;
     try {
-      const desde = Math.floor((m.inicio_ms / 1000) * 16_000);
-      const hasta = Math.min(pcm.length, desde + Math.ceil((m.duracion_ms / 1000) * 16_000) + 8_000);
-      const res = await fetch('/api/private/ingles/transcribir', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'audio/wav' },
-        body: aWav(pcm.subarray(desde, hasta)),
-      });
-      const d = (await res.json().catch(() => ({}))) as { texto?: string; palabras?: number; message?: string; ritmo?: Ritmo | null; muletillas?: Muletillas };
-      if (res.ok) ((texto = d.texto ?? ''), (palabras = d.palabras ?? null), (ritmo = d.ritmo ?? null), (muletillas = d.muletillas ?? null));
-      else nota = d.message ?? 'No se pudo transcribir.';
-    } catch {
-      nota = 'Sin conexión: se guardan tus mediciones; la transcripción necesita internet.';
+      const desde = Math.floor((m.inicio_ms / 1000) * HZ);
+      const hasta = Math.min(pcm.length, desde + Math.ceil((m.duracion_ms / 1000) * HZ) + 8_000);
+      const r = await transcribirTramos(pcm, desde, hasta);
+      ((texto = r.texto), (palabras = r.palabras), (ritmo = r.ritmo), (muletillas = r.muletillas));
+    } catch (e) {
+      nota = e instanceof TypeError || !navigator.onLine ? 'Sin conexión: se guardan tus mediciones; la transcripción necesita internet.' : e instanceof Error ? e.message : 'No se pudo transcribir.';
     }
     setNueva({ blob, url: URL.createObjectURL(blob), m, texto, palabras, nota, ritmo, muletillas });
     setFase('revisar');
@@ -144,7 +187,7 @@ export function GrabadoraIngles({
       const r = await inglesApi.toma({
         cliente_id, leccion_id: leccionId, actividad_id: actividadId, item_id: itemId, ronda,
         duracion_ms: Math.round(nueva.m.duracion_ms), habla_ms: Math.round(nueva.m.habla_ms), pausas: nueva.m.pausas, texto: nueva.texto,
-        esperado, tipo,
+        esperado, tipo, ppm: nueva.ritmo?.palabrasPorMinuto ?? undefined, pausas_mitad: nueva.ritmo?.aMitad ?? undefined,
       });
       await audiosLocales.guardar(`ingles:${cliente_id}`, nueva.blob);
       onGuardada({
