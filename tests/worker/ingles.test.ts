@@ -115,3 +115,37 @@ describe('Práctica', () => {
     expect(faltantes('Hello, my name is Ana', ['hello', 'name', 'from'])).toEqual(['from']);
   });
 });
+
+describe('0.25: inglés británico y diálogos', () => {
+  it('acepta la ortografía de EE. UU. y la británica como la misma respuesta', () => {
+    expect(mismaRespuesta('My favorite color is blue', 'My favourite colour is blue')).toBe(true);
+    expect(mismaRespuesta("She's from Lima", 'she is from lima')).toBe(true);
+    expect(mismaRespuesta("They aren't here", 'they are not here')).toBe(true);
+    expect(mismaRespuesta('size', 'sise')).toBe(false);
+  });
+});
+
+import { analizarLeccion, turnos } from '../../worker/ingles-leccion';
+describe('0.25: turnos de diálogo y campos nuevos de la lección', () => {
+  it('separa un diálogo por personaje o por guion largo', () => {
+    expect(turnos('**Ana:** Hi!\n\n**Tom:** Hello.')).toEqual([{ hablante: 'Ana', texto: 'Hi!' }, { hablante: 'Tom', texto: 'Hello.' }]);
+    expect(turnos("What's your name? — It's Daniel.")).toEqual([{ hablante: 'A', texto: "What's your name?" }, { hablante: 'B', texto: "It's Daniel." }]);
+    expect(turnos('Good morning.')).toEqual([{ hablante: null, texto: 'Good morning.' }]);
+  });
+  it('la inmersión solo admite enlaces https de sitios permitidos', () => {
+    const ej = { en: 'Hi.', es: 'Hola.' };
+    const act = { id: 'a1', tipo: 'shadowing', practica: 'fluidez', habilidad: 'pronunciation', titulo: 't', minutos: 90, objetivo: 'o', ensenanza: 'e', ejemplo: ej, pista: 'p', solucion: 's', ejemplo2: ej, evidencia: 'v', frases: ['Hi.'] };
+    const base = (inmersion: object[]) =>
+      JSON.stringify({
+        formato: 'stark-english/1', id: 'ENG-A1-901', version: '1.0', nivel: 'A1', curso: 'c', unidad: 'u', semana: 1, dia: 7, titulo: 't', meta: 'm', estado: 'e', fuente: 'f', variante: 'en-GB',
+        bloques: [{ id: 'academico', nombre: 'A', minutos: 90, actividades: [act] }, { id: 'escucha', nombre: 'E', minutos: 0, actividades: [] }, { id: 'comunicacion', nombre: 'C', minutos: 60, actividades: [{ ...act, id: 'c1', minutos: 60 }] }],
+        tarjetas: [{ id: 't1', es: 'Piso', en: ['flat'], us: 'apartment' }],
+        kit: { verbos: [{ verbo: 'be', formas: ["I'm"], ejemplo: "I'm Ana.", es: 'ser/estar' }], consejo: 'c', usalo_hoy: 'u' },
+        inmersion,
+      });
+    const bien = { tipo: 'video', titulo: 'Meeting new people', fuente: 'British Council', url: 'https://learnenglish.britishcouncil.org/free-resources/speaking/a1/meeting-new-people', minutos: 10, tarea: 't' };
+    expect(typeof analizarLeccion(base([bien]))).toBe('object');
+    expect(analizarLeccion(base([{ ...bien, url: 'https://example.com/x' }]))).toMatch(/sitios permitidos/);
+    expect(analizarLeccion(base([{ ...bien, url: 'http://learnenglish.britishcouncil.org/x' }]))).toMatch(/sitios permitidos/);
+  });
+});

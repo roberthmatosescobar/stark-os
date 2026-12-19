@@ -1,10 +1,10 @@
 // Stark English Academy (0.24): tipos, API, voz en inglés del iPhone y cronómetro de tiempo real.
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api';
-import type { Leccion } from '../../worker/ingles-leccion';
+import { turnos, type Leccion } from '../../worker/ingles-leccion';
 import type { TipoPractica } from '../../worker/ingles-calculo';
 
-export type { Leccion, Actividad, Item, Bloque } from '../../worker/ingles-leccion';
+export type { Leccion, Actividad, Item, Bloque, Kit, ErrorTipico, RecursoInmersion } from '../../worker/ingles-leccion';
 
 const base = '/api/private/ingles';
 export const BASE_INGLES = '/explorar/ingles';
@@ -107,34 +107,59 @@ export const reloj = (ms: number) => {
   return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`;
 };
 
-// ── Voz en inglés del iPhone ─────────────────────────────────────────────────
-// Se prefieren voces mejoradas (Ajustes → Accesibilidad → Contenido leído → Voces → Inglés).
+// ── Audio en inglés ──────────────────────────────────────────────────────────
+// 1) Audio del servidor (voz británica por defecto, como Speakout) reproducido con <audio>: suena aunque el iPhone
+//    esté en silencio. 2) Si no hay, la voz del iPhone. Los diálogos usan una voz por personaje.
+export type Acento = 'gb' | 'us';
+const CLAVE_ACENTO = 'stark-ingles-acento';
+export function leerAcento(): Acento {
+  try {
+    return localStorage.getItem(CLAVE_ACENTO) === 'us' ? 'us' : 'gb';
+  } catch {
+    return 'gb';
+  }
+}
+export function guardarAcento(a: Acento) {
+  try {
+    localStorage.setItem(CLAVE_ACENTO, a);
+  } catch {
+    /* sin almacenamiento: queda en británico */
+  }
+  avisar();
+}
+
+// Se prefieren voces mejoradas del iPhone (Ajustes → Accesibilidad → Contenido leído → Voces → Inglés).
 const CALIDAD = /premium|enhanced|mejorada|neural|natural/i;
-export function vozIngles(voces: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+export function vozIngles(voces: SpeechSynthesisVoice[], acento: Acento = 'gb'): SpeechSynthesisVoice | undefined {
   const en = voces.filter((v) => v.lang.toLowerCase().startsWith('en'));
-  const puntaje = (v: SpeechSynthesisVoice) =>
-    (CALIDAD.test(v.name) || CALIDAD.test(v.voiceURI) ? 50 : 0) + (/en-us/i.test(v.lang) ? 10 : /en-gb/i.test(v.lang) ? 5 : 0) + (/samantha|ava|alex|daniel|karen/i.test(v.name) ? 3 : 0);
+  const region = acento === 'gb' ? /en-gb/i : /en-us/i;
+  const puntaje = (v: SpeechSynthesisVoice) => (CALIDAD.test(v.name) || CALIDAD.test(v.voiceURI) ? 50 : 0) + (region.test(v.lang) ? 20 : 0);
   return en.sort((a, b) => puntaje(b) - puntaje(a))[0];
 }
 
+type Segmento = { texto: string; voz: string };
+/** Turnos del texto con su voz: la primera persona que habla es mujer, la segunda hombre, y así. */
+export function segmentos(texto: string, acento: Acento = leerAcento()): Segmento[] {
+  const t = turnos(texto);
+  const hablantes = [...new Set(t.map((x) => x.hablante))];
+  return t.map((x) => ({ texto: x.texto, voz: `${acento}-${hablantes.indexOf(x.hablante) % 2 ? 'm' : 'f'}` }));
+}
+
 let hablandoId: string | null = null;
+let cargandoId: string | null = null;
 let aviso = '';
+let turnoReproduccion = 0;
 const oyentes = new Set<() => void>();
 const avisar = () => oyentes.forEach((f) => f());
-const cacheAudio = new Map<string, string>();
+const cacheAudio = new Map<string, Promise<string | null>>();
+/** Audios ya descargados (para reproducir dentro del mismo toque, sin esperar). */
+const listos = new Map<string, string>();
 let reproductor: HTMLAudioElement | null = null;
 let silencio = '';
 
-/** Un único <audio> para toda la academia. En el iPhone, <audio> suena aunque el interruptor de silencio esté activado. */
 function elReproductor(): HTMLAudioElement {
-  if (!reproductor) {
-    reproductor = new Audio();
-    reproductor.preload = 'auto';
-    reproductor.onended = reproductor.onerror = () => {
-      hablandoId = null;
-      avisar();
-    };
-  }
+  reproductor ??= new Audio();
+  reproductor.preload = 'auto';
   return reproductor;
 }
 function wavSilencio(): string {
@@ -159,90 +184,141 @@ function wavSilencio(): string {
   return silencio;
 }
 
+/** Pide (una sola vez) el MP3 de una frase; null si el servidor no puede generarlo. */
+export function obtenerAudio(texto: string, voz: string): Promise<string | null> {
+  const clave = `${voz}|${texto}`;
+  let p = cacheAudio.get(clave);
+  if (!p) {
+    p = fetch('/api/private/ingles/voz', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto, voz }) })
+      .then(async (r) => (r.ok && (r.headers.get('content-type') ?? '').includes('audio') ? URL.createObjectURL(await r.blob()) : null))
+      .catch(() => null);
+    p.then((url) => url && listos.set(clave, url));
+    p.then((url) => url === null && cacheAudio.delete(clave));
+    cacheAudio.set(clave, p);
+  }
+  return p;
+}
+
+/** Deja listos los audios de una pantalla para que suenen al primer toque (de dos en dos). */
+export async function precargar(textos: (string | undefined)[]) {
+  const pendientes = textos.filter((t): t is string => !!t && !!t.trim()).flatMap((t) => segmentos(t));
+  const trabajar = async () => {
+    for (let s = pendientes.shift(); s; s = pendientes.shift()) await obtenerAudio(s.texto, s.voz);
+  };
+  await Promise.all([trabajar(), trabajar()]);
+}
+
+/** Precarga los audios de lo que está en pantalla, apenas aparece. */
+export function usePrecargarAudio(textos: (string | undefined)[]) {
+  const clave = textos.filter(Boolean).join('\u0000');
+  useEffect(() => {
+    if (clave) void precargar(clave.split('\u0000'));
+  }, [clave]);
+}
+
+function detenerTodo() {
+  turnoReproduccion++;
+  reproductor?.pause();
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  hablandoId = null;
+  cargandoId = null;
+}
+
 /** Voz del iPhone (respaldo): no suena con el interruptor de silencio activado. */
-function hablarDispositivo(id: string, texto: string, velocidad: number) {
+function hablarDispositivo(id: string, texto: string, velocidad: number, turno: number) {
   if (!('speechSynthesis' in window)) {
-    hablandoId = null;
-    aviso = 'No se pudo reproducir el audio.';
-    return avisar();
+    if (turno === turnoReproduccion) ((hablandoId = null), (aviso = 'No se pudo reproducir el audio.'), avisar());
+    return;
   }
   const s = window.speechSynthesis;
-  const u = new SpeechSynthesisUtterance(texto);
-  const voz = vozIngles(s.getVoices());
+  const u = new SpeechSynthesisUtterance(texto.replace(/\*\*[^*]+:\*\*/g, ''));
+  const voz = vozIngles(s.getVoices(), leerAcento());
   if (voz) u.voice = voz;
-  u.lang = voz?.lang ?? 'en-US';
+  u.lang = voz?.lang ?? (leerAcento() === 'gb' ? 'en-GB' : 'en-US');
   u.rate = velocidad * 0.95;
   u.onend = u.onerror = () => {
-    if (hablandoId === id) ((hablandoId = null), avisar());
+    if (turno === turnoReproduccion && hablandoId === id) ((hablandoId = null), avisar());
   };
   s.speak(u);
   window.setTimeout(() => {
-    if (hablandoId === id && !s.speaking) {
+    if (turno === turnoReproduccion && hablandoId === id && !s.speaking) {
       hablandoId = null;
-      aviso = 'No se oyó nada: con la voz del iPhone hay que quitar el modo silencio (interruptor lateral) y subir el volumen.';
+      aviso = 'No se oyó nada: la voz del iPhone necesita quitar el modo silencio (interruptor lateral) y subir el volumen.';
       avisar();
     }
   }, 2500);
 }
 
+function tocar(a: HTMLAudioElement, url: string, velocidad: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    a.onended = () => resolve();
+    a.onerror = () => reject(new Error('audio'));
+    a.src = url;
+    a.defaultPlaybackRate = velocidad;
+    a.playbackRate = velocidad;
+    a.play().catch(reject);
+  });
+}
+
 /**
- * Lee un texto en inglés. Primero usa el audio del servidor (se reproduce aunque el iPhone esté en silencio);
- * si no está disponible, la voz del iPhone. Velocidad 1 = natural; 0,75 = lenta. Hay que llamarlo dentro de un toque.
+ * Lee un texto en inglés (si es un diálogo, cada personaje con su voz). Hay que llamarlo dentro de un toque:
+ * el iPhone solo permite sonar si el audio nace del toque, así que el reproductor se «desbloquea» con un silencio
+ * cuyo final se ignora, y luego suena el audio cuando llega (o al instante si ya estaba precargado).
  */
 export function useHablar(id: string) {
   const [, setV] = useState(0);
-  const disponible = typeof window !== 'undefined' && typeof Audio !== 'undefined';
   useEffect(() => {
     const f = () => setV((v) => v + 1);
     oyentes.add(f);
     return () => {
       oyentes.delete(f);
-      if (hablandoId === id) {
-        reproductor?.pause();
-        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-        hablandoId = null;
-      }
+      if (hablandoId === id) detenerTodo();
     };
   }, [id]);
-  function hablar(texto: string, velocidad = 1) {
-    const a = elReproductor();
+  async function hablar(texto: string, velocidad = 1) {
     if (hablandoId === id) {
-      a.pause();
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-      hablandoId = null;
+      detenerTodo();
       return avisar();
     }
-    a.pause();
-    if ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) window.speechSynthesis.cancel();
+    detenerTodo();
+    const turno = turnoReproduccion;
+    const a = elReproductor();
     hablandoId = id;
     aviso = '';
-    avisar();
-    const tocar = (url: string) => {
-      a.src = url;
-      a.playbackRate = velocidad;
-      a.defaultPlaybackRate = velocidad;
-      return a.play();
-    };
-    const guardado = cacheAudio.get(texto);
-    if (guardado) {
-      void tocar(guardado).catch(() => hablarDispositivo(id, texto, velocidad));
-      return;
+    const partes = segmentos(texto);
+    const listo = listos.get(`${partes[0].voz}|${partes[0].texto}`);
+    const primero = listo ? Promise.resolve(listo) : obtenerAudio(partes[0].texto, partes[0].voz);
+    // Si el audio ya está descargado, suena dentro del mismo toque. Si no, se «desbloquea» el reproductor
+    // con un silencio (su «ended» no cuenta porque tocar() reemplaza los manejadores) y suena al llegar.
+    const inmediato = listo ? tocar(a, listo, velocidad) : null;
+    inmediato?.catch(() => undefined);
+    if (!listo) {
+      a.onended = a.onerror = null;
+      a.src = wavSilencio();
+      void a.play().catch(() => undefined);
+      cargandoId = id;
     }
-    // iOS solo permite reproducir dentro del toque: se «desbloquea» el reproductor con un silencio y luego se carga el audio.
-    void tocar(wavSilencio()).catch(() => undefined);
-    fetch('/api/private/ingles/voz', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto }) })
-      .then(async (r) => {
-        if (!r.ok || !(r.headers.get('content-type') ?? '').includes('audio')) throw new Error('sin audio');
-        const url = URL.createObjectURL(await r.blob());
-        cacheAudio.set(texto, url);
-        if (hablandoId !== id) return;
-        await tocar(url);
-      })
-      .catch(() => {
-        if (hablandoId === id) hablarDispositivo(id, texto, velocidad);
-      });
+    avisar();
+    try {
+      for (let i = 0; i < partes.length; i++) {
+        const url = await (i === 0 ? primero : obtenerAudio(partes[i].texto, partes[i].voz));
+        if (turno !== turnoReproduccion) return;
+        if (!url) throw new Error('sin audio');
+        if (i + 1 < partes.length) void obtenerAudio(partes[i + 1].texto, partes[i + 1].voz);
+        cargandoId = null;
+        avisar();
+        await (i === 0 && inmediato ? inmediato : tocar(a, url, velocidad));
+        if (turno !== turnoReproduccion) return;
+      }
+      if (turno === turnoReproduccion) ((hablandoId = null), avisar());
+    } catch {
+      if (turno !== turnoReproduccion) return;
+      cargandoId = null;
+      avisar();
+      hablarDispositivo(id, texto, velocidad, turno);
+    }
   }
-  return { hablar, hablando: hablandoId === id, disponible, aviso: hablandoId === null ? aviso : '' };
+  return { hablar: (t: string, v = 1) => void hablar(t, v), hablando: hablandoId === id, cargando: cargandoId === id, disponible: true, aviso: hablandoId === null ? aviso : '' };
 }
 
 // ── Tiempo real ──────────────────────────────────────────────────────────────

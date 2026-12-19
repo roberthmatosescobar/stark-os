@@ -180,9 +180,28 @@ export const PRODUCCION_ORAL_MIN = { A1: 30, A2: 40, B1: 50, B2: 60, C1: 75 } as
 export const MUESTRAS_DIAS = [1, 7, 15, 30, 45, 60, 90, 120, 150, 180, 270, 365] as const;
 
 // ── Corrección de respuestas escritas ───────────────────────────────────────────
-/** Normaliza para comparar: minúsculas, sin tildes, apóstrofos tipográficos y signos; I'm ≡ I am. */
+/**
+ * Ortografía de EE. UU. → británica: USIL enseña inglés británico, pero el transcriptor y el teclado suelen escribir
+ * en estadounidense. Ambas se aceptan como la misma respuesta.
+ */
+const US_A_GB: [RegExp, string][] = [
+  [/\bcolor(s|ed|ful)?\b/g, 'colour$1'],
+  [/\bfavorite(s)?\b/g, 'favourite$1'],
+  [/\bneighbor(s|hood)?\b/g, 'neighbour$1'],
+  [/\bcenter(s)?\b/g, 'centre$1'],
+  [/\btheater(s)?\b/g, 'theatre$1'],
+  [/\borganiz(e|es|ed|ing|ation|ations)\b/g, 'organis$1'],
+  [/\brealiz(e|es|ed|ing)\b/g, 'realis$1'],
+  [/\bapologiz(e|es|ed|ing)\b/g, 'apologis$1'],
+  [/\btraveling\b/g, 'travelling'],
+  [/\btraveled\b/g, 'travelled'],
+  [/\bmom\b/g, 'mum'],
+  [/\bprogram(s)?\b/g, 'programme$1'],
+];
+
+/** Normaliza para comparar: minúsculas, sin tildes, apóstrofos tipográficos y signos; I'm ≡ I am; color ≡ colour. */
 export function normalizar(t: string): string {
-  return t
+  let n = t
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -191,9 +210,15 @@ export function normalizar(t: string): string {
     .replace(/\byou're\b/g, 'you are')
     .replace(/\bwhat's\b/g, 'what is')
     .replace(/\bit's\b/g, 'it is')
+    .replace(/\b(he|she|that|where|who)'s\b/g, '$1 is')
+    .replace(/\b(we|they)'re\b/g, '$1 are')
+    .replace(/\bisn't\b/g, 'is not')
+    .replace(/\baren't\b/g, 'are not')
     .replace(/[^a-z0-9' ]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+  for (const [re, gb] of US_A_GB) n = n.replace(re, gb);
+  return n;
 }
 export const mismaRespuesta = (a: string, b: string) => normalizar(a) === normalizar(b);
 
