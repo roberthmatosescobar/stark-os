@@ -23,6 +23,8 @@ export interface Item {
   modelo?: string;
   pista?: string;
   explicacion?: string;
+  /** Ilustración propia de la app (p. ej. «reloj:9», «bandera:gb»). */
+  ilustracion?: string;
 }
 export interface Actividad {
   id: string;
@@ -48,6 +50,9 @@ export interface Actividad {
   evidencia: string;
   /** Técnica de estudio que entrena esta actividad (id del catálogo de técnicas de la app). */
   tecnica?: string;
+  /** Instrucción en inglés (como en el libro y el examen) con su traducción. */
+  instruccion?: { en: string; es: string };
+  ilustracion?: string;
 }
 export interface Bloque {
   id: 'academico' | 'escucha' | 'comunicacion';
@@ -59,7 +64,29 @@ export interface Tarjeta {
   id: string;
   es: string;
   en: string[];
+  /** Forma de EE. UU. cuando difiere del inglés británico (p. ej. «apartment» frente a «flat»). */
+  us?: string;
 }
+export interface Kit {
+  verbos: { verbo: string; formas: string[]; ejemplo: string; es: string }[];
+  consejo: string;
+  usalo_hoy: string;
+}
+export interface ErrorTipico {
+  mal: string;
+  bien: string;
+  por_que: string;
+}
+export interface RecursoInmersion {
+  tipo: 'video' | 'audio' | 'lectura' | 'cancion';
+  titulo: string;
+  fuente: string;
+  url: string;
+  minutos: number;
+  tarea: string;
+}
+/** Sitios gratuitos permitidos para la inmersión de cada clase (enlaces verificados antes de publicarlos). */
+export const SITIOS_INMERSION = ['learnenglish.britishcouncil.org', 'learnenglishteens.britishcouncil.org', 'www.bbc.co.uk', 'www.thebeatles.com', 'thebeatles.com'];
 export interface Leccion {
   formato: 'stark-english/1';
   id: string;
@@ -75,6 +102,11 @@ export interface Leccion {
   fuente: string;
   bloques: Bloque[];
   tarjetas: Tarjeta[];
+  /** Variante de referencia: USIL usa Speakout (Pearson), en inglés británico. */
+  variante?: 'en-GB' | 'en-US';
+  kit?: Kit;
+  errores_tipicos?: ErrorTipico[];
+  inmersion?: RecursoInmersion[];
 }
 
 export const PATRON_LECCION = /^ENG-(A1|A2|B1|B2|C1|C2)-\d{3}$/;
@@ -102,6 +134,7 @@ export function analizarLeccion(crudo: string): Leccion | string {
   for (const b of d.bloques) {
     if (!['academico', 'escucha', 'comunicacion'].includes(b.id)) return `Bloque desconocido: ${b.id}.`;
     if (!Array.isArray(b.actividades)) return `El bloque ${b.id} no tiene actividades.`;
+    if (!b.actividades.length && b.minutos !== 0) return `El bloque ${b.id} no tiene actividades.`;
     const suma = b.actividades.reduce((a, x) => a + (x.minutos ?? 0), 0);
     if (suma !== b.minutos) return `Las actividades del bloque ${b.id} suman ${suma} min, no ${b.minutos}.`;
     for (const a of b.actividades) {
@@ -129,6 +162,9 @@ export function analizarLeccion(crudo: string): Leccion | string {
         }
       }
       if (a.tipo === 'lectura' && !texto(a.texto)) return `${donde}: falta el texto de lectura.`;
+      if (a.instruccion !== undefined && (!texto(a.instruccion?.en) || !texto(a.instruccion?.es))) return `${donde}: la instrucción necesita «en» y «es».`;
+      for (const il of [a.ilustracion, ...(a.guiada ?? []).map((x) => x.ilustracion)])
+        if (il !== undefined && !/^[a-z-]{2,20}(:[a-z0-9-]{1,10})?$/.test(il)) return `${donde}: ilustración «${il}» no válida.`;
       if (a.tipo === 'shadowing' && !lista(a.frases)) return `${donde}: faltan las frases.`;
       if ((a.tipo === 'produccion' || a.tipo === 'fluidez432') && (!texto(a.consigna) || !lista(a.claves))) return `${donde}: faltan la consigna o las claves.`;
       if (a.tipo === 'produccion' && a.modo !== 'escribir' && a.modo !== 'oral') return `${donde}: el modo debe ser escribir u oral.`;
@@ -142,6 +178,25 @@ export function analizarLeccion(crudo: string): Leccion | string {
     if (!texto(t.id) || tids.has(t.id) || !texto(t.es) || !lista(t.en)) return `Tarjeta ${t.id ?? '?'} inválida.`;
     tids.add(t.id);
   }
+  if (d.variante !== undefined && d.variante !== 'en-GB' && d.variante !== 'en-US') return 'La variante debe ser en-GB o en-US.';
+  if (d.kit !== undefined) {
+    if (!Array.isArray(d.kit.verbos) || !texto(d.kit.consejo) || !texto(d.kit.usalo_hoy)) return 'El kit necesita verbos, consejo y «úsalo hoy».';
+    for (const v of d.kit.verbos) if (!texto(v.verbo) || !lista(v.formas) || !texto(v.ejemplo) || !texto(v.es)) return `Verbo del kit inválido: ${v.verbo ?? '?'}.`;
+  }
+  for (const e of d.errores_tipicos ?? []) if (!texto(e.mal) || !texto(e.bien) || !texto(e.por_que)) return 'Error típico incompleto.';
+  for (const r of d.inmersion ?? []) {
+    if (!['video', 'audio', 'lectura', 'cancion'].includes(r.tipo) || !texto(r.titulo) || !texto(r.fuente) || !texto(r.tarea)) return `Recurso de inmersión incompleto: ${r.titulo ?? '?'}.`;
+    if (!Number.isInteger(r.minutos) || r.minutos < 1 || r.minutos > 120) return `Recurso «${r.titulo}»: minutos entre 1 y 120.`;
+    let host = '';
+    try {
+      const u = new URL(r.url);
+      host = u.protocol === 'https:' ? u.hostname : '';
+    } catch {
+      host = '';
+    }
+    if (!SITIOS_INMERSION.includes(host)) return `Recurso «${r.titulo}»: solo enlaces https de sitios permitidos.`;
+  }
+  for (const t of d.tarjetas) if (t.us !== undefined && !texto(t.us)) return `Tarjeta ${t.id}: la forma de EE. UU. está vacía.`;
   return d;
 }
 
@@ -159,4 +214,14 @@ export function corregirItem(a: Actividad, it: Item, respuesta: string): boolean
 export function esperado(a: Actividad, it: Item): string {
   if (a.tipo === 'eleccion' || a.tipo === 'lectura') return it.opciones?.[it.correcta ?? 0] ?? '';
   return it.respuestas?.[0] ?? it.modelo ?? '';
+}
+
+/** Separa un diálogo en turnos: «**Ana:** texto» por línea, o «frase — respuesta» con guion largo. */
+export function turnos(texto: string): { hablante: string | null; texto: string }[] {
+  const lineas = texto.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const conNombre = lineas.map((l) => /^\*\*([^*:]{1,30}):\*\*\s*(.+)$/.exec(l));
+  if (conNombre.length > 1 && conNombre.every(Boolean)) return conNombre.map((m) => ({ hablante: m![1].trim(), texto: m![2].trim() }));
+  const partes = texto.split(/\s+—\s+/).map((t) => t.trim()).filter(Boolean);
+  if (partes.length > 1) return partes.map((t, i) => ({ hablante: i % 2 ? 'B' : 'A', texto: t }));
+  return [{ hablante: null, texto: texto.replace(/\*\*/g, '').trim() }];
 }

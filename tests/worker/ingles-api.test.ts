@@ -174,7 +174,7 @@ describe('0.24.1: voz, laboratorio y Pomodoro', () => {
     const antes = server.ediciones.tts.length;
     expect((await (await pedir()).arrayBuffer()).byteLength).toBe(400);
     expect(server.ediciones.tts.length).toBe(antes);
-    expect(server.ediciones.tts[0]).toMatchObject({ modelo: '@cf/myshell-ai/melotts', prompt: 'Nice to meet you.' });
+    expect(server.ediciones.tts[0]).toMatchObject({ modelo: '@cf/deepgram/aura-2-en', speaker: 'pandora', prompt: 'Nice to meet you.' });
   });
 
   it('la práctica libre del laboratorio guarda tomas y JARVIS las corrige con el tema elegido', async () => {
@@ -195,5 +195,37 @@ describe('0.24.1: voz, laboratorio y Pomodoro', () => {
     expect(r.body.activo.titulo).toContain('Lección de prueba');
     expect((await post('/api/private/pomodoro/iniciar', { tipo: 'enfoque', clase_id: 'ENG-XX-1' })).status).toBe(400);
     expect((await llamar('/api/private/ingles')).body.pomodoro_hoy).toMatchObject({ minutos: expect.any(Number) });
+  });
+});
+
+describe('0.25: voces británicas, tope gratuito y pregeneración', () => {
+  const voz = (texto: string, v?: string) =>
+    fetch(server.url + '/api/private/ingles/voz', { method: 'POST', body: JSON.stringify({ texto, voz: v }), headers: { 'Content-Type': 'application/json', Origin: server.url, Cookie: cookie } });
+
+  it('cada voz es un audio distinto: Draco (británico) y Apollo (EE. UU.)', async () => {
+    await voz('Good evening.', 'gb-m');
+    await voz('Good evening.', 'us-m');
+    const ult = server.ediciones.tts.slice(-2).map((x: any) => x.speaker);
+    expect(ult).toEqual(['draco', 'apollo']);
+  });
+
+  it('pasado el tope diario de Aura-2 usa MeloTTS, y luego vuelve a la voz británica cuando hay cupo', async () => {
+    server.sql(`INSERT INTO in_audio (clave, texto, modelo, mp3, bytes, creado) VALUES ('relleno', '${'x'.repeat(3000)}', '@cf/deepgram/aura-2-en', 'AAAA', 3, '${new Date().toISOString()}')`);
+    await voz('Where are you from?', 'gb-f');
+    expect(server.ediciones.tts.at(-1).modelo).toBe('@cf/myshell-ai/melotts');
+    server.sql("DELETE FROM in_audio WHERE clave = 'relleno'");
+    await voz('Where are you from?', 'gb-f');
+    expect(server.ediciones.tts.at(-1)).toMatchObject({ modelo: '@cf/deepgram/aura-2-en', speaker: 'pandora' });
+  });
+
+  it('el cron deja listo el audio británico de la clase pendiente, sin usar el respaldo', async () => {
+    server.sql("DELETE FROM in_progreso WHERE leccion_id = 'ENG-A1-900'");
+    const antes = server.ediciones.tts.length;
+    await fetch(`${server.url}/__scheduled?cron=${encodeURIComponent('*/30 * * * *')}`);
+    await expect.poll(() => server.ediciones.tts.length, { timeout: 15_000 }).toBeGreaterThan(antes);
+    expect(server.ediciones.tts.slice(antes).every((x: any) => x.modelo === '@cf/deepgram/aura-2-en')).toBe(true);
+    // Los textos de la lección (tarjeta «Nice to meet you») quedan guardados con la voz británica.
+    const guardados = server.sql("SELECT texto FROM in_audio WHERE modelo LIKE '%aura%'").map((r: any) => r.texto);
+    expect(guardados).toContain('Hello.');
   });
 });

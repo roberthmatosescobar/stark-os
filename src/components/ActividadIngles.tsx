@@ -4,9 +4,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from '../lib/router';
 import { enLinea } from './ConsignaEjercicio';
 import { GrabadoraIngles, type TomaGuardada } from './GrabadoraIngles';
-import { BASE_INGLES, inglesApi, reloj, uid, useHablar, useTiempoReal, type Actividad, type Correccion, type DetalleLeccion, type Item } from '../lib/ingles';
+import { BASE_INGLES, inglesApi, reloj, uid, useHablar, usePrecargarAudio, useTiempoReal, type Actividad, type Correccion, type DetalleLeccion, type Item } from '../lib/ingles';
 import { NOMBRE_TIPO, faltantes, progreso432 } from '../../worker/ingles-calculo';
 import { tecnica } from '../lib/ingles-tecnicas';
+import { IlustracionIngles } from './IlustracionIngles';
 
 const NOMBRE_BLOQUE: Record<string, string> = { academico: 'Bloque académico', escucha: 'Bloque de escucha', comunicacion: 'Bloque de comunicación' };
 const caja = 'mt-3 rounded-2xl border border-white/10 bg-card/70 p-4';
@@ -24,19 +25,20 @@ function Parrafos({ texto }: { texto: string }) {
 }
 
 export function Escuchar({ id, texto, etiqueta = 'Escuchar' }: { id: string; texto: string; etiqueta?: string }) {
-  const { hablar, hablando, aviso } = useHablar(id);
+  const n = useHablar(id);
   const lento = useHablar(`${id}-lento`);
+  const rotulo = (h: typeof n, base: string) => (h.cargando ? 'Cargando…' : h.hablando ? '■ Detener' : base);
   return (
     <div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => hablar(texto, 1)} className={`${boton} ${hablando ? 'border-accent text-accent' : ''}`} aria-label={`${etiqueta} a velocidad normal`}>
-          {hablando ? '■ Detener' : `▶ ${etiqueta}`}
+        <button type="button" onClick={() => n.hablar(texto, 1)} className={`${boton} ${n.hablando ? 'border-accent text-accent' : ''}`} aria-label={`${etiqueta} a velocidad normal`}>
+          {rotulo(n, `▶ ${etiqueta}`)}
         </button>
         <button type="button" onClick={() => lento.hablar(texto, 0.75)} className={`${boton} ${lento.hablando ? 'border-accent text-accent' : ''}`} aria-label={`${etiqueta} lento`}>
-          {lento.hablando ? '■ Detener' : '▶ Lento'}
+          {rotulo(lento, '▶ Lento')}
         </button>
       </div>
-      {(aviso || lento.aviso) && <p role="alert" className="mt-1 text-[13px] text-amber-200">{aviso || lento.aviso}</p>}
+      {(n.aviso || lento.aviso) && <p role="alert" className="mt-1 text-[13px] text-amber-200">{n.aviso || lento.aviso}</p>}
     </div>
   );
 }
@@ -54,6 +56,33 @@ function Ejemplo({ titulo, e, id }: { titulo: string; e: Actividad['ejemplo']; i
       <div className="mt-2">
         <Escuchar id={id} texto={e.en} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * Instrucción en inglés, como en el libro y el examen. A1: inglés con el español debajo; A2: inglés y «Ver en español»;
+ * desde B1: solo inglés.
+ */
+export function Instruccion({ ins, nivel }: { ins?: { en: string; es: string }; nivel: string }) {
+  const [ver, setVer] = useState(false);
+  if (!ins) return null;
+  const a1 = nivel === 'A1';
+  const a2 = nivel === 'A2';
+  return (
+    <div className="mt-2 rounded-xl bg-surface/80 px-3 py-2" data-testid="ingles-instruccion">
+      <p className="text-[16px] font-semibold" lang="en">
+        {ins.en}
+      </p>
+      {a1 && <p className="text-[14px] text-muted">{ins.es}</p>}
+      {a2 &&
+        (ver ? (
+          <p className="text-[14px] text-muted">{ins.es}</p>
+        ) : (
+          <button type="button" onClick={() => setVer(true)} className="text-[13px] text-accent">
+            Ver en español
+          </button>
+        ))}
     </div>
   );
 }
@@ -122,7 +151,7 @@ export function Jarvis({ leccionId, a, itemId, texto, oral, tomaId, inicial, tem
 }
 
 /** Práctica guiada de ítems con respuesta (elección, lectura, escritura, dictado). */
-function Guiada({ leccionId, a, inicio, resueltos, onAvance }: { leccionId: string; a: Actividad; inicio: number; resueltos: DetalleLeccion['items']; onAvance: (i: number, terminado: boolean) => void }) {
+function Guiada({ leccionId, nivel, a, inicio, resueltos, onAvance }: { leccionId: string; nivel: string; a: Actividad; inicio: number; resueltos: DetalleLeccion['items']; onAvance: (i: number, terminado: boolean) => void }) {
   const items = a.guiada ?? [];
   const [i, setI] = useState(Math.min(inicio, items.length));
   const [resp, setResp] = useState('');
@@ -133,6 +162,8 @@ function Guiada({ leccionId, a, inicio, resueltos, onAvance }: { leccionId: stri
   const [aviso, setAviso] = useState('');
   const it: Item | undefined = items[i];
   const eleccion = a.tipo === 'eleccion' || a.tipo === 'lectura';
+  // El audio de este ítem y del siguiente quedan listos antes de tocar «Escuchar».
+  usePrecargarAudio([it?.audio, items[i + 1]?.audio]);
 
   async function responder(valor: string) {
     if (!it || !valor.trim()) return setAviso('Escribe una respuesta primero.');
@@ -181,6 +212,8 @@ function Guiada({ leccionId, a, inicio, resueltos, onAvance }: { leccionId: stri
       <div className="mt-1 h-1 rounded-full bg-white/10">
         <div className="h-1 rounded-full bg-accent" style={{ width: `${(i / items.length) * 100}%` }} />
       </div>
+      <Instruccion ins={a.instruccion} nivel={nivel} />
+      <IlustracionIngles id={it.ilustracion} className="mt-2" />
       {it.enunciado && <p className="mt-3 text-[17px] font-medium">{it.enunciado}</p>}
       {it.audio && a.tipo !== 'oral' && (
         <div className="mt-2">
@@ -288,6 +321,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
   const prog = d.progreso[a.id];
   const hecha = prog?.estado === 'hecha';
   const ms = useTiempoReal(l.id, a.id);
+  usePrecargarAudio([a.ejemplo.en, a.ejemplo2.en, ...(a.frases ?? []), ...(a.tipo === 'oral' ? (a.guiada ?? []).map((x) => x.audio) : [])]);
   const [verReloj, setVerReloj] = useState(true);
   const [listoGuiada, setListoGuiada] = useState(() => (prog?.item ?? 0) >= (a.guiada?.length ?? 0) && (a.guiada?.length ?? 0) > 0);
   const [borrador, setBorrador] = useState(prog?.borrador ?? '');
@@ -354,6 +388,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
         a={a}
         inicio={prog?.item ?? 0}
         resueltos={d.items}
+        nivel={l.nivel}
         onAvance={(i, fin) => {
           if (fin) setListoGuiada(true);
           void inglesApi.progreso({ leccion_id: l.id, actividad_id: a.id, item: i }).catch(() => undefined);
@@ -365,7 +400,8 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
       const t = ultimaDe(it.id);
       return (
         <section key={it.id} aria-label={`Pregunta ${k + 1}`} className={caja}>
-          <p className="text-[13px] text-muted">Pregunta {k + 1} de {a.guiada!.length} · responde en voz alta con frase completa</p>
+          <p className="text-[13px] text-muted">Pregunta {k + 1} de {a.guiada!.length}</p>
+          {k === 0 && <Instruccion ins={a.instruccion} nivel={l.nivel} />}
           <div className="mt-2">
             <Escuchar id={`${a.id}-${it.id}`} texto={it.audio!} etiqueta="Escuchar la pregunta" />
           </div>
@@ -391,6 +427,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
   else if (a.tipo === 'produccion' && a.modo === 'escribir')
     practica = (
       <section aria-label="Producción" className={caja}>
+        <Instruccion ins={a.instruccion} nivel={l.nivel} />
         <p className="font-semibold">{a.consigna}</p>
         <textarea
           value={borrador}
@@ -411,6 +448,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
   else if (a.tipo === 'produccion')
     practica = (
       <section aria-label="Producción" className={caja}>
+        <Instruccion ins={a.instruccion} nivel={l.nivel} />
         <p className="font-semibold">{a.consigna}</p>
         <GrabadoraIngles leccionId={l.id} actividadId={a.id} limiteMs={45_000} etiqueta={ultimaDe() ? 'Grabar otra toma' : 'Grabar'} onGuardada={(x) => nuevaToma(x)} />
         {(() => {
@@ -432,6 +470,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
   else if (a.tipo === 'shadowing')
     practica = (
       <section aria-label="Shadowing" className={caja}>
+        <Instruccion ins={a.instruccion} nivel={l.nivel} />
         <p className="text-[14px] text-muted">Escucha, repite encima del audio y marca cada repetición. Tres por frase; la tercera, sin leer.</p>
         <ol className="mt-2 space-y-3">
           {a.frases!.map((f, k) => (
@@ -462,6 +501,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
     const ppm = progreso432(rondas.map((_, k) => ultimaDe(undefined, k + 1)).map((t) => ({ palabras: t?.palabras ?? null, habla_ms: t?.habla_ms ?? 0 })));
     practica = (
       <section aria-label="Fluidez" className={caja}>
+        <Instruccion ins={a.instruccion} nivel={l.nivel} />
         <p className="font-semibold">{a.consigna}</p>
         {rondas.map((s, k) => {
           const t = ultimaDe(undefined, k + 1);
@@ -505,6 +545,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
 
       <section aria-label="Aprende" className={caja}>
         <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Aprende</p>
+        <IlustracionIngles id={a.ilustracion} className="mt-2" />
         <div className="mt-1">
           <Parrafos texto={a.ensenanza} />
         </div>

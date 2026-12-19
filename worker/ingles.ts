@@ -14,7 +14,7 @@ import {
   HABILIDADES, PLAN, TIPOS_PRACTICA, actualizarError, balanceTipos, diasEntre, esFecha, faltantes, fechaLima, mismaRespuesta,
   nuevasPermitidas, planDelDia, resumenPlan, siguienteRepaso, sumarDias, tiempoEfectivo, type EstadoError,
 } from './ingles-calculo';
-import { PATRON_LECCION, actividades, analizarLeccion, corregirItem, esperado, minutosLeccion, type Actividad, type Leccion } from './ingles-leccion';
+import { PATRON_LECCION, actividades, analizarLeccion, turnos, corregirItem, esperado, minutosLeccion, type Actividad, type Leccion } from './ingles-leccion';
 
 const CARPETA = 'academia/ingles';
 const iso = () => new Date().toISOString();
@@ -176,9 +176,22 @@ function leerCorreccion(t: string) {
   }
 }
 
-// ── Voz en inglés (Workers AI, gratis dentro de la asignación diaria) ─────────────
-// Cada frase se genera una sola vez y se guarda en D1: las lecciones repiten siempre los mismos textos.
-const MODELOS_VOZ = ['@cf/myshell-ai/melotts', '@cf/deepgram/aura-2-en'] as const;
+// ── Voz en inglés (Workers AI, dentro de la asignación gratuita diaria) ─────────
+// Voz principal: Deepgram Aura-2 con acento británico (Pandora, Draco), porque USIL enseña con Speakout (inglés británico).
+// Cada frase se genera una sola vez por voz y se guarda en D1. Para no salir de la asignación gratuita
+// (10.000 neuronas/día, compartidas con Whisper), Aura-2 tiene un tope diario de caracteres; pasado el tope
+// se usa MeloTTS, que cuesta mucho menos, y si tampoco hay, la app usa la voz del iPhone.
+export const VOCES = {
+  'gb-f': { modelo: '@cf/deepgram/aura-2-en', speaker: 'pandora', nombre: 'Británica (mujer)' },
+  'gb-m': { modelo: '@cf/deepgram/aura-2-en', speaker: 'draco', nombre: 'Británica (hombre)' },
+  'us-f': { modelo: '@cf/deepgram/aura-2-en', speaker: 'thalia', nombre: 'Estadounidense (mujer)' },
+  'us-m': { modelo: '@cf/deepgram/aura-2-en', speaker: 'apollo', nombre: 'Estadounidense (hombre)' },
+} as const;
+export type Voz = keyof typeof VOCES;
+export const esVoz = (v: unknown): v is Voz => typeof v === 'string' && v in VOCES;
+/** Caracteres de Aura-2 por día (≈2.727 neuronas por 1.000): deja margen para Whisper dentro de las 10.000 gratuitas. */
+export const TOPE_AURA_DIA = 3000;
+const RESPALDO = '@cf/myshell-ai/melotts';
 
 function deBase64(b64: string): Uint8Array {
   const bin = atob(b64);
@@ -206,25 +219,44 @@ async function claveTexto(t: string) {
   const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+/** Día UTC: la asignación gratuita de Workers AI se reinicia a las 00:00 UTC. */
+async function auraUsadaHoy(env: Env, ahora = new Date()): Promise<number> {
+  const desde = `${ahora.toISOString().slice(0, 10)}T00:00:00.000Z`;
+  const r = await env.DB.prepare("SELECT COALESCE(SUM(LENGTH(texto)), 0) AS c FROM in_audio WHERE modelo LIKE '%aura%' AND creado >= ?1").bind(desde).first<{ c: number }>();
+  return r?.c ?? 0;
+}
 
-export async function vozIngles(env: Env, texto: string): Promise<{ ok: true; mp3: Uint8Array; modelo: string } | { ok: false; codigo: 'cuota' | 'servicio' | 'sin_servicio' }> {
+async function generar(env: Env, modelo: string, texto: string, speaker?: string): Promise<Uint8Array | null> {
+  if (env.WHISPER_API) {
+    // Pruebas locales: servidor simulado.
+    const r = await fetch(`${env.WHISPER_API}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modelo, prompt: texto, speaker }) });
+    if (r.status === 429) throw new Error('429 quota');
+    return r.ok ? await bytesDe(await r.json()) : null;
+  }
+  if (!env.AI) return null;
+  const entrada = modelo.includes('melotts') ? { prompt: texto, lang: 'en' } : { text: texto, speaker, encoding: 'mp3' };
+  return bytesDe(await env.AI.run(modelo as Parameters<Ai['run']>[0], entrada as never));
+}
+
+export async function vozIngles(
+  env: Env,
+  texto: string,
+  voz: Voz = 'gb-f',
+  opciones: { soloAura?: boolean } = {},
+): Promise<{ ok: true; mp3: Uint8Array; modelo: string } | { ok: false; codigo: 'cuota' | 'servicio' | 'sin_servicio' }> {
   const limpio = texto.replace(/\s+/g, ' ').trim();
-  const clave = await claveTexto(limpio);
+  const v = VOCES[voz];
+  const clave = await claveTexto(`${voz}|${limpio}`);
   const guardado = await env.DB.prepare('SELECT mp3, modelo FROM in_audio WHERE clave = ?1').bind(clave).first<{ mp3: string; modelo: string }>();
-  if (guardado) return { ok: true, mp3: deBase64(guardado.mp3), modelo: guardado.modelo };
-  let ultimo: 'cuota' | 'servicio' | 'sin_servicio' = 'sin_servicio';
-  for (const modelo of MODELOS_VOZ) {
+  // Un audio de respaldo (MeloTTS) se reemplaza por la voz buena cuando vuelve a haber cupo.
+  const cupo = (await auraUsadaHoy(env)) + limpio.length <= TOPE_AURA_DIA;
+  if (guardado && (guardado.modelo === v.modelo || !cupo)) return { ok: true, mp3: deBase64(guardado.mp3), modelo: guardado.modelo };
+  if (!env.WHISPER_API && !env.AI) return { ok: false, codigo: 'sin_servicio' };
+  const intentos = cupo ? [v.modelo, ...(opciones.soloAura ? [] : [RESPALDO])] : opciones.soloAura ? [] : [RESPALDO];
+  let ultimo: 'cuota' | 'servicio' = 'cuota';
+  for (const modelo of intentos) {
     try {
-      let bytes: Uint8Array | null = null;
-      if (env.WHISPER_API) {
-        // Pruebas locales: servidor simulado.
-        const r = await fetch(`${env.WHISPER_API}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modelo, prompt: limpio }) });
-        if (r.status === 429) return { ok: false, codigo: 'cuota' };
-        bytes = r.ok ? await bytesDe(await r.json()) : null;
-      } else if (env.AI) {
-        const entrada = modelo.includes('melotts') ? { prompt: limpio, lang: 'en' } : { text: limpio };
-        bytes = await bytesDe(await env.AI.run(modelo as Parameters<Ai['run']>[0], entrada as never));
-      } else return { ok: false, codigo: 'sin_servicio' };
+      const bytes = await generar(env, modelo, limpio, modelo === v.modelo ? v.speaker : undefined);
       if (bytes && bytes.length > 200) {
         await env.DB.prepare('INSERT OR REPLACE INTO in_audio (clave, texto, modelo, mp3, bytes, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
           .bind(clave, limpio, modelo, aBase64(bytes), bytes.length, iso())
@@ -238,7 +270,59 @@ export async function vozIngles(env: Env, texto: string): Promise<{ ok: true; mp
       console.error(JSON.stringify({ level: 'warn', evento: 'tts', modelo, detalle: m.slice(0, 200) }));
     }
   }
+  if (guardado) return { ok: true, mp3: deBase64(guardado.mp3), modelo: guardado.modelo };
   return { ok: false, codigo: ultimo };
+}
+
+/** Textos que se escuchan en una lección (ejemplos, ítems, lecturas, frases y tarjetas), con su voz. */
+export function textosDeAudio(l: Leccion, acento: 'gb' | 'us' = 'gb'): { texto: string; voz: Voz }[] {
+  const f = `${acento}-f` as Voz;
+  const m = `${acento}-m` as Voz;
+  const out: { texto: string; voz: Voz }[] = [];
+  const agregar = (t: string | undefined) => {
+    if (!t) return;
+    turnos(t).forEach((x, _i, todos) => {
+      const hablantes = [...new Set(todos.map((y) => y.hablante))];
+      out.push({ texto: x.texto, voz: hablantes.indexOf(x.hablante) % 2 ? m : f });
+    });
+  };
+  for (const t of l.tarjetas) agregar(t.en[0]);
+  for (const a of actividades(l)) {
+    agregar(a.ejemplo?.en);
+    agregar(a.ejemplo2?.en);
+    if (a.texto) agregar(a.texto);
+    for (const fr of a.frases ?? []) agregar(fr);
+    for (const it of a.guiada ?? []) agregar(it.audio);
+  }
+  const vistos = new Set<string>();
+  return out.filter((x) => x.texto && !vistos.has(`${x.voz}|${x.texto}`) && vistos.add(`${x.voz}|${x.texto}`));
+}
+
+/**
+ * Cron: deja listo el audio británico de la clase que toca (y la siguiente), sin pasar el tope diario.
+ * Nunca usa el respaldo: si no hay cupo hoy, sigue mañana.
+ */
+export async function pregenerarAudios(env: Env, maxFrases = 40): Promise<number> {
+  const filas = await env.DB.prepare(
+    'SELECT contenido FROM in_leccion WHERE vigente = 1 ORDER BY semana, dia, id',
+  ).all<{ contenido: string }>();
+  const hechas = new Map(
+    (await env.DB.prepare("SELECT leccion_id, COUNT(*) AS n FROM in_progreso WHERE estado = 'hecha' GROUP BY leccion_id").all<{ leccion_id: string; n: number }>()).results.map((r) => [r.leccion_id, r.n]),
+  );
+  const pendientes = filas.results.map((f) => JSON.parse(f.contenido) as Leccion).filter((l) => (hechas.get(l.id) ?? 0) < actividades(l).length).slice(0, 2);
+  let n = 0;
+  for (const l of pendientes) {
+    for (const t of textosDeAudio(l)) {
+      if (n >= maxFrases) return n;
+      const clave = await claveTexto(`${t.voz}|${t.texto.replace(/\s+/g, ' ').trim()}`);
+      const ya = await env.DB.prepare('SELECT modelo FROM in_audio WHERE clave = ?1').bind(clave).first<{ modelo: string }>();
+      if (ya?.modelo.includes('aura')) continue;
+      const r = await vozIngles(env, t.texto, t.voz, { soloAura: true });
+      if (!r.ok) return n;
+      n++;
+    }
+  }
+  return n;
 }
 
 const entero = (v: unknown, min: number, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : null);
@@ -498,7 +582,7 @@ export async function rutasIngles(request: Request, env: Env, path: string): Pro
     const b = await cuerpo();
     const texto = typeof b.texto === 'string' ? b.texto.trim() : '';
     if (!texto || texto.length > 600) return invalido('El texto debe tener entre 1 y 600 caracteres.');
-    const r = await vozIngles(env, texto);
+    const r = await vozIngles(env, texto, esVoz(b.voz) ? b.voz : 'gb-f');
     if (!r.ok) {
       const m = { cuota: [429, 'Se acabó el audio gratuito de hoy; se usará la voz del iPhone.'], servicio: [502, 'El servicio de voz no respondió.'], sin_servicio: [503, 'La voz no está disponible en este entorno.'] }[r.codigo] as [number, string];
       return error(m[0], r.codigo, 'private', m[1]);

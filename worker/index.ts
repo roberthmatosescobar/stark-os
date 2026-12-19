@@ -17,7 +17,7 @@ import { rutaTelegram } from './telegram';
 import { rutasVoz } from './voz';
 import { rutasIaLab } from './ia-lab';
 import { rutasReactor } from './reactor';
-import { rutasIngles, sincronizarIngles } from './ingles';
+import { pregenerarAudios, rutasIngles, sincronizarIngles } from './ingles';
 import { relojDePruebas } from './lib/reloj';
 
 async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
@@ -129,6 +129,7 @@ export default {
           .then(() => informesDominicales(env))
           .then(() => sincronizarClases(env))
           .then(() => sincronizarIngles(env))
+          .then(() => pregenerarAudios(env))
           .catch((err) =>
             console.error(
               JSON.stringify({

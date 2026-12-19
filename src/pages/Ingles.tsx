@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from '../lib/router';
 import { ApiError } from '../lib/api';
 import { ActividadIngles } from '../components/ActividadIngles';
+import { InmersionClase, KitClase } from '../components/KitIngles';
 import { BarraPomodoro, PantallaPomodoro, usePomodoro } from './ArcPomodoro';
 import { pomodoroApi } from '../lib/arc';
-import { BASE_INGLES, inglesApi, minutos, reloj, uid, type DetalleLeccion, type Practica, type ResumenIngles } from '../lib/ingles';
+import { BASE_INGLES, guardarAcento, inglesApi, leerAcento, minutos, reloj, uid, type DetalleLeccion, type Practica, type ResumenIngles } from '../lib/ingles';
 import { TECNICAS, METAS_VOCABULARIO } from '../lib/ingles-tecnicas';
 import { HORAS_MCER, NIVELES, NOMBRE_TIPO, TIPOS_PRACTICA, semanasHasta } from '../../worker/ingles-calculo';
 
@@ -115,7 +116,8 @@ function Clase({ r, leccionId, actividadId, pomodoro }: { r: ResumenIngles; lecc
           {hechas === 0 && !r.cursor ? 'Empezar la clase' : 'Continuar donde quedaste'}
         </Link>
       )}
-      {l.bloques.map((b) => (
+      <KitClase l={l} abierto={hechas === 0} />
+      {l.bloques.filter((b) => b.actividades.length > 0).map((b) => (
         <section key={b.id} aria-label={b.nombre} className={caja}>
           <div className="flex items-baseline justify-between">
             <h2 className="font-display text-[19px] font-semibold">{b.nombre}</h2>
@@ -146,6 +148,7 @@ function Clase({ r, leccionId, actividadId, pomodoro }: { r: ResumenIngles; lecc
           </ul>
         </section>
       ))}
+      <InmersionClase l={l} />
       <p className="mt-3 text-[12px] text-muted">{l.fuente}</p>
     </>
   );
@@ -197,6 +200,7 @@ function Ruta({ r, horasHechas }: { r: ResumenIngles; horasHechas: number }) {
           </li>
         </ul>
       </section>
+      <Acento />
       <section className={caja} aria-label="Niveles">
         <p className={etiqueta}>Niveles y horas de referencia</p>
         <p className="mt-1 text-[14px] text-muted">
@@ -278,6 +282,35 @@ function Ruta({ r, horasHechas }: { r: ResumenIngles; horasHechas: number }) {
         <Sincronizar />
       </section>
     </>
+  );
+}
+
+function Acento() {
+  const [a, setA] = useState<'gb' | 'us'>(leerAcento());
+  return (
+    <section className={caja} aria-label="Acento de los audios">
+      <p className={etiqueta}>Acento de los audios</p>
+      <p className="mt-1 text-[14px] text-muted">USIL enseña con Speakout (inglés británico). Puedes escuchar también el acento de EE. UU. para acostumbrarte a ambos.</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        {(
+          [
+            ['gb', 'Británico'],
+            ['us', 'Estadounidense'],
+          ] as const
+        ).map(([id, nombre]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={a === id}
+            onClick={() => (guardarAcento(id), setA(id))}
+            className={`min-h-11 rounded-full border text-[15px] ${a === id ? 'border-accent bg-accent/15 font-semibold text-accent' : 'border-white/15'}`}
+          >
+            {nombre}
+            {id === 'gb' && ' (USIL)'}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 
