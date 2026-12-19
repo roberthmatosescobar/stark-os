@@ -16,5 +16,5 @@
     "resolveJsonModule": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "worker/voz-texto.ts", "worker/ingles-calculo.ts", "worker/ingles-leccion.ts"]
+  "include": ["src", "worker/voz-texto.ts", "worker/ingles-calculo.ts", "worker/ingles-leccion.ts", "worker/ingles-voz.ts"]
 }

@@ -14,6 +14,7 @@ import {
   HABILIDADES, PLAN, TIPOS_PRACTICA, actualizarError, balanceTipos, diasEntre, esFecha, faltantes, fechaLima, mismaRespuesta,
   nuevasPermitidas, planDelDia, resumenPlan, siguienteRepaso, sumarDias, tiempoEfectivo, type EstadoError,
 } from './ingles-calculo';
+import { alinear, contarMuletillas, pausasDeTiempos } from './ingles-voz';
 import { PATRON_LECCION, actividades, analizarLeccion, turnos, corregirItem, esperado, minutosLeccion, type Actividad, type Leccion } from './ingles-leccion';
 
 const CARPETA = 'academia/ingles';
@@ -360,6 +361,120 @@ export async function pregenerarAudios(env: Env, maxFrases = 40): Promise<number
   return n;
 }
 
+// ── Conversación con JARVIS (role-play por voz) ───────────────────────────────
+export const ESCENARIOS = [
+  {
+    id: 'networking',
+    titulo: 'Networking en un evento',
+    objetivo: 'Preséntate, di de dónde eres y a qué te dedicas, y haz al menos una pregunta.',
+    rol: 'You are Emma, a friendly British marketing manager from Manchester, meeting the student at a business networking event in London.',
+    apertura: "Hi there! I'm Emma. I don't think we've met. What's your name?",
+  },
+  {
+    id: 'hotel',
+    titulo: 'Registro en un hotel',
+    objetivo: 'Haz el registro: nombre, deletreo del apellido, nacionalidad y motivo del viaje.',
+    rol: 'You are a polite receptionist at a hotel in Edinburgh. The student is a guest checking in.',
+    apertura: 'Good evening, welcome to the Kingsway Hotel. Have you got a reservation?',
+  },
+  {
+    id: 'colega',
+    titulo: 'Café con un colega nuevo',
+    objetivo: 'Conversa sobre tu trabajo, tu ciudad y tu día.',
+    rol: 'You are Tom, a new British colleague from Bristol having a coffee with the student in the office kitchen.',
+    apertura: "Morning! I'm Tom, I'm new here. Coffee? So, what do you do here?",
+  },
+  {
+    id: 'caene',
+    titulo: 'Presentar CAENE',
+    objetivo: 'Explica en frases simples qué es CAENE y qué haces tú allí.',
+    rol: 'You are Sarah, a British university director interested in partnerships, meeting the student, who works at CAENE, a Peruvian organisation that connects young people with the business world.',
+    apertura: "Nice to meet you. So, you're from CAENE? What is CAENE, exactly?",
+  },
+  {
+    id: 'aeropuerto',
+    titulo: 'En el aeropuerto',
+    objetivo: 'Responde preguntas de control: de dónde vienes, por qué viajas y dónde te alojas.',
+    rol: 'You are a friendly UK Border Force officer at Heathrow airport asking the student simple arrival questions.',
+    apertura: 'Good afternoon. Passport, please. Where are you travelling from today?',
+  },
+] as const;
+export type Escenario = (typeof ESCENARIOS)[number]['id'];
+const MAX_TURNOS = 8;
+
+function promptTurno(e: (typeof ESCENARIOS)[number], nivel: string, mensajes: { rol: string; texto: string }[]) {
+  return `STARK-ENGLISH-CONVERSACION
+${e.rol}
+The student is a Spanish speaker learning British English at CEFR level ${nivel}. Speak British English.
+Rules: reply in 1–2 short, natural sentences that a ${nivel} learner can understand, and usually end with a simple question to keep the conversation going.
+Do not correct mistakes during the conversation (feedback comes at the end). If you cannot understand the student, politely ask them to say it again.
+The student's messages are speech transcriptions: ignore small transcription errors.
+Never invent personal data about the student. Stay in your role.
+Reply ONLY with JSON: {"respuesta": "your reply", "terminado": false}. Set "terminado" to true only if the conversation has reached a natural end.
+
+Conversation so far:
+${mensajes.map((m) => `${m.rol === 'jarvis' ? 'YOU' : 'STUDENT'}: ${m.texto}`).join('\n')}`;
+}
+
+function promptCierre(e: (typeof ESCENARIOS)[number], nivel: string, mensajes: { rol: string; texto: string }[]) {
+  return `STARK-ENGLISH-CIERRE
+Eres JARVIS, tutor de inglés británico. El alumno (hispanohablante, nivel ${nivel}) tuvo esta conversación de práctica: «${e.titulo}». Objetivo: ${e.objetivo}
+Sus mensajes son transcripciones automáticas de voz: no penalices errores que parezcan del reconocimiento ni el acento.
+Devuelve SOLO JSON:
+{"bien": "qué hizo bien, en español, 1–2 frases",
+ "objetivo_cumplido": true,
+ "errores": [{"dijiste": "frase exacta del alumno", "mejor": "versión natural en inglés británico", "por_que": "explicación breve en español"}],
+ "frases_utiles": [{"en": "frase útil para esta situación", "es": "traducción"}],
+ "siguiente": "un consejo concreto en español para la próxima vez"}
+Máximo 4 errores (los más importantes) y 4 frases útiles. Si no hay errores, "errores" va vacío.
+
+Conversación:
+${mensajes.map((m) => `${m.rol === 'jarvis' ? 'INTERLOCUTOR' : 'ALUMNO'}: ${m.texto}`).join('\n')}`;
+}
+
+const json5 = (t: string) => {
+  try {
+    return JSON.parse(t.replace(/^```(json)?|```$/g, '').trim()) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+};
+
+// ── Diccionario ──────────────────────────────────────────────────────────────
+export interface EntradaDiccionario {
+  palabra: string;
+  fonetica: string | null;
+  significados: { tipo: string; definicion: string; ejemplo: string | null }[];
+  es: string | null;
+  fuente: string;
+}
+async function buscarPalabra(env: Env, palabra: string): Promise<EntradaDiccionario | null | 'error'> {
+  const base = env.DICCIONARIO_API ?? 'https://api.dictionaryapi.dev';
+  let d: unknown;
+  try {
+    const r = await fetch(`${base}/api/v2/entries/en/${encodeURIComponent(palabra)}`, { headers: { Accept: 'application/json', 'User-Agent': 'stark-os' } });
+    if (r.status === 404) return null;
+    if (!r.ok) return 'error';
+    d = await r.json();
+  } catch {
+    return 'error';
+  }
+  const entradas = Array.isArray(d) ? (d as { phonetics?: { text?: string; audio?: string }[]; phonetic?: string; meanings?: { partOfSpeech?: string; definitions?: { definition?: string; example?: string }[] }[] }[]) : [];
+  if (!entradas.length) return null;
+  const fon = entradas.flatMap((e) => e.phonetics ?? []);
+  // Preferimos la pronunciación británica (las grabaciones «-uk» indican la variante).
+  const fonetica = fon.find((f) => /-uk\.mp3|_gb_/.test(f.audio ?? '') && f.text)?.text ?? entradas.find((e) => e.phonetic)?.phonetic ?? fon.find((f) => f.text)?.text ?? null;
+  const significados = entradas
+    .flatMap((e) => e.meanings ?? [])
+    .filter((m) => m.definitions?.[0]?.definition)
+    .slice(0, 3)
+    .map((m) => ({ tipo: String(m.partOfSpeech ?? ''), definicion: String(m.definitions![0].definition).slice(0, 300), ejemplo: m.definitions![0].example ? String(m.definitions![0].example).slice(0, 200) : null }));
+  let es: string | null = null;
+  const g = await gemini(env, `STARK-ENGLISH-DICCIONARIO\nTraduce al español la palabra inglesa «${palabra}» en 1 a 4 palabras (las acepciones más comunes, separadas por coma). Responde SOLO JSON: {"es": "..."}`, { json: true, max: 60 });
+  if (g.ok) es = String(json5(g.respuesta)?.es ?? '').slice(0, 80) || null;
+  return { palabra, fonetica, significados, es, fuente: 'Wiktionary vía Free Dictionary API (CC BY-SA)' };
+}
+
 const entero = (v: unknown, min: number, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : null);
 const idCliente = (v: unknown) => (typeof v === 'string' && /^[\w-]{8,64}$/.test(v) ? v : null);
 
@@ -426,7 +541,7 @@ export async function rutasIngles(request: Request, env: Env, path: string): Pro
     if (!l) return error(404, 'not_found', 'private', 'La lección todavía no está cargada.');
     const prog = await env.DB.prepare('SELECT actividad_id, estado, item, borrador, datos, actualizado FROM in_progreso WHERE leccion_id = ?1').bind(l.id).all();
     const tomas = await env.DB.prepare(
-      'SELECT id, actividad_id, item_id, ronda, duracion_ms, habla_ms, pausas, texto, palabras, faltan, correccion, creado FROM in_toma WHERE leccion_id = ?1 ORDER BY creado',
+      'SELECT id, actividad_id, item_id, ronda, duracion_ms, habla_ms, pausas, texto, palabras, faltan, correccion, creado, esperado, reconocido, muletillas, tipo FROM in_toma WHERE leccion_id = ?1 ORDER BY creado',
     )
       .bind(l.id)
       .all<Record<string, any>>();
@@ -655,10 +770,97 @@ export async function rutasIngles(request: Request, env: Env, path: string): Pro
     });
   }
 
+  // Conversación con JARVIS: escenarios disponibles y conversaciones anteriores.
+  if (path === '/api/private/ingles/conversaciones' && request.method === 'GET') {
+    const filas = await env.DB.prepare('SELECT id, escenario, nivel, mensajes, cierre, creado FROM in_conversacion ORDER BY creado DESC LIMIT 20').all<Record<string, string>>();
+    return ok({
+      escenarios: ESCENARIOS.map(({ id, titulo, objetivo, apertura }) => ({ id, titulo, objetivo, apertura })),
+      conversaciones: filas.results.map((c) => ({ ...c, mensajes: JSON.parse(c.mensajes), cierre: c.cierre ? JSON.parse(c.cierre) : null })),
+      max_turnos: MAX_TURNOS,
+    });
+  }
+
+  // Un turno: guarda lo que dijiste y devuelve la respuesta del personaje.
+  if (path === '/api/private/ingles/conversar' && request.method === 'POST') {
+    const b = await cuerpo();
+    const e = ESCENARIOS.find((x) => x.id === b.escenario);
+    if (!e) return invalido('Elige una situación.');
+    const nivel = typeof b.nivel === 'string' && /^(A1|A2|B1|B2|C1|C2)$/.test(b.nivel) ? b.nivel : 'A1';
+    const ahora = iso();
+    let id = idCliente(b.id);
+    let mensajes: { rol: 'jarvis' | 'yo'; texto: string; creado: string }[] = [];
+    if (id) {
+      const c = await env.DB.prepare('SELECT mensajes, cierre FROM in_conversacion WHERE id = ?1').bind(id).first<{ mensajes: string; cierre: string | null }>();
+      if (c?.cierre) return invalido('Esta conversación ya terminó.');
+      if (c) mensajes = JSON.parse(c.mensajes);
+    }
+    if (!mensajes.length) mensajes = [{ rol: 'jarvis', texto: e.apertura, creado: ahora }];
+    const texto = typeof b.texto === 'string' ? b.texto.trim().slice(0, 1000) : '';
+    if (!texto) {
+      // Inicio: solo la frase de apertura.
+      id ??= crypto.randomUUID();
+      await env.DB.prepare('INSERT OR IGNORE INTO in_conversacion (id, escenario, nivel, mensajes, creado, actualizado) VALUES (?1, ?2, ?3, ?4, ?5, ?5)').bind(id, e.id, nivel, JSON.stringify(mensajes), ahora).run();
+      return ok({ id, mensajes, terminado: false });
+    }
+    if (!id) return invalido('Falta la conversación.');
+    if (mensajes.filter((m) => m.rol === 'yo').length >= MAX_TURNOS) return invalido('Llegaste al máximo de turnos: termina la conversación para ver tu devolución.');
+    mensajes.push({ rol: 'yo', texto, creado: ahora });
+    const g = await gemini(env, promptTurno(e, nivel, mensajes), { json: true, max: 200 });
+    if (!g.ok) {
+      const m = { sin_clave: [503, 'JARVIS no está configurado.'], cuota: [429, 'Se agotó la cuota gratuita de JARVIS por ahora. Intenta más tarde.'], error: [502, 'JARVIS no respondió.'] }[g.motivo] as [number, string];
+      return error(m[0], g.motivo, 'private', m[1]);
+    }
+    const d = json5(g.respuesta);
+    const respuesta = typeof d?.respuesta === 'string' ? d.respuesta.trim().slice(0, 400) : '';
+    if (!respuesta) return error(502, 'respuesta_invalida', 'private', 'JARVIS respondió en un formato que no entendí. Intenta de nuevo.');
+    mensajes.push({ rol: 'jarvis', texto: respuesta, creado: iso() });
+    await env.DB.prepare('UPDATE in_conversacion SET mensajes = ?1, actualizado = ?2 WHERE id = ?3').bind(JSON.stringify(mensajes), iso(), id).run();
+    const turnosUsados = mensajes.filter((m) => m.rol === 'yo').length;
+    return ok({ id, mensajes, terminado: d?.terminado === true || turnosUsados >= MAX_TURNOS });
+  }
+
+  // Cierre: devolución de JARVIS sobre toda la conversación.
+  if (path === '/api/private/ingles/conversar/cierre' && request.method === 'POST') {
+    const b = await cuerpo();
+    const id = idCliente(b.id);
+    const c = id ? await env.DB.prepare('SELECT escenario, nivel, mensajes, cierre FROM in_conversacion WHERE id = ?1').bind(id).first<{ escenario: string; nivel: string; mensajes: string; cierre: string | null }>() : null;
+    if (!c) return invalido('La conversación no existe.');
+    if (c.cierre) return ok({ cierre: JSON.parse(c.cierre) });
+    const mensajes = JSON.parse(c.mensajes) as { rol: string; texto: string }[];
+    if (!mensajes.some((m) => m.rol === 'yo')) return invalido('Di al menos una frase antes de terminar.');
+    const e = ESCENARIOS.find((x) => x.id === c.escenario)!;
+    const g = await gemini(env, promptCierre(e, c.nivel, mensajes), { json: true, max: 900 });
+    if (!g.ok) return error(g.motivo === 'cuota' ? 429 : 502, g.motivo, 'private', g.motivo === 'cuota' ? 'Se agotó la cuota gratuita de JARVIS por ahora.' : 'JARVIS no respondió.');
+    const d = json5(g.respuesta);
+    if (!d || !Array.isArray(d.errores)) return error(502, 'respuesta_invalida', 'private', 'JARVIS respondió en un formato que no entendí. Intenta de nuevo.');
+    const cierre = {
+      bien: String(d.bien ?? '').slice(0, 400),
+      objetivo_cumplido: d.objetivo_cumplido === true,
+      errores: (d.errores as Record<string, unknown>[]).slice(0, 4).map((x) => ({ dijiste: String(x.dijiste ?? '').slice(0, 300), mejor: String(x.mejor ?? '').slice(0, 300), por_que: String(x.por_que ?? '').slice(0, 300) })),
+      frases_utiles: (Array.isArray(d.frases_utiles) ? (d.frases_utiles as Record<string, unknown>[]) : []).slice(0, 4).map((x) => ({ en: String(x.en ?? '').slice(0, 200), es: String(x.es ?? '').slice(0, 200) })),
+      siguiente: String(d.siguiente ?? '').slice(0, 400),
+    };
+    await env.DB.prepare('UPDATE in_conversacion SET cierre = ?1, actualizado = ?2 WHERE id = ?3').bind(JSON.stringify(cierre), iso(), id).run();
+    return ok({ cierre });
+  }
+
+  // Diccionario al tocar una palabra.
+  if (path === '/api/private/ingles/diccionario' && request.method === 'GET') {
+    const palabra = (new URL(request.url).searchParams.get('p') ?? '').toLowerCase().replace(/[’']s$/, '').replace(/[^a-z'-]/g, '');
+    if (!/^[a-z][a-z'-]{0,30}$/.test(palabra)) return invalido('Palabra no válida.');
+    const guardada = await env.DB.prepare('SELECT datos FROM in_diccionario WHERE palabra = ?1').bind(palabra).first<{ datos: string }>();
+    if (guardada) return ok({ entrada: JSON.parse(guardada.datos) });
+    const r = await buscarPalabra(env, palabra);
+    if (r === 'error') return error(502, 'servicio', 'private', 'El diccionario no respondió. Intenta otra vez.');
+    if (!r) return error(404, 'not_found', 'private', 'No encontré esa palabra en el diccionario.');
+    await env.DB.prepare('INSERT OR REPLACE INTO in_diccionario (palabra, datos, creado) VALUES (?1, ?2, ?3)').bind(palabra, JSON.stringify(r), iso()).run();
+    return ok({ entrada: r });
+  }
+
   // Laboratorio: tus últimas tomas (todas las lecciones y la práctica libre).
   if (path === '/api/private/ingles/laboratorio' && request.method === 'GET') {
     const tomas = await env.DB.prepare(
-      'SELECT id, cliente_id, leccion_id, actividad_id, item_id, ronda, duracion_ms, habla_ms, pausas, texto, palabras, faltan, correccion, creado FROM in_toma ORDER BY creado DESC LIMIT 60',
+      'SELECT id, cliente_id, leccion_id, actividad_id, item_id, ronda, duracion_ms, habla_ms, pausas, texto, palabras, faltan, correccion, creado, esperado, reconocido, muletillas, tipo FROM in_toma ORDER BY creado DESC LIMIT 60',
     ).all<Record<string, any>>();
     return ok({ tomas: tomas.results.map((t) => ({ ...t, faltan: t.faltan ? JSON.parse(t.faltan) : null, correccion: t.correccion ? JSON.parse(t.correccion) : null })) });
   }
@@ -675,7 +877,7 @@ export async function rutasIngles(request: Request, env: Env, path: string): Pro
       const [estado, mensaje] = MENSAJES[r.codigo];
       return error(estado, r.codigo, 'private', mensaje);
     }
-    return ok({ texto: r.texto, palabras: contarPalabras(r.texto) });
+    return ok({ texto: r.texto, palabras: contarPalabras(r.texto), ritmo: r.tiempos ? pausasDeTiempos(r.tiempos) : null, muletillas: contarMuletillas(r.texto) });
   }
 
   // Guardar una toma: mediciones del iPhone y, si hubo, la transcripción. Se revisan las palabras clave.
@@ -695,16 +897,20 @@ export async function rutasIngles(request: Request, env: Env, path: string): Pro
     const texto = typeof b.texto === 'string' && b.texto.trim() ? b.texto.trim().slice(0, 10_000) : null;
     const claves = it?.claves ?? act.claves ?? [];
     const id = crypto.randomUUID();
+    const esperadoTexto = typeof b.esperado === 'string' && b.esperado.trim() ? b.esperado.trim().slice(0, 1200) : null;
+    const reconocido = esperadoTexto && texto ? alinear(esperadoTexto, texto).reconocido : null;
+    const tipoToma = ['clase', 'shadowing', 'lectura', 'sonidos', 'libre'].includes(b.tipo) ? b.tipo : 'clase';
     await env.DB.prepare(
-      `INSERT INTO in_toma (id, cliente_id, leccion_id, actividad_id, item_id, ronda, duracion_ms, habla_ms, pausas, texto, palabras, faltan, creado)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`,
+      `INSERT INTO in_toma (id, cliente_id, leccion_id, actividad_id, item_id, ronda, duracion_ms, habla_ms, pausas, texto, palabras, faltan, creado, esperado, reconocido, muletillas, tipo)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)`,
     )
       .bind(
         id, cid, b.leccion_id, act.id, it?.id ?? null, entero(b.ronda, 1, 3), duracion, habla, pausas, texto,
         texto ? contarPalabras(texto) : null, texto ? JSON.stringify(faltantes(texto, claves)) : null, iso(),
+        esperadoTexto, reconocido, texto ? contarMuletillas(texto).total : null, tipoToma,
       )
       .run();
-    return ok({ id, faltan: texto ? faltantes(texto, claves) : null, palabras: texto ? contarPalabras(texto) : null });
+    return ok({ id, faltan: texto ? faltantes(texto, claves) : null, palabras: texto ? contarPalabras(texto) : null, reconocido });
   }
 
   // JARVIS corrige un texto escrito o la transcripción de una toma. Primero marca, después corrige.

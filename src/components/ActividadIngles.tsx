@@ -8,6 +8,7 @@ import { BASE_INGLES, inglesApi, reloj, uid, useHablar, usePrecargarAudio, useTi
 import { NOMBRE_TIPO, faltantes, progreso432 } from '../../worker/ingles-calculo';
 import { tecnica } from '../lib/ingles-tecnicas';
 import { IlustracionIngles } from './IlustracionIngles';
+import { Diferencias, PalabrasTocables } from './HablaIngles';
 
 const NOMBRE_BLOQUE: Record<string, string> = { academico: 'Bloque académico', escucha: 'Bloque de escucha', comunicacion: 'Bloque de comunicación' };
 const caja = 'mt-3 rounded-2xl border border-white/10 bg-card/70 p-4';
@@ -43,13 +44,29 @@ export function Escuchar({ id, texto, etiqueta = 'Escuchar' }: { id: string; tex
   );
 }
 
+/** Lectura en inglés con palabras tocables (diccionario); los nombres en negrita de los diálogos se respetan. */
+function ParrafosTocables({ texto }: { texto: string }) {
+  return (
+    <div className="space-y-2 text-[16px] leading-relaxed">
+      {texto.split(/\n{2,}/).map((p, i) => (
+        <p key={i}>
+          {p
+            .replace(/\n/g, ' ')
+            .split(/(\*\*[^*]+\*\*)/)
+            .map((x, j) => (x.startsWith('**') ? <strong key={j}>{x.slice(2, -2)}</strong> : <PalabrasTocables key={j} texto={x} />))}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function Ejemplo({ titulo, e, id }: { titulo: string; e: Actividad['ejemplo']; id: string }) {
   if (!e.en) return null;
   return (
     <div className="mt-3 rounded-xl border-l-2 border-accent bg-surface/70 px-3 py-2.5">
       <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">{titulo}</p>
       <p className="mt-1 text-[17px] font-medium" lang="en">
-        {e.en}
+        <PalabrasTocables texto={e.en} />
       </p>
       {e.es && <p className="text-[14px] text-muted">{e.es}</p>}
       {e.nota && <p className="mt-1 text-[14px]">{e.nota}</p>}
@@ -471,28 +488,49 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
     practica = (
       <section aria-label="Shadowing" className={caja}>
         <Instruccion ins={a.instruccion} nivel={l.nivel} />
-        <p className="text-[14px] text-muted">Escucha, repite encima del audio y marca cada repetición. Tres por frase; la tercera, sin leer.</p>
+        <p className="text-[14px] text-muted">Escucha, repite encima del audio y marca cada repetición. Tres por frase; la tercera, sin leer. Con «Grabarme» ves qué palabras se entendieron y comparas tu voz con el modelo (cada toma guardada cuenta como una repetición).</p>
         <ol className="mt-2 space-y-3">
-          {a.frases!.map((f, k) => (
-            <li key={k} className="rounded-xl border border-white/10 p-3">
-              <p className="text-[17px] font-medium" lang="en">{f}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Escuchar id={`${a.id}-f${k}`} texto={f} />
-                <button
-                  type="button"
-                  aria-label={`Marcar repetición de la frase ${k + 1}`}
-                  onClick={() => {
-                    const n = reps.map((x, j) => (j === k ? Math.min(3, x + 1) : x));
-                    setReps(n);
-                    void inglesApi.progreso({ leccion_id: l.id, actividad_id: a.id, datos: { reps: n } }).catch(() => undefined);
-                  }}
-                  className={`${boton} ${reps[k] >= 3 ? 'border-emerald-400/60 text-emerald-300' : ''}`}
-                >
-                  {reps[k] >= 3 ? '✓ 3/3' : `Repetí · ${reps[k]}/3`}
-                </button>
-              </div>
-            </li>
-          ))}
+          {a.frases!.map((f, k) => {
+            const marcar = () => {
+              const n = reps.map((x, j) => (j === k ? Math.min(3, x + 1) : x));
+              setReps(n);
+              void inglesApi.progreso({ leccion_id: l.id, actividad_id: a.id, datos: { reps: n } }).catch(() => undefined);
+            };
+            const t = ultimaDe(`f${k}`);
+            return (
+              <li key={k} className="rounded-xl border border-white/10 p-3">
+                <p className="text-[17px] font-medium" lang="en">
+                  <PalabrasTocables texto={f} />
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <Escuchar id={`${a.id}-f${k}`} texto={f} />
+                  <button
+                    type="button"
+                    aria-label={`Marcar repetición de la frase ${k + 1}`}
+                    onClick={marcar}
+                    className={`${boton} ${reps[k] >= 3 ? 'border-emerald-400/60 text-emerald-300' : ''}`}
+                  >
+                    {reps[k] >= 3 ? '✓ 3/3' : `Repetí · ${reps[k]}/3`}
+                  </button>
+                </div>
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-[15px] text-accent">🎙 Grabarme y revisar</summary>
+                  <GrabadoraIngles
+                    leccionId={l.id}
+                    actividadId={a.id}
+                    itemId={`f${k}`}
+                    limiteMs={20_000}
+                    etiqueta={t ? 'Grabar otra vez' : 'Grabar la frase'}
+                    esperado={f}
+                    tipo="shadowing"
+                    comparar
+                    onGuardada={(x) => (nuevaToma(x, `f${k}`), marcar())}
+                  />
+                  {t?.texto != null && <Diferencias esperado={f} dicho={t.texto} />}
+                </details>
+              </li>
+            );
+          })}
         </ol>
       </section>
     );
@@ -574,8 +612,9 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
         <section aria-label="Lectura" className={caja}>
           <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Lee</p>
           <div className="mt-1" lang="en">
-            <Parrafos texto={a.texto} />
+            <ParrafosTocables texto={a.texto} />
           </div>
+          <p className="mt-1 text-[12px] text-muted">Toca una palabra para ver su significado.</p>
           <div className="mt-2">
             <Escuchar id={`${a.id}-texto`} texto={a.texto.replace(/\*\*[^*]+:\*\*/g, '')} etiqueta="Escuchar el texto" />
           </div>

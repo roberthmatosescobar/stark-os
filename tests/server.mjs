@@ -41,6 +41,7 @@ function servirEdiciones(port) {
     clases: [],
     ingles: [],
     tts: [],
+    diccionario: [],
     whisper: [],
     whisperTexto: 'Bueno, mi propuesta es aprobar el piloto. Este, o sea, tenemos tres razones, ¿no?',
     whisperModo: 'ok',
@@ -70,6 +71,20 @@ function servirEdiciones(port) {
             cuerpo: JSON.parse(cuerpo || '{}'),
           });
           if (estado.geminiModo === 'cuota') return res.writeHead(429).end('{}');
+          // Conversación, cierre y diccionario de inglés: respuestas fijas en JSON.
+          const textoPrompt = JSON.parse(cuerpo || '{}')?.contents?.[0]?.parts?.[0]?.text ?? '';
+          const fijo = (obj) =>
+            res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] } }] }));
+          if (textoPrompt.startsWith('STARK-ENGLISH-CONVERSACION')) return fijo({ respuesta: 'Nice to meet you, Roberth. Where are you from?', terminado: false });
+          if (textoPrompt.startsWith('STARK-ENGLISH-CIERRE'))
+            return fijo({
+              bien: 'Te presentaste con frases completas.',
+              objetivo_cumplido: true,
+              errores: [{ dijiste: 'I from Lima', mejor: "I'm from Lima.", por_que: 'Falta el verbo to be.' }],
+              frases_utiles: [{ en: 'What do you do?', es: '¿A qué te dedicas?' }],
+              siguiente: 'Haz una pregunta de vuelta.',
+            });
+          if (textoPrompt.startsWith('STARK-ENGLISH-DICCIONARIO')) return fijo({ es: 'billetera, cartera' });
           // Corrección de inglés: JSON con marcas (autocorrección) y versión corregida.
           if ((JSON.parse(cuerpo || '{}')?.contents?.[0]?.parts?.[0]?.text ?? '').startsWith('STARK-ENGLISH-CORRECCION'))
             return res.writeHead(200, { 'Content-Type': 'application/json' }).end(
@@ -198,9 +213,30 @@ function servirEdiciones(port) {
           const d = JSON.parse(cuerpo || '{}');
           estado.whisper.push({ language: d.language, bytes: Math.floor(((d.audio ?? '').length * 3) / 4) });
           if (estado.whisperModo === 'cuota') return res.writeHead(429).end('{}');
-          res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ text: estado.whisperTexto }));
+          res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ text: estado.whisperTexto, ...(estado.whisperSegmentos ? { segments: estado.whisperSegmentos } : {}) }));
         });
       return;
+    }
+    // Diccionario simulado (formato de Free Dictionary API).
+    if (req.method === 'GET' && req.url.startsWith('/diccionario/api/v2/entries/en/')) {
+      const palabra = decodeURIComponent(req.url.split('/').pop());
+      estado.diccionario.push(palabra);
+      if (palabra === 'zzzz') return res.writeHead(404, { 'Content-Type': 'application/json' }).end(JSON.stringify({ title: 'No Definitions Found' }));
+      return res.writeHead(200, { 'Content-Type': 'application/json' }).end(
+        JSON.stringify([
+          {
+            word: palabra,
+            phonetics: [
+              { text: '/ˈwɔː.lɪt/', audio: `https://api.dictionaryapi.dev/media/pronunciations/en/${palabra}-uk.mp3` },
+              { text: '/ˈwɑː.lɪt/', audio: `https://api.dictionaryapi.dev/media/pronunciations/en/${palabra}-us.mp3` },
+            ],
+            meanings: [
+              { partOfSpeech: 'noun', definitions: [{ definition: 'A small case for money and cards.', example: 'My wallet is in my bag.' }] },
+              { partOfSpeech: 'verb', definitions: [{ definition: 'To put into a wallet.' }] },
+            ],
+          },
+        ]),
+      );
     }
     // Voz en inglés simulada (Workers AI): devuelve un MP3 falso en base64 y cuenta las llamadas.
     if (req.method === 'POST' && req.url === '/tts') {
@@ -307,6 +343,8 @@ export async function startServer(port) {
       `NTFY_URL:http://127.0.0.1:${port + 1000}/ntfy`,
       '--var',
       `WHISPER_API:http://127.0.0.1:${port + 1000}`,
+      '--var',
+      `DICCIONARIO_API:http://127.0.0.1:${port + 1000}/diccionario`,
       '--var',
       `DESFASE_RELOJ_MS:${desfase}`,
     ],
