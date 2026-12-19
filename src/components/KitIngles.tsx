@@ -1,6 +1,7 @@
 // Kit de la clase (frases, verbos, consejo, «úsalo hoy», errores típicos) e inmersión de la clase.
 import { useState } from 'react';
 import { inglesApi, uid, useHablar, usePrecargarAudio, type Leccion } from '../lib/ingles';
+import { PalabrasTocables } from './HablaIngles';
 
 const caja = 'mt-3 rounded-2xl border border-white/10 bg-card/70 p-4';
 const etiqueta = 'text-[12px] font-semibold uppercase tracking-[0.12em] text-muted';
@@ -43,7 +44,7 @@ export function KitClase({ l, abierto = true }: { l: Leccion; abierto?: boolean 
             <EscucharMini id={`kit-${t.id}`} texto={t.en[0]} />
             <span className="min-w-0">
               <span className="block text-[16px] font-medium" lang="en-GB">
-                {t.en[0]}
+                <PalabrasTocables texto={t.en[0]} />
               </span>
               <span className="block text-[13px] text-muted">
                 {t.es}
@@ -74,7 +75,7 @@ export function KitClase({ l, abierto = true }: { l: Leccion; abierto?: boolean 
                   ))}
                 </div>
                 <p className="mt-1.5 text-[15px] italic" lang="en-GB">
-                  {v.ejemplo}
+                  <PalabrasTocables texto={v.ejemplo} />
                 </p>
               </li>
             ))}

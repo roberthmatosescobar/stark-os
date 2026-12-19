@@ -1,6 +1,7 @@
 // Laboratorio de voz (0.16): transcripción con Whisper (Workers AI) y mediciones de cada grabación. PRIVADO.
 // El audio llega solo para transcribirlo y no se guarda: ni en D1 ni en ningún otro lugar.
 import { CODIGO_CLASE } from './programas';
+import { tiemposDeWhisper, type TiempoPalabra } from './ingles-voz';
 import type { Env } from './env';
 import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
@@ -61,7 +62,7 @@ function aBase64(datos: ArrayBuffer): string {
 }
 
 /** Envía el WAV a Whisper. En pruebas locales, WHISPER_API apunta a un servidor simulado. */
-export async function transcribir(env: Env, audio: ArrayBuffer, idioma: 'es' | 'en' = 'es'): Promise<{ ok: true; texto: string } | { ok: false; codigo: string }> {
+export async function transcribir(env: Env, audio: ArrayBuffer, idioma: 'es' | 'en' = 'es'): Promise<{ ok: true; texto: string; tiempos: TiempoPalabra[] | null } | { ok: false; codigo: string }> {
   const base64 = aBase64(audio);
   const entrada = { audio: base64, language: idioma, condition_on_previous_text: false };
   try {
@@ -70,11 +71,11 @@ export async function transcribir(env: Env, audio: ArrayBuffer, idioma: 'es' | '
       if (r.status === 429) return { ok: false, codigo: 'cuota' };
       if (!r.ok) return { ok: false, codigo: 'servicio' };
       const d = (await r.json()) as { text?: string };
-      return { ok: true, texto: (d.text ?? '').trim() };
+      return { ok: true, texto: (d.text ?? '').trim(), tiempos: tiemposDeWhisper(d) };
     }
     if (!env.AI) return { ok: false, codigo: 'sin_servicio' };
     const d = (await env.AI.run(MODELO as Parameters<Ai['run']>[0], entrada as never)) as { text?: string };
-    return { ok: true, texto: (d.text ?? '').trim() };
+    return { ok: true, texto: (d.text ?? '').trim(), tiempos: tiemposDeWhisper(d) };
   } catch (e) {
     const m = e instanceof Error ? e.message : '';
     // Al agotar la asignación gratuita del día, Workers AI responde con un error de límite (se reinicia a las 00:00 UTC).

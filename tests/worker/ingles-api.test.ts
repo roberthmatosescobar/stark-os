@@ -240,3 +240,62 @@ describe('0.25.1: diagnóstico de la voz', () => {
     expect(r.body).toMatchObject({ tope_aura: 3000, ai_configurado: false });
   });
 });
+
+describe('0.26: habla, conversación y diccionario', () => {
+  it('transcribir devuelve ritmo si Whisper trae tiempos por palabra, y muletillas', async () => {
+    server.ediciones.whisperTexto = 'Um, hello. I am from Lima.';
+    server.ediciones.whisperSegmentos = [
+      { start: 0, end: 4, words: [
+        { word: 'Um,', start: 0, end: 0.3 }, { word: 'hello.', start: 0.9, end: 1.3 }, { word: 'I', start: 2.0, end: 2.1 },
+        { word: 'am', start: 2.2, end: 2.4 }, { word: 'from', start: 3.1, end: 3.3 }, { word: 'Lima.', start: 3.4, end: 3.9 },
+      ] },
+    ];
+    const r = await fetch(server.url + '/api/private/ingles/transcribir', { method: 'POST', body: new Uint8Array(4000), headers: { 'Content-Type': 'audio/wav', Origin: server.url, Cookie: cookie } });
+    const d = await r.json();
+    expect(d.ritmo).toMatchObject({ entreIdeas: 2, aMitad: 1, palabrasPorMinuto: 92 });
+    expect(d.muletillas.total).toBe(1);
+    server.ediciones.whisperSegmentos = null;
+    const sin = await (await fetch(server.url + '/api/private/ingles/transcribir', { method: 'POST', body: new Uint8Array(4000), headers: { 'Content-Type': 'audio/wav', Origin: server.url, Cookie: cookie } })).json();
+    expect(sin.ritmo).toBeNull();
+  });
+
+  it('una toma con texto esperado guarda el % reconocido y el tipo', async () => {
+    const t = await post('/api/private/ingles/toma', { cliente_id: 'sombra-aaaa-0001', leccion_id: 'LIBRE', actividad_id: 'shadowing', duracion_ms: 4000, habla_ms: 3000, pausas: 0, texto: 'I leave in Lima', esperado: 'I live in Lima.', tipo: 'shadowing' });
+    expect(t.body.reconocido).toBe(75);
+    const lab = (await llamar('/api/private/ingles/laboratorio')).body;
+    expect(lab.tomas.find((x: any) => x.cliente_id === 'sombra-aaaa-0001')).toMatchObject({ reconocido: 75, tipo: 'shadowing', esperado: 'I live in Lima.' });
+  });
+
+  it('conversación con JARVIS: apertura, turno y devolución final', async () => {
+    const lista = (await llamar('/api/private/ingles/conversaciones')).body;
+    expect(lista.escenarios.map((e: any) => e.id)).toContain('networking');
+    const ini = await post('/api/private/ingles/conversar', { escenario: 'networking', nivel: 'A1' });
+    expect(ini.body.mensajes[0]).toMatchObject({ rol: 'jarvis' });
+    const sinTexto = await post('/api/private/ingles/conversar/cierre', { id: ini.body.id });
+    expect(sinTexto.status).toBe(400);
+    const t = await post('/api/private/ingles/conversar', { id: ini.body.id, escenario: 'networking', nivel: 'A1', texto: "I'm Roberth, I from Lima" });
+    expect(t.body.mensajes.map((m: any) => m.rol)).toEqual(['jarvis', 'yo', 'jarvis']);
+    expect(t.body.mensajes[2].texto).toMatch(/Where are you from/);
+    const prompt = server.ediciones.gemini.at(-1).cuerpo.contents[0].parts[0].text;
+    expect(prompt).toMatch(/level A1/);
+    expect(prompt).toMatch(/STUDENT: I'm Roberth, I from Lima/);
+    const c = await post('/api/private/ingles/conversar/cierre', { id: ini.body.id });
+    expect(c.body.cierre).toMatchObject({ objetivo_cumplido: true, errores: [{ mejor: "I'm from Lima." }] });
+    const otra = await post('/api/private/ingles/conversar', { id: ini.body.id, escenario: 'networking', texto: 'Hi' });
+    expect(otra.status).toBe(400);
+    const hist = (await llamar('/api/private/ingles/conversaciones')).body;
+    expect(hist.conversaciones[0].cierre.bien).toBeTruthy();
+  });
+
+  it('diccionario: consulta una vez, guarda y cita la fuente', async () => {
+    const antes = server.ediciones.diccionario.length;
+    const r = await llamar('/api/private/ingles/diccionario?p=Wallet');
+    expect(r.body.entrada).toMatchObject({ palabra: 'wallet', fonetica: '/ˈwɔː.lɪt/', es: 'billetera, cartera' });
+    expect(r.body.entrada.fuente).toMatch(/Wiktionary/);
+    expect(r.body.entrada.significados[0]).toMatchObject({ tipo: 'noun', ejemplo: 'My wallet is in my bag.' });
+    await llamar('/api/private/ingles/diccionario?p=wallet');
+    expect(server.ediciones.diccionario.length).toBe(antes + 1);
+    expect((await llamar('/api/private/ingles/diccionario?p=zzzz')).status).toBe(404);
+    expect((await llamar('/api/private/ingles/diccionario?p=12%3B')).status).toBe(400);
+  });
+});

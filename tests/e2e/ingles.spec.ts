@@ -215,18 +215,28 @@ test('Ruta, Práctica y Progreso muestran solo datos medidos y las técnicas con
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/ingles-progreso.png` });
 });
 
-test('el laboratorio de inglés está debajo del curso en Formación y muestra práctica libre e historial', async ({ page }) => {
+test('el laboratorio de inglés está debajo del curso en Formación: menú de ejercicios con su explicación', async ({ page }) => {
   await simularApi(page);
   await page.goto('/explorar');
   await page.getByRole('link', { name: /Laboratorio de inglés/ }).click();
   await expect(page.getByRole('heading', { name: 'Laboratorio de inglés' })).toBeVisible();
+  const menu = page.getByRole('list', { name: 'Ejercicios' });
+  await expect(menu.getByRole('button')).toHaveCount(7);
+  await expect(page.getByRole('region', { name: 'Subtítulos en vivo' })).toContainText('envía tu audio a Apple');
+  await expect(page.getByRole('checkbox', { name: /Subtítulos en vivo/ })).not.toBeChecked();
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/ingles-laboratorio.png`, fullPage: true });
+  await menu.getByRole('button', { name: /Speaking libre/ }).click();
+  await expect(page.getByTestId('lab-explicacion')).toContainText('Piensa 20 segundos');
   await page.getByRole('button', { name: 'Describe tu día' }).click();
   await expect(page.getByLabel(/Tema/)).toHaveValue('Describe your typical day');
   await expect(page.getByRole('button', { name: /Grabar \(hasta 2 min\)/ })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Ejercicios de tus clases' })).toContainText('Actividad c1'.replace('c1', 'b1'));
+  await page.getByRole('button', { name: '← Laboratorio' }).click();
+  await menu.getByRole('button', { name: /Ejercicios orales/ }).click();
+  await expect(page.getByRole('region', { name: 'Ejercicios de tus clases' })).toContainText('Actividad b1');
+  await page.getByRole('button', { name: '← Laboratorio' }).click();
+  await menu.getByRole('button', { name: /Tus tomas/ }).click();
   await expect(page.getByRole('region', { name: 'Historial' })).toContainText("Corregido: I'm from Lima.");
   await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible();
-  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/ingles-laboratorio.png`, fullPage: true });
 });
 
 test('0.24.2: el audio suena con un solo toque, aunque todavía no estuviera descargado', async ({ page }) => {

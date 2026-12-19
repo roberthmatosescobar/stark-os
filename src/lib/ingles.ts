@@ -49,6 +49,10 @@ export interface Toma {
   faltan: string[] | null;
   correccion: Correccion | null;
   creado: string;
+  esperado?: string | null;
+  reconocido?: number | null;
+  muletillas?: number | null;
+  tipo?: string | null;
 }
 export interface DetalleLeccion {
   leccion: Leccion;
@@ -90,13 +94,99 @@ export const inglesApi = {
   practica: () => api.get<Practica>(`${base}/practica`),
   tarjeta: (id: string, respuesta: string, ayuda = false) =>
     api.post<{ correcto: boolean; respuestas: string[]; vence: string; otra_vez_hoy: boolean }>(`${base}/tarjeta/${encodeURIComponent(id)}`, { respuesta, ayuda }),
-  toma: (b: Record<string, unknown>) => api.post<{ id: string; faltan: string[] | null; palabras: number | null }>(`${base}/toma`, b),
+  toma: (b: Record<string, unknown>) => api.post<{ id: string; faltan: string[] | null; palabras: number | null; reconocido: number | null }>(`${base}/toma`, b),
   corregir: (b: { leccion_id: string; actividad_id: string; item_id?: string; texto: string; oral: boolean; toma_id?: string; tema?: string }) =>
     api.post<{ correccion: Correccion }>(`${base}/corregir`, b),
   inmersion: (b: { cliente_id: string; minutos: number; tipo: string; detalle?: string; fecha?: string }) => api.post<{ ok: true }>(`${base}/inmersion`, b),
   estadisticas: () => api.get<ProgresoIngles>(`${base}/progreso`),
   laboratorio: () => api.get<{ tomas: (Toma & { leccion_id: string; cliente_id: string })[] }>(`${base}/laboratorio`),
+  conversaciones: () => api.get<{ escenarios: EscenarioIngles[]; conversaciones: ConversacionIngles[]; max_turnos: number }>(`${base}/conversaciones`),
+  conversar: (b: { id?: string; escenario: string; nivel?: string; texto?: string }) =>
+    api.post<{ id: string; mensajes: MensajeConversacion[]; terminado: boolean }>(`${base}/conversar`, b),
+  cierre: (id: string) => api.post<{ cierre: CierreConversacion }>(`${base}/conversar/cierre`, { id }),
+  diccionario: (p: string) => api.get<{ entrada: EntradaDiccionario }>(`${base}/diccionario?p=${encodeURIComponent(p)}`),
 };
+
+export interface EscenarioIngles {
+  id: string;
+  titulo: string;
+  objetivo: string;
+  apertura: string;
+}
+export interface MensajeConversacion {
+  rol: 'jarvis' | 'yo';
+  texto: string;
+  creado: string;
+}
+export interface CierreConversacion {
+  bien: string;
+  objetivo_cumplido: boolean;
+  errores: { dijiste: string; mejor: string; por_que: string }[];
+  frases_utiles: { en: string; es: string }[];
+  siguiente: string;
+}
+export interface ConversacionIngles {
+  id: string;
+  escenario: string;
+  nivel: string;
+  mensajes: MensajeConversacion[];
+  cierre: CierreConversacion | null;
+  creado: string;
+}
+export interface EntradaDiccionario {
+  palabra: string;
+  fonetica: string | null;
+  significados: { tipo: string; definicion: string; ejemplo: string | null }[];
+  es: string | null;
+  fuente: string;
+}
+
+// ── Subtítulos en vivo (opcional, apagado por defecto) ─────────────────────────
+// Usan el reconocimiento de voz de Safari, que envía el audio a Apple mientras grabas.
+const CLAVE_SUBTITULOS = 'stark-ingles-subtitulos';
+export function leerSubtitulos(): boolean {
+  try {
+    return localStorage.getItem(CLAVE_SUBTITULOS) === '1';
+  } catch {
+    return false;
+  }
+}
+export function guardarSubtitulos(v: boolean) {
+  try {
+    localStorage.setItem(CLAVE_SUBTITULOS, v ? '1' : '0');
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+type Reconocedor = { lang: string; continuous: boolean; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onerror: (() => void) | null; start: () => void; stop: () => void };
+export function subtitulosDisponibles(): boolean {
+  const w = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
+  return !!(w.SpeechRecognition || w.webkitSpeechRecognition);
+}
+/** Inicia el reconocimiento en inglés británico y devuelve una función para detenerlo. */
+export function iniciarSubtitulos(onTexto: (t: string) => void): (() => void) | null {
+  const w = window as unknown as { SpeechRecognition?: new () => Reconocedor; webkitSpeechRecognition?: new () => Reconocedor };
+  const C = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+  if (!C) return null;
+  try {
+    const r = new C();
+    r.lang = 'en-GB';
+    r.continuous = true;
+    r.interimResults = true;
+    r.onresult = (e) => onTexto(Array.from(e.results, (x) => x[0]?.transcript ?? '').join(' ').replace(/\s+/g, ' ').trim());
+    r.onerror = () => undefined;
+    r.start();
+    return () => {
+      try {
+        r.stop();
+      } catch {
+        /* ya detenido */
+      }
+    };
+  } catch {
+    return null;
+  }
+}
 
 export const uid = () => crypto.randomUUID();
 export const minutos = (ms: number) => Math.round(ms / 60_000);
@@ -267,6 +357,12 @@ function tocar(a: HTMLAudioElement, url: string, velocidad: number): Promise<voi
     a.playbackRate = velocidad;
     a.play().catch(reject);
   });
+}
+
+/** Reproduce un audio propio (tu toma) en el mismo reproductor ya desbloqueado; resuelve al terminar. */
+export function reproducirToma(url: string): Promise<void> {
+  detenerTodo();
+  return tocar(elReproductor(), url, 1).catch(() => undefined);
 }
 
 /**
