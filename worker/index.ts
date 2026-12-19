@@ -18,6 +18,7 @@ import { rutasVoz } from './voz';
 import { rutasIaLab } from './ia-lab';
 import { rutasReactor } from './reactor';
 import { pregenerarAudios, rutasIngles, sincronizarIngles } from './ingles';
+import { avisosIngles, resumenSemanalAuto } from './ingles-extra';
 import { relojDePruebas } from './lib/reloj';
 
 async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
@@ -118,6 +119,7 @@ export default {
     if (controller.cron === CRON_MOTOR) {
       ctx.waitUntil(
         ejecutarMotor(env)
+          .then(() => avisosIngles(env))
           .then(() => undefined)
           .catch((err) =>
             console.error(JSON.stringify({ level: 'error', evento: 'motor_avisos', detalle: err instanceof Error ? err.message : 'error' })),
@@ -130,6 +132,7 @@ export default {
           .then(() => sincronizarClases(env))
           .then(() => sincronizarIngles(env))
           .then(() => pregenerarAudios(env))
+          .then(() => resumenSemanalAuto(env))
           .catch((err) =>
             console.error(
               JSON.stringify({

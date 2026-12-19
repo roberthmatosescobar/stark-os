@@ -10,6 +10,13 @@ import { pomodoroApi } from '../lib/arc';
 import { BASE_INGLES, guardarAcento, inglesApi, leerAcento, useHablar, minutos, reloj, uid, type DetalleLeccion, type Practica, type ResumenIngles } from '../lib/ingles';
 import { TECNICAS, METAS_VOCABULARIO } from '../lib/ingles-tecnicas';
 import { HORAS_MCER, NIVELES, NOMBRE_TIPO, TIPOS_PRACTICA, semanasHasta } from '../../worker/ingles-calculo';
+import { Cuaderno } from '../components/CuadernoIngles';
+import { LecturaVista, ListaLecturas } from '../components/LecturasIngles';
+import { GuiaEtapas, PanelVoz, Recordatorios, Respaldo, ResumenesSemanales } from '../components/SeguimientoIngles';
+import { Escuchar } from '../components/ActividadIngles';
+import { GrabadoraIngles } from '../components/GrabadoraIngles';
+import { Diferencias } from '../components/HablaIngles';
+import { useTiempoReal } from '../lib/ingles';
 
 type Pestana = 'clase' | 'ruta' | 'practica' | 'progreso';
 const PESTANAS: { id: Pestana; nombre: string }[] = [
@@ -116,6 +123,13 @@ function Clase({ r, leccionId, actividadId, pomodoro }: { r: ResumenIngles; lecc
           {hechas === 0 && !r.cursor ? 'Empezar la clase' : 'Continuar donde quedaste'}
         </Link>
       )}
+      <Link to={`${BASE_INGLES}?planb=1`} className="mt-3 flex min-h-12 items-center justify-between rounded-2xl border border-white/10 bg-card/70 px-4" data-testid="ingles-planb-entrada">
+        <span>
+          <span className="block text-[15px] font-semibold">¿Día corto? Plan B · 15 min</span>
+          <span className="block text-[13px] text-muted">Repasos, shadowing y un minuto hablando: mantiene el hábito.</span>
+        </span>
+        <span aria-hidden="true" className="text-accent">›</span>
+      </Link>
       <KitClase l={l} abierto={hechas === 0} />
       {l.bloques.filter((b) => b.actividades.length > 0).map((b) => (
         <section key={b.id} aria-label={b.nombre} className={caja}>
@@ -232,6 +246,9 @@ function Ruta({ r, horasHechas }: { r: ResumenIngles; horasHechas: number }) {
         </ul>
         <p className="mt-2 text-[12px] text-muted">Fuentes: {METAS_VOCABULARIO.fuente}; Derwing y Munro (2009).</p>
       </section>
+      <GuiaEtapas nivelActual={r.lecciones.at(-1)?.nivel ?? 'A1'} />
+      <Recordatorios />
+      <Respaldo />
       <section aria-label="Técnicas" className="mt-5">
         <h2 className="font-display text-[22px] font-semibold">Técnicas que usarás</h2>
         <p className="mt-1 text-[14px] text-muted">Cada actividad indica qué técnica entrena. Tócalas para ver cómo aplicarlas.</p>
@@ -561,6 +578,8 @@ function PracticaTab({ r, recargarResumen }: { r: ResumenIngles; recargarResumen
           </details>
         )}
       </section>
+      <Cuaderno />
+      <ListaLecturas />
       <Inmersion minutosSemana={r.semana.inmersion_min} onCambio={recargarResumen} />
     </>
   );
@@ -587,6 +606,8 @@ function ProgresoTab({ r }: { r: ResumenIngles }) {
         </p>
         <Barra valor={r.semana.total} max={r.plan.horasSemana * 3_600_000} />
       </section>
+      <ResumenesSemanales />
+      <PanelVoz />
       <section aria-label="Tipos de práctica" className={caja}>
         <p className={etiqueta}>Los cuatro tipos de práctica</p>
         {p.balance.partes ? (
@@ -631,12 +652,114 @@ function ProgresoTab({ r }: { r: ResumenIngles }) {
   );
 }
 
+// ── Plan B (15 min) ──────────────────────────────────────────────────────────
+const TEMAS_PLANB = [
+  { en: 'Describe your day today.', es: 'Describe tu día de hoy.' },
+  { en: 'Talk about your work this week.', es: 'Habla de tu trabajo esta semana.' },
+  { en: 'Talk about your plans for the weekend.', es: 'Habla de tus planes para el fin de semana.' },
+  { en: 'Describe a person in your family.', es: 'Describe a una persona de tu familia.' },
+  { en: 'Talk about the place where you live.', es: 'Habla del lugar donde vives.' },
+  { en: 'Explain what you learnt in your last English class.', es: 'Explica qué aprendiste en tu última clase de inglés.' },
+  { en: 'Talk about your favourite food.', es: 'Habla de tu comida favorita.' },
+];
+type PasoB = 'repasos' | 'shadowing' | 'speaking';
+const PASOS_B: { id: PasoB; titulo: string; que: string }[] = [
+  { id: 'repasos', titulo: '1 · Repasos (5 min)', que: 'Lo que vence hoy. Es lo que más protege tu memoria.' },
+  { id: 'shadowing', titulo: '2 · Shadowing (5 min)', que: 'Cinco frases de tu clase: escucha y repite encima del audio, tres veces cada una.' },
+  { id: 'speaking', titulo: '3 · Un minuto hablando (5 min)', que: 'Habla sin leer. Si te trabas, sigue con palabras más simples.' },
+];
+function PasoTiempo({ id }: { id: PasoB }) {
+  const ms = useTiempoReal('PLANB', id);
+  return <span className="text-[13px] text-muted">⏱ {reloj(ms)} / 5:00</span>;
+}
+function PlanB({ r }: { r: ResumenIngles }) {
+  const [paso, setPaso] = useState<PasoB>('repasos');
+  const { datos: p, cargar } = useDatos(() => inglesApi.practica());
+  const leccionId = r.cursor?.leccion_id ?? r.lecciones.find((l) => l.hechas < l.actividades)?.id ?? r.lecciones[0]?.id ?? null;
+  const [frases, setFrases] = useState<string[]>([]);
+  const [tomas, setTomas] = useState<Record<string, string | null>>({});
+  useEffect(() => {
+    if (leccionId) void inglesApi.leccion(leccionId).then((d) => setFrases(d.leccion.tarjetas.map((t) => t.en[0]).slice(0, 5))).catch(() => undefined);
+  }, [leccionId]);
+  const tema = TEMAS_PLANB[new Date().getDay() % TEMAS_PLANB.length];
+  return (
+    <article data-testid="ingles-planb">
+      <header className="pt-4">
+        <Link to={BASE_INGLES} className="text-[14px] text-accent">
+          ← Clase
+        </Link>
+        <h1 className="mt-2 font-display text-[28px] font-bold leading-tight">Plan B · 15 min</h1>
+        <p className="mt-1 text-[15px] text-muted">Para días cortos: mantiene el hábito y tu memoria activa. No reemplaza la clase; el tiempo sí cuenta en tu semana.</p>
+      </header>
+      <nav aria-label="Pasos del Plan B" className="mt-3 grid grid-cols-3 gap-1 rounded-2xl border border-white/10 bg-surface p-1">
+        {PASOS_B.map((x, i) => (
+          <button key={x.id} type="button" aria-pressed={paso === x.id} onClick={() => setPaso(x.id)} className={`min-h-11 rounded-xl text-[13px] font-semibold ${paso === x.id ? 'bg-accent text-bg' : 'text-muted'}`}>
+            {i + 1}. {x.id === 'repasos' ? 'Repasos' : x.id === 'shadowing' ? 'Shadowing' : 'Hablar'}
+          </button>
+        ))}
+      </nav>
+      {PASOS_B.filter((x) => x.id === paso).map((x) => (
+        <section key={x.id} aria-label={x.titulo} className={caja}>
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-[16px] font-semibold">{x.titulo}</p>
+            <PasoTiempo id={x.id} />
+          </div>
+          <p className="mt-1 text-[14px] text-muted">{x.que}</p>
+          {x.id === 'repasos' && <div className="mt-3">{p ? <Tarjetas p={p} onCambio={cargar} /> : <p className="text-muted">Cargando…</p>}</div>}
+          {x.id === 'shadowing' && (
+            <ol className="mt-3 space-y-3">
+              {!frases.length && <li className="text-[14px] text-muted">Aún no hay frases de clase cargadas.</li>}
+              {frases.map((f, k) => (
+                <li key={f} className="rounded-xl border border-white/10 p-3">
+                  <p className="text-[17px] font-medium" lang="en-GB">
+                    {f}
+                  </p>
+                  <div className="mt-2">
+                    <Escuchar id={`planb-f${k}`} texto={f} />
+                  </div>
+                  <GrabadoraIngles leccionId="LIBRE" actividadId="shadowing" tipo="shadowing" esperado={f} comparar limiteMs={15_000} etiqueta="Grabarme" onGuardada={(t) => setTomas((o) => ({ ...o, [f]: t.texto }))} />
+                  {tomas[f] != null && <Diferencias esperado={f} dicho={tomas[f]!} />}
+                </li>
+              ))}
+            </ol>
+          )}
+          {x.id === 'speaking' && (
+            <div className="mt-3">
+              <p className="text-[17px] font-medium" lang="en-GB">
+                {tema.en}
+              </p>
+              <p className="text-[14px] text-muted">{tema.es}</p>
+              <GrabadoraIngles leccionId="LIBRE" actividadId="libre" tipo="libre" limiteMs={60_000} etiqueta="Grabar 1 minuto" onGuardada={(t) => setTomas((o) => ({ ...o, __habla: t.texto }))} />
+              {tomas.__habla != null && (
+                <p className="mt-2 text-[15px]" lang="en">
+                  «{tomas.__habla}»
+                </p>
+              )}
+            </div>
+          )}
+          {x.id !== 'speaking' ? (
+            <button type="button" onClick={() => setPaso(x.id === 'repasos' ? 'shadowing' : 'speaking')} className="mt-4 min-h-12 w-full rounded-full border border-accent/50 font-semibold text-accent">
+              Siguiente paso →
+            </button>
+          ) : (
+            <Link to={BASE_INGLES} className="mt-4 flex min-h-12 items-center justify-center rounded-full bg-accent font-semibold text-bg">
+              Terminar el Plan B
+            </Link>
+          )}
+        </section>
+      ))}
+    </article>
+  );
+}
+
 // ── Página ───────────────────────────────────────────────────────────────────
 export function Ingles() {
   const params = new URLSearchParams(window.location.search);
   const tab = (PESTANAS.find((p) => p.id === params.get('tab'))?.id ?? 'clase') as Pestana;
   const leccion = /^ENG-[A-Z0-9]{2}-\d{3}$/.test(params.get('leccion') ?? '') ? params.get('leccion') : null;
   const actividad = params.get('actividad');
+  const lectura = /^LEC-[A-C][12]-\d{3}$/.test(params.get('lectura') ?? '') ? params.get('lectura') : null;
+  const planB = params.get('planb') === '1';
   const { datos: r, estado, error, cargar } = useDatos(() => inglesApi.resumen());
   const uso = usePomodoro();
   const [pantalla, setPantalla] = useState(false);
@@ -666,10 +789,14 @@ export function Ingles() {
     contenido =
       tab === 'ruta' ? (
         <Ruta r={r} horasHechas={horas} />
+      ) : tab === 'practica' && lectura ? (
+        <LecturaVista id={lectura} />
       ) : tab === 'practica' ? (
         <PracticaTab r={r} recargarResumen={cargar} />
       ) : tab === 'progreso' ? (
         <ProgresoTab r={r} />
+      ) : planB ? (
+        <PlanB r={r} />
       ) : (
         <Clase r={r} leccionId={leccion} actividadId={actividad} pomodoro={botonPomodoro} />
       );

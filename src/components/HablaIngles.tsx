@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { alinear, type PalabraAlineada } from '../../worker/ingles-voz';
 import { inglesApi, reproducirToma, useHablar, type EntradaDiccionario } from '../lib/ingles';
+import { GuardarFrase } from './CuadernoIngles';
 
 export interface Ritmo {
   pausas: { despues: string; segundos: number; entreIdeas: boolean }[];
@@ -124,9 +125,12 @@ function Diccionario({ palabra, onCerrar }: { palabra: string; onCerrar: () => v
             ✕
           </button>
         </div>
-        <button type="button" onClick={() => h.hablar(palabra, 0.9)} className="mt-3 min-h-11 rounded-full border border-white/15 px-4 text-[15px]">
-          {h.cargando ? 'Cargando…' : h.hablando ? '■ Detener' : '▶ Escuchar'}
-        </button>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => h.hablar(palabra, 0.9)} className="min-h-11 rounded-full border border-white/15 px-4 text-[15px]">
+            {h.cargando ? 'Cargando…' : h.hablando ? '■ Detener' : '▶ Escuchar'}
+          </button>
+          {e && <GuardarFrase en={palabra} es={e.es} origen="diccionario" nota={e.significados[0]?.ejemplo ? `Ejemplo: ${e.significados[0].ejemplo}` : undefined} />}
+        </div>
         {!e && !aviso && <p className="mt-3 text-[14px] text-muted">Buscando…</p>}
         {aviso && <p role="alert" className="mt-3 text-[14px] text-amber-200">{aviso}</p>}
         {e && (

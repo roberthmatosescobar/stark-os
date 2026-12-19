@@ -84,6 +84,7 @@ function servirEdiciones(port) {
               frases_utiles: [{ en: 'What do you do?', es: '¿A qué te dedicas?' }],
               siguiente: 'Haz una pregunta de vuelta.',
             });
+          if (textoPrompt.startsWith('STARK-ENGLISH-SEMANA')) return fijo({ texto: 'Semana medida: estudiaste lo que indican tus cifras.', foco: 'Dale más tiempo a escuchar.' });
           if (textoPrompt.startsWith('STARK-ENGLISH-DICCIONARIO')) return fijo({ es: 'billetera, cartera' });
           // Corrección de inglés: JSON con marcas (autocorrección) y versión corregida.
           if ((JSON.parse(cuerpo || '{}')?.contents?.[0]?.parts?.[0]?.text ?? '').startsWith('STARK-ENGLISH-CORRECCION'))

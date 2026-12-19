@@ -6,13 +6,15 @@ import { Link } from '../lib/router';
 import { ApiError } from '../lib/api';
 import { audiosLocales } from '../lib/voz-audio';
 import {
-  BASE_INGLES, guardarSubtitulos, inglesApi, leerSubtitulos, subtitulosDisponibles, useHablar,
+  BASE_INGLES, guardarSubtitulos, inglesApi, leerSubtitulos, subtitulosDisponibles, useHablar, useTiempoReal,
   type CierreConversacion, type ConversacionIngles, type EscenarioIngles, type Leccion, type MensajeConversacion, type Toma,
 } from '../lib/ingles';
 import { Escuchar, Jarvis } from '../components/ActividadIngles';
 import { GrabadoraIngles, type TomaGuardada } from '../components/GrabadoraIngles';
 import { Diferencias, EscuchaComparada, PalabrasTocables, RitmoHabla } from '../components/HablaIngles';
 import { EscucharMini } from '../components/KitIngles';
+import { GuardarFrase } from '../components/CuadernoIngles';
+import { CADA_DIAS_MUESTRA, MUESTRA_HABLA, MUESTRA_LECTURA } from '../components/SeguimientoIngles';
 import { SONIDOS } from '../../worker/ingles-voz';
 import type { Actividad } from '../../worker/ingles-leccion';
 
@@ -33,7 +35,8 @@ type TomaLab = Toma & { leccion_id: string; cliente_id: string };
 const fechaHora = (iso: string) => new Date(iso).toLocaleString('es-PE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Lima' });
 const sinNombres = (t: string) => t.replace(/\*\*[^*]+:\*\*/g, '').replace(/\s+/g, ' ').trim();
 
-type IdEjercicio = 'conversacion' | 'libre' | 'shadowing' | 'sonidos' | 'lectura' | 'clases' | 'historial';
+type IdEjercicio = 'conversacion' | 'libre' | 'larga' | 'shadowing' | 'sonidos' | 'lectura' | 'muestra' | 'clases' | 'historial';
+const CON_TIEMPO: IdEjercicio[] = ['conversacion', 'libre', 'larga', 'shadowing', 'sonidos', 'lectura', 'muestra'];
 const EJERCICIOS: { id: IdEjercicio; icono: string; titulo: string; consiste: string; pasos: string[] }[] = [
   {
     id: 'conversacion', icono: '💬', titulo: 'Conversación con JARVIS',
@@ -44,6 +47,11 @@ const EJERCICIOS: { id: IdEjercicio; icono: string; titulo: string; consiste: st
     id: 'libre', icono: '🎤', titulo: 'Speaking libre',
     consiste: 'Hablas hasta 2 minutos sobre un tema sin leer. Ves la transcripción, tus pausas y velocidad, y JARVIS revisa lo que dijiste.',
     pasos: ['Elige un tema o escribe el tuyo.', 'Piensa 20 segundos tus ideas (sin escribirlas).', 'Graba y habla sin detenerte a corregirte.', 'Pide la revisión de JARVIS y repite usando la versión corregida.'],
+  },
+  {
+    id: 'larga', icono: '⏳', titulo: 'Toma larga (3–5 min)',
+    consiste: 'Hablas de 3 a 5 minutos seguidos sobre un tema, como en una presentación o una entrevista. Entrena aguante, orden de ideas y fluidez. Ves tu velocidad, pausas y muletillas, y JARVIS revisa lo que dijiste.',
+    pasos: ['Elige un tema y mira la estructura sugerida (no escribas el texto).', 'Graba al menos 3 minutos sin detenerte; si te trabas, parafrasea.', 'Escúchate una vez y anota lo que repetirías mejor.', 'Pide la revisión de JARVIS y vuelve a grabar el mismo tema otro día.'],
   },
   {
     id: 'shadowing', icono: '🎧', titulo: 'Shadowing con revisión',
@@ -59,6 +67,11 @@ const EJERCICIOS: { id: IdEjercicio; icono: string; titulo: string; consiste: st
     id: 'lectura', icono: '📖', titulo: 'Lectura en voz alta',
     consiste: 'Lees un texto de tus clases (o uno que pegues) en voz alta. Recibes el % de palabras reconocidas, las palabras que se oyeron distinto, tus pausas y tu velocidad.',
     pasos: ['Elige un texto de tus clases o pega uno.', 'Escucha el modelo una vez.', 'Graba la lectura completa, sin prisa.', 'Repite las palabras marcadas en ámbar o rojo y vuelve a grabar.'],
+  },
+  {
+    id: 'muestra', icono: '📈', titulo: 'Muestra de voz',
+    consiste: `Cada ${CADA_DIAS_MUESTRA} días grabas exactamente lo mismo: un texto fijo leído y un minuto hablando de ti. Como siempre es igual, en Progreso ves cómo cambian tu velocidad, tus pausas y cuánto se te entiende.`,
+    pasos: ['Lee el texto fijo en voz alta, a tu ritmo natural.', 'Habla un minuto con la misma consigna de siempre.', 'Guarda las dos tomas.', 'Mira tu evolución en Progreso → Tu voz en el tiempo.'],
   },
   {
     id: 'clases', icono: '📚', titulo: 'Ejercicios orales de tus clases',
@@ -97,7 +110,12 @@ export function LabIngles() {
   const [tomas, setTomas] = useState<TomaLab[] | null>(null);
   const [lecciones, setLecciones] = useState<Leccion[]>([]);
   const [estado, setEstado] = useState<'cargando' | 'ok' | 'sin_sesion' | 'error'>('cargando');
-  const [ej, setEj] = useState<IdEjercicio | null>(null);
+  const [ej, setEj] = useState<IdEjercicio | null>(() => {
+    const q = new URLSearchParams(window.location.search).get('ej');
+    return EJERCICIOS.some((e) => e.id === q) ? (q as IdEjercicio) : null;
+  });
+  // El tiempo en el laboratorio también cuenta en tu semana (con su bloque y tipo de práctica).
+  useTiempoReal('LAB', ej && CON_TIEMPO.includes(ej) ? ej : null);
 
   useEffect(() => {
     inglesApi
@@ -179,6 +197,8 @@ export function LabIngles() {
 
       {ej === 'conversacion' && <Conversacion nivel={nivel} onToma={(t) => agregar(t, 'conversacion')} />}
       {ej === 'libre' && <Libre onToma={(t) => agregar(t, 'libre')} />}
+      {ej === 'larga' && <TomaLarga onToma={(t) => agregar(t, 'larga', { tipo: 'larga' })} />}
+      {ej === 'muestra' && <Muestra onToma={(t, a) => agregar(t, a, { tipo: 'muestra' })} />}
       {ej === 'shadowing' && <ShadowingLibre onToma={(t, f) => agregar(t, 'shadowing', { esperado: f, tipo: 'shadowing' })} />}
       {ej === 'sonidos' && <Sonidos onToma={(t) => agregar(t, 'sonidos', { tipo: 'sonidos' })} />}
       {ej === 'lectura' && <Lectura lecciones={lecciones} onToma={(t, txt) => agregar(t, 'lectura', { esperado: txt, tipo: 'lectura' })} />}
@@ -383,6 +403,7 @@ function Devolucion({ c }: { c: CierreConversacion }) {
             <li key={i}>
               <span className="text-red-300 line-through" lang="en">{e.dijiste}</span> → <span className="text-emerald-300" lang="en-GB">{e.mejor}</span>
               <span className="block text-[13px] text-muted">{e.por_que}</span>
+              <GuardarFrase en={e.mejor} origen="correccion" nota={e.por_que} />
             </li>
           ))}
         </ul>
@@ -394,10 +415,11 @@ function Devolucion({ c }: { c: CierreConversacion }) {
             {c.frases_utiles.map((f, i) => (
               <li key={i} className="flex items-center gap-2">
                 <EscucharMini id={`util-${i}-${f.en}`} texto={f.en} />
-                <span>
+                <span className="min-w-0 flex-1">
                   <span className="block" lang="en-GB">{f.en}</span>
                   <span className="block text-[13px] text-muted">{f.es}</span>
                 </span>
+                <GuardarFrase en={f.en} es={f.es} origen="conversacion" />
               </li>
             ))}
           </ul>
@@ -439,6 +461,90 @@ function Libre({ onToma }: { onToma: (t: TomaGuardada) => void }) {
         </div>
       )}
     </section>
+  );
+}
+
+// ── Toma larga (3–5 min) ───────────────────────────────────────────────────────
+const TEMAS_LARGOS = [
+  { en: 'Introduce yourself and your work', es: 'Preséntate y presenta tu trabajo', estructura: ['Who you are and where you live', 'What you do and where', 'A normal day at work', 'What you like and what is difficult', 'Your plans for this year'] },
+  { en: 'Present CAENE to a foreign visitor', es: 'Presenta CAENE a un visitante extranjero', estructura: ['What CAENE is', 'Who it is for', 'What it does (events, content, courses)', 'Your role', 'Why it is important for young people'] },
+  { en: 'Describe your city', es: 'Describe tu ciudad', estructura: ['Where it is and how big it is', 'The best places to visit', 'Food', 'Transport and traffic', 'What you would change'] },
+  { en: 'Your last holiday or trip', es: 'Tus últimas vacaciones o viaje', estructura: ['Where and when', 'Who you went with', 'What you did each day', 'The best and the worst moment', 'Would you go again? Why?'] },
+  { en: 'Why you are learning English', es: 'Por qué aprendes inglés', estructura: ['When you started', 'How you study now', 'What is easy and what is hard', 'Your goal for June', 'Your long-term goal'] },
+];
+function TomaLarga({ onToma }: { onToma: (t: TomaGuardada) => void }) {
+  const [i, setI] = useState(0);
+  const [ultima, setUltima] = useState<TomaGuardada | null>(null);
+  const t = TEMAS_LARGOS[i];
+  const a = { id: 'larga', consigna: t.en, objetivo: '' } as Actividad;
+  return (
+    <section aria-label="Toma larga" className={caja}>
+      <div className="flex flex-wrap gap-1.5">
+        {TEMAS_LARGOS.map((x, k) => (
+          <button key={x.en} type="button" aria-pressed={i === k} onClick={() => (setI(k), setUltima(null))} className={`min-h-9 rounded-full border px-3 text-[13px] ${i === k ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+            {x.es}
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 text-[17px] font-medium" lang="en-GB">{t.en}</p>
+      <p className={`${etiqueta} mt-2`}>Estructura sugerida (un bloque por minuto, más o menos)</p>
+      <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-[15px]" lang="en-GB">
+        {t.estructura.map((e) => (
+          <li key={e}>{e}</li>
+        ))}
+      </ol>
+      <GrabadoraIngles key={t.en} leccionId={LIBRE} actividadId="larga" tipo="larga" limiteMs={300_000} etiqueta="Grabar (3 a 5 min)" onGuardada={(x) => (setUltima(x), onToma(x))} />
+      {ultima && (
+        <div className="mt-3 text-[15px]">
+          <p className="text-[13px] text-muted">
+            {Math.floor(ultima.duracion_ms / 60_000)} min {Math.round((ultima.duracion_ms % 60_000) / 1000)} s · {ultima.palabras ?? '—'} palabras
+            {ultima.duracion_ms < 180_000 && ' · intenta llegar a 3 minutos la próxima vez'}
+          </p>
+          <RitmoHabla ritmo={ultima.ritmo} muletillas={ultima.muletillas} />
+          {ultima.texto && (
+            <details className="mt-2">
+              <summary className="cursor-pointer text-accent">Ver la transcripción</summary>
+              <p className="mt-1" lang="en">«{ultima.texto}»</p>
+            </details>
+          )}
+          {ultima.texto && <Jarvis leccionId={LIBRE} a={a} texto={ultima.texto} oral tomaId={ultima.cliente_id} tema={t.en} />}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ── Muestra de voz ────────────────────────────────────────────────────────────
+function Muestra({ onToma }: { onToma: (t: TomaGuardada, actividad: 'muestra-lectura' | 'muestra-habla') => void }) {
+  const [hechas, setHechas] = useState<Partial<Record<'muestra-lectura' | 'muestra-habla', TomaGuardada>>>({});
+  const guardada = (a: 'muestra-lectura' | 'muestra-habla') => (t: TomaGuardada) => (setHechas((h) => ({ ...h, [a]: t })), onToma(t, a));
+  return (
+    <>
+      <section aria-label="Muestra: texto leído" className={caja}>
+        <p className={etiqueta}>1 · Texto fijo leído</p>
+        <p className="mt-2 text-[17px] leading-relaxed" lang="en-GB">{MUESTRA_LECTURA}</p>
+        {hechas['muestra-lectura'] ? (
+          <p className="mt-2 text-[15px] text-emerald-300">✓ Guardada{hechas['muestra-lectura'].reconocido != null && ` · ${hechas['muestra-lectura'].reconocido}% reconocido`}</p>
+        ) : (
+          <GrabadoraIngles leccionId={LIBRE} actividadId="muestra-lectura" tipo="muestra" esperado={MUESTRA_LECTURA} limiteMs={90_000} etiqueta="Grabar la lectura" onGuardada={guardada('muestra-lectura')} />
+        )}
+      </section>
+      <section aria-label="Muestra: un minuto hablando" className={caja}>
+        <p className={etiqueta}>2 · Un minuto hablando</p>
+        <p className="mt-2 text-[17px] font-medium" lang="en-GB">{MUESTRA_HABLA.en}</p>
+        <p className="text-[14px] text-muted">{MUESTRA_HABLA.es}</p>
+        {hechas['muestra-habla'] ? (
+          <p className="mt-2 text-[15px] text-emerald-300">✓ Guardada</p>
+        ) : (
+          <GrabadoraIngles leccionId={LIBRE} actividadId="muestra-habla" tipo="muestra" limiteMs={75_000} etiqueta="Grabar 1 minuto" onGuardada={guardada('muestra-habla')} />
+        )}
+      </section>
+      {hechas['muestra-lectura'] && hechas['muestra-habla'] && (
+        <Link to={`${BASE_INGLES}?tab=progreso`} className="mt-3 flex min-h-12 items-center justify-center rounded-full bg-accent font-semibold text-bg">
+          Ver tu evolución
+        </Link>
+      )}
+    </>
   );
 }
 
@@ -636,7 +742,7 @@ function Clases({ lecciones }: { lecciones: Leccion[] }) {
   );
 }
 
-const NOMBRE_TIPO_TOMA: Record<string, string> = { shadowing: 'Shadowing', lectura: 'Lectura', sonidos: 'Sonidos', libre: 'Práctica libre' };
+const NOMBRE_TIPO_TOMA: Record<string, string> = { shadowing: 'Shadowing', lectura: 'Lectura', sonidos: 'Sonidos', libre: 'Práctica libre', larga: 'Toma larga', muestra: 'Muestra de voz' };
 function Historial({ tomas, cargando }: { tomas: TomaLab[] | null; cargando: boolean }) {
   return (
     <section aria-label="Historial" className={caja}>

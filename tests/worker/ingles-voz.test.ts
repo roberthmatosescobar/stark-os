@@ -75,3 +75,36 @@ describe('sonidos difíciles', () => {
     expect(new Set(SONIDOS.map((g) => g.id)).size).toBe(SONIDOS.length);
   });
 });
+
+import { analizarLectura } from '../../worker/ingles-lecturas';
+import { actividadVirtual, lunesDe, tocaAviso } from '../../worker/ingles-extra';
+
+describe('0.27: reglas puras', () => {
+  it('recordatorios: desde su hora, una vez al día y desde el inicio del plan', () => {
+    const a = { activo: true, estudio: '19:00', repasos: '21:00' };
+    expect(tocaAviso(a, '18:59', '2026-12-22', {})).toEqual([]);
+    expect(tocaAviso(a, '19:00', '2026-12-22', {})).toEqual(['estudio']);
+    expect(tocaAviso(a, '21:30', '2026-12-22', { estudio: '2026-12-22' })).toEqual(['repasos']);
+    expect(tocaAviso(a, '21:30', '2026-12-20', {})).toEqual([]);
+    expect(tocaAviso({ ...a, activo: false }, '21:30', '2026-12-22', {})).toEqual([]);
+  });
+  it('lunes de la semana y actividades fuera de lección', () => {
+    expect(lunesDe('2026-12-27')).toBe('2026-12-21');
+    expect(lunesDe('2026-12-21')).toBe('2026-12-21');
+    expect(actividadVirtual('PLANB', 'repasos')).toMatchObject({ bloque: 'academico', practica: 'lengua' });
+    expect(actividadVirtual('LECTURAS', 'LEC-B1-002')).toMatchObject({ practica: 'input', habilidad: 'reading' });
+    expect(actividadVirtual('LAB', 'nada')).toBeNull();
+    expect(actividadVirtual('ENG-A1-001', 'a1')).toBeNull();
+  });
+  it('lecturas: rechaza id, nivel o respuestas fuera de rango', () => {
+    const base = {
+      formato: 'stark-english-lectura/1', id: 'LEC-A1-001', version: '1', nivel: 'A1', titulo: 't', tema: '', fuente: 'f', glosario: [],
+      texto: Array.from({ length: 50 }, () => 'word').join(' '),
+      preguntas: [{ id: 'a', enunciado: 'q', opciones: ['x', 'y'], correcta: 0, explicacion: 'e' }, { id: 'b', enunciado: 'q', opciones: ['x', 'y'], correcta: 1, explicacion: 'e' }],
+    };
+    expect(typeof analizarLectura(JSON.stringify(base))).toBe('object');
+    expect(analizarLectura(JSON.stringify({ ...base, nivel: 'A2' }))).toMatch(/nivel/);
+    expect(analizarLectura(JSON.stringify({ ...base, texto: 'too short' }))).toMatch(/palabras/);
+    expect(analizarLectura(JSON.stringify({ ...base, preguntas: [base.preguntas[0], { ...base.preguntas[1], correcta: 2 }] }))).toMatch(/fuera de rango/);
+  });
+});
