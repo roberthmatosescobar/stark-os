@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-19T23:29:03.691Z",
+ "generado": "2026-12-20T04:22:44.355Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -45,8 +45,8 @@
    "id": "elcomercio-tec",
    "nombre": "El Comercio Tecnología",
    "ok": true,
-   "notas": 16,
-   "vigentes": 6,
+   "notas": 18,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -61,8 +61,8 @@
    "id": "gestion-economia",
    "nombre": "Gestión Economía",
    "ok": true,
-   "notas": 38,
-   "vigentes": 19,
+   "notas": 37,
+   "vigentes": 18,
    "error": null
   },
   {
@@ -149,8 +149,8 @@
    "id": "elpais-america",
    "nombre": "El País América",
    "ok": true,
-   "notas": 112,
-   "vigentes": 16,
+   "notas": 98,
+   "vigentes": 14,
    "error": null
   },
   {
@@ -166,7 +166,7 @@
    "nombre": "Infobae Tecno",
    "ok": true,
    "notas": 100,
-   "vigentes": 97,
+   "vigentes": 96,
    "error": null
   },
   {
@@ -198,7 +198,7 @@
    "nombre": "Revista Mercado",
    "ok": true,
    "notas": 100,
-   "vigentes": 11,
+   "vigentes": 12,
    "error": null
   },
   {
@@ -286,7 +286,7 @@
    "nombre": "South China Morning Post",
    "ok": true,
    "notas": 100,
-   "vigentes": 19,
+   "vigentes": 20,
    "error": null
   },
   {
@@ -542,7 +542,7 @@
    "nombre": "Simon Willison",
    "ok": true,
    "notas": 30,
-   "vigentes": 30,
+   "vigentes": 29,
    "error": null
   },
   {
@@ -614,7 +614,7 @@
    "nombre": "gob.pe · MEF, PRODUCE, SUNAT, INEI",
    "ok": true,
    "notas": 100,
-   "vigentes": 7,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -646,14 +646,14 @@
    "nombre": "Semana Económica",
    "ok": true,
    "notas": 100,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   },
   {
    "id": "larepublica-economia",
    "nombre": "La República · Economía",
    "ok": true,
-   "notas": 11,
+   "notas": 10,
    "vigentes": 7,
    "error": null
   },
@@ -670,7 +670,7 @@
    "nombre": "Forbes Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 9,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -694,7 +694,7 @@
    "nombre": "Diario Financiero (Chile)",
    "ok": true,
    "notas": 100,
-   "vigentes": 34,
+   "vigentes": 36,
    "error": null
   },
   {
@@ -734,7 +734,7 @@
    "nombre": "InfoMoney",
    "ok": true,
    "notas": 10,
-   "vigentes": 2,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -750,7 +750,7 @@
    "nombre": "Olhar Digital",
    "ok": true,
    "notas": 10,
-   "vigentes": 9,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -758,15 +758,15 @@
    "nombre": "BBC Mundo",
    "ok": true,
    "notas": 34,
-   "vigentes": 5,
+   "vigentes": 6,
    "error": null
   },
   {
    "id": "dw-es",
    "nombre": "DW en español",
    "ok": true,
-   "notas": 28,
-   "vigentes": 4,
+   "notas": 18,
+   "vigentes": 2,
    "error": null
   },
   {
@@ -774,7 +774,7 @@
    "nombre": "France 24 en español",
    "ok": true,
    "notas": 24,
-   "vigentes": 4,
+   "vigentes": 2,
    "error": null
   },
   {
@@ -790,7 +790,7 @@
    "nombre": "Reuters · Negocios",
    "ok": true,
    "notas": 100,
-   "vigentes": 28,
+   "vigentes": 29,
    "error": null
   },
   {
@@ -806,7 +806,7 @@
    "nombre": "Fortune",
    "ok": true,
    "notas": 10,
-   "vigentes": 7,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -846,7 +846,7 @@
    "nombre": "Andreessen Horowitz (a16z)",
    "ok": true,
    "notas": 100,
-   "vigentes": 34,
+   "vigentes": 35,
    "error": null
   },
   {
