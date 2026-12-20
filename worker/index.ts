@@ -19,6 +19,7 @@ import { rutasIaLab } from './ia-lab';
 import { rutasReactor } from './reactor';
 import { pregenerarAudios, rutasIngles, sincronizarIngles } from './ingles';
 import { avisosIngles, resumenSemanalAuto } from './ingles-extra';
+import { rutasChronos, sincronizarChronos } from './chronos';
 import { relojDePruebas } from './lib/reloj';
 
 async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
@@ -58,7 +59,8 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
     (await rutasVoz(request, env, path)) ??
     (await rutasIaLab(request, env, path)) ??
     (await rutasReactor(request, env, path)) ??
-    (await rutasIngles(request, env, path));
+    (await rutasIngles(request, env, path)) ??
+    (await rutasChronos(request, env, path));
   if (seguimientos) return seguimientos;
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
   if (path === '/api/private/whoami') {
@@ -131,6 +133,7 @@ export default {
           .then(() => informesDominicales(env))
           .then(() => sincronizarClases(env))
           .then(() => sincronizarIngles(env))
+          .then(() => sincronizarChronos(env))
           .then(() => pregenerarAudios(env))
           .then(() => resumenSemanalAuto(env))
           .catch((err) =>

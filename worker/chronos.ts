@@ -1,0 +1,589 @@
+// Chronos (0.28) · biblioteca y aprendizaje. PRIVADO.
+// - Libros, avance, diario de lectura, notas y colecciones viven en D1, detrás de la passkey (sincroniza iPhone y computadora).
+// - Los paquetes de conocimiento llegan solos desde el repositorio privado (chronos/libros/*.json).
+// - Migración desde CHRONOS v1.5 y restauración de respaldos: primero vista previa con conteos, luego una sola
+//   transacción. Repetir la importación no duplica; un archivo dañado no cambia nada.
+// - Nada se borra de verdad desde la app: archivar y borrar marcan una fecha y se deshacen.
+import type { Env } from './env';
+import { error, json } from './http/headers';
+import { sameOrigin } from './auth/guards';
+import {
+  AREAS, ESTADOS, FORMATOS, TIPOS_NOTA, clavesDuplicado, estadoPorPagina, fechaLimaDe, limpiarIsbn, paginasAvanzadas, paginasLeidas,
+  validarPagina, validarTotal, type EstadoLibro,
+} from './chronos-calculo';
+import { convertirV15, leerEstadoV15, sinPortada, validarPaquete, type Paquete } from './chronos-paquete';
+
+const iso = () => new Date().toISOString();
+const CARPETA = 'chronos/libros';
+const FORMATO_RESPALDO = 'stark-chronos-respaldo/1';
+const idCliente = (v: unknown) => (typeof v === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(v) ? v : null);
+const idLibro = (v: unknown) => (typeof v === 'string' && /^(CH-[A-Z0-9][A-Z0-9-]{1,60}|L-[A-Za-z0-9_-]{8,64})$/.test(v) ? v : null);
+const texto = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+
+async function sha256(datos: Uint8Array | string): Promise<string> {
+  const bytes = typeof datos === 'string' ? new TextEncoder().encode(datos) : datos;
+  const h = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+function deDataUri(uri: string): { mime: string; bytes: Uint8Array } | null {
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(uri);
+  if (!m) return null;
+  const bin = atob(m[2]);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return { mime: m[1], bytes };
+}
+function aBase64(bytes: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+interface FilaLibro {
+  id: string; titulo: string; subtitulo: string | null; autor: string; edicion: string | null; isbn: string | null; idioma: string | null;
+  area: string | null; etiquetas: string; formato: string; paginas_total: number | null; pagina_actual: number; ronda: number; estado: EstadoLibro;
+  paquete_id: string | null; tiene_portada: number; ultima_lectura: string | null; archivado: string | null; borrado: string | null; creado: string; actualizado: string;
+}
+const libroPublico = (l: FilaLibro) => ({ ...l, etiquetas: JSON.parse(l.etiquetas || '[]') as string[], tiene_portada: !!l.tiene_portada });
+
+async function portadaStmt(env: Env, id: string, uri: string, ahora: string) {
+  const p = deDataUri(uri);
+  if (!p) return null;
+  return env.DB.prepare(
+    `INSERT INTO ch_portada (id, mime, datos, bytes, sha, actualizado) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+     ON CONFLICT(id) DO UPDATE SET mime = excluded.mime, datos = excluded.datos, bytes = excluded.bytes, sha = excluded.sha, actualizado = excluded.actualizado`,
+  ).bind(id, p.mime, aBase64(p.bytes), p.bytes.length, await sha256(p.bytes), ahora);
+}
+
+/** Libro existente que corresponde a un paquete: el mismo id, ya enlazado, o un registro manual del mismo ejemplar. */
+async function libroDePaquete(env: Env, p: Paquete): Promise<FilaLibro | null> {
+  const directo = await env.DB.prepare('SELECT * FROM ch_libro WHERE id = ?1 OR paquete_id = ?1 LIMIT 1').bind(p.id).first<FilaLibro>();
+  if (directo) return directo;
+  return buscarDuplicado(env, { isbn: p.libro.isbn, titulo: p.libro.titulo, autor: p.libro.autor, edicion: p.libro.edicion }, true);
+}
+
+async function buscarDuplicado(env: Env, l: { isbn?: string | null; titulo: string; autor: string; edicion?: string | null }, soloSinPaquete = false, excepto?: string) {
+  const claves = new Set(clavesDuplicado(l));
+  const todos = await env.DB.prepare('SELECT * FROM ch_libro WHERE borrado IS NULL').all<FilaLibro>();
+  return (
+    todos.results.find(
+      (x) => x.id !== excepto && (!soloSinPaquete || !x.paquete_id) && clavesDuplicado(x).some((k) => claves.has(k)),
+    ) ?? null
+  );
+}
+
+/** Sentencias para guardar un paquete (y crear o enlazar su libro). Se ejecutan juntas en un batch. */
+async function stmtsPaquete(env: Env, p: Paquete, origen: string, ahora: string, enlazados = new Set<string>()) {
+  const stmts: D1PreparedStatement[] = [];
+  stmts.push(
+    env.DB.prepare(
+      `INSERT INTO ch_paquete (id, version, origen, datos, actualizado) VALUES (?1, ?2, ?3, ?4, ?5)
+       ON CONFLICT(id) DO UPDATE SET version = excluded.version, origen = excluded.origen, datos = excluded.datos, actualizado = excluded.actualizado`,
+    ).bind(p.id, p.version, origen, JSON.stringify(sinPortada(p)), ahora),
+  );
+  const existente = await libroDePaquete(env, p);
+  const libroId = existente?.id ?? p.id;
+  if (existente && !enlazados.has(existente.id)) {
+    // Respeta lo que editaste: solo completa lo que falta.
+    stmts.push(
+      env.DB.prepare(
+        `UPDATE ch_libro SET paquete_id = ?1, subtitulo = COALESCE(subtitulo, ?2), edicion = COALESCE(edicion, ?3), isbn = COALESCE(isbn, ?4),
+           idioma = COALESCE(idioma, ?5), paginas_total = COALESCE(paginas_total, ?6), area = COALESCE(area, ?7),
+           tiene_portada = CASE WHEN ?8 = 1 THEN 1 ELSE tiene_portada END, actualizado = ?9 WHERE id = ?10`,
+      ).bind(p.id, p.libro.subtitulo ?? null, p.libro.edicion ?? null, limpiarIsbn(p.libro.isbn) ?? null, p.libro.idioma ?? null, p.libro.paginas ?? null,
+        p.libro.area ?? null, p.portada ? 1 : 0, ahora, existente.id),
+    );
+  } else if (!existente) {
+    stmts.push(
+      env.DB.prepare(
+        `INSERT INTO ch_libro (id, titulo, subtitulo, autor, edicion, isbn, idioma, area, etiquetas, formato, paginas_total, estado, paquete_id, tiene_portada, creado, actualizado)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'otro', ?10, 'pendiente', ?1, ?11, ?12, ?12)`,
+      ).bind(p.id, p.libro.titulo, p.libro.subtitulo ?? null, p.libro.autor, p.libro.edicion ?? null, limpiarIsbn(p.libro.isbn) ?? null, p.libro.idioma ?? null,
+        p.libro.area ?? null, JSON.stringify(p.libro.etiquetas ?? []), p.libro.paginas ?? null, p.portada ? 1 : 0, ahora),
+    );
+  }
+  enlazados.add(libroId);
+  if (p.portada) {
+    const s = await portadaStmt(env, libroId, p.portada, ahora);
+    if (s) stmts.push(s);
+  }
+  return stmts;
+}
+
+// ── Sincronización con el repositorio privado ────────────────────────────────
+export interface ResultadoSyncChronos {
+  estado: 'ok' | 'sin_token' | 'error';
+  revisados: number;
+  cargados: string[];
+  errores: { archivo: string; motivo: string }[];
+  momento: string;
+}
+export async function sincronizarChronos(env: Env): Promise<ResultadoSyncChronos> {
+  const momento = iso();
+  const r: ResultadoSyncChronos = { estado: 'ok', revisados: 0, cargados: [], errores: [], momento };
+  if (!env.GH_PRIVADO_TOKEN) return { ...r, estado: 'sin_token' };
+  const api = env.GITHUB_API ?? 'https://api.github.com';
+  const repo = env.CLASES_REPO ?? 'roberthmatosescobar/stark-os-privado';
+  const cab = { Authorization: `Bearer ${env.GH_PRIVADO_TOKEN}`, 'User-Agent': 'stark-os', 'X-GitHub-Api-Version': '2022-11-28' };
+  try {
+    const res = await fetch(`${api}/repos/${repo}/contents/${CARPETA}`, { headers: { ...cab, Accept: 'application/vnd.github+json' } });
+    if (res.status === 404) {
+      r.estado = 'ok';
+    } else if (!res.ok) throw new Error(`GitHub respondió ${res.status}.`);
+    else {
+      const lista = ((await res.json()) as { name: string; path: string; sha: string; type: string }[]).filter((f) => f.type === 'file' && /\.json$/i.test(f.name));
+      const previos = await env.DB.prepare('SELECT archivo, sha FROM ch_fuente').all<{ archivo: string; sha: string }>();
+      const conocido = new Map(previos.results.map((p) => [p.archivo, p.sha]));
+      for (const f of lista) {
+        r.revisados++;
+        if (conocido.get(f.path) === f.sha) continue;
+        const raw = await fetch(`${api}/repos/${repo}/contents/${f.path.split('/').map(encodeURIComponent).join('/')}`, { headers: { ...cab, Accept: 'application/vnd.github.raw' } });
+        let resultado = 'ok';
+        let p: Paquete | null = null;
+        if (!raw.ok) resultado = `GitHub respondió ${raw.status}.`;
+        else {
+          const v = validarPaquete(await raw.text());
+          if (typeof v === 'string') resultado = v;
+          else {
+            p = v;
+            await env.DB.batch(await stmtsPaquete(env, p, 'repositorio', momento));
+            r.cargados.push(`${p.id} v${p.version}`);
+          }
+        }
+        if (resultado !== 'ok') r.errores.push({ archivo: f.name, motivo: resultado });
+        await env.DB.prepare(
+          `INSERT INTO ch_fuente (archivo, sha, paquete_id, version, resultado, actualizado) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+           ON CONFLICT(archivo) DO UPDATE SET sha = excluded.sha, paquete_id = excluded.paquete_id, version = excluded.version, resultado = excluded.resultado, actualizado = excluded.actualizado`,
+        )
+          .bind(f.path, resultado === 'ok' ? f.sha : `error:${f.sha}`, p?.id ?? null, p?.version ?? null, resultado, momento)
+          .run();
+      }
+    }
+  } catch (e) {
+    r.estado = 'error';
+    r.errores.push({ archivo: CARPETA, motivo: e instanceof Error ? e.message : 'error' });
+  }
+  await env.DB.prepare(
+    `INSERT INTO sistema_estado (clave, valor, actualizado) VALUES ('chronos_sync', ?1, ?2)
+     ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor, actualizado = excluded.actualizado`,
+  )
+    .bind(JSON.stringify(r), momento)
+    .run();
+  return r;
+}
+
+// ── Respaldo ─────────────────────────────────────────────────────────────────
+const TABLAS_RESPALDO = ['ch_libro', 'ch_sesion', 'ch_nota', 'ch_coleccion', 'ch_coleccion_libro', 'ch_paquete', 'ch_legado'] as const;
+const COLUMNAS: Record<(typeof TABLAS_RESPALDO)[number] | 'ch_portada', string[]> = {
+  ch_libro: ['id', 'titulo', 'subtitulo', 'autor', 'edicion', 'isbn', 'idioma', 'area', 'etiquetas', 'formato', 'paginas_total', 'pagina_actual', 'ronda', 'estado', 'paquete_id', 'tiene_portada', 'ultima_lectura', 'archivado', 'borrado', 'creado', 'actualizado'],
+  ch_sesion: ['id', 'libro_id', 'ronda', 'desde', 'hasta', 'nota', 'creado'],
+  ch_nota: ['id', 'libro_id', 'tipo', 'texto', 'pagina', 'borrado', 'creado', 'actualizado'],
+  ch_coleccion: ['id', 'nombre', 'creado'],
+  ch_coleccion_libro: ['coleccion_id', 'libro_id'],
+  ch_paquete: ['id', 'version', 'origen', 'datos', 'actualizado'],
+  ch_legado: ['id', 'origen', 'datos', 'creado'],
+  ch_portada: ['id', 'mime', 'datos', 'bytes', 'sha', 'actualizado'],
+};
+const CLAVE: Record<string, string[]> = { ch_coleccion_libro: ['coleccion_id', 'libro_id'] };
+
+async function exportar(env: Env) {
+  const datos: Record<string, unknown[]> = {};
+  for (const t of [...TABLAS_RESPALDO, 'ch_portada'] as const) datos[t] = (await env.DB.prepare(`SELECT * FROM ${t}`).all()).results;
+  const cuerpo = JSON.stringify(datos);
+  const conteos = Object.fromEntries(Object.entries(datos).map(([k, v]) => [k, v.length]));
+  return { formato: FORMATO_RESPALDO, exportado: iso(), aviso: 'Este archivo contiene tus notas privadas. Guárdalo en un lugar seguro.', conteos, sha256: await sha256(cuerpo), datos };
+}
+
+interface PlanRestauracion { nuevos: Record<string, number>; actualizados: Record<string, number>; iguales: Record<string, number>; stmts: D1PreparedStatement[] }
+async function planRestaurar(env: Env, r: any): Promise<PlanRestauracion | string> {
+  if (!r || r.formato !== FORMATO_RESPALDO || typeof r.datos !== 'object') return 'El archivo no es un respaldo de Chronos.';
+  if ((await sha256(JSON.stringify(r.datos))) !== r.sha256) return 'La huella del respaldo no coincide: el archivo está alterado o incompleto.';
+  const plan: PlanRestauracion = { nuevos: {}, actualizados: {}, iguales: {}, stmts: [] };
+  for (const t of [...TABLAS_RESPALDO, 'ch_portada'] as const) {
+    const filas = r.datos[t];
+    if (!Array.isArray(filas)) return `Falta la tabla ${t} en el respaldo.`;
+    const cols = COLUMNAS[t];
+    const clave = CLAVE[t] ?? ['id'];
+    plan.nuevos[t] = plan.actualizados[t] = plan.iguales[t] = 0;
+    const actuales = (await env.DB.prepare(`SELECT * FROM ${t}`).all<Record<string, unknown>>()).results;
+    const porClave = new Map(actuales.map((a) => [clave.map((c) => a[c]).join('|'), a]));
+    for (const f of filas as Record<string, unknown>[]) {
+      if (!f || clave.some((c) => typeof f[c] !== 'string')) return `Hay un registro sin identificador en ${t}.`;
+      const valores = cols.map((c) => {
+        const v = f[c] ?? null;
+        return v === null || typeof v === 'string' || typeof v === 'number' ? v : JSON.stringify(v);
+      });
+      if (t === 'ch_portada' && !(typeof f.datos === 'string' && /^[A-Za-z0-9+/=]+$/.test(f.datos) && typeof f.mime === 'string' && /^image\/(jpeg|png|webp)$/.test(f.mime)))
+        return 'Una portada del respaldo está dañada.';
+      if (t === 'ch_libro' && !(typeof f.titulo === 'string' && typeof f.autor === 'string')) return 'Un libro del respaldo no tiene título o autor.';
+      const k = clave.map((c) => f[c]).join('|');
+      const a = porClave.get(k);
+      if (a && cols.every((c, i) => (a[c] ?? null) === valores[i])) {
+        plan.iguales[t]++;
+        continue;
+      }
+      a ? plan.actualizados[t]++ : plan.nuevos[t]++;
+      const ph = cols.map((_, i) => `?${i + 1}`).join(', ');
+      const set = cols.filter((c) => !clave.includes(c)).map((c) => `${c} = excluded.${c}`).join(', ');
+      plan.stmts.push(
+        env.DB.prepare(`INSERT INTO ${t} (${cols.join(', ')}) VALUES (${ph}) ON CONFLICT(${clave.join(', ')}) DO ${set ? `UPDATE SET ${set}` : 'NOTHING'}`).bind(...valores),
+      );
+    }
+  }
+  return plan;
+}
+
+// ── Rutas ────────────────────────────────────────────────────────────────────
+export async function rutasChronos(request: Request, env: Env, path: string): Promise<Response | null> {
+  if (path !== '/api/private/chronos' && !path.startsWith('/api/private/chronos/')) return null;
+  if (request.method !== 'GET' && !sameOrigin(request)) return error(403, 'forbidden_origin', 'private', 'Origen no permitido.');
+  const invalido = (m: string) => error(400, 'invalid', 'private', m);
+  const ok = (d: Record<string, unknown>) => json({ ok: true, ...d }, { surface: 'private' });
+  const cuerpo = async () => ((await request.json().catch(() => null)) ?? {}) as Record<string, any>;
+  const ahora = iso();
+  const url = new URL(request.url);
+
+  // Estante y resumen: libros, colecciones, último leído, avance de la semana y estado de la sincronización.
+  if (path === '/api/private/chronos' && request.method === 'GET') {
+    const libros = await env.DB.prepare(
+      `SELECT l.*, (SELECT COUNT(*) FROM ch_nota n WHERE n.libro_id = l.id AND n.borrado IS NULL) AS n_notas,
+         COALESCE(json_extract(p.datos, '$.vista_rapida[0]'), json_extract(p.datos, '$.tesis')) AS idea_paquete,
+         json_array_length(COALESCE(json_extract(p.datos, '$.ideas'), '[]')) AS n_ideas,
+         (SELECT texto FROM ch_nota n WHERE n.libro_id = l.id AND n.borrado IS NULL AND n.tipo = 'idea' ORDER BY n.creado DESC LIMIT 1) AS idea_propia,
+         (SELECT group_concat(coleccion_id) FROM ch_coleccion_libro c WHERE c.libro_id = l.id) AS colecciones
+       FROM ch_libro l LEFT JOIN ch_paquete p ON p.id = l.paquete_id WHERE l.borrado IS NULL ORDER BY COALESCE(l.ultima_lectura, l.creado) DESC`,
+    ).all<FilaLibro & { n_notas: number; idea_paquete: string | null; n_ideas: number; idea_propia: string | null; colecciones: string | null }>();
+    const colecciones = await env.DB.prepare('SELECT id, nombre FROM ch_coleccion ORDER BY nombre').all();
+    const hoy = fechaLimaDe(ahora);
+    const desde = new Date(Date.parse(`${hoy}T00:00:00-05:00`) - 6 * 86_400_000).toISOString();
+    const semana = await env.DB.prepare('SELECT ronda, desde, hasta, libro_id, creado FROM ch_sesion WHERE creado >= ?1').bind(desde).all<{ ronda: number; desde: number; hasta: number; libro_id: string; creado: string }>();
+    const porLibro = new Map<string, { ronda: number; desde: number; hasta: number }[]>();
+    for (const s of semana.results) porLibro.set(s.libro_id, [...(porLibro.get(s.libro_id) ?? []), s]);
+    let paginasSemana = 0;
+    for (const l of porLibro.values()) paginasSemana += paginasAvanzadas(l);
+    const sync = await env.DB.prepare("SELECT valor FROM sistema_estado WHERE clave = 'chronos_sync'").first<{ valor: string }>();
+    const notas = await env.DB.prepare('SELECT COUNT(*) AS n FROM ch_nota WHERE borrado IS NULL').first<{ n: number }>();
+    return ok({
+      libros: libros.results.map(({ idea_paquete, idea_propia, colecciones: cs, ...l }) => ({
+        ...libroPublico(l), idea: idea_propia ?? idea_paquete ?? null, colecciones: cs ? cs.split(',') : [],
+      })),
+      colecciones: colecciones.results,
+      semana: { desde: fechaLimaDe(desde), paginas: paginasSemana, sesiones: semana.results.length, dias: new Set(semana.results.map((s) => fechaLimaDe(s.creado))).size },
+      notas: notas?.n ?? 0,
+      sync: sync ? JSON.parse(sync.valor) : null,
+      sync_configurado: !!env.GH_PRIVADO_TOKEN,
+    });
+  }
+
+  if (path === '/api/private/chronos/sincronizar' && request.method === 'POST') return ok({ resultado: await sincronizarChronos(env) });
+
+  // Alta manual. Si parece el mismo ejemplar, avisa antes de crear otro (salvo que confirmes).
+  if (path === '/api/private/chronos/libro' && request.method === 'POST') {
+    const b = await cuerpo();
+    const cliente = idCliente(b.cliente_id);
+    if (!cliente) return invalido('Falta el identificador del registro.');
+    const id = `L-${cliente}`;
+    const previo = await env.DB.prepare('SELECT * FROM ch_libro WHERE id = ?1').bind(id).first<FilaLibro>();
+    if (previo) return ok({ libro: libroPublico(previo), repetido: true });
+    const titulo = texto(b.titulo, 300);
+    const autor = texto(b.autor, 300);
+    if (!titulo || !autor) return invalido('Escribe el título y el autor.');
+    const total = validarTotal(b.paginas_total);
+    if (total === 'invalido') return invalido('El total de páginas debe ser un número entero positivo.');
+    const isbnCrudo = texto(b.isbn, 20);
+    const isbn = isbnCrudo ? limpiarIsbn(isbnCrudo) : null;
+    if (isbnCrudo && !isbn) return invalido('El ISBN no es válido (10 o 13 dígitos).');
+    const area = AREAS.includes(b.area) ? b.area : null;
+    const formato = FORMATOS.includes(b.formato) ? b.formato : 'fisico';
+    const etiquetas = Array.isArray(b.etiquetas) ? b.etiquetas.filter((x: unknown) => typeof x === 'string' && x.trim()).map((x: string) => x.trim().slice(0, 40)).slice(0, 12) : [];
+    const edicion = texto(b.edicion, 200);
+    if (!b.confirmar_duplicado) {
+      const dup = await buscarDuplicado(env, { isbn, titulo, autor, edicion });
+      if (dup) return json({ ok: false, error: 'duplicado', message: `Ya tienes «${dup.titulo}» de ${dup.autor}.`, existente: libroPublico(dup) }, { status: 409, surface: 'private' });
+    }
+    const stmts = [
+      env.DB.prepare(
+        `INSERT INTO ch_libro (id, titulo, subtitulo, autor, edicion, isbn, idioma, area, etiquetas, formato, paginas_total, estado, tiene_portada, creado, actualizado)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 'pendiente', ?12, ?13, ?13)`,
+      ).bind(id, titulo, texto(b.subtitulo, 300), autor, edicion, isbn, texto(b.idioma, 40), area, JSON.stringify(etiquetas), formato, total, b.portada ? 1 : 0, ahora),
+    ];
+    if (typeof b.portada === 'string') {
+      if (b.portada.length > 400_000 * 1.37) return invalido('La portada supera 400 KB.');
+      const s = await portadaStmt(env, id, b.portada, ahora);
+      if (!s) return invalido('La portada debe ser una imagen JPEG, PNG o WebP.');
+      stmts.push(s);
+    }
+    await env.DB.batch(stmts);
+    const l = await env.DB.prepare('SELECT * FROM ch_libro WHERE id = ?1').bind(id).first<FilaLibro>();
+    return ok({ libro: libroPublico(l!) });
+  }
+
+  // Datos de un libro por ISBN (Open Library, gratis y sin clave). Solo sugiere: nada se guarda hasta que confirmes.
+  if (path === '/api/private/chronos/isbn' && request.method === 'GET') {
+    const isbn = limpiarIsbn(url.searchParams.get('isbn'));
+    if (!isbn) return invalido('El ISBN no es válido (10 o 13 dígitos).');
+    const base = env.OPENLIBRARY_API ?? 'https://openlibrary.org';
+    const covers = env.OPENLIBRARY_COVERS ?? 'https://covers.openlibrary.org';
+    const r = await fetch(`${base}/isbn/${isbn}.json`, { headers: { 'User-Agent': 'stark-os (uso personal)' }, redirect: 'follow' }).catch(() => null);
+    if (!r) return error(502, 'servicio', 'private', 'Open Library no respondió.');
+    if (r.status === 404) return error(404, 'not_found', 'private', 'Open Library no tiene ese ISBN. Puedes registrarlo a mano.');
+    if (!r.ok) return error(502, 'servicio', 'private', 'Open Library no respondió.');
+    const d = (await r.json()) as { title?: string; subtitle?: string; number_of_pages?: number; publishers?: string[]; publish_date?: string; authors?: { key: string }[]; languages?: { key: string }[]; edition_name?: string };
+    const autores: string[] = [];
+    for (const a of (d.authors ?? []).slice(0, 3)) {
+      const ra = await fetch(`${base}${a.key}.json`, { headers: { 'User-Agent': 'stark-os (uso personal)' } }).catch(() => null);
+      const nombre = ra?.ok ? ((await ra.json()) as { name?: string }).name : null;
+      if (nombre) autores.push(nombre);
+    }
+    let portada: string | null = null;
+    const rc = await fetch(`${covers}/b/isbn/${isbn}-L.jpg?default=false`).catch(() => null);
+    if (rc?.ok) {
+      const bytes = new Uint8Array(await rc.arrayBuffer());
+      if (bytes.length > 1000 && bytes.length <= 400_000) portada = `data:image/jpeg;base64,${aBase64(bytes)}`;
+    }
+    return ok({
+      sugerencia: {
+        isbn, titulo: d.title ?? null, subtitulo: d.subtitle ?? null, autor: autores.join(' · ') || null, paginas_total: Number.isInteger(d.number_of_pages) ? d.number_of_pages : null,
+        edicion: [d.edition_name, d.publishers?.[0], d.publish_date].filter(Boolean).join(' · ') || null, portada,
+      },
+      fuente: 'Open Library',
+    });
+  }
+
+  // Portada (privada, cacheable en tu navegador).
+  const mPort = /^\/api\/private\/chronos\/portada\/([^/]+)$/.exec(path);
+  if (mPort && request.method === 'GET') {
+    const p = await env.DB.prepare('SELECT mime, datos, sha FROM ch_portada WHERE id = ?1').bind(decodeURIComponent(mPort[1])).first<{ mime: string; datos: string; sha: string }>();
+    if (!p) return error(404, 'not_found', 'private', 'Sin portada.');
+    return new Response(deDataUri(`data:${p.mime};base64,${p.datos}`)!.bytes, {
+      headers: { 'Content-Type': p.mime, 'Cache-Control': 'private, max-age=86400', ETag: `"${p.sha.slice(0, 16)}"`, 'X-Content-Type-Options': 'nosniff', Vary: 'Cookie' },
+    });
+  }
+
+  // Ficha: libro, paquete, notas, diario y colecciones.
+  const mLibro = /^\/api\/private\/chronos\/libro\/([^/]+)$/.exec(path);
+  if (mLibro && request.method === 'GET') {
+    const id = idLibro(decodeURIComponent(mLibro[1]));
+    const l = id ? await env.DB.prepare('SELECT * FROM ch_libro WHERE id = ?1').bind(id).first<FilaLibro>() : null;
+    if (!l) return error(404, 'not_found', 'private', 'Ese libro no existe.');
+    const paquete = l.paquete_id ? await env.DB.prepare('SELECT version, origen, datos FROM ch_paquete WHERE id = ?1').bind(l.paquete_id).first<{ version: string; origen: string; datos: string }>() : null;
+    const notas = await env.DB.prepare('SELECT id, tipo, texto, pagina, creado, actualizado FROM ch_nota WHERE libro_id = ?1 AND borrado IS NULL ORDER BY creado DESC').bind(l.id).all();
+    const sesiones = await env.DB.prepare('SELECT id, ronda, desde, hasta, nota, creado FROM ch_sesion WHERE libro_id = ?1 ORDER BY creado DESC').bind(l.id).all<{ ronda: number; desde: number; hasta: number }>();
+    const cols = await env.DB.prepare('SELECT coleccion_id FROM ch_coleccion_libro WHERE libro_id = ?1').bind(l.id).all<{ coleccion_id: string }>();
+    return ok({
+      libro: { ...libroPublico(l), colecciones: cols.results.map((c) => c.coleccion_id) },
+      paquete: paquete ? { version: paquete.version, origen: paquete.origen, datos: JSON.parse(paquete.datos) } : null,
+      notas: notas.results,
+      sesiones: sesiones.results,
+      paginas_leidas: paginasLeidas(sesiones.results),
+    });
+  }
+
+  // Editar, archivar o borrar (con recuperación) un libro.
+  if (mLibro && request.method === 'POST') {
+    const id = idLibro(decodeURIComponent(mLibro[1]));
+    const l = id ? await env.DB.prepare('SELECT * FROM ch_libro WHERE id = ?1').bind(id).first<FilaLibro>() : null;
+    if (!l) return error(404, 'not_found', 'private', 'Ese libro no existe.');
+    const b = await cuerpo();
+    const campos: Record<string, unknown> = {};
+    if ('titulo' in b) {
+      const t = texto(b.titulo, 300);
+      if (!t) return invalido('El título no puede quedar vacío.');
+      campos.titulo = t;
+    }
+    if ('autor' in b) {
+      const a = texto(b.autor, 300);
+      if (!a) return invalido('El autor no puede quedar vacío.');
+      campos.autor = a;
+    }
+    for (const [k, max] of [['subtitulo', 300], ['edicion', 200], ['idioma', 40]] as const) if (k in b) campos[k] = texto(b[k], max);
+    if ('isbn' in b) {
+      const i = b.isbn ? limpiarIsbn(String(b.isbn)) : null;
+      if (b.isbn && !i) return invalido('El ISBN no es válido.');
+      campos.isbn = i;
+    }
+    if ('area' in b) campos.area = AREAS.includes(b.area) ? b.area : null;
+    if ('formato' in b) campos.formato = FORMATOS.includes(b.formato) ? b.formato : 'otro';
+    if ('etiquetas' in b) campos.etiquetas = JSON.stringify(Array.isArray(b.etiquetas) ? b.etiquetas.filter((x: unknown) => typeof x === 'string' && x.trim()).map((x: string) => x.trim().slice(0, 40)).slice(0, 12) : []);
+    if ('paginas_total' in b) {
+      const t = validarTotal(b.paginas_total);
+      if (t === 'invalido') return invalido('El total de páginas debe ser un número entero positivo.');
+      if (t !== null && l.pagina_actual > t) return invalido(`Vas en la página ${l.pagina_actual}: el total no puede ser menor.`);
+      campos.paginas_total = t;
+      campos.estado = estadoPorPagina(l.pagina_actual, t, l.estado);
+    }
+    if ('estado' in b) {
+      if (!ESTADOS.includes(b.estado)) return invalido('Estado no válido.');
+      // Pausa y abandono los decides tú; volver de ellos recalcula según la página.
+      campos.estado = b.estado === 'pausa' || b.estado === 'abandonado' ? b.estado : b.estado === 'terminado' ? 'terminado' : estadoPorPagina(l.pagina_actual, l.paginas_total, 'leyendo');
+    }
+    if ('archivar' in b) campos.archivado = b.archivar ? ahora : null;
+    if ('borrar' in b) campos.borrado = b.borrar ? ahora : null;
+    if (typeof b.portada === 'string') {
+      const s = await portadaStmt(env, l.id, b.portada, ahora);
+      if (!s) return invalido('La portada debe ser una imagen JPEG, PNG o WebP.');
+      await s.run();
+      campos.tiene_portada = 1;
+    }
+    const claves = Object.keys(campos);
+    if (claves.length) {
+      await env.DB.prepare(`UPDATE ch_libro SET ${claves.map((k, i) => `${k} = ?${i + 1}`).join(', ')}, actualizado = ?${claves.length + 1} WHERE id = ?${claves.length + 2}`)
+        .bind(...claves.map((k) => campos[k] as string | number | null), ahora, l.id)
+        .run();
+    }
+    if (Array.isArray(b.colecciones)) {
+      const validas = (await env.DB.prepare('SELECT id FROM ch_coleccion').all<{ id: string }>()).results.map((c) => c.id);
+      const elegidas = b.colecciones.filter((c: unknown) => typeof c === 'string' && validas.includes(c));
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM ch_coleccion_libro WHERE libro_id = ?1').bind(l.id),
+        ...elegidas.map((c: string) => env.DB.prepare('INSERT OR IGNORE INTO ch_coleccion_libro (coleccion_id, libro_id) VALUES (?1, ?2)').bind(c, l.id)),
+      ]);
+    }
+    const nuevo = await env.DB.prepare('SELECT * FROM ch_libro WHERE id = ?1').bind(l.id).first<FilaLibro>();
+    return ok({ libro: libroPublico(nuevo!) });
+  }
+
+  // Registrar avance: la página donde vas. Cada registro es una sesión del diario; el mismo id no duplica.
+  const mAvance = /^\/api\/private\/chronos\/libro\/([^/]+)\/avance$/.exec(path);
+  if (mAvance && request.method === 'POST') {
+    const id = idLibro(decodeURIComponent(mAvance[1]));
+    const l = id ? await env.DB.prepare('SELECT * FROM ch_libro WHERE id = ?1').bind(id).first<FilaLibro>() : null;
+    if (!l) return error(404, 'not_found', 'private', 'Ese libro no existe.');
+    const b = await cuerpo();
+    const cliente = idCliente(b.cliente_id);
+    if (!cliente) return invalido('Falta el identificador del registro.');
+    if (await env.DB.prepare('SELECT 1 FROM ch_sesion WHERE id = ?1').bind(cliente).first()) return ok({ repetido: true });
+    let ronda = l.ronda;
+    let desde = l.pagina_actual;
+    let estado: EstadoLibro;
+    let pagina: number;
+    if (b.releer) {
+      ronda = l.ronda + 1;
+      desde = 0;
+      pagina = 0;
+      estado = 'leyendo';
+    } else if (b.terminar) {
+      pagina = l.paginas_total ?? l.pagina_actual;
+      estado = 'terminado';
+    } else {
+      const p = validarPagina(b.pagina, l.paginas_total);
+      if (p === null) return invalido(l.paginas_total ? `Escribe una página entera entre 0 y ${l.paginas_total}.` : 'Escribe una página entera desde 0.');
+      pagina = p;
+      // Registrar una página reanuda una lectura en pausa o abandonada.
+      estado = estadoPorPagina(p, l.paginas_total, l.estado === 'pendiente' ? 'pendiente' : 'leyendo');
+    }
+    const nota = texto(b.nota, 1000);
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO ch_sesion (id, libro_id, ronda, desde, hasta, nota, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(cliente, l.id, ronda, desde, pagina, nota, ahora),
+      env.DB.prepare('UPDATE ch_libro SET pagina_actual = ?1, ronda = ?2, estado = ?3, ultima_lectura = ?4, actualizado = ?4 WHERE id = ?5').bind(pagina, ronda, estado, ahora, l.id),
+    ]);
+    return ok({ pagina, estado, ronda });
+  }
+
+  // Notas: nota, idea, cita (con página), aplicación o pregunta. El texto se guarda tal cual y se muestra como texto.
+  const mNotaLibro = /^\/api\/private\/chronos\/libro\/([^/]+)\/nota$/.exec(path);
+  if (mNotaLibro && request.method === 'POST') {
+    const id = idLibro(decodeURIComponent(mNotaLibro[1]));
+    if (!id || !(await env.DB.prepare('SELECT 1 FROM ch_libro WHERE id = ?1').bind(id).first())) return error(404, 'not_found', 'private', 'Ese libro no existe.');
+    const b = await cuerpo();
+    const cliente = idCliente(b.cliente_id);
+    if (!cliente) return invalido('Falta el identificador de la nota.');
+    if (await env.DB.prepare('SELECT 1 FROM ch_nota WHERE id = ?1').bind(cliente).first()) return ok({ id: cliente, repetido: true });
+    const tipo = TIPOS_NOTA.includes(b.tipo) ? b.tipo : null;
+    const t = typeof b.texto === 'string' ? b.texto.trim() : '';
+    if (!tipo) return invalido('Elige el tipo de nota.');
+    if (!t || t.length > 4000) return invalido('La nota debe tener entre 1 y 4000 caracteres.');
+    const pagina = texto(b.pagina, 40);
+    if (tipo === 'cita' && !pagina) return invalido('Una cita necesita su página o ubicación.');
+    await env.DB.prepare('INSERT INTO ch_nota (id, libro_id, tipo, texto, pagina, creado, actualizado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)').bind(cliente, id, tipo, t, pagina, ahora).run();
+    return ok({ id: cliente });
+  }
+  const mNota = /^\/api\/private\/chronos\/nota\/([A-Za-z0-9_-]{8,64})$/.exec(path);
+  if (mNota && request.method === 'POST') {
+    const n = await env.DB.prepare('SELECT * FROM ch_nota WHERE id = ?1').bind(mNota[1]).first<{ tipo: string; texto: string; pagina: string | null }>();
+    if (!n) return error(404, 'not_found', 'private', 'Esa nota no existe.');
+    const b = await cuerpo();
+    if ('borrar' in b) {
+      await env.DB.prepare('UPDATE ch_nota SET borrado = ?1, actualizado = ?2 WHERE id = ?3').bind(b.borrar ? ahora : null, ahora, mNota[1]).run();
+      return ok({ borrada: !!b.borrar });
+    }
+    const tipo = 'tipo' in b ? (TIPOS_NOTA.includes(b.tipo) ? b.tipo : null) : n.tipo;
+    const t = 'texto' in b ? (typeof b.texto === 'string' ? b.texto.trim() : '') : n.texto;
+    const pagina = 'pagina' in b ? texto(b.pagina, 40) : n.pagina;
+    if (!tipo) return invalido('Elige el tipo de nota.');
+    if (!t || t.length > 4000) return invalido('La nota debe tener entre 1 y 4000 caracteres.');
+    if (tipo === 'cita' && !pagina) return invalido('Una cita necesita su página o ubicación.');
+    await env.DB.prepare('UPDATE ch_nota SET tipo = ?1, texto = ?2, pagina = ?3, actualizado = ?4 WHERE id = ?5').bind(tipo, t, pagina, ahora, mNota[1]).run();
+    return ok({ id: mNota[1] });
+  }
+
+  // Colecciones.
+  if (path === '/api/private/chronos/coleccion' && request.method === 'POST') {
+    const b = await cuerpo();
+    if (b.borrar && typeof b.id === 'string') {
+      await env.DB.batch([env.DB.prepare('DELETE FROM ch_coleccion_libro WHERE coleccion_id = ?1').bind(b.id), env.DB.prepare('DELETE FROM ch_coleccion WHERE id = ?1').bind(b.id)]);
+      return ok({ borrada: true });
+    }
+    const nombre = texto(b.nombre, 60);
+    if (!nombre) return invalido('Ponle un nombre a la colección.');
+    const id = typeof b.id === 'string' && /^C-[A-Za-z0-9_-]{6,64}$/.test(b.id) ? b.id : `C-${crypto.randomUUID()}`;
+    await env.DB.prepare('INSERT INTO ch_coleccion (id, nombre, creado) VALUES (?1, ?2, ?3) ON CONFLICT(id) DO UPDATE SET nombre = excluded.nombre').bind(id, nombre, ahora).run();
+    return ok({ id, nombre });
+  }
+
+  // Papelera: libros y notas borrados, para recuperarlos.
+  if (path === '/api/private/chronos/papelera' && request.method === 'GET') {
+    const libros = await env.DB.prepare('SELECT id, titulo, autor, borrado FROM ch_libro WHERE borrado IS NOT NULL ORDER BY borrado DESC').all();
+    const notas = await env.DB.prepare('SELECT n.id, n.tipo, n.texto, n.borrado, l.titulo FROM ch_nota n JOIN ch_libro l ON l.id = n.libro_id WHERE n.borrado IS NOT NULL ORDER BY n.borrado DESC LIMIT 100').all();
+    return ok({ libros: libros.results, notas: notas.results });
+  }
+
+  // Respaldo completo (incluye portadas y lo heredado de v1.5).
+  if (path === '/api/private/chronos/respaldo' && request.method === 'GET') return ok({ respaldo: await exportar(env) });
+
+  // Restaurar: primero vista previa; con «confirmar» se aplica en una sola transacción. Nunca borra lo que ya tienes.
+  if (path === '/api/private/chronos/restaurar' && request.method === 'POST') {
+    const b = await cuerpo();
+    const plan = await planRestaurar(env, b.respaldo);
+    if (typeof plan === 'string') return invalido(plan);
+    if (b.confirmar && plan.stmts.length) await env.DB.batch(plan.stmts);
+    return ok({ aplicado: !!b.confirmar, nuevos: plan.nuevos, actualizados: plan.actualizados, iguales: plan.iguales });
+  }
+
+  // Migración desde CHRONOS v1.5 (respaldo exportado, estado crudo o el estado del HTML).
+  if (path === '/api/private/chronos/importar-v15' && request.method === 'POST') {
+    const b = await cuerpo();
+    const e = leerEstadoV15(b.estado);
+    if (typeof e === 'string') return invalido(e);
+    const m = convertirV15(e);
+    const errores: string[] = [];
+    const validos: Paquete[] = [];
+    for (const p of m.paquetes) {
+      const v = validarPaquete(p as unknown as Record<string, unknown>);
+      if (typeof v === 'string') errores.push(`${p.libro.titulo}: ${v}`);
+      else validos.push(v);
+    }
+    const existentes = new Set((await env.DB.prepare('SELECT id FROM ch_paquete').all<{ id: string }>()).results.map((r) => r.id));
+    const nuevos = validos.filter((p) => !existentes.has(p.id)).length;
+    const huella = await sha256(JSON.stringify(e));
+    const vista = {
+      conteos: m.conteos, avisos: m.avisos, errores, libros: validos.map((p) => ({ id: p.id, titulo: p.libro.titulo, autor: p.libro.autor, ideas: p.ideas?.length ?? 0, portada: !!p.portada, nuevo: !existentes.has(p.id) })),
+      nuevos, ya_importados: validos.length - nuevos, huella,
+    };
+    if (!b.confirmar) return ok({ aplicado: false, ...vista });
+    if (errores.length) return invalido('Hay libros que no pasaron la validación; corrige el archivo antes de importar.');
+    const stmts: D1PreparedStatement[] = [];
+    const enlazados = new Set<string>();
+    for (const p of validos) stmts.push(...(await stmtsPaquete(env, p, 'v1.5', ahora, enlazados)));
+    const { core: _core, ...resto } = e;
+    stmts.push(
+      env.DB.prepare('INSERT INTO ch_legado (id, origen, datos, creado) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(id) DO NOTHING').bind(
+        `v15-${huella.slice(0, 24)}`, 'v1.5', JSON.stringify({ ...resto, conocimiento_original: e.core.knowledge.map(({ review, masteryState, id }: any) => ({ id, review, masteryState })) }), ahora,
+      ),
+    );
+    await env.DB.batch(stmts);
+    return ok({ aplicado: true, ...vista });
+  }
+
+  return null;
+}

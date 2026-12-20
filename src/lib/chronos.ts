@@ -1,0 +1,275 @@
+// Chronos (0.28): tipos y API. Las reglas (páginas, estados, búsqueda) son las mismas del servidor.
+import { api } from './api';
+import type { Area, EstadoLibro, Formato, TipoNota } from '../../worker/chronos-calculo';
+import type { Paquete } from '../../worker/chronos-paquete';
+
+export type { Paquete, Idea } from '../../worker/chronos-paquete';
+export type { Area, EstadoLibro, Formato, TipoNota } from '../../worker/chronos-calculo';
+export {
+  AREAS,
+  ESTADOS,
+  FORMATOS,
+  TIPOS_NOTA,
+  NOMBRE_ESTADO,
+  NOMBRE_FORMATO,
+  NOMBRE_TIPO_NOTA,
+  coincideBusqueda,
+  clavesDuplicado,
+  porcentaje,
+  validarPagina,
+  normalizar,
+} from '../../worker/chronos-calculo';
+export { NOMBRE_MATERIALIDAD, NOMBRE_RELACION, NOMBRE_LECTURA } from '../../worker/chronos-paquete';
+
+export const BASE_CHRONOS = '/explorar/chronos';
+const base = '/api/private/chronos';
+
+export const NOMBRE_AREA: Record<Area, string> = {
+  personal: 'Personal',
+  estudios: 'Estudios',
+  corpcaene: 'Corporación CAENE',
+  caeneeducacion: 'CAENE Educación Ejecutiva',
+  ele: 'ELE',
+};
+/** Color de la portada tipográfica por área (fondo, tinta). */
+export const COLOR_AREA: Record<Area | 'sin', [string, string]> = {
+  personal: ['#2d3a4a', '#e8dcc0'],
+  estudios: ['#3b2f4a', '#e6d8f0'],
+  corpcaene: ['#1f4e4a', '#f1e6cf'],
+  caeneeducacion: ['#4a3420', '#f3e3c4'],
+  ele: ['#4a2228', '#f4d9d4'],
+  sin: ['#2a2b30', '#e8e1d2'],
+};
+
+export interface Libro {
+  id: string;
+  titulo: string;
+  subtitulo: string | null;
+  autor: string;
+  edicion: string | null;
+  isbn: string | null;
+  idioma: string | null;
+  area: Area | null;
+  etiquetas: string[];
+  formato: Formato;
+  paginas_total: number | null;
+  pagina_actual: number;
+  ronda: number;
+  estado: EstadoLibro;
+  paquete_id: string | null;
+  tiene_portada: boolean;
+  ultima_lectura: string | null;
+  archivado: string | null;
+  borrado: string | null;
+  creado: string;
+  actualizado: string;
+  colecciones: string[];
+  idea?: string | null;
+  n_notas?: number;
+  n_ideas?: number;
+}
+export interface Coleccion {
+  id: string;
+  nombre: string;
+}
+export interface Nota {
+  id: string;
+  tipo: TipoNota;
+  texto: string;
+  pagina: string | null;
+  creado: string;
+  actualizado: string;
+}
+export interface Sesion {
+  id: string;
+  ronda: number;
+  desde: number;
+  hasta: number;
+  nota: string | null;
+  creado: string;
+}
+export interface SyncChronos {
+  estado: string;
+  cargados: string[];
+  errores: { archivo: string; motivo: string }[];
+  momento: string;
+}
+
+export interface EstadoChronos {
+  libros: Libro[];
+  colecciones: Coleccion[];
+  semana: { desde: string; paginas: number; sesiones: number; dias: number };
+  notas: number;
+  sync: SyncChronos | null;
+  sync_configurado: boolean;
+}
+export interface Ficha {
+  libro: Libro;
+  paquete: {
+    version: string;
+    origen: string;
+    datos: Omit<Paquete, 'portada'>;
+  } | null;
+  notas: Nota[];
+  sesiones: Sesion[];
+  paginas_leidas: number;
+}
+export interface Sugerencia {
+  isbn: string;
+  titulo: string | null;
+  subtitulo: string | null;
+  autor: string | null;
+  paginas_total: number | null;
+  edicion: string | null;
+  portada: string | null;
+}
+export interface VistaV15 {
+  aplicado: boolean;
+  conteos: Record<string, number>;
+  avisos: string[];
+  errores: string[];
+  libros: {
+    id: string;
+    titulo: string;
+    autor: string;
+    ideas: number;
+    portada: boolean;
+    nuevo: boolean;
+  }[];
+  nuevos: number;
+  ya_importados: number;
+}
+export interface VistaRestaurar {
+  aplicado: boolean;
+  nuevos: Record<string, number>;
+  actualizados: Record<string, number>;
+  iguales: Record<string, number>;
+}
+
+export const uid = () => crypto.randomUUID();
+export const urlPortada = (l: Pick<Libro, 'id' | 'actualizado'>) => `${base}/portada/${encodeURIComponent(l.id)}?v=${encodeURIComponent(l.actualizado)}`;
+
+export const chronos = {
+  estado: () => api.get<EstadoChronos>(base),
+  ficha: (id: string) => api.get<Ficha>(`${base}/libro/${encodeURIComponent(id)}`),
+  crear: (b: Record<string, unknown>) => api.post<{ libro: Libro; repetido?: boolean }>(`${base}/libro`, b),
+  editar: (id: string, b: Record<string, unknown>) => api.post<{ libro: Libro }>(`${base}/libro/${encodeURIComponent(id)}`, b),
+  avance: (id: string, b: Record<string, unknown>) =>
+    api.post<{
+      pagina?: number;
+      estado?: EstadoLibro;
+      ronda?: number;
+      repetido?: boolean;
+    }>(`${base}/libro/${encodeURIComponent(id)}/avance`, {
+      cliente_id: uid(),
+      ...b,
+    }),
+  nota: (id: string, b: { cliente_id: string; tipo: TipoNota; texto: string; pagina?: string }) => api.post<{ id: string }>(`${base}/libro/${encodeURIComponent(id)}/nota`, b),
+  editarNota: (id: string, b: Record<string, unknown>) => api.post<{ id?: string; borrada?: boolean }>(`${base}/nota/${encodeURIComponent(id)}`, b),
+  coleccion: (b: Record<string, unknown>) => api.post<{ id?: string; nombre?: string }>(`${base}/coleccion`, b),
+  isbn: (isbn: string) => api.get<{ sugerencia: Sugerencia; fuente: string }>(`${base}/isbn?isbn=${encodeURIComponent(isbn)}`),
+  papelera: () =>
+    api.get<{
+      libros: { id: string; titulo: string; autor: string; borrado: string }[];
+      notas: {
+        id: string;
+        tipo: TipoNota;
+        texto: string;
+        borrado: string;
+        titulo: string;
+      }[];
+    }>(`${base}/papelera`),
+  respaldo: () =>
+    api.get<{
+      respaldo: Record<string, unknown> & { conteos: Record<string, number> };
+    }>(`${base}/respaldo`),
+  restaurar: (respaldo: unknown, confirmar = false) => api.post<VistaRestaurar>(`${base}/restaurar`, { respaldo, confirmar }),
+  importarV15: (estado: unknown, confirmar = false) => api.post<VistaV15>(`${base}/importar-v15`, { estado, confirmar }),
+  sincronizar: () => api.post<{ resultado: SyncChronos }>(`${base}/sincronizar`),
+};
+
+/** Lee lo que exportó CHRONOS v1.5: el respaldo (verifica su checksum SHA-256), el estado crudo o el HTML con el estado incrustado. */
+export async function leerArchivoV15(texto: string): Promise<unknown> {
+  const t = texto.trim();
+  if (t.startsWith('<')) {
+    const doc = new DOMParser().parseFromString(t, 'text/html');
+    for (const s of Array.from(doc.querySelectorAll('script'))) {
+      const c = (s.textContent ?? '').trim();
+      if (s.type === 'application/json' && c.includes('schemaVersion')) return JSON.parse(c);
+      const m = /(?:const|let|var)\s+\w*(?:STATE|State|state|DATA|Data)\w*\s*=\s*(\{[\s\S]*?\});\s*$/m.exec(c);
+      if (m && m[1].includes('schemaVersion')) {
+        try {
+          return JSON.parse(m[1]);
+        } catch {
+          /* sigue buscando */
+        }
+      }
+    }
+    throw new Error('No encontré los datos de CHRONOS dentro de ese HTML. Exporta el respaldo desde v1.5 y súbelo aquí.');
+  }
+  let d: any;
+  try {
+    d = JSON.parse(t);
+  } catch {
+    throw new Error('El archivo no es JSON válido.');
+  }
+  if (d && d.schema === 'chronos.backup.v1' && d.checksum && d.state) {
+    const calc = await sha256Texto(JSON.stringify(d.state));
+    if (
+      String(d.checksumAlgo ?? 'SHA-256')
+        .toUpperCase()
+        .replace('-', '') === 'SHA256' &&
+      calc !== String(d.checksum).toLowerCase()
+    )
+      throw new Error('El respaldo está dañado o fue modificado: su checksum no coincide. No se importó nada.');
+  }
+  return d;
+}
+
+export async function sha256Texto(s: string): Promise<string> {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Reduce una foto a JPEG de máximo 900 px de alto (portadas). */
+export async function reducirImagen(f: File, alto = 900): Promise<string> {
+  const bmp = await createImageBitmap(f);
+  const escala = Math.min(1, alto / bmp.height);
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * escala);
+  c.height = Math.round(bmp.height * escala);
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  let q = 0.85;
+  let uri = c.toDataURL('image/jpeg', q);
+  while (uri.length > 500_000 && q > 0.4) uri = c.toDataURL('image/jpeg', (q -= 0.1));
+  return uri;
+}
+
+export function descargar(nombre: string, contenido: string, tipo = 'application/json') {
+  const u = URL.createObjectURL(new Blob([contenido], { type: tipo }));
+  const a = document.createElement('a');
+  a.href = u;
+  a.download = nombre;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(u), 2000);
+}
+
+/** Borradores protegidos (notas a medio escribir). */
+export const borrador = {
+  leer: (k: string) => {
+    try {
+      return localStorage.getItem(`chronos:borrador:${k}`) ?? '';
+    } catch {
+      return '';
+    }
+  },
+  guardar: (k: string, v: string) => {
+    try {
+      if (v) localStorage.setItem(`chronos:borrador:${k}`, v);
+      else localStorage.removeItem(`chronos:borrador:${k}`);
+    } catch {
+      /* sin almacenamiento */
+    }
+  },
+};

@@ -17,6 +17,7 @@ const Jarvis = lazy(() => import('./pages/Jarvis').then((m) => ({ default: m.Jar
 const Academia = lazy(() => import('./pages/Academia').then((m) => ({ default: m.Academia })));
 const Explorar = lazy(() => import('./pages/Academia').then((m) => ({ default: m.Explorar })));
 const Catalogo = lazy(() => import('./pages/Catalogo').then((m) => ({ default: m.Catalogo })));
+const Chronos = lazy(() => import('./pages/Chronos').then((m) => ({ default: m.Chronos })));
 const Biblioteca = lazy(() => import('./pages/Biblioteca').then((m) => ({ default: m.Biblioteca })));
 const Radar = lazy(() => import('./pages/Radar').then((m) => ({ default: m.Radar })));
 const Buscar = lazy(() => import('./pages/Buscar').then((m) => ({ default: m.Buscar })));
@@ -58,6 +59,7 @@ const routes: Record<string, React.ComponentType> = {
   '/explorar/ia/laboratorio': LabIA,
   '/explorar/catalogo': Catalogo,
   '/explorar/biblioteca': Biblioteca,
+  '/explorar/chronos': Chronos,
   '/explorar/casos': Casos,
   '/explorar/ideas': Ideas,
   '/perfil': Perfil,

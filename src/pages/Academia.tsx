@@ -36,7 +36,7 @@ function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
 
 const tarjeta = 'block rounded-2xl border border-white/10 bg-surface p-4 hover:border-accent/50';
 
-/** Mi espacio (0.18): productividad, formación, biblioteca e ideas. Aquí llegarán Finanzas y Mis libros. */
+/** Mi espacio (0.28): ARC · Formación · Chronos · Finanzas · Mis ideas. «Por descubrir» (Biblioteca semanal) vive dentro de Chronos. */
 export function Explorar() {
   return (
     <>
@@ -53,15 +53,6 @@ export function Explorar() {
         <Link to="/arc?vista=reportes" className={`${tarjeta} mt-2.5`}>
           <h3 className="text-[16px] font-medium">Reportes</h3>
           <p className="mt-0.5 text-[14px] text-muted">Tu tiempo de enfoque por semana y por tema.</p>
-        </Link>
-      </Grupo>
-
-      <Grupo titulo="Finanzas">
-        <Link to="/reactor" className="block rounded-2xl border border-accent/40 bg-card/70 p-5 hover:border-accent">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">REACTOR</p>
-          <h3 className="mt-1 font-display text-[22px] font-semibold leading-snug">Tus finanzas personales</h3>
-          <p className="mt-2 text-[15px] text-muted">Cuánto puedes gastar hoy sin descuidar lo que vence, en qué se va tu dinero y tus sobres del mes.</p>
-          <p className="mt-3 text-[15px] font-semibold text-accent">Abrir REACTOR →</p>
         </Link>
       </Grupo>
 
@@ -104,16 +95,27 @@ export function Explorar() {
           <h3 className="text-[16px] font-medium">🎧 Laboratorio de inglés</h3>
           <p className="mt-0.5 text-[14px] text-muted">Habla en inglés, escúchate y deja que JARVIS te corrija.</p>
         </Link>
-      </Grupo>
-
-      <Grupo titulo="Biblioteca">
-        <Link to="/explorar/biblioteca" className={tarjeta}>
-          <h3 className="font-display text-[20px] font-semibold leading-snug">Biblioteca semanal</h3>
-          <p className="mt-1 text-[14px] text-muted">7 libros y 1 especial cada semana, más podcasts y canales, según el tema del mes.</p>
-        </Link>
-        <Link to="/explorar/catalogo" className={`${tarjeta} mt-2.5`}>
+        <Link to="/explorar/catalogo" className={`${tarjeta} mt-5`}>
           <h3 className="text-[16px] font-medium">Catálogo verificado de herramientas de IA</h3>
           <p className="mt-0.5 text-[14px] text-muted">Qué incluyen tus suscripciones y qué hay gratis, con fecha de verificación.</p>
+        </Link>
+      </Grupo>
+
+      <Grupo titulo="Lecturas">
+        <Link to="/explorar/chronos" className="block rounded-2xl border border-accent/40 bg-card/70 p-5 hover:border-accent">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Chronos</p>
+          <h3 className="mt-1 font-display text-[22px] font-semibold leading-snug">Tu biblioteca personal</h3>
+          <p className="mt-2 text-[15px] text-muted">Tus libros en un estante, dónde vas en cada uno, tus notas y citas, y lo esencial de cada libro procesado para aplicarlo.</p>
+          <p className="mt-3 text-[15px] font-semibold text-accent">Abrir Chronos →</p>
+        </Link>
+      </Grupo>
+
+      <Grupo titulo="Finanzas">
+        <Link to="/reactor" className="block rounded-2xl border border-accent/40 bg-card/70 p-5 hover:border-accent">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">REACTOR</p>
+          <h3 className="mt-1 font-display text-[22px] font-semibold leading-snug">Tus finanzas personales</h3>
+          <p className="mt-2 text-[15px] text-muted">Cuánto puedes gastar hoy sin descuidar lo que vence, en qué se va tu dinero y tus sobres del mes.</p>
+          <p className="mt-3 text-[15px] font-semibold text-accent">Abrir REACTOR →</p>
         </Link>
       </Grupo>
 

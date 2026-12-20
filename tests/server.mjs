@@ -42,6 +42,8 @@ function servirEdiciones(port) {
     ingles: [],
     tts: [],
     diccionario: [],
+    chronos: [],
+    openlibrary: [],
     whisper: [],
     whisperTexto: 'Bueno, mi propuesta es aprobar el piloto. Este, o sea, tenemos tres razones, ¿no?',
     whisperModo: 'ok',
@@ -198,11 +200,15 @@ function servirEdiciones(port) {
         return res
           .writeHead(200, { 'Content-Type': 'application/json' })
           .end(JSON.stringify(estado.ingles.map((c) => ({ name: c.path.split('/').pop(), path: c.path, sha: c.sha, type: 'file' }))));
+      if (ruta === 'chronos/libros')
+        return res
+          .writeHead(200, { 'Content-Type': 'application/json' })
+          .end(JSON.stringify(estado.chronos.map((c) => ({ name: c.path.split('/').pop(), path: c.path, sha: c.sha, type: 'file' }))));
       if (ruta === 'academia/clases')
         return res
           .writeHead(200, { 'Content-Type': 'application/json' })
           .end(JSON.stringify(estado.clases.map((c) => ({ name: c.path.split('/').pop(), path: c.path, sha: c.sha, type: 'file' }))));
-      const c = [...estado.clases, ...estado.ingles].find((x) => x.path === ruta);
+      const c = [...estado.clases, ...estado.ingles, ...estado.chronos].find((x) => x.path === ruta);
       return c ? res.writeHead(200, { 'Content-Type': 'text/plain' }).end(c.contenido) : res.writeHead(404).end('{}');
     }
     // Whisper simulado (laboratorio de voz): devuelve un texto fijo y registra el tamaño del audio recibido.
@@ -217,6 +223,17 @@ function servirEdiciones(port) {
           res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ text: estado.whisperTexto, ...(estado.whisperSegmentos ? { segments: estado.whisperSegmentos } : {}) }));
         });
       return;
+    }
+    // Open Library simulado (ISBN, autor y portada).
+    if (req.method === 'GET' && req.url.startsWith('/openlibrary/')) {
+      estado.openlibrary.push(req.url);
+      const json = (o, st = 200) => res.writeHead(st, { 'Content-Type': 'application/json' }).end(JSON.stringify(o));
+      if (req.url === '/openlibrary/isbn/9780000000002.json')
+        return json({ title: 'Libro de prueba', number_of_pages: 240, publishers: ['Editorial Prueba'], publish_date: '2020', authors: [{ key: '/authors/OL1A' }] });
+      if (req.url === '/openlibrary/authors/OL1A.json') return json({ name: 'Autora de Prueba' });
+      if (req.url.startsWith('/openlibrary/covers/b/isbn/9780000000002-L.jpg'))
+        return res.writeHead(200, { 'Content-Type': 'image/jpeg' }).end(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(2000, 7)]));
+      return json({ error: 'notfound' }, 404);
     }
     // Diccionario simulado (formato de Free Dictionary API).
     if (req.method === 'GET' && req.url.startsWith('/diccionario/api/v2/entries/en/')) {
@@ -346,6 +363,10 @@ export async function startServer(port) {
       `WHISPER_API:http://127.0.0.1:${port + 1000}`,
       '--var',
       `DICCIONARIO_API:http://127.0.0.1:${port + 1000}/diccionario`,
+      '--var',
+      `OPENLIBRARY_API:http://127.0.0.1:${port + 1000}/openlibrary`,
+      '--var',
+      `OPENLIBRARY_COVERS:http://127.0.0.1:${port + 1000}/openlibrary/covers`,
       '--var',
       `DESFASE_RELOJ_MS:${desfase}`,
     ],

@@ -40,6 +40,9 @@ export interface Env {
   WHISPER_API?: string;
   /** Diccionario gratuito (Free Dictionary API, datos de Wiktionary). En pruebas, un servidor simulado. */
   DICCIONARIO_API?: string;
+  /** Datos de libros por ISBN (Open Library, gratis y sin clave). En pruebas, un servidor simulado. */
+  OPENLIBRARY_API?: string;
+  OPENLIBRARY_COVERS?: string;
   /** Solo para pruebas locales: desfase del reloj del Worker, en ms (ver lib/reloj.ts). */
   DESFASE_RELOJ_MS?: string;
 }
