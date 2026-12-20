@@ -158,8 +158,8 @@ test('Catálogo verificado: filtros, fuentes oficiales y lo que ya tienes', asyn
 test('Biblioteca: 7 libros + especial que se voltean, podcasts y canales por región, y prompts', async ({ page, context }) => {
   const bib = JSON.parse(readFileSync(new URL('../fixtures/biblioteca.json', import.meta.url), 'utf8'));
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.goto('/explorar');
-  await page.getByRole('link', { name: /Biblioteca/ }).click();
+  await page.goto('/explorar/chronos');
+  await page.getByRole('link', { name: /Biblioteca semanal/ }).click();
   await expect(page.getByRole('region', { name: 'Libros de la semana' }).locator('article')).toHaveCount(7);
   const libro = page.getByRole('region', { name: 'Libros de la semana' }).locator('article').first();
   await libro.getByRole('heading').first().click();
@@ -228,7 +228,7 @@ test('ARC sin sesión pide entrar con passkey', async ({ page }) => {
 });
 
 test('ninguna página se ensancha ni se corta a los lados (iPhone)', async ({ page }) => {
-  for (const ruta of ['/', '/radar', '/radar?tema=empleo', '/caene', '/caene?area=oportunidades', '/caene?area=normativa', '/explorar', '/explorar/catalogo', '/explorar/biblioteca', '/explorar/academia', '/explorar/biblioteca?ver=podcasts', '/explorar/casos', '/explorar/ideas', '/jarvis', '/arc', '/explorar/executive', '/explorar/executive/aula', '/explorar/ia', '/explorar/ia/laboratorio', '/seguimientos', '/compartir', '/guardados', '/perfil', '/buscar']) {
+  for (const ruta of ['/', '/radar', '/radar?tema=empleo', '/caene', '/caene?area=oportunidades', '/caene?area=normativa', '/explorar', '/explorar/catalogo', '/explorar/biblioteca', '/explorar/academia', '/explorar/biblioteca?ver=podcasts', '/explorar/casos', '/explorar/ideas', '/explorar/chronos', '/jarvis', '/arc', '/explorar/executive', '/explorar/executive/aula', '/explorar/ia', '/explorar/ia/laboratorio', '/seguimientos', '/compartir', '/guardados', '/perfil', '/buscar']) {
     await page.goto(ruta);
     await page.waitForLoadState('networkidle');
     const { ancho, vista } = await page.evaluate(() => ({ ancho: document.documentElement.scrollWidth, vista: window.innerWidth }));

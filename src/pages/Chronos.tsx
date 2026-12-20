@@ -1,0 +1,1716 @@
+// Chronos (0.28): tu biblioteca personal. Estante de 3 por fila, ficha con las capas del libro, avance, diario, notas y respaldo.
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ApiError } from '../lib/api';
+import { Link, useRouter } from '../lib/router';
+import {
+  AREAS,
+  BASE_CHRONOS,
+  ESTADOS,
+  FORMATOS,
+  NOMBRE_AREA,
+  NOMBRE_ESTADO,
+  NOMBRE_FORMATO,
+  NOMBRE_LECTURA,
+  NOMBRE_MATERIALIDAD,
+  NOMBRE_RELACION,
+  NOMBRE_TIPO_NOTA,
+  TIPOS_NOTA,
+  borrador,
+  chronos,
+  clavesDuplicado,
+  coincideBusqueda,
+  descargar,
+  leerArchivoV15,
+  porcentaje,
+  reducirImagen,
+  uid,
+  type Area,
+  type EstadoChronos,
+  type EstadoLibro,
+  type Ficha,
+  type Libro,
+  type Nota,
+  type Sugerencia,
+  type TipoNota,
+  type VistaRestaurar,
+  type VistaV15,
+} from '../lib/chronos';
+import { BarraLectura, Estante, Portada, PortadaTipografica } from '../components/EstanteChronos';
+
+type Vista = 'inicio' | 'biblioteca' | 'progreso' | 'datos';
+const PESTANAS: [Vista, string][] = [
+  ['inicio', 'Inicio'],
+  ['biblioteca', 'Biblioteca'],
+  ['progreso', 'Progreso'],
+  ['datos', 'Datos'],
+];
+const fecha = new Intl.DateTimeFormat('es-PE', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'America/Lima',
+});
+const fechaHora = new Intl.DateTimeFormat('es-PE', {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'America/Lima',
+});
+const mensaje = (e: unknown) => (e instanceof Error ? e.message : 'Algo salió mal.');
+const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-[15px] font-medium disabled:opacity-50';
+const botonPrincipal = 'min-h-11 rounded-full bg-accent px-5 text-[15px] font-semibold text-bg disabled:opacity-50';
+const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-3 py-2.5 text-[16px] focus:border-accent focus:outline-none';
+
+function SinSesion() {
+  return (
+    <p className="mt-4 rounded-2xl border border-white/10 bg-surface p-4 text-[15px]">
+      Chronos es privado.{' '}
+      <Link to="/perfil" className="text-accent underline">
+        Entra con tu passkey
+      </Link>{' '}
+      para ver tus libros.
+    </p>
+  );
+}
+
+function Aviso({ texto }: { texto: string }) {
+  return (
+    <p role="status" aria-live="polite" className="mt-2 min-h-5 text-[14px] text-accent">
+      {texto}
+    </p>
+  );
+}
+
+export function Chronos() {
+  const p = new URLSearchParams(window.location.search);
+  const libro = p.get('libro');
+  if (libro) return <FichaLibro id={libro} />;
+  if (p.get('nuevo')) return <Registro />;
+  const ver = (p.get('ver') as Vista) || 'inicio';
+  return <Principal vista={PESTANAS.some(([v]) => v === ver) ? ver : 'inicio'} />;
+}
+
+// ── Principal con pestañas ───────────────────────────────────────────────────
+function Principal({ vista }: { vista: Vista }) {
+  const { go } = useRouter();
+  const [d, setD] = useState<EstadoChronos | null>(null);
+  const [estado, setEstado] = useState<'cargando' | 'ok' | 'sin_sesion' | 'error'>('cargando');
+  const [error, setError] = useState('');
+  const cargar = useCallback(() => {
+    chronos
+      .estado()
+      .then((x) => (setD(x), setEstado('ok')))
+      .catch((e) => {
+        if (e instanceof ApiError && e.status === 401) setEstado('sin_sesion');
+        else (setEstado('error'), setError(mensaje(e)));
+      });
+  }, []);
+  useEffect(cargar, [cargar]);
+
+  return (
+    <>
+      <header className="pb-1 pt-6">
+        <Link to="/explorar" className="text-[14px] text-accent">
+          ← Mi espacio
+        </Link>
+        <div className="mt-2 flex items-end justify-between gap-3">
+          <h1 className="font-display text-[34px] font-semibold leading-none">Chronos</h1>
+          {estado === 'ok' && (
+            <Link to={`${BASE_CHRONOS}?nuevo=1`} className="flex min-h-11 items-center rounded-full border border-accent/60 px-4 text-[15px] font-semibold text-accent">
+              + Libro
+            </Link>
+          )}
+        </div>
+        <p className="mt-1 text-[15px] text-muted">Lo que lees, lo que te llevas de cada libro y cómo lo aplicas.</p>
+      </header>
+      <nav
+        aria-label="Secciones de Chronos"
+        className="sticky top-[var(--alto-cabecera,calc(var(--safe-top)+64px))] z-10 -mx-4 mt-3 border-b border-white/10 bg-bg/95 px-4 backdrop-blur"
+      >
+        <ul className="flex gap-1">
+          {PESTANAS.map(([v, t]) => (
+            <li key={v}>
+              <button
+                type="button"
+                aria-current={vista === v ? 'page' : undefined}
+                onClick={() => go(`${BASE_CHRONOS}${v === 'inicio' ? '' : `?ver=${v}`}`)}
+                className={`min-h-11 border-b-2 px-3 text-[15px] ${vista === v ? 'border-accent font-semibold text-ink' : 'border-transparent text-muted'}`}
+              >
+                {t}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      {estado === 'cargando' && (
+        <p role="status" className="mt-8 text-center text-muted">
+          Cargando…
+        </p>
+      )}
+      {estado === 'sin_sesion' && <SinSesion />}
+      {estado === 'error' && (
+        <p role="alert" className="mt-4 text-red-300">
+          {error}
+        </p>
+      )}
+      {d && estado === 'ok' && (
+        <>
+          {vista === 'inicio' && <Inicio d={d} />}
+          {vista === 'biblioteca' && <Biblioteca d={d} />}
+          {vista === 'progreso' && <Progreso d={d} />}
+          {vista === 'datos' && <Datos d={d} recargar={cargar} />}
+        </>
+      )}
+      {vista === 'inicio' && estado !== 'cargando' && (
+        <Link to="/explorar/biblioteca" className="mt-6 block rounded-2xl border border-white/10 bg-surface p-4 hover:border-accent/50">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Por descubrir</p>
+          <h3 className="mt-1 font-display text-[18px] font-semibold">Biblioteca semanal</h3>
+          <p className="mt-1 text-[14px] text-muted">7 libros y 1 especial cada semana, más podcasts y canales, según el tema del mes.</p>
+        </Link>
+      )}
+    </>
+  );
+}
+
+function Inicio({ d }: { d: EstadoChronos }) {
+  const activos = d.libros.filter((l) => !l.archivado);
+  const leyendo = activos.filter((l) => l.estado === 'leyendo');
+  const actual = leyendo[0];
+  const recientes = activos.slice(0, 6);
+  if (!d.libros.length)
+    return (
+      <section className="mt-6 rounded-2xl border border-white/10 bg-surface p-5">
+        <h2 className="font-display text-[22px] font-semibold">Tu estante está vacío</h2>
+        <p className="mt-2 text-[15px] leading-relaxed text-muted">
+          Registra el libro que estás leyendo, o trae tus libros de CHRONOS v1.5 desde <strong className="text-ink">Datos</strong>. Cuando proceses un libro conmigo, su ficha
+          completa aparece aquí sola.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link to={`${BASE_CHRONOS}?nuevo=1`} className={`${botonPrincipal} flex items-center`}>
+            Registrar un libro
+          </Link>
+          <Link to={`${BASE_CHRONOS}?ver=datos`} className={`${boton} flex items-center`}>
+            Importar de v1.5
+          </Link>
+        </div>
+      </section>
+    );
+  return (
+    <>
+      {actual && (
+        <section aria-label="Sigue leyendo" className="mt-5 flex gap-4 rounded-2xl border border-accent/40 bg-card/70 p-4">
+          <Link
+            to={`${BASE_CHRONOS}?libro=${encodeURIComponent(actual.id)}`}
+            className="block aspect-[2/3] w-[84px] shrink-0 overflow-hidden rounded-md ring-1 ring-white/10"
+            aria-label={`Abrir ${actual.titulo}`}
+          >
+            <Portada libro={actual} />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Sigue leyendo</p>
+            <h2 className="mt-1 font-display text-[19px] font-semibold leading-snug">{actual.titulo}</h2>
+            <p className="text-[13px] text-muted">{actual.autor}</p>
+            <div className="mt-2">
+              <BarraLectura libro={actual} />
+            </div>
+            <p className="mt-1 text-[13px] text-muted">{actual.paginas_total ? `Página ${actual.pagina_actual} de ${actual.paginas_total}` : `Página ${actual.pagina_actual}`}</p>
+            <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(actual.id)}#avance`} className="mt-2 inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
+              Registrar avance →
+            </Link>
+          </div>
+        </section>
+      )}
+      <section aria-label="Esta semana" className="mt-4 grid grid-cols-3 gap-2 text-center">
+        {[
+          [d.semana.paginas, 'páginas'],
+          [d.semana.dias, d.semana.dias === 1 ? 'día leído' : 'días leídos'],
+          [d.notas, 'notas'],
+        ].map(([n, t]) => (
+          <div key={String(t)} className="rounded-2xl border border-white/10 bg-surface p-3">
+            <p className="font-display text-[24px] font-semibold">{n}</p>
+            <p className="text-[12px] text-muted">{t}</p>
+          </div>
+        ))}
+      </section>
+      <p className="mt-1 text-[12px] text-muted">Últimos 7 días. Las correcciones de página no se cuentan dos veces.</p>
+
+      <section className="mt-6">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-display text-[20px] font-semibold">Recientes</h2>
+          <Link to={`${BASE_CHRONOS}?ver=biblioteca`} className="text-[14px] text-accent">
+            Ver todos ({activos.length})
+          </Link>
+        </div>
+        <div className="mt-3">
+          <Estante libros={recientes} />
+        </div>
+      </section>
+    </>
+  );
+}
+
+type Orden = 'reciente' | 'autor' | 'avance' | 'titulo';
+function Biblioteca({ d }: { d: EstadoChronos }) {
+  const [q, setQ] = useState('');
+  const [area, setArea] = useState<Area | ''>('');
+  const [estado, setEstado] = useState<EstadoLibro | ''>('');
+  const [col, setCol] = useState('');
+  const [orden, setOrden] = useState<Orden>('reciente');
+  const [archivados, setArchivados] = useState(false);
+  const lista = useMemo(() => {
+    const r = d.libros.filter(
+      (l) =>
+        !!l.archivado === archivados &&
+        (!area || l.area === area) &&
+        (!estado || l.estado === estado) &&
+        (!col || l.colecciones.includes(col)) &&
+        (!q.trim() || coincideBusqueda(q, l)),
+    );
+    const pct = (l: Libro) => porcentaje(l.pagina_actual, l.paginas_total) ?? -1;
+    if (orden === 'autor') r.sort((a, b) => a.autor.localeCompare(b.autor, 'es'));
+    if (orden === 'titulo') r.sort((a, b) => a.titulo.localeCompare(b.titulo, 'es'));
+    if (orden === 'avance') r.sort((a, b) => pct(b) - pct(a));
+    return r;
+  }, [d.libros, q, area, estado, col, orden, archivados]);
+  const sel = 'min-h-11 rounded-xl border border-white/15 bg-bg px-2 text-[15px]';
+  return (
+    <section className="mt-4">
+      <label className="sr-only" htmlFor="buscar-libro">
+        Buscar por título, autor, ISBN o etiqueta
+      </label>
+      <input id="buscar-libro" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar título, autor, ISBN o etiqueta" className={campo} />
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <select aria-label="Área" value={area} onChange={(e) => setArea(e.target.value as Area | '')} className={sel}>
+          <option value="">Todas las áreas</option>
+          {AREAS.map((a) => (
+            <option key={a} value={a}>
+              {NOMBRE_AREA[a]}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Estado" value={estado} onChange={(e) => setEstado(e.target.value as EstadoLibro | '')} className={sel}>
+          <option value="">Todos los estados</option>
+          {ESTADOS.map((s) => (
+            <option key={s} value={s}>
+              {NOMBRE_ESTADO[s]}
+            </option>
+          ))}
+        </select>
+        {d.colecciones.length > 0 && (
+          <select aria-label="Colección" value={col} onChange={(e) => setCol(e.target.value)} className={sel}>
+            <option value="">Todas las colecciones</option>
+            {d.colecciones.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nombre}
+              </option>
+            ))}
+          </select>
+        )}
+        <select aria-label="Ordenar" value={orden} onChange={(e) => setOrden(e.target.value as Orden)} className={sel}>
+          <option value="reciente">Última lectura</option>
+          <option value="autor">Autor</option>
+          <option value="titulo">Título</option>
+          <option value="avance">Avance</option>
+        </select>
+      </div>
+      <label className="mt-2 flex min-h-11 items-center gap-2 text-[14px] text-muted">
+        <input type="checkbox" checked={archivados} onChange={(e) => setArchivados(e.target.checked)} className="h-5 w-5 accent-[var(--color-accent)]" />
+        Ver archivados
+      </label>
+      <p className="mb-3 text-[13px] text-muted" aria-live="polite">
+        {lista.length} {lista.length === 1 ? 'libro' : 'libros'}
+      </p>
+      {lista.length ? <Estante libros={lista} /> : <p className="mt-6 text-center text-[15px] text-muted">Ningún libro coincide con lo que buscas.</p>}
+    </section>
+  );
+}
+
+function Progreso({ d }: { d: EstadoChronos }) {
+  const activos = d.libros.filter((l) => !l.archivado);
+  const anio = new Date().getFullYear();
+  const terminados = activos.filter((l) => l.estado === 'terminado' && l.ultima_lectura?.startsWith(String(anio)));
+  const enCurso = activos.filter((l) => l.estado === 'leyendo' || l.estado === 'pausa');
+  const porEstado = ESTADOS.map((s) => [s, activos.filter((l) => l.estado === s).length] as const);
+  return (
+    <section className="mt-5">
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-2xl border border-white/10 bg-surface p-4">
+          <p className="font-display text-[28px] font-semibold">{terminados.length}</p>
+          <p className="text-[13px] text-muted">terminados en {anio}</p>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-surface p-4">
+          <p className="font-display text-[28px] font-semibold">{d.semana.paginas}</p>
+          <p className="text-[13px] text-muted">páginas en 7 días · {d.semana.sesiones} registros</p>
+        </div>
+      </div>
+      <h2 className="mt-6 font-display text-[20px] font-semibold">En curso</h2>
+      {enCurso.length ? (
+        <ul className="mt-3 space-y-3">
+          {enCurso.map((l) => {
+            const pct = porcentaje(l.pagina_actual, l.paginas_total);
+            return (
+              <li key={l.id}>
+                <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(l.id)}`} className="flex gap-3 rounded-2xl border border-white/10 bg-surface p-3">
+                  <span className="block aspect-[2/3] w-12 shrink-0 overflow-hidden rounded">
+                    <Portada libro={l} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{l.titulo}</span>
+                    <span className="block text-[13px] text-muted">
+                      {NOMBRE_ESTADO[l.estado]} · {pct !== null ? `${pct} % · pág. ${l.pagina_actual}/${l.paginas_total}` : `pág. ${l.pagina_actual}`}
+                      {l.ultima_lectura ? ` · ${fecha.format(new Date(l.ultima_lectura))}` : ''}
+                    </span>
+                    <span className="mt-1.5 block">
+                      <BarraLectura libro={l} />
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="mt-2 text-[15px] text-muted">No tienes libros en curso.</p>
+      )}
+      <h2 className="mt-6 font-display text-[20px] font-semibold">Por estado</h2>
+      <ul className="mt-2 divide-y divide-white/10 rounded-2xl border border-white/10 bg-surface">
+        {porEstado.map(([s, n]) => (
+          <li key={s} className="flex justify-between px-4 py-3 text-[15px]">
+            <span>{NOMBRE_ESTADO[s]}</span>
+            <span className="text-muted">{n}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-[13px] text-muted">El repaso diario y la medición de recuerdo y aplicación llegan en la entrega 2.</p>
+    </section>
+  );
+}
+
+// ── Datos: importar v1.5, respaldo, restaurar, papelera, colecciones y sincronización ─
+function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
+  const [aviso, setAviso] = useState('');
+  const [v15, setV15] = useState<{ datos: unknown; vista: VistaV15 } | null>(null);
+  const [rest, setRest] = useState<{
+    datos: unknown;
+    vista: VistaRestaurar;
+  } | null>(null);
+  const [papelera, setPapelera] = useState<Awaited<ReturnType<typeof chronos.papelera>> | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [nombreCol, setNombreCol] = useState('');
+  const correr = async (f: () => Promise<void>) => {
+    setOcupado(true);
+    setAviso('');
+    try {
+      await f();
+    } catch (e) {
+      setAviso(mensaje(e));
+    } finally {
+      setOcupado(false);
+    }
+  };
+  const leerArchivo = (f: File | undefined) => (f ? f.text() : Promise.reject(new Error('Elige un archivo.')));
+
+  return (
+    <section className="mt-5 space-y-6">
+      <div className="rounded-2xl border border-white/10 bg-surface p-4">
+        <h2 className="font-display text-[19px] font-semibold">Traer tus libros de CHRONOS v1.5</h2>
+        <p className="mt-1 text-[14px] leading-relaxed text-muted">
+          Sube el respaldo que exportas en v1.5 (Datos → Exportar backup), o el propio archivo HTML. Primero ves qué se va a importar; nada cambia hasta que confirmas. Importar dos
+          veces no duplica.
+        </p>
+        <input
+          type="file"
+          accept=".json,.html,application/json,text/html"
+          aria-label="Archivo de CHRONOS v1.5"
+          disabled={ocupado}
+          className="mt-3 block w-full text-[14px]"
+          onChange={(e) =>
+            void correr(async () => {
+              const datos = await leerArchivoV15(await leerArchivo(e.target.files?.[0]));
+              setV15({ datos, vista: await chronos.importarV15(datos) });
+            })
+          }
+        />
+        {v15 && (
+          <div className="mt-3 rounded-xl border border-accent/30 bg-bg p-3 text-[14px]">
+            <p className="font-semibold">Vista previa</p>
+            <p className="mt-1">
+              {v15.vista.conteos.libros} libros · {v15.vista.conteos.ideas} ideas · {v15.vista.conteos.evidencias} evidencias · {v15.vista.conteos.relaciones} relaciones ·{' '}
+              {v15.vista.conteos.portadas} portadas
+            </p>
+            <p className="mt-1 text-muted">
+              {v15.vista.nuevos} nuevos · {v15.vista.ya_importados} ya estaban
+            </p>
+            <ul className="mt-2 list-disc pl-5">
+              {v15.vista.libros.map((l) => (
+                <li key={l.id}>
+                  {l.titulo} — {l.autor} ({l.ideas} ideas)
+                  {l.nuevo ? '' : ' · ya importado'}
+                </li>
+              ))}
+            </ul>
+            {[...v15.vista.avisos, ...v15.vista.errores].map((a) => (
+              <p key={a} className="mt-1 text-amber-200">
+                {a}
+              </p>
+            ))}
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                disabled={ocupado || v15.vista.errores.length > 0}
+                className={botonPrincipal}
+                onClick={() =>
+                  void correr(async () => {
+                    const r = await chronos.importarV15(v15.datos, true);
+                    setV15(null);
+                    setAviso(`Listo: ${r.nuevos} libros nuevos importados.`);
+                    recargar();
+                  })
+                }
+              >
+                Importar
+              </button>
+              <button type="button" className={boton} onClick={() => setV15(null)}>
+                Cancelar
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-2xl border border-white/10 bg-surface p-4">
+        <h2 className="font-display text-[19px] font-semibold">Respaldo</h2>
+        <p className="mt-1 text-[14px] text-muted">Un archivo con todos tus libros, notas, diario, colecciones y portadas, con su huella SHA-256.</p>
+        <button
+          type="button"
+          disabled={ocupado}
+          className={`${boton} mt-3`}
+          onClick={() =>
+            void correr(async () => {
+              const { respaldo } = await chronos.respaldo();
+              descargar(`chronos-respaldo-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(respaldo));
+              setAviso(`Respaldo descargado: ${respaldo.conteos.ch_libro ?? 0} libros, ${respaldo.conteos.ch_nota ?? 0} notas.`);
+            })
+          }
+        >
+          Descargar respaldo
+        </button>
+        <p className="mt-4 text-[14px] font-semibold">Restaurar un respaldo</p>
+        <p className="text-[13px] text-muted">Añade y actualiza; nunca borra lo que ya tienes. Si el archivo fue alterado, no se aplica nada.</p>
+        <input
+          type="file"
+          accept=".json,application/json"
+          aria-label="Archivo de respaldo de Chronos"
+          disabled={ocupado}
+          className="mt-2 block w-full text-[14px]"
+          onChange={(e) =>
+            void correr(async () => {
+              let datos: unknown;
+              try {
+                datos = JSON.parse(await leerArchivo(e.target.files?.[0]));
+              } catch {
+                throw new Error('El archivo no es JSON válido.');
+              }
+              setRest({ datos, vista: await chronos.restaurar(datos) });
+            })
+          }
+        />
+        {rest && (
+          <div className="mt-3 rounded-xl border border-accent/30 bg-bg p-3 text-[14px]">
+            <p>
+              Libros: {rest.vista.nuevos.ch_libro ?? 0} nuevos, {rest.vista.actualizados.ch_libro ?? 0} actualizados · Notas: {rest.vista.nuevos.ch_nota ?? 0} nuevas
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                disabled={ocupado}
+                className={botonPrincipal}
+                onClick={() =>
+                  void correr(async () => {
+                    await chronos.restaurar(rest.datos, true);
+                    setRest(null);
+                    setAviso('Respaldo restaurado.');
+                    recargar();
+                  })
+                }
+              >
+                Restaurar
+              </button>
+              <button type="button" className={boton} onClick={() => setRest(null)}>
+                Cancelar
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-2xl border border-white/10 bg-surface p-4">
+        <h2 className="font-display text-[19px] font-semibold">Colecciones</h2>
+        <ul className="mt-2 space-y-1">
+          {d.colecciones.map((c) => (
+            <li key={c.id} className="flex items-center justify-between gap-2 text-[15px]">
+              <span>{c.nombre}</span>
+              <button
+                type="button"
+                className="min-h-11 px-2 text-[14px] text-muted underline"
+                onClick={() =>
+                  void correr(async () => {
+                    if (!confirm(`¿Borrar la colección «${c.nombre}»? Los libros no se borran.`)) return;
+                    await chronos.coleccion({ id: c.id, borrar: true });
+                    recargar();
+                  })
+                }
+              >
+                Borrar
+              </button>
+            </li>
+          ))}
+        </ul>
+        <form
+          className="mt-2 flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void correr(async () => {
+              await chronos.coleccion({ nombre: nombreCol });
+              setNombreCol('');
+              recargar();
+            });
+          }}
+        >
+          <label className="sr-only" htmlFor="nueva-col">
+            Nombre de la colección
+          </label>
+          <input id="nueva-col" value={nombreCol} maxLength={60} onChange={(e) => setNombreCol(e.target.value)} placeholder="Nueva colección" className={`${campo} mt-0`} />
+          <button type="submit" disabled={!nombreCol.trim() || ocupado} className={boton}>
+            Crear
+          </button>
+        </form>
+      </div>
+
+      <div className="rounded-2xl border border-white/10 bg-surface p-4">
+        <h2 className="font-display text-[19px] font-semibold">Papelera</h2>
+        {!papelera ? (
+          <button type="button" className={`${boton} mt-2`} onClick={() => void correr(async () => setPapelera(await chronos.papelera()))}>
+            Ver lo borrado
+          </button>
+        ) : papelera.libros.length + papelera.notas.length === 0 ? (
+          <p className="mt-2 text-[14px] text-muted">La papelera está vacía.</p>
+        ) : (
+          <ul className="mt-2 space-y-2 text-[14px]">
+            {papelera.libros.map((l) => (
+              <li key={l.id} className="flex items-center justify-between gap-2">
+                <span>
+                  📕 {l.titulo} — {l.autor}
+                </span>
+                <button
+                  type="button"
+                  className="min-h-11 px-2 text-accent underline"
+                  onClick={() =>
+                    void correr(async () => {
+                      await chronos.editar(l.id, { borrar: false });
+                      setPapelera(await chronos.papelera());
+                      recargar();
+                    })
+                  }
+                >
+                  Recuperar
+                </button>
+              </li>
+            ))}
+            {papelera.notas.map((n) => (
+              <li key={n.id} className="flex items-center justify-between gap-2">
+                <span className="line-clamp-2">
+                  {NOMBRE_TIPO_NOTA[n.tipo]} · {n.titulo}: {n.texto}
+                </span>
+                <button
+                  type="button"
+                  className="min-h-11 shrink-0 px-2 text-accent underline"
+                  onClick={() =>
+                    void correr(async () => {
+                      await chronos.editarNota(n.id, { borrar: false });
+                      setPapelera(await chronos.papelera());
+                    })
+                  }
+                >
+                  Recuperar
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="rounded-2xl border border-white/10 bg-surface p-4">
+        <h2 className="font-display text-[19px] font-semibold">Libros procesados</h2>
+        <p className="mt-1 text-[14px] text-muted">
+          Las fichas completas que preparamos llegan solas desde tu repositorio privado cada 30 minutos.
+          {d.sync ? ` Última revisión: ${fechaHora.format(new Date(d.sync.momento))}.` : ''}
+        </p>
+        {!d.sync_configurado && <p className="mt-1 text-[14px] text-amber-200">Falta configurar el acceso al repositorio privado.</p>}
+        {d.sync?.errores.map((e) => (
+          <p key={e.archivo} className="mt-1 text-[14px] text-amber-200">
+            {e.archivo}: {e.motivo}
+          </p>
+        ))}
+        <button
+          type="button"
+          disabled={ocupado || !d.sync_configurado}
+          className={`${boton} mt-3`}
+          onClick={() =>
+            void correr(async () => {
+              const r = await chronos.sincronizar();
+              setAviso(r.resultado.cargados.length ? `Cargados: ${r.resultado.cargados.join(', ')}` : 'Sin libros nuevos.');
+              recargar();
+            })
+          }
+        >
+          Revisar ahora
+        </button>
+      </div>
+      <Aviso texto={aviso} />
+    </section>
+  );
+}
+
+// ── Registro manual ──────────────────────────────────────────────────────────
+function Registro() {
+  const { go } = useRouter();
+  const idRegistro = useRef(uid());
+  const [f, setF] = useState({
+    titulo: '',
+    autor: '',
+    subtitulo: '',
+    edicion: '',
+    isbn: '',
+    paginas_total: '',
+    area: '' as Area | '',
+    formato: 'fisico',
+    etiquetas: '',
+  });
+  const [portada, setPortada] = useState<string | null>(null);
+  const [aviso, setAviso] = useState('');
+  const [duplicado, setDuplicado] = useState<Libro | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+
+  async function buscarIsbn() {
+    setAviso('Buscando en Open Library…');
+    try {
+      const { sugerencia: s } = await chronos.isbn(f.isbn);
+      aplicar(s);
+      setAviso('Datos de Open Library. Revísalos antes de guardar.');
+    } catch (e) {
+      setAviso(e instanceof ApiError && e.status === 404 ? 'Open Library no tiene ese ISBN. Complétalo a mano.' : mensaje(e));
+    }
+  }
+  function aplicar(s: Sugerencia) {
+    setF((x) => ({
+      ...x,
+      titulo: x.titulo || s.titulo || '',
+      subtitulo: x.subtitulo || s.subtitulo || '',
+      autor: x.autor || s.autor || '',
+      edicion: x.edicion || s.edicion || '',
+      paginas_total: x.paginas_total || (s.paginas_total ? String(s.paginas_total) : ''),
+    }));
+    if (s.portada && !portada) setPortada(s.portada);
+  }
+  async function guardar(confirmar = false) {
+    setOcupado(true);
+    setAviso('');
+    try {
+      const r = await chronos.crear({
+        cliente_id: idRegistro.current,
+        titulo: f.titulo,
+        autor: f.autor,
+        subtitulo: f.subtitulo || null,
+        edicion: f.edicion || null,
+        isbn: f.isbn || null,
+        paginas_total: f.paginas_total || null,
+        area: f.area || null,
+        formato: f.formato,
+        etiquetas: f.etiquetas
+          .split(',')
+          .map((x) => x.trim())
+          .filter(Boolean),
+        portada: portada ?? undefined,
+        confirmar_duplicado: confirmar,
+      });
+      go(`${BASE_CHRONOS}?libro=${encodeURIComponent(r.libro.id)}`);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        const mias = new Set(
+          clavesDuplicado({
+            titulo: f.titulo,
+            autor: f.autor,
+            isbn: f.isbn || null,
+            edicion: f.edicion || null,
+          }),
+        );
+        const ex = await chronos
+          .estado()
+          .then((d) => d.libros.find((l) => clavesDuplicado(l).some((k) => mias.has(k))))
+          .catch(() => null);
+        setDuplicado(ex ?? ({ id: '', titulo: f.titulo, autor: f.autor } as Libro));
+        setAviso(e.message);
+      } else setAviso(mensaje(e));
+    } finally {
+      setOcupado(false);
+    }
+  }
+  const etiqueta = 'block text-[14px] font-semibold';
+  return (
+    <>
+      <header className="pb-2 pt-6">
+        <Link to={BASE_CHRONOS} className="text-[14px] text-accent">
+          ← Chronos
+        </Link>
+        <h1 className="mt-2 font-display text-[28px] font-semibold">Registrar un libro</h1>
+      </header>
+      <form
+        className="mt-3 space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void guardar();
+        }}
+      >
+        <div>
+          <label htmlFor="r-isbn" className={etiqueta}>
+            ISBN (opcional)
+          </label>
+          <div className="flex gap-2">
+            <input id="r-isbn" inputMode="numeric" value={f.isbn} onChange={set('isbn')} className={campo} placeholder="978…" />
+            <button type="button" disabled={f.isbn.replace(/[^0-9Xx]/g, '').length < 10} onClick={() => void buscarIsbn()} className={`${boton} mt-1 shrink-0`}>
+              Buscar
+            </button>
+          </div>
+        </div>
+        <div className="flex gap-4">
+          <div className="aspect-[2/3] w-24 shrink-0 overflow-hidden rounded-md ring-1 ring-white/10">
+            {portada ? (
+              <img src={portada} alt="Portada elegida" className="h-full w-full object-cover" />
+            ) : (
+              <PortadaTipografica
+                libro={{
+                  titulo: f.titulo || 'Título',
+                  autor: f.autor || 'Autor',
+                  area: f.area || null,
+                }}
+              />
+            )}
+          </div>
+          <div className="flex-1 space-y-2">
+            <label className={`${boton} flex cursor-pointer items-center justify-center`}>
+              {portada ? 'Cambiar portada' : 'Foto de la portada'}
+              <input
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) reducirImagen(file).then(setPortada, () => setAviso('No pude leer esa imagen.'));
+                }}
+              />
+            </label>
+            {portada && (
+              <button type="button" className="min-h-11 text-[14px] text-muted underline" onClick={() => setPortada(null)}>
+                Quitar portada
+              </button>
+            )}
+          </div>
+        </div>
+        <div>
+          <label htmlFor="r-titulo" className={etiqueta}>
+            Título
+          </label>
+          <input id="r-titulo" required maxLength={300} value={f.titulo} onChange={set('titulo')} className={campo} />
+        </div>
+        <div>
+          <label htmlFor="r-autor" className={etiqueta}>
+            Autor
+          </label>
+          <input id="r-autor" required maxLength={300} value={f.autor} onChange={set('autor')} className={campo} />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="r-paginas" className={etiqueta}>
+              Páginas
+            </label>
+            <input id="r-paginas" inputMode="numeric" value={f.paginas_total} onChange={set('paginas_total')} className={campo} />
+          </div>
+          <div>
+            <label htmlFor="r-formato" className={etiqueta}>
+              Formato
+            </label>
+            <select id="r-formato" value={f.formato} onChange={set('formato')} className={campo}>
+              {FORMATOS.map((x) => (
+                <option key={x} value={x}>
+                  {NOMBRE_FORMATO[x]}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label htmlFor="r-area" className={etiqueta}>
+            Área
+          </label>
+          <select id="r-area" value={f.area} onChange={set('area')} className={campo}>
+            <option value="">Sin área</option>
+            {AREAS.map((a) => (
+              <option key={a} value={a}>
+                {NOMBRE_AREA[a]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <details>
+          <summary className="min-h-11 cursor-pointer py-2 text-[15px] text-accent">Más datos (subtítulo, edición, etiquetas)</summary>
+          <div className="space-y-3">
+            <div>
+              <label htmlFor="r-sub" className={etiqueta}>
+                Subtítulo
+              </label>
+              <input id="r-sub" maxLength={300} value={f.subtitulo} onChange={set('subtitulo')} className={campo} />
+            </div>
+            <div>
+              <label htmlFor="r-ed" className={etiqueta}>
+                Edición o editorial
+              </label>
+              <input id="r-ed" maxLength={200} value={f.edicion} onChange={set('edicion')} className={campo} />
+            </div>
+            <div>
+              <label htmlFor="r-et" className={etiqueta}>
+                Etiquetas (separadas por coma)
+              </label>
+              <input id="r-et" value={f.etiquetas} onChange={set('etiquetas')} className={campo} />
+            </div>
+          </div>
+        </details>
+        {duplicado ? (
+          <div className="rounded-2xl border border-amber-200/40 bg-surface p-4 text-[15px]">
+            <p>{aviso}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {duplicado.id && (
+                <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(duplicado.id)}`} className={`${botonPrincipal} flex items-center`}>
+                  Abrir el que ya tengo
+                </Link>
+              )}
+              <button type="button" disabled={ocupado} className={boton} onClick={() => void guardar(true)}>
+                Es otro ejemplar, guardarlo
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <button type="submit" disabled={ocupado || !f.titulo.trim() || !f.autor.trim()} className={`${botonPrincipal} w-full`}>
+              Guardar libro
+            </button>
+            <Aviso texto={aviso} />
+          </>
+        )}
+      </form>
+    </>
+  );
+}
+
+// ── Ficha ────────────────────────────────────────────────────────────────────
+function Capa({ titulo, children, abierta = false, id }: { titulo: string; children: ReactNode; abierta?: boolean; id?: string }) {
+  return (
+    <details id={id} open={abierta} className="group rounded-2xl border border-white/10 bg-surface">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 font-display text-[18px] font-semibold">
+        {titulo}
+        <span aria-hidden="true" className="text-muted transition-transform group-open:rotate-90">
+          ›
+        </span>
+      </summary>
+      <div className="px-4 pb-4 text-[15px] leading-relaxed">{children}</div>
+    </details>
+  );
+}
+
+function FichaLibro({ id }: { id: string }) {
+  const [f, setF] = useState<Ficha | null>(null);
+  const [cols, setCols] = useState<EstadoChronos['colecciones']>([]);
+  const [estado, setEstado] = useState<'cargando' | 'ok' | 'sin_sesion' | 'error'>('cargando');
+  const [error, setError] = useState('');
+  const cargar = useCallback(() => {
+    Promise.all([chronos.ficha(id), chronos.estado()])
+      .then(([x, e]) => (setF(x), setCols(e.colecciones), setEstado('ok')))
+      .catch((e) => {
+        if (e instanceof ApiError && e.status === 401) setEstado('sin_sesion');
+        else (setEstado('error'), setError(mensaje(e)));
+      });
+  }, [id]);
+  useEffect(cargar, [cargar]);
+  useEffect(() => {
+    if (estado === 'ok' && window.location.hash === '#avance') document.getElementById('avance')?.scrollIntoView();
+  }, [estado]);
+
+  const volver = (
+    <Link to={`${BASE_CHRONOS}?ver=biblioteca`} className="text-[14px] text-accent">
+      ← Biblioteca
+    </Link>
+  );
+  if (estado !== 'ok' || !f)
+    return (
+      <header className="pt-6">
+        {volver}
+        {estado === 'cargando' && (
+          <p role="status" className="mt-8 text-center text-muted">
+            Cargando…
+          </p>
+        )}
+        {estado === 'sin_sesion' && <SinSesion />}
+        {estado === 'error' && (
+          <p role="alert" className="mt-4 text-red-300">
+            {error}
+          </p>
+        )}
+      </header>
+    );
+  const l = f.libro;
+  const p = f.paquete?.datos;
+  return (
+    <>
+      <header className="pb-2 pt-6">
+        {volver}
+        <div className="mt-3 flex gap-4">
+          <div className="aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-md shadow-[0_8px_20px_rgba(0,0,0,0.5)] ring-1 ring-white/10">
+            <Portada libro={l} grande />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
+              {NOMBRE_ESTADO[l.estado]}
+              {l.archivado ? ' · Archivado' : ''}
+              {l.ronda > 1 ? ` · Relectura ${l.ronda}` : ''}
+            </p>
+            <h1 className="mt-1 font-display text-[24px] font-semibold leading-tight [overflow-wrap:anywhere]">{l.titulo}</h1>
+            {l.subtitulo && <p className="text-[14px] text-muted">{l.subtitulo}</p>}
+            <p className="mt-1 text-[15px]">{l.autor}</p>
+            <p className="mt-1 text-[13px] text-muted">
+              {[l.area && NOMBRE_AREA[l.area], NOMBRE_FORMATO[l.formato], l.edicion, l.isbn && `ISBN ${l.isbn}`].filter(Boolean).join(' · ')}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <div className="mt-3 space-y-3">
+        <Avance ficha={f} recargar={cargar} />
+        {p ? (
+          <CapasPaquete p={p} version={f.paquete!.version} origen={f.paquete!.origen} />
+        ) : (
+          <p className="rounded-2xl border border-white/10 bg-surface p-4 text-[14px] text-muted">
+            Este libro aún no tiene su ficha procesada. Cuando me pases el libro, te preparo la vista de 1 minuto, las ideas clave, el capítulo a capítulo, la crítica, las
+            aplicaciones en CAENE y las tarjetas de repaso, y aparecen aquí solas.
+          </p>
+        )}
+        <Notas ficha={f} recargar={cargar} />
+        <Diario ficha={f} />
+        <Ajustes ficha={f} colecciones={cols} recargar={cargar} />
+      </div>
+    </>
+  );
+}
+
+function Avance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
+  const l = ficha.libro;
+  const [pagina, setPagina] = useState(String(l.pagina_actual || ''));
+  const [nota, setNota] = useState('');
+  const [aviso, setAviso] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const pct = porcentaje(l.pagina_actual, l.paginas_total);
+  const enviar = async (b: Record<string, unknown>, ok: string) => {
+    setOcupado(true);
+    try {
+      await chronos.avance(l.id, { ...b, nota: nota || undefined });
+      setNota('');
+      setAviso(ok);
+      recargar();
+    } catch (e) {
+      setAviso(mensaje(e));
+    } finally {
+      setOcupado(false);
+    }
+  };
+  return (
+    <section id="avance" aria-labelledby="t-avance" className="rounded-2xl border border-accent/40 bg-card/70 p-4">
+      <h2 id="t-avance" className="font-display text-[19px] font-semibold">
+        Dónde vas
+      </h2>
+      <p className="mt-1 text-[15px]">
+        {l.paginas_total ? `Página ${l.pagina_actual} de ${l.paginas_total}${pct !== null ? ` · ${pct} %` : ''}` : `Página ${l.pagina_actual} · sin total de páginas`}
+        {ficha.paginas_leidas > 0 && <span className="text-muted"> · {ficha.paginas_leidas} páginas leídas en total</span>}
+      </p>
+      <div className="mt-2">
+        <BarraLectura libro={l} />
+      </div>
+      {l.estado === 'terminado' ? (
+        <button type="button" disabled={ocupado} className={`${boton} mt-3`} onClick={() => void enviar({ releer: true }, 'Empezaste una relectura.')}>
+          Releer desde el inicio
+        </button>
+      ) : (
+        <form
+          className="mt-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void enviar({ pagina }, 'Avance guardado.');
+          }}
+        >
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <label htmlFor="pagina" className="text-[14px] font-semibold">
+                Voy en la página
+              </label>
+              <input id="pagina" inputMode="numeric" value={pagina} onChange={(e) => setPagina(e.target.value)} className={campo} />
+            </div>
+            <button type="submit" disabled={ocupado || pagina === ''} className={botonPrincipal}>
+              Guardar
+            </button>
+          </div>
+          <label htmlFor="nota-sesion" className="mt-2 block text-[13px] text-muted">
+            Nota de la sesión (opcional)
+          </label>
+          <input id="nota-sesion" maxLength={1000} value={nota} onChange={(e) => setNota(e.target.value)} className={campo} />
+          {l.paginas_total && (
+            <button type="button" disabled={ocupado} className="mt-2 min-h-11 text-[14px] text-accent underline" onClick={() => void enviar({ terminar: true }, '¡Terminado!')}>
+              Lo terminé
+            </button>
+          )}
+        </form>
+      )}
+      <Aviso texto={aviso} />
+    </section>
+  );
+}
+
+function Lista({ items }: { items?: string[] }) {
+  if (!items?.length) return null;
+  return (
+    <ul className="mt-2 list-disc space-y-1 pl-5">
+      {items.map((x) => (
+        <li key={x}>{x}</li>
+      ))}
+    </ul>
+  );
+}
+function Parrafos({ texto }: { texto?: string }) {
+  if (!texto) return null;
+  return (
+    <>
+      {texto.split(/\n{2,}/).map((t, i) => (
+        <p key={i} className="mt-2 whitespace-pre-line">
+          {t}
+        </p>
+      ))}
+    </>
+  );
+}
+const etiquetaMat: Record<string, string> = {
+  nucleo: 'bg-accent text-bg',
+  palanca: 'border border-accent text-accent',
+  soporte: 'border border-white/20 text-muted',
+};
+
+function CapasPaquete({ p, version, origen }: { p: NonNullable<Ficha['paquete']>['datos']; version: string; origen: string }) {
+  const v = p.veredicto;
+  return (
+    <>
+      <Capa titulo="En 1 minuto" abierta>
+        {p.tesis && <p className="font-display text-[17px] leading-snug">{p.tesis}</p>}
+        {p.para_ti && (
+          <p className="mt-3">
+            <span className="font-semibold">Por qué te importa: </span>
+            {p.para_ti}
+          </p>
+        )}
+        <Lista items={p.vista_rapida} />
+        {p.contraintuitivo && (
+          <p className="mt-3">
+            <span className="font-semibold">Lo contraintuitivo: </span>
+            {p.contraintuitivo}
+          </p>
+        )}
+        {v && (
+          <div className="mt-4 rounded-xl border border-white/10 bg-bg p-3">
+            <p className="text-[13px] font-semibold uppercase tracking-[0.1em] text-accent">
+              Veredicto · {v.nota}/10 · {NOMBRE_LECTURA[v.lectura]}
+            </p>
+            <p className="mt-1">{v.porque}</p>
+            {v.capitulos_clave?.length ? <p className="mt-1 text-[14px] text-muted">Capítulos clave: {v.capitulos_clave.join(', ')}</p> : null}
+            {v.criterios.length > 0 && (
+              <ul className="mt-2 space-y-1 text-[14px]">
+                {v.criterios.map((c) => (
+                  <li key={c.nombre}>
+                    <span className="font-semibold">
+                      {c.nombre} {c.nota}/10:
+                    </span>{' '}
+                    {c.porque}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        {p.pregunta && <p className="mt-3 italic">{p.pregunta}</p>}
+      </Capa>
+      {p.resumen && (
+        <Capa titulo="En 1 página">
+          <Parrafos texto={p.resumen} />
+        </Capa>
+      )}
+      {p.ideas?.length ? (
+        <Capa titulo={`Ideas clave (${p.ideas.length})`}>
+          <ol className="space-y-4">
+            {p.ideas.map((i) => (
+              <li key={i.id} className="border-b border-white/10 pb-4 last:border-0 last:pb-0">
+                <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-[0.08em] ${etiquetaMat[i.materialidad]}`}>
+                  {NOMBRE_MATERIALIDAD[i.materialidad]}
+                </span>
+                <h3 className="mt-1 font-display text-[17px] font-semibold leading-snug">{i.titulo}</h3>
+                <p className="mt-1">{i.que_dice}</p>
+                {i.mecanismo && (
+                  <p className="mt-1">
+                    <span className="font-semibold">Cómo funciona: </span>
+                    {i.mecanismo}
+                  </p>
+                )}
+                {i.ejemplo && (
+                  <p className="mt-1">
+                    <span className="font-semibold">En el libro: </span>
+                    {i.ejemplo}
+                  </p>
+                )}
+                {i.usar_cuando && (
+                  <p className="mt-1">
+                    <span className="font-semibold">Úsala cuando: </span>
+                    {i.usar_cuando}
+                  </p>
+                )}
+                {i.evitar_cuando && (
+                  <p className="mt-1">
+                    <span className="font-semibold">Evítala cuando: </span>
+                    {i.evitar_cuando}
+                  </p>
+                )}
+                {i.mal_uso && (
+                  <p className="mt-1">
+                    <span className="font-semibold">Mal uso típico: </span>
+                    {i.mal_uso}
+                  </p>
+                )}
+                {(i.paginas || i.capitulo) && (
+                  <p className="mt-1 text-[13px] text-muted">{[i.capitulo && `Cap. ${i.capitulo}`, i.paginas && `pp. ${i.paginas}`].filter(Boolean).join(' · ')}</p>
+                )}
+                {i.evidencias?.map((e) => (
+                  <p key={e.afirmacion} className="mt-1 text-[13px] text-muted">
+                    Evidencia: {e.afirmacion}
+                    {e.ubicacion ? ` (${e.ubicacion})` : ''}
+                    {e.limites ? ` · Límites: ${e.limites}` : ''}
+                  </p>
+                ))}
+              </li>
+            ))}
+          </ol>
+        </Capa>
+      ) : null}
+      {p.capitulos?.length ? (
+        <Capa titulo="Capítulo a capítulo">
+          <ol className="space-y-3">
+            {p.capitulos.map((c) => (
+              <li key={c.n}>
+                <p className="font-semibold">
+                  {c.n}. {c.titulo}
+                  {c.paginas && <span className="font-normal text-muted"> · pp. {c.paginas}</span>}
+                </p>
+                <p className="mt-0.5">{c.esencia}</p>
+              </li>
+            ))}
+          </ol>
+        </Capa>
+      ) : null}
+      {p.profundo && (
+        <Capa titulo="A fondo">
+          <Parrafos texto={p.profundo} />
+        </Capa>
+      )}
+      {p.red_team && (
+        <Capa titulo="Crítica (Red Team)">
+          {p.red_team.respaldo && (
+            <p>
+              <span className="font-semibold">Qué tan respaldado está: </span>
+              {p.red_team.respaldo}
+            </p>
+          )}
+          {p.red_team.criticas?.map((c) => (
+            <p key={c.texto} className="mt-2">
+              {c.texto}
+              {c.fuente && (
+                <span className="text-muted">
+                  {' '}
+                  —{' '}
+                  {c.url ? (
+                    <a href={c.url} target="_blank" rel="noopener noreferrer" className="text-accent underline">
+                      {c.fuente}
+                    </a>
+                  ) : (
+                    c.fuente
+                  )}
+                </span>
+              )}
+            </p>
+          ))}
+          {p.red_team.limites && (
+            <p className="mt-2">
+              <span className="font-semibold">Límites: </span>
+              {p.red_team.limites}
+            </p>
+          )}
+          {p.red_team.riesgo && (
+            <p className="mt-2">
+              <span className="font-semibold">Riesgo si lo aplicas mal: </span>
+              {p.red_team.riesgo}
+            </p>
+          )}
+        </Capa>
+      )}
+      {p.aplicacion && (
+        <Capa titulo="Aplicación en CAENE">
+          {p.aplicacion.propuestas?.map((x) => (
+            <div key={x.titulo} className="mt-2">
+              <p className="font-semibold">
+                {x.titulo} <span className="text-[12px] font-normal text-muted">(propuesta)</span>
+              </p>
+              <p>{x.detalle}</p>
+            </div>
+          ))}
+          {p.aplicacion.ejercicios?.length ? <p className="mt-3 font-semibold">Ejercicios</p> : null}
+          <Lista items={p.aplicacion.ejercicios} />
+          {p.aplicacion.acciones?.length ? <p className="mt-3 font-semibold">Acciones</p> : null}
+          <Lista items={p.aplicacion.acciones} />
+        </Capa>
+      )}
+      {p.conexiones?.length ? (
+        <Capa titulo="Conexiones">
+          <ul className="space-y-2">
+            {p.conexiones.map((c, i) => (
+              <li key={i}>
+                <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">{NOMBRE_RELACION[c.relacion]}</span>{' '}
+                {c.hacia_libro ? (
+                  <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(c.hacia_libro)}`} className="font-semibold underline">
+                    {c.hacia}
+                  </Link>
+                ) : (
+                  <span className="font-semibold">{c.hacia}</span>
+                )}
+                <p>{c.porque}</p>
+              </li>
+            ))}
+          </ul>
+        </Capa>
+      ) : null}
+      {p.tarjetas?.length || p.quiz?.length ? (
+        <Capa titulo="Tarjetas de repaso">
+          <ul className="space-y-2">
+            {p.tarjetas?.map((t) => (
+              <li key={t.id}>
+                <details className="rounded-xl border border-white/10 bg-bg p-3">
+                  <summary className="cursor-pointer font-medium">{t.pregunta}</summary>
+                  <p className="mt-2">{t.respuesta}</p>
+                </details>
+              </li>
+            ))}
+            {p.quiz?.map((t) => (
+              <li key={t.id}>
+                <details className="rounded-xl border border-white/10 bg-bg p-3">
+                  <summary className="cursor-pointer font-medium">{t.pregunta}</summary>
+                  <p className="mt-2 text-muted">Respuesta modelo: {t.respuesta_modelo}</p>
+                </details>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[13px] text-muted">El repaso espaciado diario de todos tus libros llega en la entrega 2.</p>
+        </Capa>
+      ) : null}
+      {p.citas?.length ? (
+        <Capa titulo="Citas">
+          <ul className="space-y-3">
+            {p.citas.map((c) => (
+              <li key={c.texto}>
+                <blockquote className="border-l-2 border-accent pl-3 italic">{c.texto}</blockquote>
+                <p className="mt-0.5 text-[13px] text-muted">p. {c.pagina}</p>
+              </li>
+            ))}
+          </ul>
+        </Capa>
+      ) : null}
+      {p.linkedin?.length ? (
+        <Capa titulo="Ideas para LinkedIn">
+          <Lista items={p.linkedin} />
+        </Capa>
+      ) : null}
+      {p.curaduria?.length ? (
+        <Capa titulo="Para seguir">
+          <ul className="space-y-2">
+            {p.curaduria.map((c) => (
+              <li key={c.titulo}>
+                <span className="text-[12px] uppercase tracking-[0.08em] text-muted">{c.tipo}</span>{' '}
+                {c.url ? (
+                  <a href={c.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent underline">
+                    {c.titulo}
+                  </a>
+                ) : (
+                  <span className="font-semibold">{c.titulo}</span>
+                )}
+                {c.autor && <span className="text-muted"> · {c.autor}</span>}
+                {c.nota && <p>{c.nota}</p>}
+              </li>
+            ))}
+          </ul>
+        </Capa>
+      ) : null}
+      {p.glosario?.length ? (
+        <Capa titulo="Glosario">
+          <dl className="space-y-2">
+            {p.glosario.map((g) => (
+              <div key={g.termino}>
+                <dt className="font-semibold">{g.termino}</dt>
+                <dd>{g.definicion}</dd>
+              </div>
+            ))}
+          </dl>
+        </Capa>
+      ) : null}
+      <p className="px-1 text-[12px] text-muted">
+        Ficha {origen === 'v1.5' ? 'importada de CHRONOS v1.5' : 'procesada'} · versión {version}
+      </p>
+    </>
+  );
+}
+
+function Notas({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
+  const l = ficha.libro;
+  const clave = `nota:${l.id}`;
+  const [tipo, setTipo] = useState<TipoNota>('nota');
+  const [texto, setTexto] = useState(() => borrador.leer(clave));
+  const [pagina, setPagina] = useState('');
+  const [aviso, setAviso] = useState('');
+  const [editando, setEditando] = useState<Nota | null>(null);
+  const idNota = useRef(uid());
+  const [ultimaBorrada, setUltimaBorrada] = useState<string | null>(null);
+  useEffect(() => borrador.guardar(clave, editando ? '' : texto), [clave, texto, editando]);
+
+  async function guardar() {
+    try {
+      if (editando) {
+        await chronos.editarNota(editando.id, { tipo, texto, pagina });
+        setEditando(null);
+      } else {
+        await chronos.nota(l.id, {
+          cliente_id: idNota.current,
+          tipo,
+          texto,
+          pagina: pagina || undefined,
+        });
+        idNota.current = uid();
+      }
+      setTexto('');
+      setPagina('');
+      borrador.guardar(clave, '');
+      setAviso('Nota guardada.');
+      recargar();
+    } catch (e) {
+      setAviso(mensaje(e));
+    }
+  }
+  function exportar() {
+    const md = [`# ${l.titulo}`, `${l.autor}`, '', ...ficha.notas.map((n) => `- **${NOMBRE_TIPO_NOTA[n.tipo]}**${n.pagina ? ` (p. ${n.pagina})` : ''}: ${n.texto}`)].join('\n');
+    descargar(
+      `notas-${
+        l.titulo
+          .slice(0, 40)
+          .replace(/[^\p{L}\p{N} _-]/gu, '')
+          .trim() || 'libro'
+      }.md`,
+      md,
+      'text/markdown',
+    );
+  }
+  return (
+    <section aria-labelledby="t-notas" className="rounded-2xl border border-white/10 bg-surface p-4">
+      <div className="flex items-baseline justify-between">
+        <h2 id="t-notas" className="font-display text-[19px] font-semibold">
+          Mis notas ({ficha.notas.length})
+        </h2>
+        {ficha.notas.length > 0 && (
+          <button type="button" onClick={exportar} className="min-h-11 text-[14px] text-accent underline">
+            Exportar
+          </button>
+        )}
+      </div>
+      <form
+        className="mt-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void guardar();
+        }}
+      >
+        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Tipo de nota">
+          {TIPOS_NOTA.map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="radio"
+              aria-checked={tipo === t}
+              onClick={() => setTipo(t)}
+              className={`min-h-9 rounded-full px-3 text-[13px] ${tipo === t ? 'bg-accent font-semibold text-bg' : 'border border-white/15'}`}
+            >
+              {NOMBRE_TIPO_NOTA[t]}
+            </button>
+          ))}
+        </div>
+        <label htmlFor="texto-nota" className="sr-only">
+          Texto de la nota
+        </label>
+        <textarea
+          id="texto-nota"
+          rows={4}
+          maxLength={4000}
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          className={`${campo} mt-2`}
+          placeholder="Lo que te llevas, en tus palabras"
+        />
+        <div className="mt-2 flex items-end gap-2">
+          <div className="w-28">
+            <label htmlFor="pagina-nota" className="text-[13px] text-muted">
+              Página{tipo === 'cita' ? ' (obligatoria)' : ''}
+            </label>
+            <input id="pagina-nota" value={pagina} maxLength={40} onChange={(e) => setPagina(e.target.value)} className={campo} />
+          </div>
+          <button type="submit" disabled={!texto.trim() || (tipo === 'cita' && !pagina.trim())} className={botonPrincipal}>
+            {editando ? 'Guardar cambios' : 'Guardar nota'}
+          </button>
+          {editando && (
+            <button
+              type="button"
+              className={boton}
+              onClick={() => {
+                setEditando(null);
+                setTexto('');
+                setPagina('');
+              }}
+            >
+              Cancelar
+            </button>
+          )}
+        </div>
+      </form>
+      <Aviso texto={aviso} />
+      {ultimaBorrada && (
+        <button
+          type="button"
+          className="min-h-11 text-[14px] text-accent underline"
+          onClick={() =>
+            void chronos.editarNota(ultimaBorrada, { borrar: false }).then(() => {
+              setUltimaBorrada(null);
+              recargar();
+            })
+          }
+        >
+          Deshacer borrado
+        </button>
+      )}
+      <ul className="mt-3 space-y-3" aria-label="Notas guardadas">
+        {ficha.notas.map((n) => (
+          <li key={n.id} className="rounded-xl border border-white/10 bg-bg p-3">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">
+              {NOMBRE_TIPO_NOTA[n.tipo]}
+              {n.pagina ? ` · p. ${n.pagina}` : ''} <span className="font-normal normal-case tracking-normal text-muted">· {fecha.format(new Date(n.creado))}</span>
+            </p>
+            <p className={`mt-1 whitespace-pre-line [overflow-wrap:anywhere] ${n.tipo === 'cita' ? 'italic' : ''}`}>{n.texto}</p>
+            <div className="mt-1 flex gap-3 text-[13px]">
+              <button
+                type="button"
+                className="min-h-9 text-muted underline"
+                onClick={() => {
+                  setEditando(n);
+                  setTipo(n.tipo);
+                  setTexto(n.texto);
+                  setPagina(n.pagina ?? '');
+                  document.getElementById('texto-nota')?.focus();
+                }}
+              >
+                Editar
+              </button>
+              <button
+                type="button"
+                className="min-h-9 text-muted underline"
+                onClick={() =>
+                  void chronos.editarNota(n.id, { borrar: true }).then(() => {
+                    setUltimaBorrada(n.id);
+                    setAviso('Nota enviada a la papelera.');
+                    recargar();
+                  })
+                }
+              >
+                Borrar
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Diario({ ficha }: { ficha: Ficha }) {
+  if (!ficha.sesiones.length) return null;
+  return (
+    <Capa titulo={`Diario de lectura (${ficha.sesiones.length})`}>
+      <ol className="space-y-2">
+        {ficha.sesiones.map((s) => (
+          <li key={s.id} className="text-[14px]">
+            <span className="text-muted">{fechaHora.format(new Date(s.creado))}</span> ·{' '}
+            {s.hasta === 0 && s.desde === 0 ? `Empezaste la lectura ${s.ronda}` : s.hasta < s.desde ? `Corregiste a la página ${s.hasta}` : `Páginas ${s.desde} → ${s.hasta}`}
+            {s.ronda > 1 && s.hasta > 0 ? ` (lectura ${s.ronda})` : ''}
+            {s.nota && <p className="text-[14px]">{s.nota}</p>}
+          </li>
+        ))}
+      </ol>
+    </Capa>
+  );
+}
+
+function Ajustes({ ficha, colecciones, recargar }: { ficha: Ficha; colecciones: EstadoChronos['colecciones']; recargar: () => void }) {
+  const { go } = useRouter();
+  const l = ficha.libro;
+  const [aviso, setAviso] = useState('');
+  const [total, setTotal] = useState(l.paginas_total ? String(l.paginas_total) : '');
+  const [area, setArea] = useState<string>(l.area ?? '');
+  const cambiar = async (b: Record<string, unknown>, ok: string) => {
+    try {
+      await chronos.editar(l.id, b);
+      setAviso(ok);
+      recargar();
+    } catch (e) {
+      setAviso(mensaje(e));
+    }
+  };
+  return (
+    <Capa titulo="Datos del libro">
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label htmlFor="a-total" className="text-[14px] font-semibold">
+            Total de páginas
+          </label>
+          <input
+            id="a-total"
+            inputMode="numeric"
+            value={total}
+            onChange={(e) => setTotal(e.target.value)}
+            onBlur={() => total !== String(l.paginas_total ?? '') && void cambiar({ paginas_total: total || null }, 'Total actualizado.')}
+            className={campo}
+          />
+        </div>
+        <div>
+          <label htmlFor="a-area" className="text-[14px] font-semibold">
+            Área
+          </label>
+          <select
+            id="a-area"
+            value={area}
+            onChange={(e) => {
+              setArea(e.target.value);
+              void cambiar({ area: e.target.value || null }, 'Área actualizada.');
+            }}
+            className={campo}
+          >
+            <option value="">Sin área</option>
+            {AREAS.map((a) => (
+              <option key={a} value={a}>
+                {NOMBRE_AREA[a]}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <p className="mt-3 text-[14px] font-semibold">Estado</p>
+      <div className="mt-1 flex flex-wrap gap-1.5">
+        {(['pausa', 'abandonado', 'leyendo'] as const)
+          .filter((s) => s !== l.estado)
+          .map((s) => (
+            <button
+              key={s}
+              type="button"
+              className="min-h-9 rounded-full border border-white/15 px-3 text-[13px]"
+              onClick={() => void cambiar({ estado: s }, `Marcado: ${NOMBRE_ESTADO[s]}.`)}
+            >
+              {s === 'leyendo' ? 'Retomar' : NOMBRE_ESTADO[s]}
+            </button>
+          ))}
+      </div>
+      {colecciones.length > 0 && (
+        <fieldset className="mt-3">
+          <legend className="text-[14px] font-semibold">Colecciones</legend>
+          {colecciones.map((c) => (
+            <label key={c.id} className="flex min-h-11 items-center gap-2 text-[15px]">
+              <input
+                type="checkbox"
+                className="h-5 w-5 accent-[var(--color-accent)]"
+                checked={l.colecciones.includes(c.id)}
+                onChange={(e) =>
+                  void cambiar(
+                    {
+                      colecciones: e.target.checked ? [...l.colecciones, c.id] : l.colecciones.filter((x) => x !== c.id),
+                    },
+                    'Colecciones actualizadas.',
+                  )
+                }
+              />
+              {c.nombre}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <label className={`${boton} mt-3 flex cursor-pointer items-center justify-center`}>
+        {l.tiene_portada ? 'Cambiar portada' : 'Poner portada'}
+        <input
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file)
+              reducirImagen(file).then(
+                (uri) => cambiar({ portada: uri }, 'Portada actualizada.'),
+                () => setAviso('No pude leer esa imagen.'),
+              );
+          }}
+        />
+      </label>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={boton}
+          onClick={() => void cambiar({ archivar: !l.archivado }, l.archivado ? 'Vuelve a tu estante.' : 'Archivado. Lo ves con «Ver archivados».')}
+        >
+          {l.archivado ? 'Desarchivar' : 'Archivar'}
+        </button>
+        <button
+          type="button"
+          className={`${boton} text-red-300`}
+          onClick={() => {
+            if (!confirm(`¿Enviar «${l.titulo}» a la papelera? Puedes recuperarlo desde Datos → Papelera.`)) return;
+            void chronos.editar(l.id, { borrar: true }).then(
+              () => go(`${BASE_CHRONOS}?ver=biblioteca`),
+              (e) => setAviso(mensaje(e)),
+            );
+          }}
+        >
+          Enviar a la papelera
+        </button>
+      </div>
+      <Aviso texto={aviso} />
+    </Capa>
+  );
+}

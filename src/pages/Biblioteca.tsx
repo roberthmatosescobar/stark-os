@@ -217,8 +217,8 @@ export function Biblioteca() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <Link to="/explorar" className="text-[14px] text-accent">
-          ← Mi espacio
+        <Link to="/explorar/chronos" className="text-[14px] text-accent">
+          ← Chronos
         </Link>
         <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">Biblioteca</h1>
         <p className="mt-1 text-[15px] text-muted">Cada lunes: 7 libros elegidos para ti más una recomendación especial, novedades, podcasts y canales.</p>

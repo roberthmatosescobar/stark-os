@@ -1,0 +1,179 @@
+// Chronos · API privada: registro, duplicados, avance, notas, paquetes del repositorio, migración v1.5, respaldo y restauración.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+// @ts-expect-error módulo JS de pruebas
+import { startServer } from '../server.mjs';
+import { estadoV15, paqueteMinimo } from './chronos.test';
+
+let server: any;
+let cookie = '';
+const llamar = (path: string, init: RequestInit = {}) =>
+  fetch(server.url + path, { ...init, headers: { 'Content-Type': 'application/json', Origin: server.url, Cookie: cookie, ...(init.headers ?? {}) } }).then(
+    async (r) => ({ status: r.status, body: (await r.json().catch(() => null)) as any }),
+  );
+const post = (path: string, body: unknown) => llamar(path, { method: 'POST', body: JSON.stringify(body) });
+const uid = () => crypto.randomUUID();
+const PORTADA = 'data:image/jpeg;base64,/9j/' + 'A'.repeat(400);
+
+beforeAll(async () => {
+  server = await startServer(8833);
+  cookie = server.crearSesion();
+}, 120_000);
+afterAll(() => server?.stop());
+
+describe('Chronos', () => {
+  let libroId = '';
+
+  it('sin sesión no hay acceso', async () => {
+    const r = await fetch(server.url + '/api/private/chronos');
+    expect(r.status).toBe(401);
+  });
+
+  it('registra un libro, detecta duplicados y guarda la portada', async () => {
+    const vacio = await post('/api/private/chronos/libro', { cliente_id: uid(), titulo: '', autor: 'x' });
+    expect(vacio.status).toBe(400);
+    const malTotal = await post('/api/private/chronos/libro', { cliente_id: uid(), titulo: 'T', autor: 'A', paginas_total: 12.5 });
+    expect(malTotal.status).toBe(400);
+    const id = uid();
+    const r = await post('/api/private/chronos/libro', { cliente_id: id, titulo: 'Estrategia esencial', autor: 'Elena Vidal', paginas_total: 200, area: 'corpcaene', isbn: '978-0-00-000000-2', portada: PORTADA });
+    expect(r.body.libro).toMatchObject({ id: `L-${id}`, estado: 'pendiente', paginas_total: 200, isbn: '9780000000002', tiene_portada: true });
+    libroId = r.body.libro.id;
+    // Doble toque: mismo id no crea otro.
+    expect((await post('/api/private/chronos/libro', { cliente_id: id, titulo: 'Estrategia esencial', autor: 'Elena Vidal' })).body.repetido).toBe(true);
+    const dup = await post('/api/private/chronos/libro', { cliente_id: uid(), titulo: 'ESTRATEGIA esencial', autor: 'elena vidal' });
+    expect(dup.status).toBe(409);
+    expect(dup.body.existente.id).toBe(libroId);
+    const forzado = await post('/api/private/chronos/libro', { cliente_id: uid(), titulo: 'Estrategia esencial', autor: 'Elena Vidal', edicion: 'Segunda', confirmar_duplicado: true });
+    expect(forzado.body.libro.id).not.toBe(libroId);
+    const img = await fetch(`${server.url}/api/private/chronos/portada/${libroId}`, { headers: { Cookie: cookie } });
+    expect(img.headers.get('content-type')).toBe('image/jpeg');
+    expect(img.headers.get('cache-control')).toMatch(/private/);
+  });
+
+  it('avance: 84 → 100 de 200, corrección sin duplicar, final y relectura', async () => {
+    const av = (b: object) => post(`/api/private/chronos/libro/${libroId}/avance`, { cliente_id: uid(), ...b });
+    expect((await av({ pagina: 201 })).status).toBe(400);
+    expect((await av({ pagina: -1 })).status).toBe(400);
+    expect((await av({ pagina: 1.5 })).status).toBe(400);
+    expect((await av({ pagina: 84 })).body).toMatchObject({ pagina: 84, estado: 'leyendo' });
+    const sid = uid();
+    await post(`/api/private/chronos/libro/${libroId}/avance`, { cliente_id: sid, pagina: 120 });
+    expect((await post(`/api/private/chronos/libro/${libroId}/avance`, { cliente_id: sid, pagina: 120 })).body.repetido).toBe(true);
+    await av({ pagina: 100 }); // corrección
+    let f = (await llamar(`/api/private/chronos/libro/${libroId}`)).body;
+    expect(f.libro).toMatchObject({ pagina_actual: 100, estado: 'leyendo' });
+    expect(f.paginas_leidas).toBe(120);
+    expect(f.sesiones).toHaveLength(3);
+    expect((await av({ pagina: 200 })).body.estado).toBe('terminado');
+    expect((await av({ releer: true })).body).toMatchObject({ pagina: 0, ronda: 2, estado: 'leyendo' });
+    await av({ pagina: 30 });
+    f = (await llamar(`/api/private/chronos/libro/${libroId}`)).body;
+    expect(f.paginas_leidas).toBe(230);
+    const pausa = await post(`/api/private/chronos/libro/${libroId}`, { estado: 'pausa' });
+    expect(pausa.body.libro.estado).toBe('pausa');
+    expect((await av({ pagina: 31 })).body.estado).toBe('leyendo');
+    expect((await post(`/api/private/chronos/libro/${libroId}`, { paginas_total: 10 })).status).toBe(400);
+  });
+
+  it('notas: el HTML se guarda como texto, la cita exige página, borrar se deshace', async () => {
+    const n = (b: object) => post(`/api/private/chronos/libro/${libroId}/nota`, { cliente_id: uid(), ...b });
+    expect((await n({ tipo: 'cita', texto: 'Una cita' })).status).toBe(400);
+    expect((await n({ tipo: 'otro', texto: 'x' })).status).toBe(400);
+    const r = await n({ tipo: 'idea', texto: '<b>Preguntar qué resultado espera el aliado</b>' });
+    await n({ tipo: 'cita', texto: 'Cita breve.', pagina: '84' });
+    let f = (await llamar(`/api/private/chronos/libro/${libroId}`)).body;
+    expect(f.notas.map((x: any) => x.texto)).toContain('<b>Preguntar qué resultado espera el aliado</b>');
+    await post(`/api/private/chronos/nota/${r.body.id}`, { borrar: true });
+    f = (await llamar(`/api/private/chronos/libro/${libroId}`)).body;
+    expect(f.notas).toHaveLength(1);
+    expect((await llamar('/api/private/chronos/papelera')).body.notas).toHaveLength(1);
+    await post(`/api/private/chronos/nota/${r.body.id}`, { borrar: false });
+    expect((await llamar(`/api/private/chronos/libro/${libroId}`)).body.notas).toHaveLength(2);
+    const est = (await llamar('/api/private/chronos')).body;
+    expect(est.libros.find((l: any) => l.id === libroId).idea).toBe('<b>Preguntar qué resultado espera el aliado</b>');
+  });
+
+  it('colecciones y archivar sin perder notas', async () => {
+    const c = (await post('/api/private/chronos/coleccion', { nombre: 'Patrocinios' })).body;
+    await post(`/api/private/chronos/libro/${libroId}`, { colecciones: [c.id, 'C-noexiste'], archivar: true });
+    const est = (await llamar('/api/private/chronos')).body;
+    const l = est.libros.find((x: any) => x.id === libroId);
+    expect(l.colecciones).toEqual([c.id]);
+    expect(l.archivado).toBeTruthy();
+    expect(l.n_notas).toBe(2);
+    await post(`/api/private/chronos/libro/${libroId}`, { archivar: false });
+  });
+
+  it('ISBN por Open Library: sugiere datos y portada sin guardar nada', async () => {
+    const antes = (await llamar('/api/private/chronos')).body.libros.length;
+    const r = await llamar('/api/private/chronos/isbn?isbn=978-0-00-000000-2');
+    expect(r.body.sugerencia).toMatchObject({ titulo: 'Libro de prueba', autor: 'Autora de Prueba', paginas_total: 240 });
+    expect(r.body.sugerencia.portada).toMatch(/^data:image\/jpeg;base64,/);
+    expect((await llamar('/api/private/chronos/isbn?isbn=9781111111111')).status).toBe(404);
+    expect((await llamar('/api/private/chronos/isbn?isbn=12')).status).toBe(400);
+    expect((await llamar('/api/private/chronos')).body.libros.length).toBe(antes);
+  });
+
+  it('los paquetes llegan solos del repositorio privado, se enlazan al libro manual por ISBN y no se recargan si no cambian', async () => {
+    const paquete = paqueteMinimo({
+      libro: { titulo: 'Estrategia esencial', autor: 'Elena Vidal', isbn: '9780000000002', paginas: 999 },
+      portada: PORTADA,
+      tesis: 'Tesis del libro.',
+      ideas: [{ id: 'i1', titulo: 'Beneficio del aliado', materialidad: 'nucleo', que_dice: 'Qué busca cada parte.', paginas: '84-86' }],
+      citas: [{ texto: 'Cita corta.', pagina: '85' }],
+    });
+    server.ediciones.chronos.push({ path: 'chronos/libros/CH-PRUEBA.json', sha: 'sha-1', contenido: JSON.stringify(paquete) });
+    server.ediciones.chronos.push({ path: 'chronos/libros/roto.json', sha: 'sha-2', contenido: '{no es json' });
+    const s = (await post('/api/private/chronos/sincronizar', {})).body.resultado;
+    expect(s.cargados).toEqual(['CH-PRUEBA v1.0']);
+    expect(s.errores).toEqual([{ archivo: 'roto.json', motivo: 'El archivo no es JSON válido.' }]);
+    const f = (await llamar(`/api/private/chronos/libro/${libroId}`)).body;
+    expect(f.libro.paquete_id).toBe('CH-PRUEBA');
+    expect(f.libro.paginas_total).toBe(200); // lo tuyo se respeta
+    expect(f.paquete.datos.ideas[0].titulo).toBe('Beneficio del aliado');
+    expect(f.paquete.datos.portada).toBeUndefined();
+    const est = (await llamar('/api/private/chronos')).body;
+    expect(est.libros.filter((l: any) => l.titulo === 'Estrategia esencial' && !l.edicion)).toHaveLength(1);
+    const s2 = (await post('/api/private/chronos/sincronizar', {})).body.resultado;
+    expect(s2.cargados).toEqual([]);
+  });
+
+  it('migración v1.5: vista previa, confirmación, repetir no duplica y un archivo dañado no cambia nada', async () => {
+    const antes = (await llamar('/api/private/chronos')).body.libros.length;
+    expect((await post('/api/private/chronos/importar-v15', { estado: { nada: 1 }, confirmar: true })).status).toBe(400);
+    expect((await llamar('/api/private/chronos')).body.libros.length).toBe(antes);
+    const vista = (await post('/api/private/chronos/importar-v15', { estado: { schema: 'chronos.backup.v1', state: estadoV15() } })).body;
+    expect(vista).toMatchObject({ aplicado: false, nuevos: 2, ya_importados: 0 });
+    expect(vista.conteos).toMatchObject({ libros: 2, ideas: 3, relaciones_huerfanas: 1 });
+    expect((await llamar('/api/private/chronos')).body.libros.length).toBe(antes);
+    const hecho = (await post('/api/private/chronos/importar-v15', { estado: estadoV15(), confirmar: true })).body;
+    expect(hecho.aplicado).toBe(true);
+    const despues = (await llamar('/api/private/chronos')).body.libros;
+    expect(despues.length).toBe(antes + 2);
+    expect(despues.find((l: any) => l.id === 'CH-UNO')).toMatchObject({ paginas_total: 120, tiene_portada: true });
+    const otra = (await post('/api/private/chronos/importar-v15', { estado: estadoV15(), confirmar: true })).body;
+    expect(otra).toMatchObject({ nuevos: 0, ya_importados: 2 });
+    expect((await llamar('/api/private/chronos')).body.libros.length).toBe(antes + 2);
+    expect(server.sql('SELECT COUNT(*) AS n FROM ch_legado')[0].n).toBe(1);
+  });
+
+  it('respaldo: exporta, restaura en una base vacía igual a la original y rechaza un respaldo alterado', async () => {
+    const r = (await llamar('/api/private/chronos/respaldo')).body.respaldo;
+    expect(r.formato).toBe('stark-chronos-respaldo/1');
+    const alterado = structuredClone(r);
+    alterado.datos.ch_nota[0].texto = 'cambiado';
+    expect((await post('/api/private/chronos/restaurar', { respaldo: alterado, confirmar: true })).status).toBe(400);
+    const igual = (await post('/api/private/chronos/restaurar', { respaldo: r })).body;
+    expect(Object.values(igual.nuevos).every((n) => n === 0)).toBe(true);
+    for (const t of ['ch_libro', 'ch_sesion', 'ch_nota', 'ch_coleccion', 'ch_coleccion_libro', 'ch_paquete', 'ch_portada', 'ch_legado']) server.sql(`DELETE FROM ${t}`);
+    expect((await llamar('/api/private/chronos')).body.libros).toHaveLength(0);
+    const vista = (await post('/api/private/chronos/restaurar', { respaldo: r })).body;
+    expect(vista.nuevos.ch_libro).toBe(r.conteos.ch_libro);
+    expect((await llamar('/api/private/chronos')).body.libros).toHaveLength(0);
+    await post('/api/private/chronos/restaurar', { respaldo: r, confirmar: true });
+    const de_nuevo = (await llamar('/api/private/chronos/respaldo')).body.respaldo;
+    expect(de_nuevo.conteos).toEqual(r.conteos);
+    expect(de_nuevo.sha256).toBe(r.sha256);
+    const img = await fetch(`${server.url}/api/private/chronos/portada/${libroId}`, { headers: { Cookie: cookie } });
+    expect(img.status).toBe(200);
+  });
+});
