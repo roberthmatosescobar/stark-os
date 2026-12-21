@@ -37,5 +37,18 @@
    "raschka-build",
    "latorre-etica"
   ]
+ },
+ {
+  "semana": "2026-W52",
+  "libros": [
+   "agrawal-prediction",
+   "suleyman-wave",
+   "gallo-ted",
+   "christian-alignment",
+   "matthes-python",
+   "hoffman-superagency",
+   "lamarre-rewired",
+   "bennett-history"
+  ]
  }
 ]
