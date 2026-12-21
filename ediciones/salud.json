@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-20T23:49:54.546Z",
+ "generado": "2026-12-21T04:22:51.696Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -22,7 +22,7 @@
    "nombre": "gob.pe · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 11,
+   "vigentes": 12,
    "error": null
   },
   {
@@ -38,7 +38,7 @@
    "nombre": "El Comercio",
    "ok": true,
    "notas": 100,
-   "vigentes": 5,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -53,15 +53,15 @@
    "id": "gestion",
    "nombre": "Gestión",
    "ok": true,
-   "notas": 95,
-   "vigentes": 36,
+   "notas": 98,
+   "vigentes": 34,
    "error": null
   },
   {
    "id": "gestion-economia",
    "nombre": "Gestión Economía",
    "ok": true,
-   "notas": 42,
+   "notas": 44,
    "vigentes": 20,
    "error": null
   },
@@ -70,7 +70,7 @@
    "nombre": "Infobae Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 9,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -86,7 +86,7 @@
    "nombre": "Enfoque Derecho",
    "ok": true,
    "notas": 10,
-   "vigentes": 4,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -94,7 +94,7 @@
    "nombre": "El Comercio · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 28,
+   "vigentes": 29,
    "error": null
   },
   {
@@ -166,7 +166,7 @@
    "nombre": "Infobae Tecno",
    "ok": true,
    "notas": 100,
-   "vigentes": 95,
+   "vigentes": 94,
    "error": null
   },
   {
@@ -230,7 +230,7 @@
    "nombre": "Reuters",
    "ok": true,
    "notas": 100,
-   "vigentes": 23,
+   "vigentes": 19,
    "error": null
   },
   {
@@ -254,7 +254,7 @@
    "nombre": "McKinsey",
    "ok": true,
    "notas": 50,
-   "vigentes": 21,
+   "vigentes": 16,
    "error": null
   },
   {
@@ -262,7 +262,7 @@
    "nombre": "Harvard Business Review",
    "ok": true,
    "notas": 100,
-   "vigentes": 7,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -278,7 +278,7 @@
    "nombre": "MIT Technology Review en español",
    "ok": true,
    "notas": 100,
-   "vigentes": 12,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -286,7 +286,7 @@
    "nombre": "South China Morning Post",
    "ok": true,
    "notas": 100,
-   "vigentes": 20,
+   "vigentes": 19,
    "error": null
   },
   {
@@ -302,7 +302,7 @@
    "nombre": "VentureBeat",
    "ok": true,
    "notas": 100,
-   "vigentes": 25,
+   "vigentes": 26,
    "error": null
   },
   {
@@ -310,7 +310,7 @@
    "nombre": "TechCrunch",
    "ok": true,
    "notas": 20,
-   "vigentes": 12,
+   "vigentes": 13,
    "error": null
   },
   {
@@ -318,7 +318,7 @@
    "nombre": "Sifted",
    "ok": true,
    "notas": 100,
-   "vigentes": 6,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -414,7 +414,7 @@
    "nombre": "OpenAI",
    "ok": true,
    "notas": 1481,
-   "vigentes": 19,
+   "vigentes": 18,
    "error": null
   },
   {
@@ -454,7 +454,7 @@
    "nombre": "Microsoft AI",
    "ok": true,
    "notas": 100,
-   "vigentes": 2,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -558,7 +558,7 @@
    "nombre": "TLDR AI",
    "ok": true,
    "notas": 20,
-   "vigentes": 5,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -614,7 +614,7 @@
    "nombre": "gob.pe · MEF, PRODUCE, SUNAT, INEI",
    "ok": true,
    "notas": 100,
-   "vigentes": 9,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -670,7 +670,7 @@
    "nombre": "Forbes Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 7,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -694,7 +694,7 @@
    "nombre": "Diario Financiero (Chile)",
    "ok": true,
    "notas": 100,
-   "vigentes": 29,
+   "vigentes": 30,
    "error": null
   },
   {
@@ -726,7 +726,7 @@
    "nombre": "Exame",
    "ok": true,
    "notas": 25,
-   "vigentes": 3,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -765,7 +765,7 @@
    "id": "dw-es",
    "nombre": "DW en español",
    "ok": true,
-   "notas": 18,
+   "notas": 11,
    "vigentes": 5,
    "error": null
   },
@@ -774,7 +774,7 @@
    "nombre": "France 24 en español",
    "ok": true,
    "notas": 24,
-   "vigentes": 2,
+   "vigentes": 3,
    "error": null
   },
   {
@@ -790,7 +790,7 @@
    "nombre": "Reuters · Negocios",
    "ok": true,
    "notas": 100,
-   "vigentes": 27,
+   "vigentes": 30,
    "error": null
   },
   {
@@ -806,7 +806,7 @@
    "nombre": "Fortune",
    "ok": true,
    "notas": 10,
-   "vigentes": 8,
+   "vigentes": 9,
    "error": null
   },
   {
@@ -814,7 +814,7 @@
    "nombre": "CNBC · Tecnología",
    "ok": true,
    "notas": 30,
-   "vigentes": 19,
+   "vigentes": 20,
    "error": null
   },
   {
@@ -846,7 +846,7 @@
    "nombre": "Andreessen Horowitz (a16z)",
    "ok": true,
    "notas": 100,
-   "vigentes": 35,
+   "vigentes": 33,
    "error": null
   },
   {
@@ -854,7 +854,7 @@
    "nombre": "Foro Económico Mundial · IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 7,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -902,7 +902,7 @@
    "nombre": "Marcus on AI (Gary Marcus)",
    "ok": true,
    "notas": 100,
-   "vigentes": 0,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -958,7 +958,7 @@
    "nombre": "Epoch AI",
    "ok": true,
    "notas": 50,
-   "vigentes": 6,
+   "vigentes": 3,
    "error": null
   },
   {
