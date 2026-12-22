@@ -1,6 +1,15 @@
 {
  "ediciones": [
   {
+   "id": "2026-12-21-2330",
+   "fechaLima": "2026-12-21",
+   "slot": "2330",
+   "nombre": "Cierre y aprendizaje",
+   "generado": "2026-12-22T04:22:35.486Z",
+   "articulos": 128,
+   "ruta": "2026/12/21/2330.json"
+  },
+  {
    "id": "2026-12-21-1900",
    "fechaLima": "2026-12-21",
    "slot": "1900",
