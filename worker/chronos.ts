@@ -16,6 +16,8 @@ import { buscar, ideasParecidas, librosParecidos, type IdeaLibro } from './chron
 import { ntfy } from './seguimientos';
 import { PATRON_ID, convertirV15, leerEstadoV15, sinPortada, validarPaquete, type Paquete, type PasoPlan } from './chronos-paquete';
 import { crearAviso, validarNuevo } from './avisos';
+import { COLORES, porcentajeLeido, validarCapitulo, validarIndice, validarResaltado, type Bloque, type Color } from './chronos-lector';
+const CARPETA_TEXTOS = 'chronos/textos';
 
 const iso = () => new Date().toISOString();
 const CARPETA = 'chronos/libros';
@@ -167,6 +169,7 @@ export async function sincronizarChronos(env: Env): Promise<ResultadoSyncChronos
     r.estado = 'error';
     r.errores.push({ archivo: CARPETA, motivo: e instanceof Error ? e.message : 'error' });
   }
+  await sincronizarTextos(env, api, repo, cab, r, momento).catch((e) => r.errores.push({ archivo: CARPETA_TEXTOS, motivo: e instanceof Error ? e.message : 'error' }));
   await env.DB.prepare(
     `INSERT INTO sistema_estado (clave, valor, actualizado) VALUES ('chronos_sync', ?1, ?2)
      ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor, actualizado = excluded.actualizado`,
@@ -175,6 +178,80 @@ export async function sincronizarChronos(env: Env): Promise<ResultadoSyncChronos
     .run();
   return r;
 }
+
+// ── Texto completo desde el repositorio privado ─────────────────────────────
+// Solo se lee el índice de cada libro (chronos/textos/<ID>/indice.json). Cada capítulo se trae de GitHub la primera vez
+// que lo abres y queda guardado, así cada visita hace poco trabajo. Un EPUB que subiste desde la app tiene prioridad.
+async function sincronizarTextos(env: Env, api: string, repo: string, cab: Record<string, string>, r: ResultadoSyncChronos, momento: string) {
+  const res = await fetch(`${api}/repos/${repo}/contents/${CARPETA_TEXTOS}`, { headers: { ...cab, Accept: 'application/vnd.github+json' } });
+  if (res.status === 404) return;
+  if (!res.ok) throw new Error(`GitHub respondió ${res.status} al listar los textos.`);
+  const dirs = ((await res.json()) as { name: string; path: string; sha: string; type: string }[]).filter((d) => d.type === 'dir' && /^CH-[A-Z0-9-]+$/.test(d.name));
+  const previos = new Map((await env.DB.prepare("SELECT archivo, sha FROM ch_fuente WHERE archivo LIKE 'chronos/textos/%'").all<{ archivo: string; sha: string }>()).results.map((p) => [p.archivo, p.sha]));
+  let hechos = 0;
+  for (const d of dirs) {
+    if (previos.get(d.path) === d.sha) continue;
+    if (++hechos > 10) break; // el resto, en la próxima revisión
+    r.revisados++;
+    let resultado = 'ok';
+    const raw = await fetch(`${api}/repos/${repo}/contents/${d.path}/indice.json`, { headers: { ...cab, Accept: 'application/vnd.github.raw' } });
+    if (!raw.ok) resultado = `GitHub respondió ${raw.status}.`;
+    else {
+      const v = validarIndice(await raw.json().catch(() => null), d.path);
+      if (typeof v === 'string') resultado = v;
+      else if (v.libro !== d.name) resultado = 'El id del índice no coincide con su carpeta.';
+      else {
+        const actual = await env.DB.prepare('SELECT origen FROM ch_texto_info WHERE libro_id = ?1').bind(v.libro).first<{ origen: string }>();
+        if (actual?.origen !== 'epub') {
+          const total = v.capitulos.reduce((a, c) => a + c.caracteres, 0);
+          await env.DB.batch([
+            env.DB.prepare('DELETE FROM ch_texto WHERE libro_id = ?1').bind(v.libro),
+            ...v.capitulos.map((c) =>
+              env.DB.prepare('INSERT INTO ch_texto (libro_id, n, titulo, bloques, caracteres, fuente, sha) VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?6)').bind(v.libro, c.n, c.titulo.trim().slice(0, 300), c.caracteres, `${d.path}/${c.archivo}`, d.sha),
+            ),
+            env.DB.prepare(
+              `INSERT INTO ch_texto_info (libro_id, origen, carga, capitulos, recibidos, caracteres, archivo, completo, creado) VALUES (?1, 'repo', ?2, ?3, ?3, ?4, ?5, ?6, ?6)
+               ON CONFLICT(libro_id) DO UPDATE SET origen = 'repo', carga = excluded.carga, capitulos = excluded.capitulos, recibidos = excluded.recibidos, caracteres = excluded.caracteres, archivo = excluded.archivo, completo = excluded.completo`,
+            ).bind(v.libro, d.sha, v.capitulos.length, total, v.archivo ?? null, momento),
+          ]);
+          r.cargados.push(`${v.libro} (texto)`);
+        }
+      }
+    }
+    if (resultado !== 'ok') r.errores.push({ archivo: d.path, motivo: resultado });
+    await env.DB.prepare(
+      `INSERT INTO ch_fuente (archivo, sha, paquete_id, version, resultado, actualizado) VALUES (?1, ?2, ?3, 'texto', ?4, ?5)
+       ON CONFLICT(archivo) DO UPDATE SET sha = excluded.sha, resultado = excluded.resultado, actualizado = excluded.actualizado`,
+    ).bind(d.path, resultado === 'ok' ? d.sha : `error:${d.sha}`, d.name, resultado, momento).run();
+  }
+}
+
+/** Dónde está el texto de un libro: el propio (subido desde la app) o el de su ficha en el repositorio. */
+async function claveTexto(env: Env, l: { id: string; paquete_id: string | null }): Promise<string | null> {
+  for (const k of [l.id, l.paquete_id]) if (k && (await env.DB.prepare('SELECT 1 FROM ch_texto_info WHERE libro_id = ?1').bind(k).first())) return k;
+  return null;
+}
+
+/** Bloques de un capítulo; si viene del repositorio y aún no se guardó, se trae de GitHub una sola vez. */
+async function bloquesDe(env: Env, clave: string, n: number): Promise<{ titulo: string; bloques: Bloque[] } | null | string> {
+  const c = await env.DB.prepare('SELECT titulo, bloques, fuente FROM ch_texto WHERE libro_id = ?1 AND n = ?2').bind(clave, n).first<{ titulo: string; bloques: string | null; fuente: string | null }>();
+  if (!c) return null;
+  if (c.bloques) return { titulo: c.titulo, bloques: JSON.parse(c.bloques) as Bloque[] };
+  if (!c.fuente || !env.GH_PRIVADO_TOKEN) return 'Este capítulo aún no se puede traer del repositorio.';
+  const api = env.GITHUB_API ?? 'https://api.github.com';
+  const repo = env.CLASES_REPO ?? 'roberthmatosescobar/stark-os-privado';
+  const raw = await fetch(`${api}/repos/${repo}/contents/${c.fuente.split('/').map(encodeURIComponent).join('/')}`, {
+    headers: { Authorization: `Bearer ${env.GH_PRIVADO_TOKEN}`, 'User-Agent': 'stark-os', 'X-GitHub-Api-Version': '2022-11-28', Accept: 'application/vnd.github.raw' },
+  });
+  if (!raw.ok) return `GitHub respondió ${raw.status} al traer el capítulo.`;
+  const v = validarCapitulo(await raw.json().catch(() => null));
+  if (typeof v === 'string') return v;
+  await env.DB.prepare('UPDATE ch_texto SET bloques = ?1, caracteres = ?2 WHERE libro_id = ?3 AND n = ?4').bind(JSON.stringify(v.bloques), v.caracteres, clave, n).run();
+  return { titulo: c.titulo, bloques: v.bloques };
+}
+
+interface FilaResaltado { id: string; libro_id: string; n: number; b: number; ini: number; b2: number; fin: number; texto: string; color: Color; nota: string | null; borrado: string | null; creado: string; actualizado: string }
+const resaltadoPublico = ({ libro_id: _l, borrado: _b, ...r }: FilaResaltado) => r;
 
 // ── Repaso espaciado ─────────────────────────────────────────────────────────
 interface TarjetaRepaso { paquete_id: string; libro_id: string; libro_titulo: string; tarjeta_id: string; pregunta: string; respuesta: string; idea: string | null; temas: string[] }
@@ -431,9 +508,9 @@ Si los fragmentos no alcanzan para responder, dilo con honestidad. No inventes c
 Puedes conectar ideas de distintos fragmentos, marcando la conexión como tuya.`;
 
 // ── Respaldo ─────────────────────────────────────────────────────────────────
-const TABLAS_RESPALDO = ['ch_libro', 'ch_sesion', 'ch_nota', 'ch_coleccion', 'ch_coleccion_libro', 'ch_paquete', 'ch_legado', 'ch_repaso', 'ch_intento', 'ch_plan', 'ch_caso'] as const;
+const TABLAS_RESPALDO = ['ch_libro', 'ch_sesion', 'ch_nota', 'ch_coleccion', 'ch_coleccion_libro', 'ch_paquete', 'ch_legado', 'ch_repaso', 'ch_intento', 'ch_plan', 'ch_caso', 'ch_resaltado', 'ch_lectura'] as const;
 /** Tablas que no existían en los respaldos de 0.28: si faltan, se restauran vacías. */
-const TABLAS_NUEVAS = new Set<string>(['ch_repaso', 'ch_intento', 'ch_plan', 'ch_caso']);
+const TABLAS_NUEVAS = new Set<string>(['ch_repaso', 'ch_intento', 'ch_plan', 'ch_caso', 'ch_resaltado', 'ch_lectura']);
 const COLUMNAS: Record<(typeof TABLAS_RESPALDO)[number] | 'ch_portada', string[]> = {
   ch_libro: ['id', 'titulo', 'subtitulo', 'autor', 'edicion', 'isbn', 'idioma', 'area', 'etiquetas', 'formato', 'paginas_total', 'pagina_actual', 'ronda', 'estado', 'paquete_id', 'tiene_portada', 'ultima_lectura', 'archivado', 'borrado', 'creado', 'actualizado'],
   ch_sesion: ['id', 'libro_id', 'ronda', 'desde', 'hasta', 'nota', 'creado', 'minutos'],
@@ -447,9 +524,11 @@ const COLUMNAS: Record<(typeof TABLAS_RESPALDO)[number] | 'ch_portada', string[]
   ch_plan: ['id', 'paquete_id', 'paso_id', 'aviso_id', 'evento', 'creado'],
   ch_caso: ['id', 'libro_id', 'idea_id', 'ambito', 'titulo', 'problema', 'concepto', 'alternativas', 'hipotesis', 'accion', 'indicador', 'meta', 'resultado', 'evidencia',
     'decision', 'estado', 'entrevistas', 'aviso_id', 'verificada', 'borrado', 'creado', 'actualizado'],
+  ch_resaltado: ['id', 'libro_id', 'n', 'b', 'ini', 'b2', 'fin', 'texto', 'color', 'nota', 'borrado', 'creado', 'actualizado'],
+  ch_lectura: ['libro_id', 'n', 'b', 'porcentaje', 'actualizado'],
   ch_portada: ['id', 'mime', 'datos', 'bytes', 'sha', 'actualizado'],
 };
-const CLAVE: Record<string, string[]> = { ch_coleccion_libro: ['coleccion_id', 'libro_id'] };
+const CLAVE: Record<string, string[]> = { ch_coleccion_libro: ['coleccion_id', 'libro_id'], ch_lectura: ['libro_id'] };
 
 async function exportar(env: Env) {
   const datos: Record<string, unknown[]> = {};
@@ -629,6 +708,120 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
     });
   }
 
+  // ── Lector: texto completo, posición y resaltados ─────────────────────────
+  const mLec = /^\/api\/private\/chronos\/libro\/([^/]+)\/(texto|texto\/borrar|posicion|resaltado)$/.exec(path) ?? /^\/api\/private\/chronos\/libro\/([^/]+)\/(texto)\/(\d{1,4})$/.exec(path);
+  if (mLec) {
+    const id = idLibro(decodeURIComponent(mLec[1]));
+    const l = id ? await env.DB.prepare('SELECT id, titulo, autor, paquete_id, paginas_total FROM ch_libro WHERE id = ?1').bind(id).first<{ id: string; titulo: string; autor: string; paquete_id: string | null; paginas_total: number | null }>() : null;
+    if (!l) return error(404, 'not_found', 'private', 'Ese libro no existe.');
+    const que = mLec[2];
+    const clave = await claveTexto(env, l);
+
+    if (que === 'texto' && mLec[3] !== undefined && request.method === 'GET') {
+      if (!clave) return error(404, 'not_found', 'private', 'Este libro aún no tiene texto.');
+      const c = await bloquesDe(env, clave, Number(mLec[3]));
+      if (c === null) return error(404, 'not_found', 'private', 'Ese capítulo no existe.');
+      if (typeof c === 'string') return error(502, 'upstream', 'private', c);
+      return ok({ n: Number(mLec[3]), ...c });
+    }
+    if (que === 'texto' && request.method === 'GET') {
+      const info = clave ? await env.DB.prepare('SELECT * FROM ch_texto_info WHERE libro_id = ?1').bind(clave).first<{ origen: string; capitulos: number; recibidos: number; caracteres: number; archivo: string | null; completo: string | null }>() : null;
+      const indice = clave ? (await env.DB.prepare('SELECT n, titulo, caracteres FROM ch_texto WHERE libro_id = ?1 ORDER BY n').bind(clave).all<{ n: number; titulo: string; caracteres: number }>()).results : [];
+      const posicion = await env.DB.prepare('SELECT n, b, porcentaje, actualizado FROM ch_lectura WHERE libro_id = ?1').bind(l.id).first();
+      const rs = await env.DB.prepare('SELECT * FROM ch_resaltado WHERE libro_id = ?1 AND borrado IS NULL ORDER BY n, b, ini').bind(l.id).all<FilaResaltado>();
+      return ok({
+        info: info ? { origen: info.origen, capitulos: info.capitulos, recibidos: info.recibidos, caracteres: info.caracteres, archivo: info.archivo, completo: info.completo } : null,
+        indice, posicion: posicion ?? null, resaltados: rs.results.map(resaltadoPublico), paginas_total: l.paginas_total, titulo: l.titulo, autor: l.autor,
+      });
+    }
+    // Subir el texto desde un EPUB convertido en el navegador: un capítulo por llamada, en orden. n = 0 reemplaza el anterior.
+    if (que === 'texto' && request.method === 'POST') {
+      const b = await cuerpo();
+      const carga = idCliente(b.carga);
+      const total = Number(b.total), n = Number(b.n);
+      if (!carga) return invalido('Falta el identificador de la carga.');
+      if (!Number.isInteger(total) || total < 1 || total > 600 || !Number.isInteger(n) || n < 0 || n >= total) return invalido('El número de capítulos no es válido.');
+      const cap = validarCapitulo(b);
+      if (typeof cap === 'string') return invalido(cap);
+      if (n === 0) {
+        await env.DB.batch([
+          env.DB.prepare('DELETE FROM ch_texto WHERE libro_id = ?1').bind(l.id),
+          env.DB.prepare(
+            `INSERT INTO ch_texto_info (libro_id, origen, carga, capitulos, recibidos, caracteres, archivo, completo, creado) VALUES (?1, 'epub', ?2, ?3, 0, 0, ?4, NULL, ?5)
+             ON CONFLICT(libro_id) DO UPDATE SET origen = 'epub', carga = excluded.carga, capitulos = excluded.capitulos, recibidos = 0, caracteres = 0, archivo = excluded.archivo, completo = NULL, creado = excluded.creado`,
+          ).bind(l.id, carga, total, texto(b.archivo, 200), ahora),
+        ]);
+      } else {
+        const info = await env.DB.prepare('SELECT carga, recibidos, capitulos FROM ch_texto_info WHERE libro_id = ?1').bind(l.id).first<{ carga: string; recibidos: number; capitulos: number }>();
+        if (!info || info.carga !== carga || info.capitulos !== total) return error(409, 'conflict', 'private', 'Esta carga ya no es la vigente; vuelve a subir el EPUB.');
+        if (n < info.recibidos) return ok({ recibidos: info.recibidos, repetido: true });
+        if (n !== info.recibidos) return error(409, 'conflict', 'private', `Falta el capítulo ${info.recibidos + 1}.`);
+      }
+      const fin = n + 1 === total;
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO ch_texto (libro_id, n, titulo, bloques, caracteres, fuente, sha) VALUES (?1, ?2, ?3, ?4, ?5, NULL, NULL)').bind(l.id, n, cap.titulo, JSON.stringify(cap.bloques), cap.caracteres),
+        env.DB.prepare('UPDATE ch_texto_info SET recibidos = ?1, caracteres = caracteres + ?2, completo = ?3 WHERE libro_id = ?4').bind(n + 1, cap.caracteres, fin ? ahora : null, l.id),
+      ]);
+      return ok({ recibidos: n + 1, completo: fin });
+    }
+    // Quitar el texto subido. Los resaltados y la posición se conservan.
+    if (que === 'texto/borrar' && request.method === 'POST') {
+      await env.DB.batch([env.DB.prepare('DELETE FROM ch_texto WHERE libro_id = ?1').bind(l.id), env.DB.prepare('DELETE FROM ch_texto_info WHERE libro_id = ?1').bind(l.id)]);
+      return ok({ borrado: true });
+    }
+    if (que === 'posicion' && request.method === 'POST') {
+      const b = await cuerpo();
+      if (!clave) return invalido('Este libro aún no tiene texto.');
+      const n = Number(b.n), bl = Number(b.b);
+      const caps = (await env.DB.prepare('SELECT n, caracteres, bloques FROM ch_texto WHERE libro_id = ?1 ORDER BY n').bind(clave).all<{ n: number; caracteres: number; bloques: string | null }>()).results;
+      if (!Number.isInteger(n) || n < 0 || n >= caps.length || !Number.isInteger(bl) || bl < 0) return invalido('La posición no es válida.');
+      const bloques = caps[n].bloques ? (JSON.parse(caps[n].bloques!) as Bloque[]) : null;
+      const pct = porcentajeLeido(caps.map((c) => c.caracteres), n, Math.min(bl, bloques ? bloques.length : bl), bloques);
+      await env.DB.prepare(
+        `INSERT INTO ch_lectura (libro_id, n, b, porcentaje, actualizado) VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT(libro_id) DO UPDATE SET n = excluded.n, b = excluded.b, porcentaje = excluded.porcentaje, actualizado = excluded.actualizado`,
+      ).bind(l.id, n, bl, pct, ahora).run();
+      await env.DB.prepare('UPDATE ch_libro SET ultima_lectura = ?1 WHERE id = ?2').bind(ahora, l.id).run();
+      return ok({ porcentaje: pct });
+    }
+    if (que === 'resaltado' && request.method === 'POST') {
+      const b = await cuerpo();
+      const cliente = idCliente(b.cliente_id);
+      if (!cliente) return invalido('Falta el identificador del resaltado.');
+      const previo = await env.DB.prepare('SELECT * FROM ch_resaltado WHERE id = ?1').bind(cliente).first<FilaResaltado>();
+      if (previo) return ok({ resaltado: resaltadoPublico(previo), repetido: true });
+      if (!clave) return invalido('Este libro aún no tiene texto.');
+      const cap = Number.isInteger(b.n) ? await bloquesDe(env, clave, b.n) : null;
+      const v = validarResaltado(b, cap && typeof cap !== 'string' ? cap.bloques : null);
+      if (typeof v === 'string') return invalido(v);
+      await env.DB.prepare('INSERT INTO ch_resaltado (id, libro_id, n, b, ini, b2, fin, texto, color, nota, creado, actualizado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)')
+        .bind(cliente, l.id, v.n, v.b, v.ini, v.b2, v.fin, v.texto, v.color, v.nota, ahora).run();
+      return ok({ resaltado: resaltadoPublico((await env.DB.prepare('SELECT * FROM ch_resaltado WHERE id = ?1').bind(cliente).first<FilaResaltado>())!) });
+    }
+    return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
+  }
+  const mRes = /^\/api\/private\/chronos\/resaltado\/([A-Za-z0-9_-]{8,64})$/.exec(path);
+  if (mRes && request.method === 'POST') {
+    const r = await env.DB.prepare('SELECT * FROM ch_resaltado WHERE id = ?1').bind(mRes[1]).first<FilaResaltado>();
+    if (!r) return error(404, 'not_found', 'private', 'Ese resaltado no existe.');
+    const b = await cuerpo();
+    if (b.borrar) {
+      await env.DB.prepare('UPDATE ch_resaltado SET borrado = ?1, actualizado = ?1 WHERE id = ?2').bind(ahora, r.id).run();
+      return ok({ borrado: true });
+    }
+    if (b.restaurar) await env.DB.prepare('UPDATE ch_resaltado SET borrado = NULL, actualizado = ?1 WHERE id = ?2').bind(ahora, r.id).run();
+    if ('color' in b) {
+      if (!COLORES.includes(b.color)) return invalido('Elige aguamarina, rosa, naranja, amarillo o verde.');
+      await env.DB.prepare('UPDATE ch_resaltado SET color = ?1, actualizado = ?2 WHERE id = ?3').bind(b.color, ahora, r.id).run();
+    }
+    if ('nota' in b) {
+      const t = typeof b.nota === 'string' && b.nota.trim() ? b.nota.trim() : null;
+      if (t && t.length > 4000) return invalido('La nota puede tener hasta 4000 caracteres.');
+      await env.DB.prepare('UPDATE ch_resaltado SET nota = ?1, actualizado = ?2 WHERE id = ?3').bind(t, ahora, r.id).run();
+    }
+    return ok({ resaltado: resaltadoPublico((await env.DB.prepare('SELECT * FROM ch_resaltado WHERE id = ?1').bind(r.id).first<FilaResaltado>())!) });
+  }
+
   // Portada (privada, cacheable en tu navegador).
   const mPort = /^\/api\/private\/chronos\/portada\/([^/]+)$/.exec(path);
   if (mPort && request.method === 'GET') {
@@ -659,7 +852,12 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
     const rep = l.paquete_id ? await estadoRepaso(env, ahora, l.id) : null;
     const parecidas = l.paquete_id ? ideasParecidas(await ideasDeTodos(env), l.id) : {};
     const casos = await env.DB.prepare('SELECT * FROM ch_caso WHERE libro_id = ?1 AND borrado IS NULL ORDER BY creado DESC').bind(l.id).all<FilaCaso>();
+    const clave = await claveTexto(env, l);
+    const info = clave ? await env.DB.prepare('SELECT capitulos, recibidos, completo, origen FROM ch_texto_info WHERE libro_id = ?1').bind(clave).first<{ capitulos: number; recibidos: number; completo: string | null; origen: string }>() : null;
+    const pos = await env.DB.prepare('SELECT porcentaje FROM ch_lectura WHERE libro_id = ?1').bind(l.id).first<{ porcentaje: number }>();
+    const nRes = await env.DB.prepare('SELECT COUNT(*) AS n FROM ch_resaltado WHERE libro_id = ?1 AND borrado IS NULL').bind(l.id).first<{ n: number }>();
     return ok({
+      lector: { disponible: !!info?.completo, capitulos: info?.capitulos ?? 0, origen: info?.origen ?? null, incompleto: !!info && !info.completo, porcentaje: pos?.porcentaje ?? null, resaltados: nRes?.n ?? 0 },
       casos: casos.results.map(casoPublico),
       parecidas,
       ritmo: l.estado === 'leyendo' ? await ritmoDe(env, l, fechaLimaDe(ahora)) : null,

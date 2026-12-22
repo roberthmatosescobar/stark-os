@@ -43,6 +43,9 @@ function servirEdiciones(port) {
     tts: [],
     diccionario: [],
     chronos: [],
+    // Textos completos (lector 0.32): carpetas chronos/textos/<ID> y sus archivos.
+    textosDirs: [],
+    textos: [],
     openlibrary: [],
     whisper: [],
     whisperTexto: 'Bueno, mi propuesta es aprobar el piloto. Este, o sea, tenemos tres razones, ¿no?',
@@ -206,11 +209,15 @@ function servirEdiciones(port) {
         return res
           .writeHead(200, { 'Content-Type': 'application/json' })
           .end(JSON.stringify(estado.chronos.map((c) => ({ name: c.path.split('/').pop(), path: c.path, sha: c.sha, type: 'file' }))));
+      if (ruta === 'chronos/textos')
+        return estado.textosDirs.length
+          ? res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(estado.textosDirs.map((d) => ({ name: d.path.split('/').pop(), path: d.path, sha: d.sha, type: 'dir' }))))
+          : res.writeHead(404).end('{}');
       if (ruta === 'academia/clases')
         return res
           .writeHead(200, { 'Content-Type': 'application/json' })
           .end(JSON.stringify(estado.clases.map((c) => ({ name: c.path.split('/').pop(), path: c.path, sha: c.sha, type: 'file' }))));
-      const c = [...estado.clases, ...estado.ingles, ...estado.chronos].find((x) => x.path === ruta);
+      const c = [...estado.clases, ...estado.ingles, ...estado.chronos, ...estado.textos].find((x) => x.path === ruta);
       return c ? res.writeHead(200, { 'Content-Type': 'text/plain' }).end(c.contenido) : res.writeHead(404).end('{}');
     }
     // Whisper simulado (laboratorio de voz): devuelve un texto fijo y registra el tamaño del audio recibido.
