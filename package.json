@@ -1,6 +1,6 @@
 {
   "name": "stark-os",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "private": true,
   "type": "module",
   "description": "STARK OS · Tu sistema personal de inteligencia. Todos los derechos reservados.",
@@ -20,6 +20,7 @@
     "@simplewebauthn/server": "^14.1.0",
     "@zxing/browser": "^0.2.1",
     "@zxing/library": "^0.23.0",
+    "fflate": "^0.8.2",
     "marked": "^18.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -33,6 +34,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "esbuild": "^0.28.2",
     "fast-xml-parser": "^5.12.1",
+    "linkedom": "^0.18.12",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

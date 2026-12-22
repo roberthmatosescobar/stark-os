@@ -167,6 +167,19 @@ export interface EstadoChronos {
   sync: SyncChronos | null;
   sync_configurado: boolean;
 }
+export { COLORES, NOMBRE_COLOR, tramos, rangosEnBloque, porcentajeLeido } from '../../worker/chronos-lector';
+export type { Color, Bloque } from '../../worker/chronos-lector';
+import type { Bloque, Color } from '../../worker/chronos-lector';
+export interface Resaltado { id: string; n: number; b: number; ini: number; b2: number; fin: number; texto: string; color: Color; nota: string | null; creado: string; actualizado: string }
+export interface TextoLibro {
+  info: { origen: 'epub' | 'repo'; capitulos: number; recibidos: number; caracteres: number; archivo: string | null; completo: string | null } | null;
+  indice: { n: number; titulo: string; caracteres: number }[];
+  posicion: { n: number; b: number; porcentaje: number; actualizado: string } | null;
+  resaltados: Resaltado[];
+  paginas_total: number | null;
+  titulo: string;
+  autor: string;
+}
 export interface Ficha {
   libro: Libro;
   paquete: {
@@ -182,6 +195,7 @@ export interface Ficha {
   parecidas?: Record<string, Parecida[]>;
   ritmo?: Ritmo | null;
   casos?: Caso[];
+  lector?: { disponible: boolean; capitulos: number; origen: 'epub' | 'repo' | null; incompleto: boolean; porcentaje: number | null; resaltados: number };
 }
 export type AmbitoCaso = 'caene' | 'personal' | 'academico';
 export type EstadoCaso = 'propuesta' | 'prueba' | 'verificada' | 'descartada';
@@ -259,6 +273,15 @@ export const uid = () => crypto.randomUUID();
 export const urlPortada = (l: Pick<Libro, 'id' | 'actualizado'>) => `${base}/portada/${encodeURIComponent(l.id)}?v=${encodeURIComponent(l.actualizado)}`;
 
 export const chronos = {
+  texto: (id: string) => api.get<TextoLibro>(`${base}/libro/${encodeURIComponent(id)}/texto`),
+  capitulo: (id: string, n: number) => api.get<{ n: number; titulo: string; bloques: Bloque[] }>(`${base}/libro/${encodeURIComponent(id)}/texto/${n}`),
+  subirCapitulo: (id: string, b: { carga: string; n: number; total: number; archivo?: string; titulo: string; bloques: Bloque[] }) =>
+    api.post<{ recibidos: number; completo?: boolean }>(`${base}/libro/${encodeURIComponent(id)}/texto`, b),
+  borrarTexto: (id: string) => api.post<{ borrado: boolean }>(`${base}/libro/${encodeURIComponent(id)}/texto/borrar`, {}),
+  posicion: (id: string, n: number, b: number) => api.post<{ porcentaje: number }>(`${base}/libro/${encodeURIComponent(id)}/posicion`, { n, b }),
+  resaltar: (id: string, r: { cliente_id: string; n: number; b: number; ini: number; b2: number; fin: number; color: Color; nota?: string }) =>
+    api.post<{ resaltado: Resaltado }>(`${base}/libro/${encodeURIComponent(id)}/resaltado`, r),
+  editarResaltado: (id: string, b: { color?: Color; nota?: string | null; borrar?: boolean; restaurar?: boolean }) => api.post<{ resaltado?: Resaltado; borrado?: boolean }>(`${base}/resaltado/${encodeURIComponent(id)}`, b),
   estado: () => api.get<EstadoChronos>(base),
   ficha: (id: string) => api.get<Ficha>(`${base}/libro/${encodeURIComponent(id)}`),
   crear: (b: Record<string, unknown>) => api.post<{ libro: Libro; repetido?: boolean }>(`${base}/libro`, b),

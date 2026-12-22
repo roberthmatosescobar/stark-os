@@ -1,6 +1,7 @@
 // Chronos (0.29): tu biblioteca personal. Estante de 3 por fila, ficha con las capas del libro, avance, diario, notas y respaldo.
 // 0.29: resumen extenso, «Escuchar», plan del libro enviado a ARC, guía para enseñarlo y repaso espaciado con medición de recuerdo.
 // 0.30 (entrega 2): repaso por tema, ideas parecidas, progreso en 3 medidas, alerta de ritmo, JARVIS con contexto e importación de Kindle.
+// 0.32 (entrega 4): lector del libro completo con resaltados de 5 colores, página y progreso como el Kindle.
 // 0.31 (entrega 3): rutas de lectura, mapa de conexiones, laboratorio de casos con ARC, metas en horas, resumen semanal y escaneo del ISBN.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../lib/api';
@@ -55,6 +56,8 @@ import {
 import { BarraLectura, Estante, Portada, PortadaTipografica } from '../components/EstanteChronos';
 import { Escuchar } from '../components/Escuchar';
 import { EscanerIsbn } from '../components/EscanerIsbn';
+import { LectorChronos } from '../components/LectorChronos';
+import { convertirEpub } from '../lib/epub';
 import { leerKindle, librosDe, mismoLibro, type Subrayado } from '../../worker/chronos-kindle';
 
 type Vista = 'inicio' | 'biblioteca' | 'progreso' | 'datos' | 'repaso' | 'mapa' | 'casos';
@@ -76,6 +79,7 @@ const fechaHora = new Intl.DateTimeFormat('es-PE', {
   minute: '2-digit',
   timeZone: 'America/Lima',
 });
+export const contarPalabras = (t: string) => t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : 'Algo salió mal.');
 const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-[15px] font-medium disabled:opacity-50';
 const botonPrincipal = 'min-h-11 rounded-full bg-accent px-5 text-[15px] font-semibold text-bg disabled:opacity-50';
@@ -767,6 +771,7 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
 
   return (
     <section className="mt-5 space-y-6">
+      <EpubsEnBloque libros={d.libros} recargar={recargar} />
       <div className="rounded-2xl border border-white/10 bg-surface p-4">
         <h2 className="font-display text-[19px] font-semibold">Traer tus libros de CHRONOS v1.5</h2>
         <p className="mt-1 text-[14px] leading-relaxed text-muted">
@@ -1361,6 +1366,7 @@ function FichaLibro({ id }: { id: string }) {
       </header>
 
       <div className="mt-3 space-y-3">
+        <LeerLibro ficha={f} recargar={cargar} />
         <Avance ficha={f} recargar={cargar} />
         {p ? (
           <CapasPaquete ficha={f} recargar={cargar} />
@@ -1390,6 +1396,165 @@ function FichaLibro({ id }: { id: string }) {
         <Ajustes ficha={f} colecciones={cols} recargar={cargar} />
       </div>
     </>
+  );
+}
+
+// ── Lector: subir el EPUB de un libro (el texto se convierte en tu iPhone y se envía por capítulos) ──
+async function subirEpub(libroId: string, f: File, progreso: (hechos: number, total: number) => void) {
+  const libro = convertirEpub(new Uint8Array(await f.arrayBuffer()), new DOMParser());
+  const carga = uid();
+  const total = libro.capitulos.length;
+  for (const [n, c] of libro.capitulos.entries()) {
+    let intento = 0;
+    for (;;) {
+      try {
+        await chronos.subirCapitulo(libroId, { carga, n, total, archivo: f.name.slice(0, 200), titulo: c.titulo, bloques: c.bloques });
+        break;
+      } catch (e) {
+        if (++intento >= 3) throw e;
+        await new Promise((r) => setTimeout(r, 800 * intento));
+      }
+    }
+    progreso(n + 1, total);
+  }
+  return { libro, total };
+}
+
+function LeerLibro({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
+  const lec = ficha.lector;
+  const [abierto, setAbierto] = useState(() => new URLSearchParams(window.location.search).get('leer') === '1');
+  const [progreso, setProgreso] = useState<[number, number] | null>(null);
+  const [aviso, setAviso] = useState('');
+  const disponible = !!lec?.disponible;
+  async function cargar(f: File) {
+    setAviso('');
+    setProgreso([0, 1]);
+    try {
+      const { total } = await subirEpub(ficha.libro.id, f, (a, b) => setProgreso([a, b]));
+      setAviso(`Listo: ${total} secciones cargadas. Ya puedes leerlo.`);
+      recargar();
+    } catch (e) {
+      setAviso(mensaje(e));
+    } finally {
+      setProgreso(null);
+    }
+  }
+  return (
+    <div className="rounded-2xl border border-white/10 bg-surface p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="font-display text-[18px] font-semibold">Leer el libro</h2>
+          <p className="text-[13px] text-muted">
+            {disponible
+              ? `${lec!.porcentaje !== null ? `${Math.floor(lec!.porcentaje)} % leído` : 'Sin empezar'} · ${lec!.resaltados} resaltado${lec!.resaltados === 1 ? '' : 's'}`
+              : lec?.incompleto
+                ? 'La carga quedó a medias: vuelve a elegir el EPUB.'
+                : 'Agrega el EPUB para leerlo aquí, con los colores del Kindle.'}
+          </p>
+        </div>
+        {disponible && (
+          <button type="button" className={botonPrincipal} onClick={() => setAbierto(true)}>
+            {lec!.porcentaje ? 'Seguir leyendo' : 'Leer'}
+          </button>
+        )}
+      </div>
+      {progreso && (
+        <div className="mt-3">
+          <progress className="w-full" value={progreso[0]} max={progreso[1]} aria-label="Subiendo el libro" />
+          <p className="text-[13px] text-muted">
+            Subiendo {progreso[0]} de {progreso[1]} secciones…
+          </p>
+        </div>
+      )}
+      {!progreso && (!disponible || lec?.origen === 'epub') && (
+        <label className={`${boton} mt-3 inline-flex cursor-pointer items-center`}>
+          {disponible ? 'Reemplazar el EPUB' : 'Agregar el EPUB'}
+          <input
+            type="file"
+            accept=".epub,application/epub+zip"
+            className="sr-only"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f) void cargar(f);
+            }}
+          />
+        </label>
+      )}
+      {lec?.origen === 'repo' && <p className="mt-2 text-[12px] text-muted">El texto viene de tu repositorio privado.</p>}
+      <Aviso texto={aviso} />
+      {abierto && disponible && (
+        <LectorChronos
+          id={ficha.libro.id}
+          cerrar={() => {
+            setAbierto(false);
+            recargar();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Varios EPUB a la vez: cada uno se asigna al libro de tu estante con el mismo título. */
+function EpubsEnBloque({ libros, recargar }: { libros: EstadoChronos['libros']; recargar: () => void }) {
+  const [filas, setFilas] = useState<{ archivo: string; libro: string | null; estado: string }[]>([]);
+  const [ocupado, setOcupado] = useState(false);
+  async function procesar(fs: File[]) {
+    setOcupado(true);
+    const out: { archivo: string; libro: string | null; estado: string }[] = fs.map((f) => ({ archivo: f.name, libro: null, estado: 'En espera' }));
+    setFilas([...out]);
+    for (const [i, f] of fs.entries()) {
+      try {
+        const meta = convertirEpub(new Uint8Array(await f.arrayBuffer()), new DOMParser());
+        const l = libros.find((x) => !x.borrado && meta.titulo && mismoLibro(meta.titulo, x.titulo)) ?? libros.find((x) => !x.borrado && mismoLibro(f.name.replace(/\.epub$/i, '').replace(/[_-]+/g, ' '), x.titulo));
+        if (!l) {
+          out[i] = { archivo: f.name, libro: null, estado: `No encontré «${meta.titulo ?? f.name}» en tu estante. Regístralo primero o súbelo desde su ficha.` };
+        } else {
+          out[i] = { archivo: f.name, libro: l.titulo, estado: 'Subiendo…' };
+          setFilas([...out]);
+          const { total } = await subirEpub(l.id, f, (a, b) => ((out[i] = { archivo: f.name, libro: l.titulo, estado: `Subiendo ${a} de ${b}…` }), setFilas([...out])));
+          out[i] = { archivo: f.name, libro: l.titulo, estado: `Listo (${total} secciones)` };
+        }
+      } catch (e) {
+        out[i] = { ...out[i], estado: mensaje(e) };
+      }
+      setFilas([...out]);
+    }
+    setOcupado(false);
+    recargar();
+  }
+  return (
+    <div className="rounded-2xl border border-white/10 bg-surface p-4">
+      <h2 className="font-display text-[19px] font-semibold">Leer tus libros en Chronos</h2>
+      <p className="mt-1 text-[14px] leading-relaxed text-muted">
+        Elige uno o varios EPUB: cada uno se une al libro de tu estante con el mismo título y queda listo para leer con resaltados de 5 colores. El texto se convierte en tu
+        iPhone y se guarda en tu cuenta privada.
+      </p>
+      <label className={`${boton} mt-3 inline-flex cursor-pointer items-center ${ocupado ? 'pointer-events-none opacity-50' : ''}`}>
+        Elegir EPUB
+        <input
+          type="file"
+          multiple
+          accept=".epub,application/epub+zip"
+          className="sr-only"
+          onChange={(e) => {
+            const fs = Array.from(e.target.files ?? []);
+            e.target.value = '';
+            if (fs.length) void procesar(fs);
+          }}
+        />
+      </label>
+      {filas.length > 0 && (
+        <ul className="mt-3 space-y-1 text-[14px]">
+          {filas.map((f, i) => (
+            <li key={i}>
+              <span className="font-semibold">{f.libro ?? f.archivo}</span> · <span className="text-muted">{f.estado}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -1467,6 +1632,18 @@ function Avance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
       )}
       <Aviso texto={aviso} />
     </section>
+  );
+}
+
+/** Palabras y páginas del resumen extenso (350 palabras por página). La meta es 6.000 a 9.000 palabras (18 a 25 páginas). */
+function ExtensionResumen({ partes }: { partes: { texto: string; te_llevas?: string }[] }) {
+  const palabras = contarPalabras(partes.map((c) => `${c.texto} ${c.te_llevas ?? ''}`).join(' '));
+  const paginas = Math.round(palabras / 350);
+  const ok = palabras >= 6000 && palabras <= 9000;
+  return (
+    <p className={`mt-2 text-[13px] ${ok ? 'text-accent' : 'text-amber-300'}`} data-testid="extension-resumen">
+      {palabras.toLocaleString('es-PE')} palabras · unas {paginas} páginas{ok ? '' : palabras < 6000 ? ' · por debajo de las 6.000 que pediste' : ' · por encima de las 9.000'}
+    </p>
   );
 }
 
@@ -1676,6 +1853,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
       {p.resumen_extenso?.length ? (
         <Capa titulo="Resumen extenso">
           <p className="text-[14px] text-muted">Capítulo por capítulo, con más detalle que «En 1 página». Escrito con mis palabras: te ayuda a estudiar, no reemplaza al libro.</p>
+          <ExtensionResumen partes={p.resumen_extenso} />
           <Escuchar
             etiqueta="Escuchar todo"
             texto={p.resumen_extenso.map((c) => `${c.titulo}. ${c.texto}${c.te_llevas ? ` Qué te llevas: ${c.te_llevas}` : ''}`).join('\n\n')}
