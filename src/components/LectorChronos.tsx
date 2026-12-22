@@ -25,6 +25,7 @@ import {
 import { conCursivas, TONO_COLOR } from '../../worker/chronos-lector';
 import { IDIOMAS_TRADUCCION } from '../../worker/chronos-consulta';
 import { BuscarObra } from './BuscarObra';
+import { crearCurl, type Curl } from './PasoDePagina';
 import { Escuchar } from './Escuchar';
 
 // ── Ajustes (se guardan solo en este navegador) ──────────────────────────────
@@ -362,14 +363,11 @@ export function LectorChronos({ id, cerrar, inicio, titulo: tituloLibro }: { id:
   } | null>(null);
   const [velocidad, setVelocidad] = useState<{ chars: number; ms: number }>(() => leerLocal(CLAVE_VELOCIDAD, { chars: 0, ms: 0 }));
   const [ahora, setAhora] = useState(() => new Date());
-  const [giro, setGiro] = useState<null | {
-    nodo: HTMLElement;
-    dir: 1 | -1;
-    k: number;
-  }>(null);
   const [destinoBarra, setDestinoBarra] = useState<number | null>(null);
   const [giros, setGiros] = useState(0);
   const caja = useRef<HTMLDivElement>(null);
+  const capaCurl = useRef<HTMLDivElement>(null);
+  const curl = useRef<Curl | null>(null);
   const articulo = useRef<HTMLElement>(null);
   const irABloque = useRef<number | null>(null);
   const irAlFinal = useRef(false);
@@ -593,59 +591,177 @@ export function LectorChronos({ id, cerrar, inicio, titulo: tituloLibro }: { id:
     });
   };
 
-  // Pasar página (con animación de página, deslizamiento o nada).
-  function pasar(dir: 1 | -1) {
+  // ── Pasar página como el Kindle (page curl) ─────────────────────────────────
+  const reducirMovimiento = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const usaCurl = () => aj.animacion === 'pagina' && !aj.continuo && !reducirMovimiento() && !!capaCurl.current && !!articulo.current;
+  const copiaPagina = () => {
+    const c = articulo.current!.cloneNode(true) as HTMLElement;
+    c.querySelectorAll('[data-b]').forEach((e) => e.removeAttribute('data-b'));
+    c.style.transition = 'none';
+    return c;
+  };
+  const dosCuadros = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+  const nuevoCurl = (frente: HTMLElement, debajo?: HTMLElement, arriba = false) => {
+    curl.current?.quitar();
+    const c = crearCurl(capaCurl.current!, frente, { fondo: pg.fondo, oscuro: pg.oscuro, debajo, arriba });
+    curl.current = c;
+    setGiros((g) => g + 1);
+    return c;
+  };
+  const terminarCurl = (c: Curl) => {
+    c.quitar();
+    if (curl.current === c) curl.current = null;
+  };
+  // Al volver a un capítulo anterior, la hoja se despliega cuando el capítulo ya está a la vista.
+  const curlPendiente = useRef<HTMLElement | null>(null);
+
+  function pasar(dir: 1 | -1, arriba = false) {
     if (!capOk || !t) return;
     setSel(null);
     setConsulta(null);
+    curl.current?.quitar();
+    curl.current = null;
     const destino = pag + dir;
-    const reducir = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const animar = (cambiar: () => void) => {
-      const a = articulo.current;
-      if (aj.animacion !== 'pagina' || !a || reducir) return cambiar(); // «deslizar» lo hace la transición del texto
-      // Pasar página: una copia de la página se dobla como una hoja.
-      const copia = () => {
-        const c = a.cloneNode(true) as HTMLElement;
-        c.querySelectorAll('[data-b]').forEach((e) => e.removeAttribute('data-b'));
-        c.style.transition = 'none';
-        return c;
-      };
-      if (dir === 1) {
-        setGiro({ nodo: copia(), dir, k: Date.now() });
-        setGiros((g) => g + 1);
-        cambiar();
-      } else {
-        cambiar();
-        requestAnimationFrame(() => requestAnimationFrame(() => (setGiro({ nodo: copia(), dir, k: Date.now() }), setGiros((g) => g + 1))));
+    const dentro = destino >= 0 && destino < paginas;
+    const cambiar = () => {
+      if (dentro) irPagina(destino);
+      else if (dir === 1) ir(n + 1, 0, false);
+      else {
+        irAlFinal.current = true;
+        ir(n - 1, 0, false);
       }
     };
-    if (destino >= 0 && destino < paginas) return animar(() => irPagina(destino));
-    if (dir === 1 && n + 1 < t.indice.length) return animar(() => ir(n + 1, 0, false));
-    if (dir === -1 && n > 0) {
-      irAlFinal.current = true;
-      return animar(() => ir(n - 1, 0, false));
+    if (!dentro && dir === 1 && !(n + 1 < t.indice.length)) return ultimoCap ? setPanel('fin') : undefined;
+    if (!dentro && dir === -1 && n === 0) return;
+    if (!usaCurl()) return cambiar(); // «Deslizar» lo hace la transición del texto; «Ninguna», directo.
+    if (dir === 1) {
+      // Avanzar: la página actual se levanta desde la esquina y deja ver la siguiente.
+      const c = nuevoCurl(copiaPagina(), undefined, arriba);
+      cambiar();
+      void c.animar(0, 1).then(() => terminarCurl(c));
+    } else if (dentro) {
+      // Volver: la página anterior vuelve desde la izquierda y se posa sobre la actual.
+      const debajo = copiaPagina();
+      cambiar();
+      void dosCuadros().then(() => {
+        const c = nuevoCurl(copiaPagina(), debajo, arriba);
+        c.mover(1);
+        void c.animar(1, 0).then(() => terminarCurl(c));
+      });
+    } else {
+      curlPendiente.current = copiaPagina();
+      cambiar();
     }
-    if (dir === 1 && ultimoCap) setPanel('fin');
   }
+  useEffect(() => {
+    if (!curlPendiente.current || !capOk) return;
+    const debajo = curlPendiente.current;
+    curlPendiente.current = null;
+    void dosCuadros()
+      .then(dosCuadros)
+      .then(() => {
+        if (!usaCurl()) return;
+        const c = nuevoCurl(copiaPagina(), debajo);
+        c.mover(1);
+        void c.animar(1, 0).then(() => terminarCurl(c));
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [capOk]);
 
-  // Toques: bordes pasan página, centro muestra u oculta los menús; deslizar también pasa página.
+  // Toques: bordes pasan página, centro muestra u oculta los menús. Arrastrar: la hoja sigue tu dedo (como el Kindle).
+  const arrastre = useRef<null | {
+    dir: 1 | -1;
+    origen: number;
+    curl: Curl | null;
+    listo: Promise<Curl | null>;
+    w: number;
+    ultimoX: number;
+    ultimoT: number;
+    vel: number;
+    arriba: boolean;
+  }>(null);
   const alTocar = (e: React.PointerEvent) => {
     toque.current = { x: e.clientX, y: e.clientY, t: Date.now() };
+  };
+  const yLocal = (y: number) => y - (caja.current?.getBoundingClientRect().top ?? 0);
+  const alMoverDedo = (e: React.PointerEvent) => {
+    const ini = toque.current;
+    if (!ini || aj.continuo) return;
+    const dx = e.clientX - ini.x,
+      dy = e.clientY - ini.y;
+    const ar = arrastre.current;
+    if (!ar) {
+      // Con el dedo la hoja te sigue; con el mouse, arrastrar selecciona texto (como en cualquier app).
+      if (e.pointerType === 'mouse' || Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy) * 1.3 || document.getSelection()?.toString() || !usaCurl() || !capOk) return;
+      const dir: 1 | -1 = dx < 0 ? 1 : -1;
+      const destino = pag + dir;
+      if (destino < 0 || destino >= paginas) return; // entre capítulos se pasa al soltar
+      curl.current?.quitar();
+      const w = caja.current!.clientWidth;
+      const arriba = yLocal(ini.y) < caja.current!.clientHeight * 0.35;
+      setSel(null);
+      setConsulta(null);
+      let listo: Promise<Curl | null>;
+      if (dir === 1) {
+        const c = nuevoCurl(copiaPagina(), undefined, arriba);
+        irPagina(destino);
+        listo = Promise.resolve(c);
+      } else {
+        const debajo = copiaPagina();
+        irPagina(destino);
+        listo = dosCuadros().then(() => {
+          const c = nuevoCurl(copiaPagina(), debajo, arriba);
+          c.mover(1, yLocal(e.clientY));
+          return c;
+        });
+      }
+      document.getSelection()?.removeAllRanges();
+      const nuevo = { dir, origen: pag, curl: null as Curl | null, listo, w, ultimoX: e.clientX, ultimoT: Date.now(), vel: 0, arriba };
+      void listo.then((c) => (nuevo.curl = c));
+      arrastre.current = nuevo;
+      return;
+    }
+    const ahoraT = Date.now();
+    ar.vel = (e.clientX - ar.ultimoX) / Math.max(1, ahoraT - ar.ultimoT);
+    ar.ultimoX = e.clientX;
+    ar.ultimoT = ahoraT;
+    const p = ar.dir === 1 ? Math.min(1, Math.max(0, -dx / (ar.w * 0.95))) : Math.min(1, Math.max(0, 1 - dx / (ar.w * 0.95)));
+    ar.curl?.mover(p, yLocal(e.clientY));
+  };
+  const soltarArrastre = async () => {
+    const ar = arrastre.current;
+    arrastre.current = null;
+    if (!ar) return false;
+    const c = await ar.listo;
+    if (!c) return true;
+    const p = c.p();
+    // Se completa si pasaste un cuarto de la hoja o la lanzaste con el dedo; si no, la hoja vuelve a su lugar.
+    const completa = ar.dir === 1 ? p > 0.25 || ar.vel < -0.4 : p < 0.75 || ar.vel > 0.4;
+    if (completa) await c.animar(p, ar.dir === 1 ? 1 : 0, 420);
+    else {
+      await c.animar(p, ar.dir === 1 ? 0 : 1, 300);
+      irPagina(ar.origen);
+      await dosCuadros();
+    }
+    terminarCurl(c);
+    return true;
   };
   const alSoltar = (e: React.PointerEvent) => {
     const ini = toque.current;
     toque.current = null;
+    if (arrastre.current) return void soltarArrastre();
     if (!ini) return;
     const m = (e.target as HTMLElement).closest<HTMLElement>('[data-res]');
     const dx = e.clientX - ini.x,
       dy = e.clientY - ini.y;
     if (document.getSelection()?.toString()) return;
-    if (!aj.continuo && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - ini.t < 700) return pasar(dx < 0 ? 1 : -1);
+    const arriba = yLocal(ini.y) < (caja.current?.clientHeight ?? 0) * 0.35;
+    if (!aj.continuo && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - ini.t < 700) return pasar(dx < 0 ? 1 : -1, arriba);
     if (Math.abs(dx) > 10 || Math.abs(dy) > 10 || Date.now() - ini.t > 500) return;
     if (m) return setAbierto(res.find((r) => r.id === m.dataset.res) ?? null);
     const w = window.innerWidth;
-    if (!aj.continuo && e.clientX < w * 0.22) return pasar(-1);
-    if (!aj.continuo && e.clientX > w * 0.78) return pasar(1);
+    if (!aj.continuo && e.clientX < w * 0.22) return pasar(-1, arriba);
+    if (!aj.continuo && e.clientX > w * 0.78) return pasar(1, arriba);
     setBarras((v) => !v);
   };
   useEffect(() => {
@@ -928,9 +1044,14 @@ export function LectorChronos({ id, cerrar, inicio, titulo: tituloLibro }: { id:
         ref={caja}
         onScroll={alMover}
         onPointerDown={alTocar}
+        onPointerMove={alMoverDedo}
         onPointerUp={alSoltar}
+        onPointerCancel={() => {
+          toque.current = null;
+          void soltarArrastre();
+        }}
         className={`absolute inset-x-0 ${aj.continuo ? 'overflow-y-auto overscroll-contain' : 'overflow-hidden'}`}
-        style={{ ...zonaTexto, WebkitOverflowScrolling: 'touch' }}
+        style={{ ...zonaTexto, WebkitOverflowScrolling: 'touch', touchAction: aj.continuo ? 'pan-y' : 'pinch-zoom' }}
         data-testid="pagina-lector"
         data-pag={pag}
         data-paginas={paginas}
@@ -948,7 +1069,7 @@ export function LectorChronos({ id, cerrar, inicio, titulo: tituloLibro }: { id:
         {contenido}
       </div>
 
-      {giro && <HojaQueGira key={giro.k} nodo={giro.nodo} dir={giro.dir} fondo={pg.fondo} oscuro={pg.oscuro} alTerminar={() => setGiro(null)} {...zonaTexto} />}
+      {!aj.continuo && <div ref={capaCurl} aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-[4]" style={zonaTexto} />}
 
       {marcado && (
         <div
@@ -1604,71 +1725,6 @@ function BotonMenu({ etiqueta, titulo, onClick, children }: { etiqueta: string; 
       <span className="flex h-6 items-center text-[17px]">{children}</span>
       <span>{etiqueta}</span>
     </button>
-  );
-}
-
-/** Una copia de la página que se dobla como una hoja (hacia la izquierda al avanzar; desde la izquierda al volver). */
-function HojaQueGira({
-  nodo,
-  dir,
-  fondo,
-  oscuro,
-  alTerminar,
-  top,
-  bottom,
-}: {
-  nodo: HTMLElement;
-  dir: 1 | -1;
-  fondo: string;
-  oscuro: boolean;
-  alTerminar: () => void;
-  top: string;
-  bottom: string;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const hoja = ref.current?.firstElementChild as HTMLElement | null;
-    const cont = hoja?.querySelector<HTMLElement>('[data-hoja]');
-    if (!hoja || !cont) return;
-    cont.appendChild(nodo);
-    if (typeof hoja.animate !== 'function') return alTerminar();
-    const desde = dir === 1 ? 'rotateY(0deg)' : 'rotateY(-100deg)';
-    const hasta = dir === 1 ? 'rotateY(-100deg)' : 'rotateY(0deg)';
-    const anim = hoja.animate(
-      [
-        { transform: desde, boxShadow: 'none' },
-        {
-          transform: 'rotateY(-55deg)',
-          boxShadow: oscuro ? '0 0 40px rgba(255,255,255,0.08)' : '-18px 0 40px rgba(0,0,0,0.28)',
-          offset: 0.55,
-        },
-        { transform: hasta, boxShadow: 'none' },
-      ],
-      { duration: 420, easing: 'cubic-bezier(.3,.1,.25,1)', fill: 'forwards' },
-    );
-    anim.onfinish = alTerminar;
-    return () => anim.cancel();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return (
-    <div ref={ref} aria-hidden="true" data-testid="hoja-gira" className="pointer-events-none absolute inset-x-0 z-[4]" style={{ top, bottom, perspective: '1400px' }}>
-      <div
-        className="relative h-full w-full overflow-hidden"
-        style={{
-          transformOrigin: 'left center',
-          background: fondo,
-          backfaceVisibility: 'hidden',
-        }}
-      >
-        <div data-hoja className="h-full" />
-        <div
-          className="absolute inset-y-0 right-0 w-10"
-          style={{
-            background: oscuro ? 'linear-gradient(to left, rgba(255,255,255,0.06), transparent)' : 'linear-gradient(to left, rgba(0,0,0,0.12), transparent)',
-          }}
-        />
-      </div>
-    </div>
   );
 }
 
