@@ -1,6 +1,7 @@
 // Chronos (0.29): tu biblioteca personal. Estante de 3 por fila, ficha con las capas del libro, avance, diario, notas y respaldo.
 // 0.29: resumen extenso, «Escuchar», plan del libro enviado a ARC, guía para enseñarlo y repaso espaciado con medición de recuerdo.
 // 0.30 (entrega 2): repaso por tema, ideas parecidas, progreso en 3 medidas, alerta de ritmo, JARVIS con contexto e importación de Kindle.
+// 0.31 (entrega 3): rutas de lectura, mapa de conexiones, laboratorio de casos con ARC, metas en horas, resumen semanal y escaneo del ISBN.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../lib/api';
 import { Link, useRouter } from '../lib/router';
@@ -9,8 +10,10 @@ import {
   BASE_CHRONOS,
   ESTADOS,
   FORMATOS,
+  NOMBRE_AMBITO,
   NOMBRE_AREA,
   NOMBRE_ESTADO,
+  NOMBRE_ESTADO_CASO,
   NOMBRE_FORMATO,
   NOMBRE_LECTURA,
   NOMBRE_MATERIALIDAD,
@@ -28,12 +31,16 @@ import {
   reducirImagen,
   sha256Texto,
   uid,
+  type AmbitoCaso,
   type Area,
+  type Caso,
   type ColaRepaso,
+  type EstadoCaso,
   type EstadoChronos,
   type EstadoLibro,
   type Ficha,
   type Libro,
+  type Mapa,
   type Medicion,
   type Nota,
   type Parecida,
@@ -47,9 +54,10 @@ import {
 } from '../lib/chronos';
 import { BarraLectura, Estante, Portada, PortadaTipografica } from '../components/EstanteChronos';
 import { Escuchar } from '../components/Escuchar';
+import { EscanerIsbn } from '../components/EscanerIsbn';
 import { leerKindle, librosDe, mismoLibro, type Subrayado } from '../../worker/chronos-kindle';
 
-type Vista = 'inicio' | 'biblioteca' | 'progreso' | 'datos' | 'repaso';
+type Vista = 'inicio' | 'biblioteca' | 'progreso' | 'datos' | 'repaso' | 'mapa' | 'casos';
 const PESTANAS: [Vista, string][] = [
   ['inicio', 'Inicio'],
   ['biblioteca', 'Biblioteca'],
@@ -113,7 +121,7 @@ export function Chronos() {
   if (libro) return <FichaLibro id={libro} />;
   if (p.get('nuevo')) return <Registro />;
   const ver = (p.get('ver') as Vista) || 'inicio';
-  return <Principal vista={ver === 'repaso' || PESTANAS.some(([v]) => v === ver) ? ver : 'inicio'} />;
+  return <Principal vista={ver === 'repaso' || ver === 'mapa' || ver === 'casos' || PESTANAS.some(([v]) => v === ver) ? ver : 'inicio'} />;
 }
 
 // ── Principal con pestañas ───────────────────────────────────────────────────
@@ -185,6 +193,8 @@ function Principal({ vista }: { vista: Vista }) {
           {vista === 'biblioteca' && <Biblioteca d={d} />}
           {vista === 'progreso' && <Progreso d={d} />}
           {vista === 'datos' && <Datos d={d} recargar={cargar} />}
+          {vista === 'mapa' && <MapaConexiones />}
+          {vista === 'casos' && <Casos />}
           {vista === 'repaso' && (
             <Repaso
               key={window.location.search}
@@ -425,6 +435,14 @@ function Biblioteca({ d }: { d: EstadoChronos }) {
   const sel = 'min-h-11 rounded-xl border border-white/15 bg-bg px-2 text-[15px]';
   return (
     <section className="mt-4">
+      <Link to={`${BASE_CHRONOS}?ver=mapa`} className="mb-3 flex min-h-11 items-center justify-between rounded-2xl border border-white/10 bg-surface px-4 text-[15px]">
+        <span>
+          <span className="font-semibold">Mapa de conexiones</span> <span className="text-muted">· cómo se relacionan tus libros</span>
+        </span>
+        <span aria-hidden="true" className="text-accent">
+          ›
+        </span>
+      </Link>
       <label className="sr-only" htmlFor="buscar-libro">
         Buscar por título, autor, ISBN o etiqueta
       </label>
@@ -581,6 +599,17 @@ function Progreso({ d }: { d: EstadoChronos }) {
           </Link>
         </p>
       ) : null}
+      <MetasLectura d={d} anio={anio} terminados={terminados.length} />
+      <ResumenSemanal />
+      <Link to={`${BASE_CHRONOS}?ver=casos`} className="mt-4 flex min-h-12 items-center justify-between rounded-2xl border border-white/10 bg-surface px-4">
+        <span>
+          <span className="font-semibold">Laboratorio de casos</span>
+          <span className="block text-[13px] text-muted">Ideas de tus libros puestas a prueba en problemas reales</span>
+        </span>
+        <span aria-hidden="true" className="text-accent">
+          ›
+        </span>
+      </Link>
     </section>
   );
 }
@@ -1019,10 +1048,17 @@ function Registro() {
   const [ocupado, setOcupado] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
 
-  async function buscarIsbn() {
+  const [escaneando, setEscaneando] = useState(false);
+  const leido = useCallback((isbn: string) => {
+    setEscaneando(false);
+    setF((x) => ({ ...x, isbn }));
+    void buscarIsbn(isbn);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  async function buscarIsbn(isbn = f.isbn) {
     setAviso('Buscando en Open Library…');
     try {
-      const { sugerencia: s } = await chronos.isbn(f.isbn);
+      const { sugerencia: s } = await chronos.isbn(isbn);
       aplicar(s);
       setAviso('Datos de Open Library. Revísalos antes de guardar.');
     } catch (e) {
@@ -1109,6 +1145,10 @@ function Registro() {
               Buscar
             </button>
           </div>
+          <button type="button" onClick={() => setEscaneando(true)} className="mt-1 min-h-11 text-[14px] text-accent underline">
+            Escanear el código de barras
+          </button>
+          {escaneando && <EscanerIsbn alLeer={leido} alCerrar={() => setEscaneando(false)} />}
         </div>
         <div className="flex gap-4">
           <div className="aspect-[2/3] w-24 shrink-0 overflow-hidden rounded-md ring-1 ring-white/10">
@@ -1334,6 +1374,17 @@ function FichaLibro({ id }: { id: string }) {
           <p className="text-[14px] text-muted">Responde solo con la ficha de este libro y tus notas, citando de dónde sale cada cosa.</p>
           <PreguntaJarvis libro={l.id} />
         </Capa>
+        <Capa titulo={`Laboratorio de casos (${f.casos?.length ?? 0})`}>
+          <p className="text-[14px] text-muted">Lleva una idea del libro a un problema real: hipótesis, acción, indicador y resultado. Solo cuenta como verificada con evidencia.</p>
+          <ul className="mt-3 space-y-2">
+            {(f.casos ?? []).map((c) => (
+              <li key={c.id}>
+                <TarjetaCaso caso={c} ideas={p?.ideas ?? []} recargar={cargar} />
+              </li>
+            ))}
+          </ul>
+          <NuevoCaso libroId={l.id} ideas={p?.ideas ?? []} area={l.area} creado={cargar} />
+        </Capa>
         <Notas ficha={f} recargar={cargar} />
         <Diario ficha={f} />
         <Ajustes ficha={f} colecciones={cols} recargar={cargar} />
@@ -1346,14 +1397,16 @@ function Avance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
   const l = ficha.libro;
   const [pagina, setPagina] = useState(String(l.pagina_actual || ''));
   const [nota, setNota] = useState('');
+  const [minutos, setMinutos] = useState('');
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const pct = porcentaje(l.pagina_actual, l.paginas_total);
   const enviar = async (b: Record<string, unknown>, ok: string) => {
     setOcupado(true);
     try {
-      await chronos.avance(l.id, { ...b, nota: nota || undefined });
+      await chronos.avance(l.id, { ...b, nota: nota || undefined, minutos: minutos ? Number(minutos) : undefined });
       setNota('');
+      setMinutos('');
       setAviso(ok);
       recargar();
     } catch (e) {
@@ -1397,6 +1450,10 @@ function Avance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
               Guardar
             </button>
           </div>
+          <label htmlFor="minutos-sesion" className="mt-2 block text-[13px] text-muted">
+            Minutos que leíste (opcional, cuentan para tu meta semanal)
+          </label>
+          <input id="minutos-sesion" inputMode="numeric" value={minutos} onChange={(e) => setMinutos(e.target.value.replace(/\D/g, '').slice(0, 3))} className={campo} />
           <label htmlFor="nota-sesion" className="mt-2 block text-[13px] text-muted">
             Nota de la sesión (opcional)
           </label>
@@ -1598,6 +1655,24 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
           <Parrafos texto={p.resumen} />
         </Capa>
       )}
+      {p.rutas_lectura?.length ? (
+        <Capa titulo="Rutas de lectura">
+          <p className="text-[14px] text-muted">Qué leer según el tiempo que tienes hoy.</p>
+          <div className="mt-3 space-y-3">
+            {p.rutas_lectura.map((r) => (
+              <div key={r.titulo} className="rounded-xl border border-white/10 bg-bg p-3">
+                <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-accent">{r.minutos >= 120 ? `${Math.round(r.minutos / 60)} horas` : r.minutos >= 60 ? '1 hora' : `${r.minutos} minutos`}</p>
+                <p className="font-semibold">{r.titulo}</p>
+                <ol className="mt-1 list-decimal space-y-1 pl-5 text-[14px]">
+                  {r.pasos.map((x) => (
+                    <li key={x}>{x}</li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </div>
+        </Capa>
+      ) : null}
       {p.resumen_extenso?.length ? (
         <Capa titulo="Resumen extenso">
           <p className="text-[14px] text-muted">Capítulo por capítulo, con más detalle que «En 1 página». Escrito con mis palabras: te ayuda a estudiar, no reemplaza al libro.</p>
@@ -2280,6 +2355,516 @@ function ImportarKindle({ ficha, recargar }: { ficha: Ficha; recargar: () => voi
   );
 }
 
+// ── Metas y resumen semanal ──────────────────────────────────────────────────
+function MetasLectura({ d, anio, terminados }: { d: EstadoChronos; anio: number; terminados: number }) {
+  const [editando, setEditando] = useState(false);
+  const [horas, setHoras] = useState(d.metas?.horas_semana ? String(d.metas.horas_semana).replace('.', ',') : '');
+  const [libros, setLibros] = useState(d.metas?.libros_anio ? String(d.metas.libros_anio) : '');
+  const [aviso, setAviso] = useState('');
+  const [metas, setMetas] = useState(d.metas ?? { horas_semana: null, libros_anio: null });
+  const minutos = d.semana.minutos ?? 0;
+  const metaMin = metas.horas_semana ? Math.round(metas.horas_semana * 60) : null;
+  const h = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
+  async function guardar() {
+    try {
+      const m = { horas_semana: horas ? Number(horas.replace(',', '.')) : null, libros_anio: libros ? Number(libros) : null };
+      await chronos.metas(m);
+      setMetas(m);
+      setEditando(false);
+      setAviso('Metas guardadas.');
+    } catch (e) {
+      setAviso(mensaje(e));
+    }
+  }
+  const barra = (v: number, meta: number) => (
+    <span className="mt-1 block h-2 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+      <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.min(100, Math.floor((100 * v) / meta))}%` }} />
+    </span>
+  );
+  return (
+    <section aria-labelledby="t-metas" className="mt-6">
+      <div className="flex items-baseline justify-between">
+        <h2 id="t-metas" className="font-display text-[20px] font-semibold">
+          Metas
+        </h2>
+        <button type="button" className="min-h-11 text-[14px] text-accent underline" onClick={() => setEditando((x) => !x)}>
+          {editando ? 'Cerrar' : metas.horas_semana || metas.libros_anio ? 'Cambiar' : 'Definir metas'}
+        </button>
+      </div>
+      {editando ? (
+        <form
+          className="mt-2 grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-surface p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void guardar();
+          }}
+        >
+          <label className="text-[14px]">
+            Horas por semana
+            <input inputMode="decimal" value={horas} onChange={(e) => setHoras(e.target.value)} className={campo} placeholder="5" />
+          </label>
+          <label className="text-[14px]">
+            Libros en {anio}
+            <input inputMode="numeric" value={libros} onChange={(e) => setLibros(e.target.value.replace(/\D/g, ''))} className={campo} placeholder="24" />
+          </label>
+          <button type="submit" className={`${botonPrincipal} col-span-2`}>
+            Guardar metas
+          </button>
+        </form>
+      ) : (
+        <div className="mt-2 space-y-3 rounded-2xl border border-white/10 bg-surface p-4 text-[15px]">
+          <div>
+            <p>
+              <span className="font-semibold">Esta semana:</span> {h(minutos)} leídos{metaMin ? ` de ${h(metaMin)}` : ''}
+            </p>
+            {metaMin ? barra(minutos, metaMin) : <p className="text-[13px] text-muted">Registra los minutos al guardar tu avance y define una meta en horas.</p>}
+          </div>
+          <div>
+            <p>
+              <span className="font-semibold">En {anio}:</span> {terminados} {terminados === 1 ? 'libro terminado' : 'libros terminados'}
+              {metas.libros_anio ? ` de ${metas.libros_anio}` : ''}
+            </p>
+            {metas.libros_anio ? barra(terminados, metas.libros_anio) : null}
+          </div>
+        </div>
+      )}
+      <Aviso texto={aviso} />
+    </section>
+  );
+}
+
+function ResumenSemanal() {
+  const [t, setT] = useState<string | null>(null);
+  useEffect(() => {
+    chronos
+      .resumenSemanal()
+      .then((r) => setT(r.texto))
+      .catch(() => setT(null));
+  }, []);
+  if (!t) return null;
+  return (
+    <section aria-labelledby="t-resumen" className="mt-4 rounded-2xl border border-accent/40 bg-card/70 p-4">
+      <h2 id="t-resumen" className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
+        Tu semana
+      </h2>
+      <p className="mt-1 text-[15px] leading-relaxed">{t}</p>
+      <p className="mt-1 text-[12px] text-muted">El domingo desde las 19:00 te llega este resumen por ntfy.</p>
+    </section>
+  );
+}
+
+// ── Mapa de conexiones ───────────────────────────────────────────────────────
+const COLOR_RELACION: Record<string, string> = {
+  complementa: '#7FC8A9', aplica: '#8FB4F0', amplia: '#B9A2F0', contradice: '#E57373', tension: '#E3C98A', variante: '#D9A37A', parecida: '#9aa0a6',
+};
+function MapaConexiones() {
+  const [m, setM] = useState<Mapa | null>(null);
+  const [error, setError] = useState('');
+  const [sel, setSel] = useState<string | null>(null);
+  useEffect(() => {
+    chronos
+      .mapa()
+      .then(setM)
+      .catch((e) => setError(mensaje(e)));
+  }, []);
+  if (error)
+    return (
+      <p role="alert" className="mt-4 text-red-300">
+        {error}
+      </p>
+    );
+  if (!m)
+    return (
+      <p role="status" className="mt-8 text-center text-muted">
+        Dibujando el mapa…
+      </p>
+    );
+  if (!m.libros.length) return <p className="mt-6 text-[15px] text-muted">Cuando tengas libros con ficha, aquí verás cómo se conectan.</p>;
+  const n = m.libros.length;
+  const R = 130;
+  const pos = new Map(m.libros.map((l, i) => [l.id, { x: 170 + R * Math.cos((2 * Math.PI * i) / n - Math.PI / 2), y: 170 + R * Math.sin((2 * Math.PI * i) / n - Math.PI / 2) }]));
+  const aristas = [
+    ...m.conexiones.map((c) => ({ ...c, tipo: c.relacion, texto: c.porque })),
+    ...m.parecidos.map((c) => ({ desde: c.desde, hacia: c.hacia, relacion: 'parecida', tipo: 'parecida', texto: `Ideas parecidas: «${c.ideas[0]}» y «${c.ideas[1]}».` })),
+  ];
+  const titulo = (id: string) => m.libros.find((l) => l.id === id)?.titulo ?? id;
+  const corto = (t: string) => (t.length > 18 ? `${t.slice(0, 17)}…` : t);
+  const deSel = sel ? aristas.filter((a) => a.desde === sel || a.hacia === sel) : aristas;
+  return (
+    <section className="mt-4" aria-labelledby="t-mapa">
+      <h2 id="t-mapa" className="font-display text-[22px] font-semibold">
+        Mapa de conexiones
+      </h2>
+      <p className="mt-1 text-[14px] text-muted">Toca un libro para ver solo sus conexiones. Las líneas grises unen libros con ideas parecidas.</p>
+      <svg viewBox="0 0 340 340" className="mt-3 w-full rounded-2xl border border-white/10 bg-surface" role="img" aria-label={`Mapa de ${n} libros y ${aristas.length} conexiones`}>
+        {aristas.map((a, i) => {
+          const p1 = pos.get(a.desde)!;
+          const p2 = pos.get(a.hacia)!;
+          const activa = !sel || a.desde === sel || a.hacia === sel;
+          return (
+            <line
+              key={i}
+              x1={p1.x}
+              y1={p1.y}
+              x2={p2.x}
+              y2={p2.y}
+              stroke={COLOR_RELACION[a.tipo] ?? '#9aa0a6'}
+              strokeWidth={a.tipo === 'parecida' ? 1.5 : 2.5}
+              strokeDasharray={a.tipo === 'parecida' ? '4 4' : undefined}
+              opacity={activa ? 0.9 : 0.12}
+            />
+          );
+        })}
+        {m.libros.map((l) => {
+          const p = pos.get(l.id)!;
+          const activo = sel === l.id;
+          return (
+            <g key={l.id} role="button" tabIndex={0} aria-label={l.titulo} onClick={() => setSel(activo ? null : l.id)} onKeyDown={(e) => e.key === 'Enter' && setSel(activo ? null : l.id)} className="cursor-pointer">
+              <circle cx={p.x} cy={p.y} r={activo ? 11 : 8} fill={activo ? 'var(--color-accent)' : '#e8e1d2'} stroke="#111" strokeWidth={2} />
+              <text x={p.x} y={p.y + (p.y > 170 ? 24 : -16)} textAnchor="middle" fontSize="10" fill="currentColor" className="fill-current">
+                {corto(l.titulo)}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <ul className="mt-2 flex flex-wrap gap-2 text-[12px]" aria-label="Leyenda">
+        {Object.entries(COLOR_RELACION).map(([k, c]) => (
+          <li key={k} className="flex items-center gap-1">
+            <span aria-hidden="true" className="inline-block h-2 w-4 rounded" style={{ background: c }} />
+            {k === 'parecida' ? 'Ideas parecidas' : NOMBRE_RELACION[k as keyof typeof NOMBRE_RELACION]}
+          </li>
+        ))}
+      </ul>
+      {sel && (
+        <p className="mt-3">
+          <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(sel)}`} className="font-semibold text-accent underline">
+            Abrir {titulo(sel)}
+          </Link>
+        </p>
+      )}
+      <h3 className="mt-4 font-semibold">{sel ? `Conexiones de ${titulo(sel)}` : 'Todas las conexiones'}</h3>
+      <ul className="mt-2 space-y-2" aria-label="Lista de conexiones">
+        {deSel.map((a, i) => (
+          <li key={i} className="rounded-xl border border-white/10 bg-surface p-3 text-[14px]">
+            <p>
+              <span className="font-semibold">{titulo(a.desde)}</span>{' '}
+              <span className="text-[12px] uppercase tracking-[0.06em]" style={{ color: COLOR_RELACION[a.tipo] }}>
+                {a.tipo === 'parecida' ? 'se parece a' : NOMBRE_RELACION[a.tipo as keyof typeof NOMBRE_RELACION]}
+              </span>{' '}
+              <span className="font-semibold">{titulo(a.hacia)}</span>
+            </p>
+            <p className="text-muted">{a.texto}</p>
+          </li>
+        ))}
+        {!deSel.length && <li className="text-[14px] text-muted">Este libro todavía no tiene conexiones con otros de tu biblioteca.</li>}
+      </ul>
+    </section>
+  );
+}
+
+// ── Laboratorio de casos ─────────────────────────────────────────────────────
+const CAMPOS_CASO: [keyof Caso, string, string][] = [
+  ['problema', 'Problema', '¿Qué pasa hoy y por qué importa?'],
+  ['concepto', 'Idea del libro', '¿Qué concepto aplicas?'],
+  ['alternativas', 'Alternativas', '¿Qué otras opciones hay?'],
+  ['hipotesis', 'Hipótesis', 'Si hago X, espero Y'],
+  ['accion', 'Acción', '¿Qué harás exactamente?'],
+  ['indicador', 'Indicador', '¿Cómo lo medirás?'],
+  ['meta', 'Meta', '¿Qué valor sería un éxito?'],
+  ['resultado', 'Resultado', '¿Qué pasó?'],
+  ['evidencia', 'Evidencia', 'Dato, documento o respuesta que lo prueba'],
+  ['decision', 'Decisión', '¿Qué mantienes, cambias o descartas?'],
+];
+const COLOR_ESTADO_CASO: Record<EstadoCaso, string> = {
+  propuesta: 'border border-white/20 text-muted',
+  prueba: 'border border-accent text-accent',
+  verificada: 'bg-accent text-bg',
+  descartada: 'border border-red-300/50 text-red-300',
+};
+
+function NuevoCaso({ libroId, ideas, area, creado }: { libroId: string; ideas: { id: string; titulo: string }[]; area: Area | null; creado: () => void }) {
+  const [abierto, setAbierto] = useState(false);
+  const [titulo, setTitulo] = useState('');
+  const [ambito, setAmbito] = useState<AmbitoCaso>(area && area !== 'personal' && area !== 'estudios' ? 'caene' : area === 'estudios' ? 'academico' : 'caene');
+  const [idea, setIdea] = useState('');
+  const [problema, setProblema] = useState('');
+  const [hipotesis, setHipotesis] = useState('');
+  const [error, setError] = useState('');
+  async function crear() {
+    setError('');
+    try {
+      const concepto = ideas.find((x) => x.id === idea)?.titulo;
+      await chronos.crearCaso({ libro_id: libroId, titulo, ambito, idea_id: idea || undefined, concepto, problema, hipotesis });
+      setAbierto(false);
+      setTitulo('');
+      setProblema('');
+      setHipotesis('');
+      creado();
+    } catch (e) {
+      setError(mensaje(e));
+    }
+  }
+  if (!abierto)
+    return (
+      <button type="button" className={`${boton} mt-3`} onClick={() => setAbierto(true)}>
+        + Nuevo caso
+      </button>
+    );
+  return (
+    <form
+      className="mt-3 space-y-2 rounded-xl border border-white/10 bg-bg p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void crear();
+      }}
+    >
+      <label className="block text-[14px]">
+        Título del caso
+        <input value={titulo} maxLength={200} onChange={(e) => setTitulo(e.target.value)} className={campo} placeholder="Cobranza a un auspiciador con 60 días de atraso" />
+      </label>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-[14px]">
+          Ámbito
+          <select value={ambito} onChange={(e) => setAmbito(e.target.value as AmbitoCaso)} className={campo}>
+            {(Object.keys(NOMBRE_AMBITO) as AmbitoCaso[]).map((a) => (
+              <option key={a} value={a}>
+                {NOMBRE_AMBITO[a]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-[14px]">
+          Idea del libro
+          <select value={idea} onChange={(e) => setIdea(e.target.value)} className={campo}>
+            <option value="">Ninguna en particular</option>
+            {ideas.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.titulo}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label className="block text-[14px]">
+        Problema
+        <textarea rows={2} value={problema} onChange={(e) => setProblema(e.target.value)} className={campo} />
+      </label>
+      <label className="block text-[14px]">
+        Hipótesis
+        <textarea rows={2} value={hipotesis} onChange={(e) => setHipotesis(e.target.value)} className={campo} placeholder="Si hago X, espero Y" />
+      </label>
+      {error && (
+        <p role="alert" className="text-[14px] text-red-300">
+          {error}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <button type="submit" disabled={!titulo.trim()} className={botonPrincipal}>
+          Crear caso
+        </button>
+        <button type="button" className={boton} onClick={() => setAbierto(false)}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function TarjetaCaso({ caso, ideas, recargar, conLibro = false }: { caso: Caso; ideas?: { id: string; titulo: string }[]; recargar: () => void; conLibro?: boolean }) {
+  const [c, setC] = useState(caso);
+  const [error, setError] = useState('');
+  const [ok, setOk] = useState('');
+  const [quien, setQuien] = useState('');
+  const [cuando, setCuando] = useState('');
+  const [arcFecha, setArcFecha] = useState(fechaLima(1));
+  const [arcHora, setArcHora] = useState('09:00');
+  const formulario = useRef<HTMLFormElement>(null);
+  const valores = () => {
+    const fd = new FormData(formulario.current ?? undefined);
+    return Object.fromEntries(CAMPOS_CASO.map(([k]) => [k, String(fd.get(k) ?? '')]));
+  };
+  useEffect(() => setC(caso), [caso]);
+  async function guardar(b: Record<string, unknown>, mensajeOk = 'Guardado.') {
+    setError('');
+    setOk('');
+    try {
+      const r = await chronos.editarCaso(c.id, b);
+      setC(r.caso);
+      setOk(mensajeOk);
+      recargar();
+    } catch (e) {
+      setError(mensaje(e));
+    }
+  }
+  const siguiente: Partial<Record<EstadoCaso, [EstadoCaso, string][]>> = {
+    propuesta: [
+      ['prueba', 'Poner a prueba'],
+      ['descartada', 'Descartar'],
+    ],
+    prueba: [
+      ['verificada', 'Marcar verificada'],
+      ['descartada', 'Descartar'],
+    ],
+    verificada: [['prueba', 'Volver a prueba']],
+    descartada: [['propuesta', 'Reabrir']],
+  };
+  return (
+    <details className="rounded-xl border border-white/10 bg-bg p-3">
+      <summary className="cursor-pointer list-none">
+        <span className={`mr-2 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${COLOR_ESTADO_CASO[c.estado]}`}>{NOMBRE_ESTADO_CASO[c.estado]}</span>
+        <span className="font-semibold">{c.titulo}</span>
+        <span className="block text-[13px] text-muted">
+          {NOMBRE_AMBITO[c.ambito]}
+          {conLibro && c.libro_titulo ? ` · ${c.libro_titulo}` : ''}
+          {c.idea_id && ideas?.find((x) => x.id === c.idea_id) ? ` · ${ideas.find((x) => x.id === c.idea_id)!.titulo}` : ''}
+        </span>
+      </summary>
+      <form
+        ref={formulario}
+        className="mt-3 space-y-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void guardar(valores());
+        }}
+      >
+        {CAMPOS_CASO.map(([k, nombre, ayuda]) => (
+          <label key={k} className="block text-[14px]">
+            {nombre}
+            <textarea name={k} rows={2} defaultValue={(c[k] as string | null) ?? ''} placeholder={ayuda} className={campo} />
+          </label>
+        ))}
+        <button type="submit" className={boton}>
+          Guardar cambios
+        </button>
+      </form>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {(siguiente[c.estado] ?? []).map(([e, t]) => (
+          <button key={e} type="button" className={e === 'verificada' ? botonPrincipal : boton} onClick={() => void guardar({ ...valores(), estado: e }, `Estado: ${NOMBRE_ESTADO_CASO[e]}.`)}>
+            {t}
+          </button>
+        ))}
+      </div>
+      <div className="mt-4">
+        <p className="font-semibold">Entrevistas</p>
+        <ul className="mt-1 space-y-1 text-[14px]">
+          {c.entrevistas.map((x) => (
+            <li key={x.id} className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                aria-label={`Entrevista con ${x.quien} realizada`}
+                className="h-5 w-5 accent-[var(--color-accent)]"
+                checked={x.hecha}
+                onChange={(e) => void guardar({ entrevistas: c.entrevistas.map((y) => (y.id === x.id ? { ...y, hecha: e.target.checked } : y)) })}
+              />
+              <span>
+                {x.quien}
+                {x.fecha ? ` · ${x.fecha}` : ''} {x.hecha ? <span className="text-accent">(realizada)</span> : <span className="text-muted">(prevista)</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-2 flex gap-2">
+          <input aria-label="Con quién" value={quien} onChange={(e) => setQuien(e.target.value)} className={campo} placeholder="Con quién" />
+          <input aria-label="Fecha de la entrevista" type="date" value={cuando} onChange={(e) => setCuando(e.target.value)} className={campo} />
+          <button
+            type="button"
+            className={`${boton} mt-1 shrink-0`}
+            disabled={!quien.trim()}
+            onClick={() => {
+              void guardar({ entrevistas: [...c.entrevistas, { id: uid().slice(0, 12), quien, fecha: cuando || null, hecha: false, nota: null }] });
+              setQuien('');
+              setCuando('');
+            }}
+          >
+            Añadir
+          </button>
+        </div>
+      </div>
+      <div className="mt-4 rounded-lg border border-white/10 p-2">
+        <p className="text-[14px] font-semibold">Recordatorio en ARC</p>
+        {c.aviso_id && <p className="text-[13px] text-accent">✓ Ya tiene un pendiente en ARC.</p>}
+        <div className="mt-1 grid grid-cols-2 gap-2">
+          <input aria-label="Fecha del recordatorio" type="date" value={arcFecha} min={fechaLima()} onChange={(e) => setArcFecha(e.target.value)} className={campo} />
+          <input aria-label="Hora del recordatorio" type="time" value={arcHora} onChange={(e) => setArcHora(e.target.value)} className={campo} />
+        </div>
+        <button
+          type="button"
+          className={`${boton} mt-2`}
+          onClick={() =>
+            void chronos
+              .casoArc(c.id, { fecha: arcFecha, hora: arcHora })
+              .then(() => (setOk('Listo: el siguiente paso quedó en ARC.'), recargar()))
+              .catch((e) => setError(mensaje(e)))
+          }
+        >
+          Enviar siguiente paso a ARC
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 text-[14px] text-red-300">
+          {error}
+        </p>
+      )}
+      {ok && (
+        <p role="status" className="mt-2 text-[14px] text-accent">
+          {ok}
+        </p>
+      )}
+    </details>
+  );
+}
+
+function Casos() {
+  const [casos, setCasos] = useState<Caso[] | null>(null);
+  const [error, setError] = useState('');
+  const cargar = useCallback(() => {
+    chronos
+      .casos()
+      .then((r) => setCasos(r.casos))
+      .catch((e) => setError(mensaje(e)));
+  }, []);
+  useEffect(cargar, [cargar]);
+  if (error)
+    return (
+      <p role="alert" className="mt-4 text-red-300">
+        {error}
+      </p>
+    );
+  if (!casos)
+    return (
+      <p role="status" className="mt-8 text-center text-muted">
+        Cargando casos…
+      </p>
+    );
+  return (
+    <section className="mt-4" aria-labelledby="t-casos">
+      <h2 id="t-casos" className="font-display text-[22px] font-semibold">
+        Laboratorio de casos
+      </h2>
+      <p className="mt-1 text-[14px] text-muted">Crea un caso desde la ficha de un libro. Aquí ves todos, de la propuesta a la verificación.</p>
+      {!casos.length && <p className="mt-4 text-[15px] text-muted">Todavía no tienes casos.</p>}
+      {(['prueba', 'propuesta', 'verificada', 'descartada'] as EstadoCaso[]).map((e) => {
+        const lista = casos.filter((c) => c.estado === e);
+        return lista.length ? (
+          <div key={e} className="mt-4">
+            <h3 className="font-semibold">
+              {NOMBRE_ESTADO_CASO[e]} ({lista.length})
+            </h3>
+            <ul className="mt-2 space-y-2">
+              {lista.map((c) => (
+                <li key={c.id}>
+                  <TarjetaCaso caso={c} recargar={cargar} conLibro />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null;
+      })}
+    </section>
+  );
+}
+
 function Diario({ ficha }: { ficha: Ficha }) {
   if (!ficha.sesiones.length) return null;
   return (
@@ -2290,6 +2875,7 @@ function Diario({ ficha }: { ficha: Ficha }) {
             <span className="text-muted">{fechaHora.format(new Date(s.creado))}</span> ·{' '}
             {s.hasta === 0 && s.desde === 0 ? `Empezaste la lectura ${s.ronda}` : s.hasta < s.desde ? `Corregiste a la página ${s.hasta}` : `Páginas ${s.desde} → ${s.hasta}`}
             {s.ronda > 1 && s.hasta > 0 ? ` (lectura ${s.ronda})` : ''}
+            {s.minutos ? ` · ${s.minutos} min` : ''}
             {s.nota && <p className="text-[14px]">{s.nota}</p>}
           </li>
         ))}

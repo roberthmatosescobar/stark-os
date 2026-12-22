@@ -9,9 +9,11 @@ import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
 import {
   AREAS, ESTADOS, FORMATOS, NUEVAS_POR_DIA, RESULTADOS, TIPOS_NOTA, VENTANA_RITMO, calcularRitmo, clavesDuplicado, estadoPorPagina, fechaLimaDe, limpiarIsbn,
-  medirRecuerdo, normalizar, paginasAvanzadas, paginasLeidas, siguienteRepaso, sumarDiasFecha, validarPagina, validarTotal, type EstadoLibro, type Resultado,
+  lunesDe, medirRecuerdo, normalizar, paginasAvanzadas, paginasLeidas, siguienteRepaso, sumarDiasFecha, textoResumen, validarMetas, validarPagina, validarTotal,
+  type EstadoLibro, type Metas, type Resultado, type ResumenSemana,
 } from './chronos-calculo';
-import { buscar, ideasParecidas, type IdeaLibro } from './chronos-similar';
+import { buscar, ideasParecidas, librosParecidos, type IdeaLibro } from './chronos-similar';
+import { ntfy } from './seguimientos';
 import { PATRON_ID, convertirV15, leerEstadoV15, sinPortada, validarPaquete, type Paquete, type PasoPlan } from './chronos-paquete';
 import { crearAviso, validarNuevo } from './avisos';
 
@@ -260,13 +262,89 @@ async function medirAplicacion(env: Env, ahora: string) {
     `SELECT COUNT(*) AS enviados, SUM(CASE WHEN a.estado = 'confirmado' THEN 1 ELSE 0 END) AS cumplidos
      FROM ch_plan c LEFT JOIN aviso a ON a.id = c.aviso_id`,
   ).first<{ enviados: number; cumplidos: number | null }>();
+  const c = await env.DB.prepare(
+    `SELECT SUM(CASE WHEN estado = 'verificada' THEN 1 ELSE 0 END) AS verificados, SUM(CASE WHEN verificada >= ?1 THEN 1 ELSE 0 END) AS verificados30,
+       SUM(CASE WHEN estado IN ('propuesta', 'prueba') THEN 1 ELSE 0 END) AS abiertos
+     FROM ch_caso WHERE borrado IS NULL`,
+  ).bind(desde30).first<{ verificados: number | null; verificados30: number | null; abiertos: number | null }>();
   return {
-    verificadas: a?.verificadas ?? 0,
-    verificadas_30: a?.verificadas30 ?? 0,
-    en_prueba: (a?.total ?? 0) - (a?.verificadas ?? 0),
+    verificadas: (a?.verificadas ?? 0) + (c?.verificados ?? 0),
+    verificadas_30: (a?.verificadas30 ?? 0) + (c?.verificados30 ?? 0),
+    en_prueba: (a?.total ?? 0) - (a?.verificadas ?? 0) + (c?.abiertos ?? 0),
     pasos_enviados: p?.enviados ?? 0,
     pasos_cumplidos: p?.cumplidos ?? 0,
   };
+}
+
+// ── Metas y resumen semanal ──────────────────────────────────────────────────
+async function leerMetas(env: Env): Promise<Metas> {
+  const f = await env.DB.prepare("SELECT valor FROM sistema_estado WHERE clave = 'chronos_metas'").first<{ valor: string }>();
+  return f ? (JSON.parse(f.valor) as Metas) : { horas_semana: null, libros_anio: null };
+}
+
+/** Resumen de la semana (lunes a hoy) con datos registrados. */
+export async function resumenSemanal(env: Env, ahora: string): Promise<ResumenSemana> {
+  const hoy = fechaLimaDe(ahora);
+  const desde = lunesDe(hoy);
+  const desdeIso = new Date(Date.parse(`${desde}T00:00:00-05:00`)).toISOString();
+  const ses = (await env.DB.prepare('SELECT libro_id, ronda, desde, hasta, minutos, creado FROM ch_sesion WHERE creado >= ?1').bind(desdeIso).all<{ libro_id: string; ronda: number; desde: number; hasta: number; minutos: number | null; creado: string }>()).results;
+  const porLibro = new Map<string, typeof ses>();
+  for (const x of ses) porLibro.set(x.libro_id, [...(porLibro.get(x.libro_id) ?? []), x]);
+  let paginas = 0;
+  for (const l of porLibro.values()) paginas += paginasAvanzadas(l);
+  const terminados = (await env.DB.prepare("SELECT titulo FROM ch_libro WHERE estado = 'terminado' AND borrado IS NULL AND ultima_lectura >= ?1").bind(desdeIso).all<{ titulo: string }>()).results.map((x) => x.titulo);
+  const intentos = (await env.DB.prepare('SELECT resultado FROM ch_intento WHERE creado >= ?1').bind(desdeIso).all<{ resultado: string }>()).results;
+  const notas = await env.DB.prepare("SELECT COUNT(*) AS n FROM ch_nota WHERE verificada >= ?1 AND borrado IS NULL").bind(desdeIso).first<{ n: number }>();
+  const casos = await env.DB.prepare(
+    "SELECT SUM(CASE WHEN verificada >= ?1 THEN 1 ELSE 0 END) AS v, SUM(CASE WHEN estado = 'prueba' THEN 1 ELSE 0 END) AS p FROM ch_caso WHERE borrado IS NULL",
+  ).bind(desdeIso).first<{ v: number | null; p: number | null }>();
+  const metas = await leerMetas(env);
+  const rep = await estadoRepaso(env, ahora);
+  return {
+    desde, hasta: hoy, paginas, minutos: ses.reduce((a, x) => a + (x.minutos ?? 0), 0), meta_minutos: metas.horas_semana ? Math.round(metas.horas_semana * 60) : null,
+    sesiones: ses.length, dias: new Set(ses.map((x) => fechaLimaDe(x.creado))).size, terminados, recuerdo: medirRecuerdo(intentos),
+    aplicadas: (notas?.n ?? 0) + (casos?.v ?? 0), casos_en_prueba: casos?.p ?? 0, repasos_hoy: rep.cola.length,
+  };
+}
+
+/** El domingo desde las 19:00 (Lima) envía el resumen de la semana por ntfy, una sola vez por semana y solo si usas Chronos. */
+export async function resumenChronosAuto(env: Env, ahoraMs = Date.now()): Promise<boolean> {
+  const ahora = new Date(ahoraMs).toISOString();
+  const lima = new Date(ahoraMs - 5 * 3_600_000);
+  if (lima.getUTCDay() !== 0 || lima.getUTCHours() < 19) return false;
+  const semana = lunesDe(fechaLimaDe(ahora));
+  const ya = await env.DB.prepare("SELECT valor FROM sistema_estado WHERE clave = 'chronos_resumen'").first<{ valor: string }>();
+  if (ya?.valor === semana) return false;
+  const libros = await env.DB.prepare('SELECT COUNT(*) AS n FROM ch_libro WHERE borrado IS NULL').first<{ n: number }>();
+  if (!libros?.n) return false;
+  const r = await resumenSemanal(env, ahora);
+  const enviado = await ntfy(env, { title: 'Chronos · tu semana', message: textoResumen(r), click: `${env.APP_URL}/explorar/chronos?ver=progreso`, tags: ['books'] });
+  if (enviado)
+    await env.DB.prepare(
+      `INSERT INTO sistema_estado (clave, valor, actualizado) VALUES ('chronos_resumen', ?1, ?2) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor, actualizado = excluded.actualizado`,
+    ).bind(semana, ahora).run();
+  return enviado;
+}
+
+// ── Laboratorio de casos ─────────────────────────────────────────────────────
+export const AMBITOS_CASO = ['caene', 'personal', 'academico'] as const;
+export const ESTADOS_CASO = ['propuesta', 'prueba', 'verificada', 'descartada'] as const;
+const CAMPOS_CASO = ['titulo', 'problema', 'concepto', 'alternativas', 'hipotesis', 'accion', 'indicador', 'meta', 'resultado', 'evidencia', 'decision'] as const;
+interface FilaCaso {
+  id: string; libro_id: string; idea_id: string | null; ambito: string; titulo: string; problema: string | null; concepto: string | null; alternativas: string | null;
+  hipotesis: string | null; accion: string | null; indicador: string | null; meta: string | null; resultado: string | null; evidencia: string | null; decision: string | null;
+  estado: string; entrevistas: string; aviso_id: string | null; verificada: string | null; borrado: string | null; creado: string; actualizado: string;
+}
+const casoPublico = (c: FilaCaso & { libro_titulo?: string }) => ({ ...c, entrevistas: JSON.parse(c.entrevistas || '[]') });
+
+/** Reglas para cambiar de estado: la prueba exige acción e indicador; verificar exige resultado y evidencia; descartar, la decisión. */
+export function validarEstadoCaso(c: Record<string, unknown>, estado: string): string | null {
+  const t = (k: string) => typeof c[k] === 'string' && (c[k] as string).trim().length > 0;
+  if (!(ESTADOS_CASO as readonly string[]).includes(estado)) return 'Estado no válido.';
+  if (estado === 'prueba' && !(t('accion') && t('indicador'))) return 'Para ponerlo a prueba define la acción y el indicador.';
+  if (estado === 'verificada' && !(t('resultado') && t('evidencia'))) return 'Para verificarlo escribe el resultado y la evidencia.';
+  if (estado === 'descartada' && !t('decision')) return 'Para descartarlo escribe la decisión y por qué.';
+  return null;
 }
 
 async function ritmoDe(env: Env, l: FilaLibro, hoy: string) {
@@ -353,12 +431,12 @@ Si los fragmentos no alcanzan para responder, dilo con honestidad. No inventes c
 Puedes conectar ideas de distintos fragmentos, marcando la conexión como tuya.`;
 
 // ── Respaldo ─────────────────────────────────────────────────────────────────
-const TABLAS_RESPALDO = ['ch_libro', 'ch_sesion', 'ch_nota', 'ch_coleccion', 'ch_coleccion_libro', 'ch_paquete', 'ch_legado', 'ch_repaso', 'ch_intento', 'ch_plan'] as const;
+const TABLAS_RESPALDO = ['ch_libro', 'ch_sesion', 'ch_nota', 'ch_coleccion', 'ch_coleccion_libro', 'ch_paquete', 'ch_legado', 'ch_repaso', 'ch_intento', 'ch_plan', 'ch_caso'] as const;
 /** Tablas que no existían en los respaldos de 0.28: si faltan, se restauran vacías. */
-const TABLAS_NUEVAS = new Set<string>(['ch_repaso', 'ch_intento', 'ch_plan']);
+const TABLAS_NUEVAS = new Set<string>(['ch_repaso', 'ch_intento', 'ch_plan', 'ch_caso']);
 const COLUMNAS: Record<(typeof TABLAS_RESPALDO)[number] | 'ch_portada', string[]> = {
   ch_libro: ['id', 'titulo', 'subtitulo', 'autor', 'edicion', 'isbn', 'idioma', 'area', 'etiquetas', 'formato', 'paginas_total', 'pagina_actual', 'ronda', 'estado', 'paquete_id', 'tiene_portada', 'ultima_lectura', 'archivado', 'borrado', 'creado', 'actualizado'],
-  ch_sesion: ['id', 'libro_id', 'ronda', 'desde', 'hasta', 'nota', 'creado'],
+  ch_sesion: ['id', 'libro_id', 'ronda', 'desde', 'hasta', 'nota', 'creado', 'minutos'],
   ch_nota: ['id', 'libro_id', 'tipo', 'texto', 'pagina', 'borrado', 'creado', 'actualizado', 'verificada', 'resultado', 'evidencia', 'origen'],
   ch_coleccion: ['id', 'nombre', 'creado'],
   ch_coleccion_libro: ['coleccion_id', 'libro_id'],
@@ -367,6 +445,8 @@ const COLUMNAS: Record<(typeof TABLAS_RESPALDO)[number] | 'ch_portada', string[]
   ch_repaso: ['id', 'paquete_id', 'tarjeta_id', 'intervalo', 'facilidad', 'repeticiones', 'lapsos', 'vence', 'creado', 'actualizado'],
   ch_intento: ['id', 'paquete_id', 'tarjeta_id', 'resultado', 'creado'],
   ch_plan: ['id', 'paquete_id', 'paso_id', 'aviso_id', 'evento', 'creado'],
+  ch_caso: ['id', 'libro_id', 'idea_id', 'ambito', 'titulo', 'problema', 'concepto', 'alternativas', 'hipotesis', 'accion', 'indicador', 'meta', 'resultado', 'evidencia',
+    'decision', 'estado', 'entrevistas', 'aviso_id', 'verificada', 'borrado', 'creado', 'actualizado'],
   ch_portada: ['id', 'mime', 'datos', 'bytes', 'sha', 'actualizado'],
 };
 const CLAVE: Record<string, string[]> = { ch_coleccion_libro: ['coleccion_id', 'libro_id'] };
@@ -441,7 +521,7 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
     const colecciones = await env.DB.prepare('SELECT id, nombre FROM ch_coleccion ORDER BY nombre').all();
     const hoy = fechaLimaDe(ahora);
     const desde = new Date(Date.parse(`${hoy}T00:00:00-05:00`) - 6 * 86_400_000).toISOString();
-    const semana = await env.DB.prepare('SELECT ronda, desde, hasta, libro_id, creado FROM ch_sesion WHERE creado >= ?1').bind(desde).all<{ ronda: number; desde: number; hasta: number; libro_id: string; creado: string }>();
+    const semana = await env.DB.prepare('SELECT ronda, desde, hasta, libro_id, minutos, creado FROM ch_sesion WHERE creado >= ?1').bind(desde).all<{ ronda: number; desde: number; hasta: number; libro_id: string; minutos: number | null; creado: string }>();
     const porLibro = new Map<string, { ronda: number; desde: number; hasta: number }[]>();
     for (const s of semana.results) porLibro.set(s.libro_id, [...(porLibro.get(s.libro_id) ?? []), s]);
     let paginasSemana = 0;
@@ -453,7 +533,11 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
         ...libroPublico(l), idea: idea_propia ?? idea_paquete ?? null, colecciones: cs ? cs.split(',') : [],
       })),
       colecciones: colecciones.results,
-      semana: { desde: fechaLimaDe(desde), paginas: paginasSemana, sesiones: semana.results.length, dias: new Set(semana.results.map((s) => fechaLimaDe(s.creado))).size },
+      semana: {
+        desde: fechaLimaDe(desde), paginas: paginasSemana, sesiones: semana.results.length, dias: new Set(semana.results.map((s) => fechaLimaDe(s.creado))).size,
+        minutos: semana.results.reduce((a, s) => a + (s.minutos ?? 0), 0),
+      },
+      metas: await leerMetas(env),
       notas: notas?.n ?? 0,
       repaso: await (async () => {
         const r = await estadoRepaso(env, ahora);
@@ -567,14 +651,16 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
     )
       .bind(l.id)
       .all();
-    const sesiones = await env.DB.prepare('SELECT id, ronda, desde, hasta, nota, creado FROM ch_sesion WHERE libro_id = ?1 ORDER BY creado DESC').bind(l.id).all<{ ronda: number; desde: number; hasta: number }>();
+    const sesiones = await env.DB.prepare('SELECT id, ronda, desde, hasta, nota, minutos, creado FROM ch_sesion WHERE libro_id = ?1 ORDER BY creado DESC').bind(l.id).all<{ ronda: number; desde: number; hasta: number }>();
     const cols = await env.DB.prepare('SELECT coleccion_id FROM ch_coleccion_libro WHERE libro_id = ?1').bind(l.id).all<{ coleccion_id: string }>();
     const plan = l.paquete_id
       ? (await env.DB.prepare('SELECT paso_id, aviso_id, evento FROM ch_plan WHERE paquete_id = ?1').bind(l.paquete_id).all<{ paso_id: string; aviso_id: string; evento: string | null }>()).results
       : [];
     const rep = l.paquete_id ? await estadoRepaso(env, ahora, l.id) : null;
     const parecidas = l.paquete_id ? ideasParecidas(await ideasDeTodos(env), l.id) : {};
+    const casos = await env.DB.prepare('SELECT * FROM ch_caso WHERE libro_id = ?1 AND borrado IS NULL ORDER BY creado DESC').bind(l.id).all<FilaCaso>();
     return ok({
+      casos: casos.results.map(casoPublico),
       parecidas,
       ritmo: l.estado === 'leyendo' ? await ritmoDe(env, l, fechaLimaDe(ahora)) : null,
       plan_enviado: plan,
@@ -681,8 +767,13 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
       estado = estadoPorPagina(p, l.paginas_total, l.estado === 'pendiente' ? 'pendiente' : 'leyendo');
     }
     const nota = texto(b.nota, 1000);
+    let minutos: number | null = null;
+    if (b.minutos !== undefined && b.minutos !== null && b.minutos !== '') {
+      minutos = Number(b.minutos);
+      if (!(Number.isInteger(minutos) && minutos > 0 && minutos <= 600)) return invalido('Los minutos deben ser un entero entre 1 y 600.');
+    }
     await env.DB.batch([
-      env.DB.prepare('INSERT INTO ch_sesion (id, libro_id, ronda, desde, hasta, nota, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(cliente, l.id, ronda, desde, pagina, nota, ahora),
+      env.DB.prepare('INSERT INTO ch_sesion (id, libro_id, ronda, desde, hasta, nota, minutos, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(cliente, l.id, ronda, desde, pagina, nota, minutos, ahora),
       env.DB.prepare('UPDATE ch_libro SET pagina_actual = ?1, ronda = ?2, estado = ?3, ultima_lectura = ?4, actualizado = ?4 WHERE id = ?5').bind(pagina, ronda, estado, ahora, l.id),
     ]);
     return ok({ pagina, estado, ronda });
@@ -805,6 +896,123 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
       ? `Esto es lo más relacionado en tu biblioteca:\n${recortados.map((x, i) => `[${i + 1}] ${x.extra.libro} · ${x.extra.etiqueta}`).join('\n')}`
       : 'No encontré nada relacionado en tu biblioteca. Prueba con otras palabras.';
     return ok({ respuesta, motor: 'esencial', aviso, fuentes: elegidos.length ? fuentes : [] });
+  }
+
+  // Metas de lectura.
+  if (path === '/api/private/chronos/metas' && request.method === 'POST') {
+    const m = validarMetas(await cuerpo());
+    if (typeof m === 'string') return invalido(m);
+    await env.DB.prepare(
+      `INSERT INTO sistema_estado (clave, valor, actualizado) VALUES ('chronos_metas', ?1, ?2) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor, actualizado = excluded.actualizado`,
+    ).bind(JSON.stringify(m), ahora).run();
+    return ok({ metas: m });
+  }
+  if (path === '/api/private/chronos/resumen-semanal' && request.method === 'GET') {
+    const r = await resumenSemanal(env, ahora);
+    return ok({ resumen: r, texto: textoResumen(r) });
+  }
+
+  // Mapa de conexiones: libros con ficha, sus conexiones declaradas y los pares con ideas parecidas.
+  if (path === '/api/private/chronos/mapa' && request.method === 'GET') {
+    const filas = await env.DB.prepare(
+      `SELECT l.id, l.titulo, l.autor, l.area, l.tiene_portada, l.actualizado, l.estado, json_extract(p.datos, '$.conexiones') AS conexiones
+       FROM ch_libro l JOIN ch_paquete p ON p.id = l.paquete_id WHERE l.borrado IS NULL AND l.archivado IS NULL ORDER BY l.titulo`,
+    ).all<{ id: string; titulo: string; autor: string; area: string | null; tiene_portada: number; actualizado: string; estado: string; conexiones: string | null }>();
+    const ids = new Set(filas.results.map((f) => f.id));
+    const declaradas: { desde: string; hacia: string; relacion: string; porque: string }[] = [];
+    for (const f of filas.results)
+      for (const c of (JSON.parse(f.conexiones ?? '[]') ?? []) as { hacia_libro?: string; relacion: string; porque: string }[])
+        if (c.hacia_libro && c.hacia_libro !== f.id && ids.has(c.hacia_libro)) declaradas.push({ desde: f.id, hacia: c.hacia_libro, relacion: c.relacion, porque: c.porque });
+    const parecidos = librosParecidos(await ideasDeTodos(env)).filter((x) => ids.has(x.a) && ids.has(x.b));
+    return ok({
+      libros: filas.results.map(({ conexiones: _c, ...l }) => ({ ...l, tiene_portada: !!l.tiene_portada })),
+      conexiones: declaradas,
+      parecidos: parecidos.map((x) => ({ desde: x.a, hacia: x.b, parecido: x.parecido, ideas: x.ideas })),
+    });
+  }
+
+  // Laboratorio de casos.
+  if (path === '/api/private/chronos/casos' && request.method === 'GET') {
+    const r = await env.DB.prepare(
+      'SELECT c.*, l.titulo AS libro_titulo FROM ch_caso c JOIN ch_libro l ON l.id = c.libro_id WHERE c.borrado IS NULL ORDER BY c.actualizado DESC',
+    ).all<FilaCaso & { libro_titulo: string }>();
+    return ok({ casos: r.results.map(casoPublico) });
+  }
+  if (path === '/api/private/chronos/casos' && request.method === 'POST') {
+    const b = await cuerpo();
+    const cid = idCliente(b.cliente_id);
+    if (!cid) return invalido('Falta el identificador del caso.');
+    const previo = await env.DB.prepare('SELECT * FROM ch_caso WHERE id = ?1').bind(cid).first<FilaCaso>();
+    if (previo) return ok({ caso: casoPublico(previo), repetido: true });
+    const libroId = idLibro(b.libro_id);
+    if (!libroId || !(await env.DB.prepare('SELECT 1 FROM ch_libro WHERE id = ?1').bind(libroId).first())) return invalido('Elige el libro del caso.');
+    const titulo = texto(b.titulo, 200);
+    if (!titulo) return invalido('Ponle un título al caso.');
+    if (!(AMBITOS_CASO as readonly string[]).includes(b.ambito)) return invalido('El ámbito debe ser CAENE, personal o académico.');
+    const v = CAMPOS_CASO.map((k) => (k === 'titulo' ? titulo : texto(b[k], 3000)));
+    await env.DB.prepare(
+      `INSERT INTO ch_caso (id, libro_id, idea_id, ambito, ${CAMPOS_CASO.join(', ')}, estado, entrevistas, creado, actualizado)
+       VALUES (?1, ?2, ?3, ?4, ${CAMPOS_CASO.map((_, i) => `?${i + 5}`).join(', ')}, 'propuesta', '[]', ?16, ?16)`,
+    ).bind(cid, libroId, texto(b.idea_id, 40), b.ambito, ...v, ahora).run();
+    const c = await env.DB.prepare('SELECT * FROM ch_caso WHERE id = ?1').bind(cid).first<FilaCaso>();
+    return ok({ caso: casoPublico(c!) });
+  }
+  const mCaso = /^\/api\/private\/chronos\/caso\/([A-Za-z0-9_-]{8,64})(\/arc)?$/.exec(path);
+  if (mCaso && request.method === 'POST') {
+    const c = await env.DB.prepare('SELECT * FROM ch_caso WHERE id = ?1').bind(mCaso[1]).first<FilaCaso>();
+    if (!c) return error(404, 'not_found', 'private', 'Ese caso no existe.');
+    const b = await cuerpo();
+    if (mCaso[2]) {
+      // Pendiente en ARC con la siguiente acción del caso.
+      const hoy = fechaLimaDe(ahora);
+      if (typeof b.fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(b.fecha) || b.fecha < hoy || b.fecha > sumarDiasFecha(hoy, 300)) return invalido('Elige una fecha desde hoy y en los próximos 300 días.');
+      if (typeof b.hora !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.hora)) return invalido('Elige la hora del recordatorio.');
+      const l = await env.DB.prepare('SELECT titulo, area FROM ch_libro WHERE id = ?1').bind(c.libro_id).first<{ titulo: string; area: string | null }>();
+      const tema = c.ambito === 'personal' ? 'personal' : c.ambito === 'academico' ? 'estudios' : l?.area && ['corpcaene', 'caeneeducacion', 'ele'].includes(l.area) ? l.area : 'corpcaene';
+      const que = c.estado === 'prueba' ? `Revisar el indicador: ${c.indicador ?? ''}` : `Siguiente paso: ${c.accion ?? c.hipotesis ?? 'definir la acción'}`;
+      const datos = validarNuevo({
+        origen: 'arc', tema, titulo: `Caso: ${c.titulo}`.slice(0, 200), detalle: `Chronos · ${l?.titulo ?? ''}\n${que}`.slice(0, 1000),
+        evento: new Date(`${b.fecha}T${b.hora}:00-05:00`).toISOString(), previos: [],
+      });
+      if (typeof datos === 'string') return invalido(datos);
+      const a = await crearAviso(env, datos);
+      await env.DB.prepare('UPDATE ch_caso SET aviso_id = ?1, actualizado = ?2 WHERE id = ?3').bind(a.id, ahora, c.id).run();
+      return ok({ aviso_id: a.id, evento: a.evento });
+    }
+    if ('borrar' in b) {
+      await env.DB.prepare('UPDATE ch_caso SET borrado = ?1, actualizado = ?2 WHERE id = ?3').bind(b.borrar ? ahora : null, ahora, c.id).run();
+      return ok({ borrado: !!b.borrar });
+    }
+    const nuevo: Record<string, unknown> = { ...c };
+    for (const k of CAMPOS_CASO) if (k in b) nuevo[k] = k === 'titulo' ? texto(b[k], 200) : texto(b[k], 3000);
+    if (!nuevo.titulo) return invalido('El caso necesita un título.');
+    if ('ambito' in b) {
+      if (!(AMBITOS_CASO as readonly string[]).includes(b.ambito)) return invalido('El ámbito debe ser CAENE, personal o académico.');
+      nuevo.ambito = b.ambito;
+    }
+    if ('entrevistas' in b) {
+      if (!Array.isArray(b.entrevistas) || b.entrevistas.length > 50) return invalido('Las entrevistas deben ser una lista (hasta 50).');
+      const lista = [];
+      for (const e of b.entrevistas as any[]) {
+        const quien = texto(e?.quien, 120);
+        if (!quien || typeof e?.id !== 'string') return invalido('Cada entrevista necesita a quién.');
+        if (e.fecha && !(typeof e.fecha === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.fecha))) return invalido('La fecha de la entrevista no es válida.');
+        lista.push({ id: e.id.slice(0, 40), quien, fecha: e.fecha || null, hecha: !!e.hecha, nota: texto(e.nota, 1000) });
+      }
+      nuevo.entrevistas = JSON.stringify(lista);
+    }
+    let verificada = c.verificada;
+    if ('estado' in b) {
+      const problema = validarEstadoCaso(nuevo, b.estado);
+      if (problema) return invalido(problema);
+      nuevo.estado = b.estado;
+      verificada = b.estado === 'verificada' ? (c.verificada ?? ahora) : null;
+    }
+    await env.DB.prepare(
+      `UPDATE ch_caso SET ${CAMPOS_CASO.map((k, i) => `${k} = ?${i + 1}`).join(', ')}, ambito = ?12, estado = ?13, entrevistas = ?14, verificada = ?15, actualizado = ?16 WHERE id = ?17`,
+    ).bind(...CAMPOS_CASO.map((k) => (nuevo[k] as string | null) ?? null), nuevo.ambito as string, nuevo.estado as string, nuevo.entrevistas as string, verificada, ahora, c.id).run();
+    const r = await env.DB.prepare('SELECT * FROM ch_caso WHERE id = ?1').bind(c.id).first<FilaCaso>();
+    return ok({ caso: casoPublico(r!) });
   }
 
   // Colecciones.

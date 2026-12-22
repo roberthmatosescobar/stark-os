@@ -172,3 +172,55 @@ export function calcularRitmo(
   }
   return { paginas_dia: Math.round(porDia * 10) / 10, dias_sin_leer: dias, fecha_estimada: fecha, alerta: dias >= DIAS_ALERTA_RITMO };
 }
+
+// ── Metas y resumen semanal (0.31) ───────────────────────────────────────────
+export interface Metas {
+  horas_semana: number | null;
+  libros_anio: number | null;
+}
+/** Metas válidas: horas por semana de 0,5 en 0,5 hasta 80; libros por año enteros hasta 500. Vacío = sin meta. */
+export function validarMetas(b: { horas_semana?: unknown; libros_anio?: unknown }): Metas | string {
+  const h = b.horas_semana === null || b.horas_semana === '' || b.horas_semana === undefined ? null : Number(b.horas_semana);
+  const l = b.libros_anio === null || b.libros_anio === '' || b.libros_anio === undefined ? null : Number(b.libros_anio);
+  if (h !== null && !(Number.isFinite(h) && h > 0 && h <= 80 && Number.isInteger(h * 2))) return 'Las horas por semana van de 0,5 a 80, de media hora en media hora.';
+  if (l !== null && !(Number.isInteger(l) && l > 0 && l <= 500)) return 'Los libros por año deben ser un entero entre 1 y 500.';
+  return { horas_semana: h, libros_anio: l };
+}
+
+/** Lunes (AAAA-MM-DD) de la semana de una fecha. */
+export function lunesDe(fecha: string): string {
+  const d = new Date(`${fecha}T12:00:00Z`);
+  const dia = (d.getUTCDay() + 6) % 7; // 0 = lunes
+  return sumarDiasFecha(fecha, -dia);
+}
+
+export interface ResumenSemana {
+  desde: string;
+  hasta: string;
+  paginas: number;
+  minutos: number;
+  meta_minutos: number | null;
+  sesiones: number;
+  dias: number;
+  terminados: string[];
+  recuerdo: { aciertos: number; intentos: number; porcentaje: number | null };
+  aplicadas: number;
+  casos_en_prueba: number;
+  repasos_hoy: number;
+}
+
+/** Texto corto del resumen para el aviso del domingo. Solo datos registrados; lo que no hay se dice así. */
+export function textoResumen(r: ResumenSemana): string {
+  const horas = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min` : ''}`.trim() : `${m} min`);
+  const l: string[] = [];
+  l.push(
+    r.sesiones
+      ? `Leíste ${r.paginas} páginas en ${r.dias} ${r.dias === 1 ? 'día' : 'días'}${r.minutos ? ` (${horas(r.minutos)}${r.meta_minutos ? ` de ${horas(r.meta_minutos)} de meta` : ''})` : ''}.`
+      : 'Esta semana no registraste lectura.',
+  );
+  if (r.terminados.length) l.push(`Terminaste: ${r.terminados.join(', ')}.`);
+  l.push(r.recuerdo.intentos ? `Recuerdo sin ayuda: ${r.recuerdo.aciertos} de ${r.recuerdo.intentos} (${r.recuerdo.porcentaje} %).` : 'Sin repasos esta semana.');
+  if (r.aplicadas || r.casos_en_prueba) l.push(`Aplicaciones verificadas: ${r.aplicadas}. Casos en prueba: ${r.casos_en_prueba}.`);
+  if (r.repasos_hoy) l.push(`Hoy te tocan ${r.repasos_hoy} tarjetas.`);
+  return l.join(' ');
+}

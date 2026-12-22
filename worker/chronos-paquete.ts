@@ -84,6 +84,8 @@ export interface Paquete {
     objetivo: string; duracion_min?: number; publico?: string; puntos_clave?: string[]; dinamica?: { min: number; paso: string }[];
     preguntas?: string[]; materiales?: string[];
   };
+  /** 0.31: qué leer según el tiempo que tienes (15 minutos, 1 hora, un fin de semana). */
+  rutas_lectura?: { minutos: number; titulo: string; pasos: string[] }[];
   legado?: Record<string, unknown>;
 }
 export interface PasoPlan {
@@ -173,6 +175,8 @@ export function validarPaquete(crudo: string | Record<string, unknown>): Paquete
     if (e.dinamica !== undefined && !(Array.isArray(e.dinamica) && e.dinamica.every((x: any) => Number.isInteger(x?.min) && x.min > 0 && txt(x?.paso, 2000))))
       return 'Cada momento de la dinámica necesita minutos y qué se hace.';
   }
+  if (d.rutas_lectura !== undefined && !(Array.isArray(d.rutas_lectura) && d.rutas_lectura.length <= 6 && d.rutas_lectura.every((r: any) => Number.isInteger(r?.minutos) && r.minutos > 0 && r.minutos <= 2000 && txt(r?.titulo, 120) && Array.isArray(r?.pasos) && r.pasos.length > 0 && r.pasos.every((x: unknown) => txt(x, 1000)))))
+    return 'Cada ruta de lectura necesita minutos, título y al menos un paso.';
   return d as unknown as Paquete;
 }
 

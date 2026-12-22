@@ -4,7 +4,7 @@ import type { Area, EstadoLibro, Formato, TipoNota } from '../../worker/chronos-
 import type { Paquete } from '../../worker/chronos-paquete';
 
 export type { Paquete, Idea, PasoPlan } from '../../worker/chronos-paquete';
-export type { Area, EstadoLibro, Formato, TipoNota, Resultado } from '../../worker/chronos-calculo';
+export type { Area, EstadoLibro, Formato, TipoNota, Resultado, Metas, ResumenSemana } from '../../worker/chronos-calculo';
 export {
   AREAS,
   ESTADOS,
@@ -91,6 +91,7 @@ export interface Sesion {
   desde: number;
   hasta: number;
   nota: string | null;
+  minutos?: number | null;
   creado: string;
 }
 export interface SyncChronos {
@@ -157,7 +158,8 @@ export interface RespuestaJarvis {
 export interface EstadoChronos {
   libros: Libro[];
   colecciones: Coleccion[];
-  semana: { desde: string; paginas: number; sesiones: number; dias: number };
+  semana: { desde: string; paginas: number; sesiones: number; dias: number; minutos?: number };
+  metas?: { horas_semana: number | null; libros_anio: number | null };
   notas: number;
   repaso?: ResumenRepaso;
   aplicacion?: Aplicacion;
@@ -179,6 +181,47 @@ export interface Ficha {
   repaso?: { pendientes: number; en_repaso: number; total: number } | null;
   parecidas?: Record<string, Parecida[]>;
   ritmo?: Ritmo | null;
+  casos?: Caso[];
+}
+export type AmbitoCaso = 'caene' | 'personal' | 'academico';
+export type EstadoCaso = 'propuesta' | 'prueba' | 'verificada' | 'descartada';
+export interface Entrevista {
+  id: string;
+  quien: string;
+  fecha: string | null;
+  hecha: boolean;
+  nota: string | null;
+}
+export interface Caso {
+  id: string;
+  libro_id: string;
+  libro_titulo?: string;
+  idea_id: string | null;
+  ambito: AmbitoCaso;
+  titulo: string;
+  problema: string | null;
+  concepto: string | null;
+  alternativas: string | null;
+  hipotesis: string | null;
+  accion: string | null;
+  indicador: string | null;
+  meta: string | null;
+  resultado: string | null;
+  evidencia: string | null;
+  decision: string | null;
+  estado: EstadoCaso;
+  entrevistas: Entrevista[];
+  aviso_id: string | null;
+  verificada: string | null;
+  creado: string;
+  actualizado: string;
+}
+export const NOMBRE_AMBITO: Record<AmbitoCaso, string> = { caene: 'CAENE', personal: 'Personal', academico: 'Académico' };
+export const NOMBRE_ESTADO_CASO: Record<EstadoCaso, string> = { propuesta: 'Propuesta', prueba: 'En prueba', verificada: 'Verificada', descartada: 'Descartada' };
+export interface Mapa {
+  libros: { id: string; titulo: string; autor: string; area: Area | null; tiene_portada: boolean; actualizado: string; estado: EstadoLibro }[];
+  conexiones: { desde: string; hacia: string; relacion: string; porque: string }[];
+  parecidos: { desde: string; hacia: string; parecido: number; ideas: [string, string] }[];
 }
 export interface Sugerencia {
   isbn: string;
@@ -263,6 +306,13 @@ export const chronos = {
   notasLote: (id: string, notas: { cliente_id: string; tipo: 'cita' | 'nota'; texto: string; pagina?: string | null }[]) =>
     api.post<{ nuevas: number; repetidas: number }>(`${base}/libro/${encodeURIComponent(id)}/notas-lote`, { origen: 'kindle', notas }),
   jarvis: (pregunta: string, libro?: string) => api.post<RespuestaJarvis>(`${base}/jarvis`, { pregunta, libro }),
+  metas: (m: { horas_semana: number | null; libros_anio: number | null }) => api.post<{ metas: unknown }>(`${base}/metas`, m),
+  resumenSemanal: () => api.get<{ resumen: import('../../worker/chronos-calculo').ResumenSemana; texto: string }>(`${base}/resumen-semanal`),
+  mapa: () => api.get<Mapa>(`${base}/mapa`),
+  casos: () => api.get<{ casos: Caso[] }>(`${base}/casos`),
+  crearCaso: (b: Record<string, unknown>) => api.post<{ caso: Caso }>(`${base}/casos`, { cliente_id: uid(), ...b }),
+  editarCaso: (id: string, b: Record<string, unknown>) => api.post<{ caso: Caso }>(`${base}/caso/${encodeURIComponent(id)}`, b),
+  casoArc: (id: string, b: { fecha: string; hora: string }) => api.post<{ aviso_id: string; evento: string }>(`${base}/caso/${encodeURIComponent(id)}/arc`, b),
   responder: (b: { paquete_id: string; tarjeta_id: string; resultado: string }) =>
     api.post<{ vence?: string; intervalo?: number; repetido?: boolean }>(`${base}/repaso`, { cliente_id: uid(), ...b }),
   enviarPlan: (id: string, b: { inicio: string; hora: string; pasos: string[] }) =>
