@@ -137,6 +137,71 @@ describe('Chronos', () => {
     expect(s2.cargados).toEqual([]);
   });
 
+  it('repaso: cola de hoy, respuestas idempotentes, medición y plan enviado a ARC sin duplicar', async () => {
+    const paquete = paqueteMinimo({
+      id: 'CH-REPASO',
+      libro: { titulo: 'Hábitos de prueba', autor: 'Autora Sintética', area: 'estudios' },
+      tarjetas: [
+        { id: 't1', pregunta: '¿Pregunta uno?', respuesta: 'Respuesta uno.' },
+        { id: 't2', pregunta: '¿Pregunta dos?', respuesta: 'Respuesta dos.' },
+      ],
+      plan: { pasos: [{ id: 'p1', dia: 1, titulo: 'Registrar una semana', detalle: 'Anota cada hora.' }, { id: 'p2', dia: 8, titulo: 'Elegir un hábito' }] },
+    });
+    server.ediciones.chronos.push({ path: 'chronos/libros/CH-REPASO.json', sha: 'sha-r1', contenido: JSON.stringify(paquete) });
+    expect((await post('/api/private/chronos/sincronizar', {})).body.resultado.cargados).toContain('CH-REPASO v1.0');
+    let cola = (await llamar('/api/private/chronos/repaso?libro=CH-REPASO')).body;
+    expect(cola.cola.map((t: any) => t.tarjeta_id)).toEqual(['t1', 't2']);
+    expect(cola.cola[0]).toMatchObject({ paquete_id: 'CH-REPASO', libro_titulo: 'Hábitos de prueba', nueva: true });
+    expect(cola.medicion.dias7).toEqual({ aciertos: 0, intentos: 0, porcentaje: null });
+    expect((await post('/api/private/chronos/repaso', { cliente_id: uid(), paquete_id: 'CH-REPASO', tarjeta_id: 't1', resultado: 'quizas' })).status).toBe(400);
+    expect((await post('/api/private/chronos/repaso', { cliente_id: uid(), paquete_id: 'CH-REPASO', tarjeta_id: 'nada', resultado: 'fallo' })).status).toBe(404);
+    const cid = uid();
+    const r1 = (await post('/api/private/chronos/repaso', { cliente_id: cid, paquete_id: 'CH-REPASO', tarjeta_id: 't1', resultado: 'sin_ayuda' })).body;
+    expect(r1.intervalo).toBe(1);
+    expect((await post('/api/private/chronos/repaso', { cliente_id: cid, paquete_id: 'CH-REPASO', tarjeta_id: 't1', resultado: 'sin_ayuda' })).body.repetido).toBe(true);
+    await post('/api/private/chronos/repaso', { cliente_id: uid(), paquete_id: 'CH-REPASO', tarjeta_id: 't2', resultado: 'fallo' });
+    cola = (await llamar('/api/private/chronos/repaso?libro=CH-REPASO')).body;
+    expect(cola.cola).toHaveLength(0); // ambas vuelven mañana
+    expect(cola.en_repaso).toBe(2);
+    expect(cola.medicion.dias7).toEqual({ aciertos: 1, intentos: 2, porcentaje: 50 });
+    const est = (await llamar('/api/private/chronos')).body;
+    expect(est.repaso.medicion.dias7.intentos).toBe(2);
+    // Si la tarjeta vence hoy, vuelve a la cola.
+    server.sql("UPDATE ch_repaso SET vence = '2000-01-01' WHERE id = 'CH-REPASO|t2'");
+    expect((await llamar('/api/private/chronos/repaso?libro=CH-REPASO')).body.cola.map((t: any) => t.tarjeta_id)).toEqual(['t2']);
+    const ficha = (await llamar('/api/private/chronos/libro/CH-REPASO')).body;
+    expect(ficha.repaso).toMatchObject({ pendientes: 1, en_repaso: 2, total: 2 });
+
+    // Plan → ARC
+    const manana = new Date(Date.now() - 5 * 3_600_000 + 86_400_000).toISOString().slice(0, 10);
+    expect((await post('/api/private/chronos/libro/CH-REPASO/plan', { inicio: '2000-01-01', hora: '08:00', pasos: ['p1'] })).status).toBe(400);
+    expect((await post('/api/private/chronos/libro/CH-REPASO/plan', { inicio: manana, hora: '25:00', pasos: ['p1'] })).status).toBe(400);
+    expect((await post('/api/private/chronos/libro/CH-REPASO/plan', { inicio: manana, hora: '08:00', pasos: ['zzz'] })).status).toBe(400);
+    const env1 = (await post('/api/private/chronos/libro/CH-REPASO/plan', { inicio: manana, hora: '08:00', pasos: ['p1', 'p2'] })).body;
+    expect(env1).toMatchObject({ creados: 2, ya_enviados: 0 });
+    const p2 = env1.enviados.find((x: any) => x.paso_id === 'p2');
+    expect(Date.parse(p2.evento)).toBe(Date.parse(`${manana}T08:00:00-05:00`) + 7 * 86_400_000); // día 8 = inicio + 7 días
+    const otra = (await post('/api/private/chronos/libro/CH-REPASO/plan', { inicio: manana, hora: '09:00', pasos: ['p1', 'p2'] })).body;
+    expect(otra).toMatchObject({ creados: 0, ya_enviados: 2 });
+    const arc = (await llamar('/api/private/avisos?origen=arc')).body.avisos.filter((a: any) => a.titulo === 'Registrar una semana');
+    expect(arc).toHaveLength(1);
+    expect(arc[0]).toMatchObject({ tema: 'estudios' });
+    expect(arc[0].detalle).toContain('Chronos · Hábitos de prueba · día 1 del plan');
+    expect((await llamar('/api/private/chronos/libro/CH-REPASO')).body.plan_enviado).toHaveLength(2);
+  });
+
+  it('un respaldo de 0.28 (sin tablas de repaso ni plan) todavía se puede restaurar', async () => {
+    const r = (await llamar('/api/private/chronos/respaldo')).body.respaldo;
+    expect(r.conteos.ch_repaso).toBeGreaterThan(0);
+    const viejo = structuredClone(r);
+    for (const t of ['ch_repaso', 'ch_intento', 'ch_plan']) delete viejo.datos[t];
+    const { createHash } = await import('node:crypto');
+    viejo.sha256 = createHash('sha256').update(JSON.stringify(viejo.datos)).digest('hex');
+    const vista = await post('/api/private/chronos/restaurar', { respaldo: viejo });
+    expect(vista.status).toBe(200);
+    expect(vista.body.nuevos.ch_repaso).toBe(0);
+  });
+
   it('migración v1.5: vista previa, confirmación, repetir no duplica y un archivo dañado no cambia nada', async () => {
     const antes = (await llamar('/api/private/chronos')).body.libros.length;
     expect((await post('/api/private/chronos/importar-v15', { estado: { nada: 1 }, confirmar: true })).status).toBe(400);
@@ -164,7 +229,7 @@ describe('Chronos', () => {
     expect((await post('/api/private/chronos/restaurar', { respaldo: alterado, confirmar: true })).status).toBe(400);
     const igual = (await post('/api/private/chronos/restaurar', { respaldo: r })).body;
     expect(Object.values(igual.nuevos).every((n) => n === 0)).toBe(true);
-    for (const t of ['ch_libro', 'ch_sesion', 'ch_nota', 'ch_coleccion', 'ch_coleccion_libro', 'ch_paquete', 'ch_portada', 'ch_legado']) server.sql(`DELETE FROM ${t}`);
+    server.sql(['ch_libro', 'ch_sesion', 'ch_nota', 'ch_coleccion', 'ch_coleccion_libro', 'ch_paquete', 'ch_portada', 'ch_legado', 'ch_repaso', 'ch_intento', 'ch_plan'].map((t) => `DELETE FROM ${t};`).join(' '));
     expect((await llamar('/api/private/chronos')).body.libros).toHaveLength(0);
     const vista = (await post('/api/private/chronos/restaurar', { respaldo: r })).body;
     expect(vista.nuevos.ch_libro).toBe(r.conteos.ch_libro);

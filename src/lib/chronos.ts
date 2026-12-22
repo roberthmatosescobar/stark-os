@@ -3,8 +3,8 @@ import { api } from './api';
 import type { Area, EstadoLibro, Formato, TipoNota } from '../../worker/chronos-calculo';
 import type { Paquete } from '../../worker/chronos-paquete';
 
-export type { Paquete, Idea } from '../../worker/chronos-paquete';
-export type { Area, EstadoLibro, Formato, TipoNota } from '../../worker/chronos-calculo';
+export type { Paquete, Idea, PasoPlan } from '../../worker/chronos-paquete';
+export type { Area, EstadoLibro, Formato, TipoNota, Resultado } from '../../worker/chronos-calculo';
 export {
   AREAS,
   ESTADOS,
@@ -18,6 +18,7 @@ export {
   porcentaje,
   validarPagina,
   normalizar,
+  NOMBRE_RESULTADO,
 } from '../../worker/chronos-calculo';
 export { NOMBRE_MATERIALIDAD, NOMBRE_RELACION, NOMBRE_LECTURA } from '../../worker/chronos-paquete';
 
@@ -95,11 +96,39 @@ export interface SyncChronos {
   momento: string;
 }
 
+export interface Medicion {
+  aciertos: number;
+  intentos: number;
+  porcentaje: number | null;
+}
+export interface ResumenRepaso {
+  pendientes: number;
+  vencidas: number;
+  nuevas_hoy: number;
+  en_repaso: number;
+  total: number;
+  medicion: { dias7: Medicion; dias30: Medicion };
+}
+export interface TarjetaCola {
+  paquete_id: string;
+  libro_id: string;
+  libro_titulo: string;
+  tarjeta_id: string;
+  pregunta: string;
+  respuesta: string;
+  idea: string | null;
+  nueva: boolean;
+}
+export interface ColaRepaso extends Omit<ResumenRepaso, 'pendientes'> {
+  cola: TarjetaCola[];
+  nuevas_sin_empezar: number;
+}
 export interface EstadoChronos {
   libros: Libro[];
   colecciones: Coleccion[];
   semana: { desde: string; paginas: number; sesiones: number; dias: number };
   notas: number;
+  repaso?: ResumenRepaso;
   sync: SyncChronos | null;
   sync_configurado: boolean;
 }
@@ -113,6 +142,8 @@ export interface Ficha {
   notas: Nota[];
   sesiones: Sesion[];
   paginas_leidas: number;
+  plan_enviado?: { paso_id: string; aviso_id: string; evento: string | null }[];
+  repaso?: { pendientes: number; en_repaso: number; total: number } | null;
 }
 export interface Sugerencia {
   isbn: string;
@@ -186,6 +217,11 @@ export const chronos = {
   restaurar: (respaldo: unknown, confirmar = false) => api.post<VistaRestaurar>(`${base}/restaurar`, { respaldo, confirmar }),
   importarV15: (estado: unknown, confirmar = false) => api.post<VistaV15>(`${base}/importar-v15`, { estado, confirmar }),
   sincronizar: () => api.post<{ resultado: SyncChronos }>(`${base}/sincronizar`),
+  repaso: (libro?: string) => api.get<ColaRepaso>(`${base}/repaso${libro ? `?libro=${encodeURIComponent(libro)}` : ''}`),
+  responder: (b: { paquete_id: string; tarjeta_id: string; resultado: string }) =>
+    api.post<{ vence?: string; intervalo?: number; repetido?: boolean }>(`${base}/repaso`, { cliente_id: uid(), ...b }),
+  enviarPlan: (id: string, b: { inicio: string; hora: string; pasos: string[] }) =>
+    api.post<{ creados: number; ya_enviados: number; enviados: { paso_id: string; aviso_id: string; evento: string | null }[] }>(`${base}/libro/${encodeURIComponent(id)}/plan`, b),
 };
 
 /** Lee lo que exportó CHRONOS v1.5: el respaldo (verifica su checksum SHA-256), el estado crudo o el HTML con el estado incrustado. */

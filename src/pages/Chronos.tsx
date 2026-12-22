@@ -1,4 +1,5 @@
-// Chronos (0.28): tu biblioteca personal. Estante de 3 por fila, ficha con las capas del libro, avance, diario, notas y respaldo.
+// Chronos (0.29): tu biblioteca personal. Estante de 3 por fila, ficha con las capas del libro, avance, diario, notas y respaldo.
+// 0.29: resumen extenso, «Escuchar», plan del libro enviado a ARC, guía para enseñarlo y repaso espaciado con medición de recuerdo.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../lib/api';
 import { Link, useRouter } from '../lib/router';
@@ -13,6 +14,7 @@ import {
   NOMBRE_LECTURA,
   NOMBRE_MATERIALIDAD,
   NOMBRE_RELACION,
+  NOMBRE_RESULTADO,
   NOMBRE_TIPO_NOTA,
   TIPOS_NOTA,
   borrador,
@@ -25,19 +27,23 @@ import {
   reducirImagen,
   uid,
   type Area,
+  type ColaRepaso,
   type EstadoChronos,
   type EstadoLibro,
   type Ficha,
   type Libro,
+  type Medicion,
   type Nota,
+  type Resultado,
   type Sugerencia,
   type TipoNota,
   type VistaRestaurar,
   type VistaV15,
 } from '../lib/chronos';
 import { BarraLectura, Estante, Portada, PortadaTipografica } from '../components/EstanteChronos';
+import { Escuchar } from '../components/Escuchar';
 
-type Vista = 'inicio' | 'biblioteca' | 'progreso' | 'datos';
+type Vista = 'inicio' | 'biblioteca' | 'progreso' | 'datos' | 'repaso';
 const PESTANAS: [Vista, string][] = [
   ['inicio', 'Inicio'],
   ['biblioteca', 'Biblioteca'],
@@ -60,6 +66,11 @@ const mensaje = (e: unknown) => (e instanceof Error ? e.message : 'Algo salió m
 const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-[15px] font-medium disabled:opacity-50';
 const botonPrincipal = 'min-h-11 rounded-full bg-accent px-5 text-[15px] font-semibold text-bg disabled:opacity-50';
 const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-3 py-2.5 text-[16px] focus:border-accent focus:outline-none';
+/** Fecha AAAA-MM-DD en Lima, con un desfase en días. */
+const fechaLima = (dias = 0) => new Date(Date.now() - 5 * 3_600_000 + dias * 86_400_000).toISOString().slice(0, 10);
+const textoMedicion = (m: Medicion) => (m.intentos ? `${m.aciertos} de ${m.intentos} sin ayuda (${m.porcentaje} %)` : 'Sin datos todavía');
+/** «p. 84» solo si la ubicación es un número de página; si es un capítulo o una sección, se muestra tal cual. */
+const ubicacionCita = (p: string) => (/^\d/.test(p) ? `p. ${p}` : p);
 
 function SinSesion() {
   return (
@@ -87,7 +98,7 @@ export function Chronos() {
   if (libro) return <FichaLibro id={libro} />;
   if (p.get('nuevo')) return <Registro />;
   const ver = (p.get('ver') as Vista) || 'inicio';
-  return <Principal vista={PESTANAS.some(([v]) => v === ver) ? ver : 'inicio'} />;
+  return <Principal vista={ver === 'repaso' || PESTANAS.some(([v]) => v === ver) ? ver : 'inicio'} />;
 }
 
 // ── Principal con pestañas ───────────────────────────────────────────────────
@@ -159,6 +170,7 @@ function Principal({ vista }: { vista: Vista }) {
           {vista === 'biblioteca' && <Biblioteca d={d} />}
           {vista === 'progreso' && <Progreso d={d} />}
           {vista === 'datos' && <Datos d={d} recargar={cargar} />}
+          {vista === 'repaso' && <Repaso de={new URLSearchParams(window.location.search).get('de')} alTerminar={cargar} />}
         </>
       )}
       {vista === 'inicio' && estado !== 'cargando' && (
@@ -218,6 +230,24 @@ function Inicio({ d }: { d: EstadoChronos }) {
               Registrar avance →
             </Link>
           </div>
+        </section>
+      )}
+      {d.repaso && d.repaso.total > 0 && (
+        <section aria-label="Repaso de hoy" className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface p-4">
+          <div>
+            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Repaso de hoy</p>
+            <p className="mt-1 text-[15px]">
+              {d.repaso.pendientes
+                ? `${d.repaso.pendientes} ${d.repaso.pendientes === 1 ? 'tarjeta' : 'tarjetas'} (${d.repaso.vencidas} para repasar, ${d.repaso.nuevas_hoy} nuevas)`
+                : 'Al día: no te toca ninguna tarjeta.'}
+            </p>
+            <p className="text-[13px] text-muted">Recuerdo en 7 días: {textoMedicion(d.repaso.medicion.dias7)}</p>
+          </div>
+          {d.repaso.pendientes > 0 && (
+            <Link to={`${BASE_CHRONOS}?ver=repaso`} className={`${botonPrincipal} flex shrink-0 items-center`}>
+              Repasar
+            </Link>
+          )}
         </section>
       )}
       <section aria-label="Esta semana" className="mt-4 grid grid-cols-3 gap-2 text-center">
@@ -381,7 +411,131 @@ function Progreso({ d }: { d: EstadoChronos }) {
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[13px] text-muted">El repaso diario y la medición de recuerdo y aplicación llegan en la entrega 2.</p>
+      <h2 className="mt-6 font-display text-[20px] font-semibold">Memoria</h2>
+      {d.repaso && d.repaso.total > 0 ? (
+        <div className="mt-2 rounded-2xl border border-white/10 bg-surface p-4 text-[15px]">
+          <p>
+            <span className="font-semibold">Recuerdo sin ayuda, 7 días:</span> {textoMedicion(d.repaso.medicion.dias7)}
+          </p>
+          <p className="mt-1">
+            <span className="font-semibold">30 días:</span> {textoMedicion(d.repaso.medicion.dias30)}
+          </p>
+          <p className="mt-1 text-[14px] text-muted">
+            {d.repaso.en_repaso} de {d.repaso.total} tarjetas ya entraron al repaso · hoy te tocan {d.repaso.pendientes}
+          </p>
+          {d.repaso.pendientes > 0 && (
+            <Link to={`${BASE_CHRONOS}?ver=repaso`} className={`${botonPrincipal} mt-3 inline-flex items-center`}>
+              Repasar ahora
+            </Link>
+          )}
+        </div>
+      ) : (
+        <p className="mt-2 text-[15px] text-muted">Cuando tengas libros con ficha, sus tarjetas entran aquí al repaso diario.</p>
+      )}
+      <p className="mt-3 text-[13px] text-muted">
+        Leer el 100 % de un libro no significa dominarlo: aquí cuenta lo que recuerdas sin mirar. La medición de aplicación (casos verificados) aún no está construida.
+      </p>
+    </section>
+  );
+}
+
+// ── Repaso espaciado ─────────────────────────────────────────────────────────
+function Repaso({ de, alTerminar }: { de: string | null; alTerminar: () => void }) {
+  const [d, setD] = useState<ColaRepaso | null>(null);
+  const [i, setI] = useState(0);
+  const [ver, setVer] = useState(false);
+  const [hechas, setHechas] = useState<Resultado[]>([]);
+  const [error, setError] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  useEffect(() => {
+    chronos
+      .repaso(de ?? undefined)
+      .then(setD)
+      .catch((e) => setError(mensaje(e)));
+  }, [de]);
+  if (error)
+    return (
+      <p role="alert" className="mt-4 text-red-300">
+        {error}
+      </p>
+    );
+  if (!d)
+    return (
+      <p role="status" className="mt-8 text-center text-muted">
+        Preparando tus tarjetas…
+      </p>
+    );
+  const t = d.cola[i];
+  async function responder(r: Resultado) {
+    if (!t) return;
+    setEnviando(true);
+    setError('');
+    try {
+      await chronos.responder({ paquete_id: t.paquete_id, tarjeta_id: t.tarjeta_id, resultado: r });
+      setHechas((h) => [...h, r]);
+      setVer(false);
+      setI((n) => n + 1);
+      if (i + 1 >= d!.cola.length) alTerminar();
+    } catch (e) {
+      setError(mensaje(e));
+    } finally {
+      setEnviando(false);
+    }
+  }
+  if (!t) {
+    const sin = hechas.filter((h) => h === 'sin_ayuda').length;
+    return (
+      <section className="mt-6 rounded-2xl border border-white/10 bg-surface p-5">
+        <h2 className="font-display text-[22px] font-semibold">{hechas.length ? 'Repaso terminado' : 'Estás al día'}</h2>
+        <p className="mt-2 text-[15px]">
+          {hechas.length ? `Hoy: ${sin} de ${hechas.length} sin ayuda. Las que fallaste vuelven mañana.` : 'No te toca ninguna tarjeta por ahora.'}
+        </p>
+        <p className="mt-1 text-[14px] text-muted">Recuerdo en 7 días: {textoMedicion(d.medicion.dias7)}</p>
+        <Link to={de ? `${BASE_CHRONOS}?libro=${encodeURIComponent(de)}` : `${BASE_CHRONOS}?ver=progreso`} className={`${boton} mt-4 inline-flex items-center`}>
+          {de ? 'Volver al libro' : 'Ver progreso'}
+        </Link>
+      </section>
+    );
+  }
+  return (
+    <section aria-label="Tarjeta de repaso" className="mt-5">
+      <p className="text-[13px] text-muted">
+        Tarjeta {i + 1} de {d.cola.length}
+        {t.nueva ? ' · nueva' : ''}
+      </p>
+      <div className="mt-2 rounded-2xl border border-white/10 bg-surface p-5">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">{t.libro_titulo}</p>
+        {t.idea && <p className="text-[13px] text-muted">{t.idea}</p>}
+        <h2 className="mt-3 font-display text-[21px] font-semibold leading-snug">{t.pregunta}</h2>
+        {!ver ? (
+          <>
+            <p className="mt-3 text-[14px] text-muted">Respóndela de memoria antes de mirar. Ese esfuerzo es lo que fija el recuerdo.</p>
+            <button type="button" onClick={() => setVer(true)} className={`${botonPrincipal} mt-4 w-full`}>
+              Ver respuesta
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="mt-4 border-t border-white/10 pt-4 text-[16px] leading-relaxed">{t.respuesta}</p>
+            <p className="mt-4 text-[14px] text-muted">¿Cómo te fue?</p>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {(['fallo', 'con_duda', 'sin_ayuda'] as Resultado[]).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  disabled={enviando}
+                  onClick={() => responder(r)}
+                  className={`min-h-12 rounded-xl border px-2 text-[14px] font-semibold disabled:opacity-50 ${
+                    r === 'sin_ayuda' ? 'border-accent bg-accent text-bg' : r === 'con_duda' ? 'border-accent/60 text-accent' : 'border-white/20'
+                  }`}
+                >
+                  {NOMBRE_RESULTADO[r]}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -997,7 +1151,7 @@ function FichaLibro({ id }: { id: string }) {
       <div className="mt-3 space-y-3">
         <Avance ficha={f} recargar={cargar} />
         {p ? (
-          <CapasPaquete p={p} version={f.paquete!.version} origen={f.paquete!.origen} />
+          <CapasPaquete ficha={f} recargar={cargar} />
         ) : (
           <p className="rounded-2xl border border-white/10 bg-surface p-4 text-[14px] text-muted">
             Este libro aún no tiene su ficha procesada. Cuando me pases el libro, te preparo la vista de 1 minuto, las ideas clave, el capítulo a capítulo, la crítica, las
@@ -1111,7 +1265,98 @@ const etiquetaMat: Record<string, string> = {
   soporte: 'border border-white/20 text-muted',
 };
 
-function CapasPaquete({ p, version, origen }: { p: NonNullable<Ficha['paquete']>['datos']; version: string; origen: string }) {
+function PlanLibro({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
+  const plan = ficha.paquete!.datos.plan!;
+  const enviados = new Map((ficha.plan_enviado ?? []).map((x) => [x.paso_id, x]));
+  const pasos = [...plan.pasos].sort((a, b) => a.dia - b.dia);
+  const [inicio, setInicio] = useState(fechaLima(1));
+  const [hora, setHora] = useState('08:00');
+  const [sel, setSel] = useState<Set<string>>(() => new Set(pasos.filter((x) => !enviados.has(x.id)).map((x) => x.id)));
+  const [estado, setEstado] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const pendientes = [...sel].filter((id) => !enviados.has(id));
+  const tema = NOMBRE_AREA[(ficha.libro.area ?? 'personal') as Area];
+  async function enviar() {
+    setEnviando(true);
+    setEstado(null);
+    try {
+      const r = await chronos.enviarPlan(ficha.libro.id, { inicio, hora, pasos: pendientes });
+      setEstado({ tipo: 'ok', texto: `Listo: ${r.creados} ${r.creados === 1 ? 'paso quedó' : 'pasos quedaron'} en ARC.` });
+      recargar();
+    } catch (e) {
+      setEstado({ tipo: 'error', texto: mensaje(e) });
+    } finally {
+      setEnviando(false);
+    }
+  }
+  return (
+    <>
+      {plan.nota && <p>{plan.nota}</p>}
+      <ol className="mt-3 space-y-2">
+        {pasos.map((x) => {
+          const e = enviados.get(x.id);
+          return (
+            <li key={x.id} className="rounded-xl border border-white/10 bg-bg p-3">
+              <label className="flex gap-3">
+                <input
+                  type="checkbox"
+                  className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-accent)]"
+                  checked={!!e || sel.has(x.id)}
+                  disabled={!!e}
+                  onChange={(ev) =>
+                    setSel((s) => {
+                      const n = new Set(s);
+                      ev.target.checked ? n.add(x.id) : n.delete(x.id);
+                      return n;
+                    })
+                  }
+                />
+                <span className="min-w-0">
+                  <span className="block text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">Día {x.dia}</span>
+                  <span className="block font-semibold leading-snug">{x.titulo}</span>
+                  {x.detalle && <span className="mt-0.5 block text-[14px] text-muted">{x.detalle}</span>}
+                  {e && <span className="mt-1 block text-[13px] text-accent">✓ En ARC{e.evento ? ` · ${fechaHora.format(new Date(e.evento))}` : ''}</span>}
+                </span>
+              </label>
+            </li>
+          );
+        })}
+      </ol>
+      {enviados.size < pasos.length ? (
+        <div className="mt-4 rounded-xl border border-white/10 bg-bg p-3">
+          <p className="font-semibold">Enviar a ARC</p>
+          <p className="mt-1 text-[14px] text-muted">
+            Cada paso llega a ARC como pendiente de {tema}, con su fecha según el día del plan, y te avisa por Telegram a la hora que elijas. Si lo envías de nuevo, no se duplica.
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <label className="text-[14px]">
+              Empiezo el
+              <input type="date" className={campo} value={inicio} min={fechaLima()} onChange={(e) => setInicio(e.target.value)} />
+            </label>
+            <label className="text-[14px]">
+              Aviso a las
+              <input type="time" className={campo} value={hora} onChange={(e) => setHora(e.target.value)} />
+            </label>
+          </div>
+          <button type="button" disabled={enviando || !pendientes.length || !inicio || !hora} onClick={enviar} className={`${botonPrincipal} mt-3 w-full`}>
+            {enviando ? 'Enviando…' : `Enviar ${pendientes.length} ${pendientes.length === 1 ? 'paso' : 'pasos'} a ARC`}
+          </button>
+        </div>
+      ) : (
+        <p className="mt-3 text-[14px] text-accent">Todo el plan ya está en ARC.</p>
+      )}
+      {estado && (
+        <p role={estado.tipo === 'error' ? 'alert' : 'status'} className={`mt-2 text-[14px] ${estado.tipo === 'error' ? 'text-red-300' : 'text-accent'}`}>
+          {estado.texto}
+        </p>
+      )}
+    </>
+  );
+}
+
+function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
+  const p = ficha.paquete!.datos;
+  const { version, origen } = ficha.paquete!;
   const v = p.veredicto;
   return (
     <>
@@ -1155,9 +1400,43 @@ function CapasPaquete({ p, version, origen }: { p: NonNullable<Ficha['paquete']>
       </Capa>
       {p.resumen && (
         <Capa titulo="En 1 página">
+          <Escuchar texto={p.resumen} />
           <Parrafos texto={p.resumen} />
         </Capa>
       )}
+      {p.resumen_extenso?.length ? (
+        <Capa titulo="Resumen extenso">
+          <p className="text-[14px] text-muted">Capítulo por capítulo, con más detalle que «En 1 página». Escrito con mis palabras: te ayuda a estudiar, no reemplaza al libro.</p>
+          <Escuchar
+            etiqueta="Escuchar todo"
+            texto={p.resumen_extenso.map((c) => `${c.titulo}. ${c.texto}${c.te_llevas ? ` Qué te llevas: ${c.te_llevas}` : ''}`).join('\n\n')}
+          />
+          <nav aria-label="Partes del resumen extenso" className="mt-3 flex flex-wrap gap-1.5">
+            {p.resumen_extenso.map((c, i) => (
+              <a key={i} href={`#rx-${i}`} className="rounded-full border border-white/15 px-2.5 py-1 text-[13px] text-muted">
+                {c.n}
+              </a>
+            ))}
+          </nav>
+          <div className="mt-2 divide-y divide-white/10">
+            {p.resumen_extenso.map((c, i) => (
+              <section key={i} id={`rx-${i}`} className="scroll-mt-28 py-4">
+                <h3 className="font-display text-[18px] font-semibold leading-snug">
+                  <span className="text-accent">{c.n}</span> · {c.titulo}
+                </h3>
+                <Escuchar texto={`${c.titulo}. ${c.texto}${c.te_llevas ? ` Qué te llevas: ${c.te_llevas}` : ''}`} />
+                <Parrafos texto={c.texto} />
+                {c.te_llevas && (
+                  <p className="mt-3 rounded-xl border border-accent/40 bg-bg p-3">
+                    <span className="font-semibold text-accent">Qué te llevas: </span>
+                    {c.te_llevas}
+                  </p>
+                )}
+              </section>
+            ))}
+          </div>
+        </Capa>
+      ) : null}
       {p.ideas?.length ? (
         <Capa titulo={`Ideas clave (${p.ideas.length})`}>
           <ol className="space-y-4">
@@ -1289,6 +1568,41 @@ function CapasPaquete({ p, version, origen }: { p: NonNullable<Ficha['paquete']>
           <Lista items={p.aplicacion.acciones} />
         </Capa>
       )}
+      {p.plan?.pasos?.length ? (
+        <Capa titulo={p.plan.titulo ?? `Plan de ${Math.max(...p.plan.pasos.map((x) => x.dia))} días`}>
+          <PlanLibro ficha={ficha} recargar={recargar} />
+        </Capa>
+      ) : null}
+      {p.ensenar && (
+        <Capa titulo="Para enseñarlo">
+          <p>
+            <span className="font-semibold">Objetivo: </span>
+            {p.ensenar.objetivo}
+          </p>
+          {(p.ensenar.duracion_min || p.ensenar.publico) && (
+            <p className="mt-1 text-[14px] text-muted">{[p.ensenar.duracion_min && `${p.ensenar.duracion_min} minutos`, p.ensenar.publico].filter(Boolean).join(' · ')}</p>
+          )}
+          {p.ensenar.puntos_clave?.length ? <p className="mt-3 font-semibold">Lo que deben llevarse</p> : null}
+          <Lista items={p.ensenar.puntos_clave} />
+          {p.ensenar.dinamica?.length ? (
+            <>
+              <p className="mt-3 font-semibold">Dinámica</p>
+              <ol className="mt-2 space-y-2">
+                {p.ensenar.dinamica.map((x, i) => (
+                  <li key={i} className="flex gap-3">
+                    <span className="w-14 shrink-0 text-[13px] font-semibold text-accent">{x.min} min</span>
+                    <span>{x.paso}</span>
+                  </li>
+                ))}
+              </ol>
+            </>
+          ) : null}
+          {p.ensenar.preguntas?.length ? <p className="mt-3 font-semibold">Preguntas para la conversación</p> : null}
+          <Lista items={p.ensenar.preguntas} />
+          {p.ensenar.materiales?.length ? <p className="mt-3 font-semibold">Materiales</p> : null}
+          <Lista items={p.ensenar.materiales} />
+        </Capa>
+      )}
       {p.conexiones?.length ? (
         <Capa titulo="Conexiones">
           <ul className="space-y-2">
@@ -1328,7 +1642,21 @@ function CapasPaquete({ p, version, origen }: { p: NonNullable<Ficha['paquete']>
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-[13px] text-muted">El repaso espaciado diario de todos tus libros llega en la entrega 2.</p>
+          {ficha.repaso && ficha.repaso.total > 0 && (
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-bg p-3">
+              <p className="text-[14px]">
+                {ficha.repaso.pendientes
+                  ? `Hoy te tocan ${ficha.repaso.pendientes} de este libro.`
+                  : `Al día: ${ficha.repaso.en_repaso} de ${ficha.repaso.total} tarjetas ya están en tu repaso.`}
+              </p>
+              {ficha.repaso.pendientes > 0 && (
+                <Link to={`${BASE_CHRONOS}?ver=repaso&de=${encodeURIComponent(ficha.libro.id)}`} className={`${botonPrincipal} flex shrink-0 items-center`}>
+                  Repasar
+                </Link>
+              )}
+            </div>
+          )}
+          <p className="mt-2 text-[13px] text-muted">El repaso diario (Chronos → Inicio) mezcla las tarjetas de todos tus libros y te las vuelve a mostrar justo antes de que las olvides.</p>
         </Capa>
       ) : null}
       {p.citas?.length ? (
@@ -1337,7 +1665,7 @@ function CapasPaquete({ p, version, origen }: { p: NonNullable<Ficha['paquete']>
             {p.citas.map((c) => (
               <li key={c.texto}>
                 <blockquote className="border-l-2 border-accent pl-3 italic">{c.texto}</blockquote>
-                <p className="mt-0.5 text-[13px] text-muted">p. {c.pagina}</p>
+                <p className="mt-0.5 text-[13px] text-muted">{ubicacionCita(c.pagina)}</p>
               </li>
             ))}
           </ul>

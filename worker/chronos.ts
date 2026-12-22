@@ -8,10 +8,11 @@ import type { Env } from './env';
 import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
 import {
-  AREAS, ESTADOS, FORMATOS, TIPOS_NOTA, clavesDuplicado, estadoPorPagina, fechaLimaDe, limpiarIsbn, paginasAvanzadas, paginasLeidas,
-  validarPagina, validarTotal, type EstadoLibro,
+  AREAS, ESTADOS, FORMATOS, NUEVAS_POR_DIA, RESULTADOS, TIPOS_NOTA, clavesDuplicado, estadoPorPagina, fechaLimaDe, limpiarIsbn, medirRecuerdo,
+  paginasAvanzadas, paginasLeidas, siguienteRepaso, sumarDiasFecha, validarPagina, validarTotal, type EstadoLibro, type Resultado,
 } from './chronos-calculo';
-import { convertirV15, leerEstadoV15, sinPortada, validarPaquete, type Paquete } from './chronos-paquete';
+import { PATRON_ID, convertirV15, leerEstadoV15, sinPortada, validarPaquete, type Paquete, type PasoPlan } from './chronos-paquete';
+import { crearAviso, validarNuevo } from './avisos';
 
 const iso = () => new Date().toISOString();
 const CARPETA = 'chronos/libros';
@@ -172,8 +173,69 @@ export async function sincronizarChronos(env: Env): Promise<ResultadoSyncChronos
   return r;
 }
 
+// ── Repaso espaciado ─────────────────────────────────────────────────────────
+interface TarjetaRepaso { paquete_id: string; libro_id: string; libro_titulo: string; tarjeta_id: string; pregunta: string; respuesta: string; idea: string | null }
+interface FilaRepaso { id: string; paquete_id: string; tarjeta_id: string; intervalo: number; facilidad: number; repeticiones: number; lapsos: number; vence: string; creado: string }
+
+/** Tarjetas de los libros activos (ni archivados ni borrados) que tienen ficha. */
+async function tarjetasActivas(env: Env): Promise<TarjetaRepaso[]> {
+  const filas = await env.DB.prepare(
+    `SELECT l.id AS libro_id, l.titulo, p.id AS paquete_id, json_extract(p.datos, '$.tarjetas') AS tarjetas, json_extract(p.datos, '$.ideas') AS ideas
+     FROM ch_libro l JOIN ch_paquete p ON p.id = l.paquete_id WHERE l.borrado IS NULL AND l.archivado IS NULL ORDER BY COALESCE(l.ultima_lectura, l.creado) DESC`,
+  ).all<{ libro_id: string; titulo: string; paquete_id: string; tarjetas: string | null; ideas: string | null }>();
+  const vistos = new Set<string>();
+  const r: TarjetaRepaso[] = [];
+  for (const f of filas.results) {
+    if (vistos.has(f.paquete_id)) continue;
+    vistos.add(f.paquete_id);
+    const ideas = new Map(((JSON.parse(f.ideas ?? '[]') ?? []) as { id: string; titulo: string }[]).map((i) => [i.id, i.titulo]));
+    for (const t of (JSON.parse(f.tarjetas ?? '[]') ?? []) as { id: string; pregunta: string; respuesta: string; idea?: string }[])
+      r.push({ paquete_id: f.paquete_id, libro_id: f.libro_id, libro_titulo: f.titulo, tarjeta_id: t.id, pregunta: t.pregunta, respuesta: t.respuesta, idea: (t.idea && ideas.get(t.idea)) || null });
+  }
+  return r;
+}
+
+/** Inicio del día en Lima, hace `dias` días, como instante UTC. */
+const desdeLima = (hoy: string, dias: number) => new Date(Date.parse(`${hoy}T00:00:00-05:00`) - dias * 86_400_000).toISOString();
+
+/** Cola de hoy (vencidas primero, luego nuevas hasta el cupo diario) y medición de recuerdo. */
+async function estadoRepaso(env: Env, ahora: string, libro?: string) {
+  const hoy = fechaLimaDe(ahora);
+  const tarjetas = await tarjetasActivas(env);
+  const filas = (await env.DB.prepare('SELECT * FROM ch_repaso').all<FilaRepaso>()).results;
+  const porId = new Map(filas.map((f) => [f.id, f]));
+  const cupo = Math.max(0, NUEVAS_POR_DIA - filas.filter((f) => fechaLimaDe(f.creado) === hoy).length);
+  const vencidas: (TarjetaRepaso & { vence: string })[] = [];
+  const nuevas: TarjetaRepaso[] = [];
+  let enRepaso = 0;
+  for (const t of tarjetas) {
+    if (libro && t.libro_id !== libro) continue;
+    const f = porId.get(`${t.paquete_id}|${t.tarjeta_id}`);
+    if (!f) nuevas.push(t);
+    else {
+      enRepaso++;
+      if (f.vence <= hoy) vencidas.push({ ...t, vence: f.vence });
+    }
+  }
+  vencidas.sort((a, b) => a.vence.localeCompare(b.vence));
+  const nuevasHoy = nuevas.slice(0, cupo);
+  const intentos = (await env.DB.prepare('SELECT resultado, creado FROM ch_intento WHERE creado >= ?1').bind(desdeLima(hoy, 29)).all<{ resultado: string; creado: string }>()).results;
+  const d7 = desdeLima(hoy, 6);
+  return {
+    cola: [...vencidas.map((t) => ({ ...t, nueva: false })), ...nuevasHoy.map((t) => ({ ...t, nueva: true }))],
+    vencidas: vencidas.length,
+    nuevas_hoy: nuevasHoy.length,
+    nuevas_sin_empezar: nuevas.length,
+    en_repaso: enRepaso,
+    total: enRepaso + nuevas.length,
+    medicion: { dias7: medirRecuerdo(intentos.filter((i) => i.creado >= d7)), dias30: medirRecuerdo(intentos) },
+  };
+}
+
 // ── Respaldo ─────────────────────────────────────────────────────────────────
-const TABLAS_RESPALDO = ['ch_libro', 'ch_sesion', 'ch_nota', 'ch_coleccion', 'ch_coleccion_libro', 'ch_paquete', 'ch_legado'] as const;
+const TABLAS_RESPALDO = ['ch_libro', 'ch_sesion', 'ch_nota', 'ch_coleccion', 'ch_coleccion_libro', 'ch_paquete', 'ch_legado', 'ch_repaso', 'ch_intento', 'ch_plan'] as const;
+/** Tablas que no existían en los respaldos de 0.28: si faltan, se restauran vacías. */
+const TABLAS_NUEVAS = new Set<string>(['ch_repaso', 'ch_intento', 'ch_plan']);
 const COLUMNAS: Record<(typeof TABLAS_RESPALDO)[number] | 'ch_portada', string[]> = {
   ch_libro: ['id', 'titulo', 'subtitulo', 'autor', 'edicion', 'isbn', 'idioma', 'area', 'etiquetas', 'formato', 'paginas_total', 'pagina_actual', 'ronda', 'estado', 'paquete_id', 'tiene_portada', 'ultima_lectura', 'archivado', 'borrado', 'creado', 'actualizado'],
   ch_sesion: ['id', 'libro_id', 'ronda', 'desde', 'hasta', 'nota', 'creado'],
@@ -182,6 +244,9 @@ const COLUMNAS: Record<(typeof TABLAS_RESPALDO)[number] | 'ch_portada', string[]
   ch_coleccion_libro: ['coleccion_id', 'libro_id'],
   ch_paquete: ['id', 'version', 'origen', 'datos', 'actualizado'],
   ch_legado: ['id', 'origen', 'datos', 'creado'],
+  ch_repaso: ['id', 'paquete_id', 'tarjeta_id', 'intervalo', 'facilidad', 'repeticiones', 'lapsos', 'vence', 'creado', 'actualizado'],
+  ch_intento: ['id', 'paquete_id', 'tarjeta_id', 'resultado', 'creado'],
+  ch_plan: ['id', 'paquete_id', 'paso_id', 'aviso_id', 'evento', 'creado'],
   ch_portada: ['id', 'mime', 'datos', 'bytes', 'sha', 'actualizado'],
 };
 const CLAVE: Record<string, string[]> = { ch_coleccion_libro: ['coleccion_id', 'libro_id'] };
@@ -200,7 +265,7 @@ async function planRestaurar(env: Env, r: any): Promise<PlanRestauracion | strin
   if ((await sha256(JSON.stringify(r.datos))) !== r.sha256) return 'La huella del respaldo no coincide: el archivo está alterado o incompleto.';
   const plan: PlanRestauracion = { nuevos: {}, actualizados: {}, iguales: {}, stmts: [] };
   for (const t of [...TABLAS_RESPALDO, 'ch_portada'] as const) {
-    const filas = r.datos[t];
+    const filas = r.datos[t] ?? (TABLAS_NUEVAS.has(t) ? [] : undefined);
     if (!Array.isArray(filas)) return `Falta la tabla ${t} en el respaldo.`;
     const cols = COLUMNAS[t];
     const clave = CLAVE[t] ?? ['id'];
@@ -270,6 +335,10 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
       colecciones: colecciones.results,
       semana: { desde: fechaLimaDe(desde), paginas: paginasSemana, sesiones: semana.results.length, dias: new Set(semana.results.map((s) => fechaLimaDe(s.creado))).size },
       notas: notas?.n ?? 0,
+      repaso: await (async () => {
+        const r = await estadoRepaso(env, ahora);
+        return { pendientes: r.cola.length, vencidas: r.vencidas, nuevas_hoy: r.nuevas_hoy, en_repaso: r.en_repaso, total: r.total, medicion: r.medicion };
+      })(),
       sync: sync ? JSON.parse(sync.valor) : null,
       sync_configurado: !!env.GH_PRIVADO_TOKEN,
     });
@@ -370,7 +439,13 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
     const notas = await env.DB.prepare('SELECT id, tipo, texto, pagina, creado, actualizado FROM ch_nota WHERE libro_id = ?1 AND borrado IS NULL ORDER BY creado DESC').bind(l.id).all();
     const sesiones = await env.DB.prepare('SELECT id, ronda, desde, hasta, nota, creado FROM ch_sesion WHERE libro_id = ?1 ORDER BY creado DESC').bind(l.id).all<{ ronda: number; desde: number; hasta: number }>();
     const cols = await env.DB.prepare('SELECT coleccion_id FROM ch_coleccion_libro WHERE libro_id = ?1').bind(l.id).all<{ coleccion_id: string }>();
+    const plan = l.paquete_id
+      ? (await env.DB.prepare('SELECT paso_id, aviso_id, evento FROM ch_plan WHERE paquete_id = ?1').bind(l.paquete_id).all<{ paso_id: string; aviso_id: string; evento: string | null }>()).results
+      : [];
+    const rep = l.paquete_id ? await estadoRepaso(env, ahora, l.id) : null;
     return ok({
+      plan_enviado: plan,
+      repaso: rep ? { pendientes: rep.cola.length, en_repaso: rep.en_repaso, total: rep.total } : null,
       libro: { ...libroPublico(l), colecciones: cols.results.map((c) => c.coleccion_id) },
       paquete: paquete ? { version: paquete.version, origen: paquete.origen, datos: JSON.parse(paquete.datos) } : null,
       notas: notas.results,
@@ -536,6 +611,69 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
     const libros = await env.DB.prepare('SELECT id, titulo, autor, borrado FROM ch_libro WHERE borrado IS NOT NULL ORDER BY borrado DESC').all();
     const notas = await env.DB.prepare('SELECT n.id, n.tipo, n.texto, n.borrado, l.titulo FROM ch_nota n JOIN ch_libro l ON l.id = n.libro_id WHERE n.borrado IS NOT NULL ORDER BY n.borrado DESC LIMIT 100').all();
     return ok({ libros: libros.results, notas: notas.results });
+  }
+
+  // Repaso espaciado: la cola de hoy (de todos tus libros o de uno) y la medición de recuerdo.
+  if (path === '/api/private/chronos/repaso' && request.method === 'GET') {
+    const libro = url.searchParams.get('libro');
+    return ok(await estadoRepaso(env, ahora, libro ? (idLibro(libro) ?? '-') : undefined));
+  }
+  if (path === '/api/private/chronos/repaso' && request.method === 'POST') {
+    const b = await cuerpo();
+    const cid = idCliente(b.cliente_id);
+    if (!cid) return invalido('Falta el identificador de la respuesta.');
+    if (!RESULTADOS.includes(b.resultado)) return invalido('La respuesta debe ser sin_ayuda, con_duda o fallo.');
+    if (typeof b.paquete_id !== 'string' || !PATRON_ID.test(b.paquete_id) || typeof b.tarjeta_id !== 'string' || !b.tarjeta_id) return invalido('Falta la tarjeta.');
+    if (await env.DB.prepare('SELECT id FROM ch_intento WHERE id = ?1').bind(cid).first()) return ok({ repetido: true });
+    const p = await env.DB.prepare("SELECT json_extract(datos, '$.tarjetas') AS t FROM ch_paquete WHERE id = ?1").bind(b.paquete_id).first<{ t: string | null }>();
+    if (!p || !((JSON.parse(p.t ?? '[]') ?? []) as { id: string }[]).some((t) => t.id === b.tarjeta_id)) return error(404, 'not_found', 'private', 'Esa tarjeta ya no existe.');
+    const id = `${b.paquete_id}|${b.tarjeta_id}`;
+    const previo = await env.DB.prepare('SELECT * FROM ch_repaso WHERE id = ?1').bind(id).first<FilaRepaso>();
+    const sig = siguienteRepaso(previo, b.resultado as Resultado);
+    const vence = sumarDiasFecha(fechaLimaDe(ahora), sig.intervalo);
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO ch_repaso (id, paquete_id, tarjeta_id, intervalo, facilidad, repeticiones, lapsos, vence, creado, actualizado)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
+         ON CONFLICT(id) DO UPDATE SET intervalo = excluded.intervalo, facilidad = excluded.facilidad, repeticiones = excluded.repeticiones,
+           lapsos = excluded.lapsos, vence = excluded.vence, actualizado = excluded.actualizado`,
+      ).bind(id, b.paquete_id, b.tarjeta_id, sig.intervalo, sig.facilidad, sig.repeticiones, sig.lapsos, vence, ahora),
+      env.DB.prepare('INSERT INTO ch_intento (id, paquete_id, tarjeta_id, resultado, creado) VALUES (?1, ?2, ?3, ?4, ?5)').bind(cid, b.paquete_id, b.tarjeta_id, b.resultado, ahora),
+    ]);
+    return ok({ vence, intervalo: sig.intervalo });
+  }
+
+  // Plan del libro → ARC. Cada paso se vuelve un pendiente con fecha; repetir el envío no duplica.
+  const mPlan = /^\/api\/private\/chronos\/libro\/([^/]+)\/plan$/.exec(path);
+  if (mPlan && request.method === 'POST') {
+    const id = idLibro(decodeURIComponent(mPlan[1]));
+    const l = id ? await env.DB.prepare('SELECT * FROM ch_libro WHERE id = ?1').bind(id).first<FilaLibro>() : null;
+    if (!l || !l.paquete_id) return error(404, 'not_found', 'private', 'Ese libro no tiene ficha.');
+    const fila = await env.DB.prepare("SELECT json_extract(datos, '$.plan') AS plan FROM ch_paquete WHERE id = ?1").bind(l.paquete_id).first<{ plan: string | null }>();
+    const plan = fila?.plan ? (JSON.parse(fila.plan) as { pasos: PasoPlan[] }) : null;
+    if (!plan?.pasos?.length) return invalido('Este libro no tiene plan.');
+    const b = await cuerpo();
+    const hoy = fechaLimaDe(ahora);
+    if (typeof b.inicio !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(b.inicio) || Number.isNaN(Date.parse(b.inicio))) return invalido('Elige la fecha de inicio.');
+    if (b.inicio < hoy || b.inicio > sumarDiasFecha(hoy, 300)) return invalido('El plan debe empezar hoy o en los próximos 300 días.');
+    if (typeof b.hora !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.hora)) return invalido('Elige la hora del recordatorio.');
+    const elegidos = Array.isArray(b.pasos) ? plan.pasos.filter((x) => (b.pasos as unknown[]).includes(x.id)) : [];
+    if (!elegidos.length) return invalido('Elige al menos un paso.');
+    const ya = new Set((await env.DB.prepare('SELECT paso_id FROM ch_plan WHERE paquete_id = ?1').bind(l.paquete_id).all<{ paso_id: string }>()).results.map((r) => r.paso_id));
+    const creados: { paso_id: string; aviso_id: string; evento: string | null }[] = [];
+    for (const x of elegidos) {
+      if (ya.has(x.id)) continue;
+      const evento = new Date(`${sumarDiasFecha(b.inicio, x.dia - 1)}T${b.hora}:00-05:00`).toISOString();
+      const cabecera = `Chronos · ${l.titulo.slice(0, 120)} · día ${x.dia} del plan`;
+      const datos = validarNuevo({ origen: 'arc', tema: l.area ?? 'personal', titulo: x.titulo, detalle: x.detalle ? `${cabecera}\n${x.detalle.slice(0, 1000 - cabecera.length - 1)}` : cabecera, evento, previos: [] });
+      if (typeof datos === 'string') return invalido(`Paso «${x.titulo}»: ${datos}`);
+      const a = await crearAviso(env, datos);
+      await env.DB.prepare('INSERT INTO ch_plan (id, paquete_id, paso_id, aviso_id, evento, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
+        .bind(`${l.paquete_id}|${x.id}`, l.paquete_id, x.id, a.id, a.evento, ahora)
+        .run();
+      creados.push({ paso_id: x.id, aviso_id: a.id, evento: a.evento });
+    }
+    return ok({ creados: creados.length, ya_enviados: elegidos.length - creados.length, enviados: creados });
   }
 
   // Respaldo completo (incluye portadas y lo heredado de v1.5).
