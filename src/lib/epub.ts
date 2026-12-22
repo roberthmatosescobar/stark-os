@@ -3,7 +3,7 @@
 // ni imágenes. La misma función se usa en las pruebas y en el script que prepara los libros del repositorio privado.
 import { unzipSync, strFromU8 } from 'fflate';
 
-export type BloqueEpub = { k: 'h' | 'p' | 'q'; x: string };
+export type BloqueEpub = { k: 'h' | 'p' | 'q'; x: string; c?: [number, number][] };
 export type CapituloEpub = { titulo: string; bloques: BloqueEpub[] };
 export type LibroEpub = { titulo: string | null; autor: string | null; capitulos: CapituloEpub[] };
 type Parser = { parseFromString(s: string, tipo: string): Document };
@@ -29,46 +29,118 @@ function ruta(base: string, href: string): string {
   return out.join('/');
 }
 
-/** Bloques de texto de un documento XHTML, en orden. */
+const CURSIVA = new Set(['i', 'em', 'cite', 'var', 'dfn']);
+const esCursiva = (el: Element) => CURSIVA.has(local(el)) || /it[aá]lic|cursiv|\bem\b/i.test(el.getAttribute?.('class') ?? '') || /font-style:\s*italic/i.test(el.getAttribute?.('style') ?? '');
+
+/** Texto de varios nodos con una marca por carácter: true si va en cursiva. */
+function piezaDe(nodos: Node[]): { s: string; f: boolean[] } {
+  let s = '';
+  const f: boolean[] = [];
+  const ir = (n: Node, cur: boolean) => {
+    if (n.nodeType === 3) {
+      const t = n.textContent ?? '';
+      s += t;
+      for (let i = 0; i < t.length; i++) f.push(cur);
+    } else if (n.nodeType === 1) {
+      const el = n as Element;
+      if (OMITIR.has(local(el))) return;
+      const c = cur || esCursiva(el);
+      for (const h of Array.from(el.childNodes)) ir(h, c);
+    }
+  };
+  for (const n of nodos) ir(n, false);
+  return { s, f };
+}
+
+/** Limpia espacios como `limpio` sin perder qué caracteres van en cursiva. */
+function limpiarPieza({ s, f }: { s: string; f: boolean[] }): { x: string; f: boolean[] } {
+  let x = '';
+  const g: boolean[] = [];
+  let espacio = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\u00ad' || ch === '\u200b' || ch === '\ufeff') continue;
+    if (/\s/.test(ch)) {
+      espacio = true;
+      continue;
+    }
+    if (espacio && x) {
+      x += ' ';
+      g.push(f[i] && g[g.length - 1] === true);
+    }
+    espacio = false;
+    x += ch;
+    g.push(f[i]);
+  }
+  return { x, f: g };
+}
+
+function rangos(f: boolean[], desde: number, hasta: number): [number, number][] {
+  const out: [number, number][] = [];
+  let i = desde;
+  while (i < hasta) {
+    if (!f[i]) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < hasta && f[j]) j++;
+    // Una cursiva de puro espacio o puntuación no cuenta.
+    out.push([i - desde, j - desde]);
+    i = j;
+  }
+  return out;
+}
+
+/** Bloques de texto de un documento XHTML, en orden, con sus tramos en cursiva. */
 export function bloquesDeHtml(html: string, parser: Parser): BloqueEpub[] {
   const doc = parser.parseFromString(html, 'text/html');
   const raiz = porEtiqueta(doc, 'body')[0] ?? doc.documentElement;
   const out: BloqueEpub[] = [];
-  const empujar = (k: BloqueEpub['k'], t: string) => {
-    let x = limpio(t);
-    while (x.length > MAX_BLOQUE) {
-      const corte = Math.max(x.lastIndexOf('. ', MAX_BLOQUE), MAX_BLOQUE / 2);
-      out.push({ k, x: x.slice(0, corte + 1).trim() });
-      x = x.slice(corte + 1).trim();
+  const empujar = (k: BloqueEpub['k'], nodos: Node[]) => {
+    const { x: todo, f } = limpiarPieza(piezaDe(nodos));
+    let ini = 0;
+    while (ini < todo.length) {
+      let fin = todo.length;
+      if (fin - ini > MAX_BLOQUE) {
+        const corte = todo.lastIndexOf('. ', ini + MAX_BLOQUE);
+        fin = corte > ini + MAX_BLOQUE / 2 ? corte + 1 : ini + MAX_BLOQUE;
+      }
+      let a = ini, z = fin;
+      while (a < z && todo[a] === ' ') a++;
+      while (z > a && todo[z - 1] === ' ') z--;
+      if (z > a) {
+        const c = rangos(f, a, z).filter(([p, q]) => /[\p{L}\p{N}]/u.test(todo.slice(a + p, a + q)));
+        out.push(c.length ? { k, x: todo.slice(a, z), c } : { k, x: todo.slice(a, z) });
+      }
+      ini = fin;
     }
-    if (x) out.push({ k, x });
   };
   const tieneBloques = (el: Element) => Array.from(el.children).some((c) => BLOQUES.has(local(c)) || (tieneBloquesProfundo(c) && !OMITIR.has(local(c))));
   const tieneBloquesProfundo = (el: Element): boolean => Array.from(el.children).some((c) => BLOQUES.has(local(c)) || tieneBloquesProfundo(c));
   const recorrer = (el: Element, cita: boolean) => {
     const t = local(el);
     if (OMITIR.has(t)) return;
-    if (/^h[1-6]$/.test(t)) return empujar('h', el.textContent ?? '');
+    if (/^h[1-6]$/.test(t)) return empujar('h', [el]);
     const enCita = cita || t === 'blockquote';
-    if (!tieneBloques(el)) {
-      if (el === raiz || BLOQUES.has(t) || t === 'span' || t === 'a' || t === 'em' || t === 'i' || t === 'b' || t === 'strong')
-        return empujar(enCita ? 'q' : 'p', el.textContent ?? '');
-      return empujar(enCita ? 'q' : 'p', el.textContent ?? '');
-    }
+    if (!tieneBloques(el)) return empujar(enCita ? 'q' : 'p', [el]);
     // Contenedor con bloques dentro: el texto suelto entre bloques también cuenta.
-    let suelto = '';
+    let suelto: Node[] = [];
+    const soltar = () => {
+      if (limpio(suelto.map((n) => n.textContent ?? '').join(''))) empujar(enCita ? 'q' : 'p', suelto);
+      suelto = [];
+    };
     for (const n of Array.from(el.childNodes)) {
-      if (n.nodeType === 3) suelto += n.textContent ?? '';
+      if (n.nodeType === 3) suelto.push(n);
       else if (n.nodeType === 1) {
         const c = n as Element;
         if (BLOQUES.has(local(c)) || tieneBloquesProfundo(c)) {
-          if (limpio(suelto)) empujar(enCita ? 'q' : 'p', suelto);
-          suelto = '';
+          soltar();
           recorrer(c, enCita);
-        } else if (!OMITIR.has(local(c))) suelto += c.textContent ?? '';
+        } else if (!OMITIR.has(local(c))) suelto.push(c);
       }
     }
-    if (limpio(suelto)) empujar(enCita ? 'q' : 'p', suelto);
+    soltar();
   };
   recorrer(raiz, false);
   return out;

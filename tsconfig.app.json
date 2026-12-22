@@ -16,5 +16,5 @@
     "resolveJsonModule": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "worker/voz-texto.ts", "worker/ingles-calculo.ts", "worker/ingles-leccion.ts", "worker/ingles-voz.ts", "worker/ingles-lecturas.ts", "worker/chronos-calculo.ts", "worker/chronos-paquete.ts", "worker/chronos-kindle.ts", "worker/chronos-lector.ts"]
+  "include": ["src", "worker/voz-texto.ts", "worker/ingles-calculo.ts", "worker/ingles-leccion.ts", "worker/ingles-voz.ts", "worker/ingles-lecturas.ts", "worker/chronos-calculo.ts", "worker/chronos-paquete.ts", "worker/chronos-kindle.ts", "worker/chronos-lector.ts", "worker/chronos-menciones.ts"]
 }

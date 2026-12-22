@@ -171,6 +171,11 @@ export { COLORES, NOMBRE_COLOR, tramos, rangosEnBloque, porcentajeLeido } from '
 export type { Color, Bloque } from '../../worker/chronos-lector';
 import type { Bloque, Color } from '../../worker/chronos-lector';
 export interface Resaltado { id: string; n: number; b: number; ini: number; b2: number; fin: number; texto: string; color: Color; nota: string | null; creado: string; actualizado: string }
+export interface Mencion {
+  id: string; titulo: string; autor: string | null; anio: number | null; titulo_ol: string | null; editorial: string | null; isbn: string | null; enlace: string | null; olid: string | null;
+  n: number | null; b: number | null; donde: string | null; fragmento: string | null; veces: number; origen: 'auto' | 'manual'; estado: 'pendiente' | 'confirmado' | 'descartado'; verificado: boolean; creado: string; actualizado: string;
+}
+export type Obra = import('../../worker/chronos-menciones').DatosObra;
 export interface TextoLibro {
   info: { origen: 'epub' | 'repo'; capitulos: number; recibidos: number; caracteres: number; archivo: string | null; completo: string | null } | null;
   indice: { n: number; titulo: string; caracteres: number }[];
@@ -282,6 +287,13 @@ export const chronos = {
   resaltar: (id: string, r: { cliente_id: string; n: number; b: number; ini: number; b2: number; fin: number; color: Color; nota?: string }) =>
     api.post<{ resaltado: Resaltado }>(`${base}/libro/${encodeURIComponent(id)}/resaltado`, r),
   editarResaltado: (id: string, b: { color?: Color; nota?: string | null; borrar?: boolean; restaurar?: boolean }) => api.post<{ resaltado?: Resaltado; borrado?: boolean }>(`${base}/resaltado/${encodeURIComponent(id)}`, b),
+  menciones: (id: string) => api.get<{ menciones: Mencion[]; busqueda: { fecha: string; candidatos: number; verificados: number } | null }>(`${base}/libro/${encodeURIComponent(id)}/menciones`),
+  verificarMenciones: (id: string, candidatos: unknown[], fin?: { total: number }) =>
+    api.post<{ nuevas: number; verificados: number }>(`${base}/libro/${encodeURIComponent(id)}/menciones/verificar`, { candidatos, ...(fin ? { fin: true, total: fin.total } : {}) }),
+  mencionManual: (id: string, b: Record<string, unknown>) => api.post<{ id?: string; repetido?: boolean; unida?: boolean }>(`${base}/libro/${encodeURIComponent(id)}/mencion`, { cliente_id: uid(), ...b }),
+  estadoMencion: (mid: string, b: { estado?: Mencion['estado']; borrar?: boolean }) => api.post<{ estado?: string; borrado?: boolean }>(`${base}/mencion/${encodeURIComponent(mid)}`, b),
+  confirmarVerificadas: (id: string) => api.post<{ confirmadas: number }>(`${base}/libro/${encodeURIComponent(id)}/menciones/confirmar-verificadas`, {}),
+  buscarObras: (q: string, autor?: string) => api.get<{ resultados: Obra[] }>(`${base}/obras?q=${encodeURIComponent(q)}${autor ? `&autor=${encodeURIComponent(autor)}` : ''}`),
   estado: () => api.get<EstadoChronos>(base),
   ficha: (id: string) => api.get<Ficha>(`${base}/libro/${encodeURIComponent(id)}`),
   crear: (b: Record<string, unknown>) => api.post<{ libro: Libro; repetido?: boolean }>(`${base}/libro`, b),

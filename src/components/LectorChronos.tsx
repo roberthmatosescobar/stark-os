@@ -5,7 +5,8 @@
 // El texto llega como bloques de texto plano y se dibuja con nodos de texto de React: nunca se inserta HTML.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { chronos, COLORES, NOMBRE_COLOR, porcentajeLeido, rangosEnBloque, tramos, uid, type Bloque, type Color, type Resaltado, type TextoLibro } from '../lib/chronos';
-import { TONO_COLOR } from '../../worker/chronos-lector';
+import { conCursivas, TONO_COLOR } from '../../worker/chronos-lector';
+import { BuscarObra } from './BuscarObra';
 
 // ── Ajustes (se guardan solo en este navegador) ──────────────────────────────
 export type Pagina = 'blanco' | 'sepia' | 'menta' | 'negro';
@@ -110,7 +111,7 @@ function puntoEn(nodo: Node, off: number): { b: number; o: number } | null {
 
 type Sel = { b: number; ini: number; b2: number; fin: number; texto: string };
 
-export function LectorChronos({ id, cerrar }: { id: string; cerrar: () => void }) {
+export function LectorChronos({ id, cerrar, inicio }: { id: string; cerrar: () => void; inicio?: { n: number; b: number } }) {
   const [t, setT] = useState<TextoLibro | null>(null);
   const [error, setError] = useState('');
   const [n, setN] = useState(0);
@@ -127,6 +128,7 @@ export function LectorChronos({ id, cerrar }: { id: string; cerrar: () => void }
   const [bloqueActual, setBloqueActual] = useState(0);
   const [aviso, setAviso] = useState('');
   const [filtro, setFiltro] = useState<Color | 'todos'>('todos');
+  const [obra, setObra] = useState<Sel | null>(null);
   const [velocidad, setVelocidad] = useState<{ chars: number; ms: number }>(() => leerLocal(CLAVE_VELOCIDAD, { chars: 0, ms: 0 }));
   const [ahora, setAhora] = useState(() => new Date());
   const caja = useRef<HTMLDivElement>(null);
@@ -166,12 +168,12 @@ export function LectorChronos({ id, cerrar }: { id: string; cerrar: () => void }
       .then((x) => {
         setT(x);
         setRes(x.resaltados);
-        const p = x.posicion && x.posicion.n < x.indice.length ? x.posicion : null;
+        const p = inicio && inicio.n < x.indice.length ? inicio : x.posicion && x.posicion.n < x.indice.length ? x.posicion : null;
         setN(p?.n ?? 0);
         irABloque.current = p?.b ?? 0;
       })
       .catch((e) => setError(e instanceof Error ? e.message : 'No pude abrir el libro.'));
-  }, [id]);
+  }, [id, inicio]);
   useEffect(() => {
     if (!t?.indice.length) return;
     setCap(null);
@@ -359,13 +361,15 @@ export function LectorChronos({ id, cerrar }: { id: string; cerrar: () => void }
           <article className="mx-auto max-w-[680px] py-6" style={estiloTexto} lang="es">
             {cap.bloques.map((bl, i) => {
               const ts = tramos(bl.x.length, rangosEnBloque(i, bl.x.length, deCap));
+              const trozos = (desde: number, hasta: number) =>
+                conCursivas(desde, hasta, bl.c).map((c) => (c.cursiva ? <em key={c.desde}>{bl.x.slice(c.desde, c.hasta)}</em> : bl.x.slice(c.desde, c.hasta)));
               const hijos = ts.map((s) =>
                 s.id ? (
                   <mark key={s.desde} data-res={s.id} data-color={s.color} style={{ background: marca(s.color!), color: pag.oscuro ? pag.texto : '#111', borderRadius: 2 }}>
-                    {bl.x.slice(s.desde, s.hasta)}
+                    {trozos(s.desde, s.hasta)}
                   </mark>
                 ) : (
-                  <span key={s.desde}>{bl.x.slice(s.desde, s.hasta)}</span>
+                  <span key={s.desde}>{trozos(s.desde, s.hasta)}</span>
                 ),
               );
               if (bl.k === 'h')
@@ -418,10 +422,21 @@ export function LectorChronos({ id, cerrar }: { id: string; cerrar: () => void }
 
       {/* Barra de resaltado con los 5 colores del Kindle. */}
       {sel && (
-        <div role="toolbar" aria-label="Resaltar la selección" className="absolute inset-x-3 flex items-center justify-center gap-3 rounded-2xl bg-[#2b2b2b] p-3 shadow-xl" style={{ bottom: 'calc(var(--safe-bottom, 0px) + 40px)' }}>
+        <div role="toolbar" aria-label="Resaltar la selección" className="absolute inset-x-2 flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-[#2b2b2b] p-3 shadow-xl" style={{ bottom: 'calc(var(--safe-bottom, 0px) + 40px)' }}>
           {COLORES.map((c) => (
-            <button key={c} type="button" aria-label={`Resaltar en ${NOMBRE_COLOR[c].toLowerCase()}`} className="h-10 w-10 rounded-full ring-2 ring-white/30" style={{ background: TONO_COLOR[c] }} onClick={() => void resaltar(c)} />
+            <button key={c} type="button" aria-label={`Resaltar en ${NOMBRE_COLOR[c].toLowerCase()}`} className="h-9 w-9 rounded-full ring-2 ring-white/30" style={{ background: TONO_COLOR[c] }} onClick={() => void resaltar(c)} />
           ))}
+          <button
+            type="button"
+            className="min-h-10 rounded-full border border-white/30 px-3 text-[14px] text-white"
+            onClick={() => {
+              setObra(sel);
+              document.getSelection()?.removeAllRanges();
+              setSel(null);
+            }}
+          >
+            Es un libro
+          </button>
           <button
             type="button"
             className="min-h-10 rounded-full border border-white/30 px-3 text-[14px] text-white"
@@ -433,6 +448,20 @@ export function LectorChronos({ id, cerrar }: { id: string; cerrar: () => void }
             Nota
           </button>
         </div>
+      )}
+
+      {obra && cap && (
+        <BuscarObra
+          libroId={id}
+          inicial={obra.texto}
+          oscuro={pag.oscuro}
+          lugar={{ n: cap.n, b: obra.b, donde: cap.titulo.slice(0, 120), fragmento: obra.texto.slice(0, 300) }}
+          cerrar={() => setObra(null)}
+          guardado={(titulo) => {
+            setObra(null);
+            setAviso(`«${titulo}» quedó en «Libros que menciona».`);
+          }}
+        />
       )}
 
       {abierto && (

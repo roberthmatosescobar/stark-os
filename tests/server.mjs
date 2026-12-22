@@ -253,6 +253,13 @@ function servirEdiciones(port) {
       if (req.url === '/openlibrary/isbn/9780000000002.json')
         return json({ title: 'Libro de prueba', number_of_pages: 240, publishers: ['Editorial Prueba'], publish_date: '2020', authors: [{ key: '/authors/OL1A' }] });
       if (req.url === '/openlibrary/authors/OL1A.json') return json({ name: 'Autora de Prueba' });
+      // Búsqueda de obras (libros mencionados): un título sintético conocido; el resto, sin resultados.
+      if (req.url.startsWith('/openlibrary/search.json')) {
+        const q = new URL(req.url, 'http://x').searchParams;
+        if ((q.get('title') ?? '').startsWith('Obra sintética conocida'))
+          return json({ docs: [{ key: '/works/OL123W', title: 'Known Synthetic Work', author_name: ['Autora Real Sintética'], first_publish_year: 1999, publisher: ['Editorial Uno'], editions: { docs: [{ title: 'Obra sintética conocida', publisher: ['Editorial en español'], isbn: ['9780000000002'] }] } }] });
+        return json({ docs: [] });
+      }
       if (req.url.startsWith('/openlibrary/covers/b/isbn/9780000000002-L.jpg'))
         return res.writeHead(200, { 'Content-Type': 'image/jpeg' }).end(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(2000, 7)]));
       return json({ error: 'notfound' }, 404);

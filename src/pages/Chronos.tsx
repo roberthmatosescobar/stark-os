@@ -1,6 +1,7 @@
 // Chronos (0.29): tu biblioteca personal. Estante de 3 por fila, ficha con las capas del libro, avance, diario, notas y respaldo.
 // 0.29: resumen extenso, «Escuchar», plan del libro enviado a ARC, guía para enseñarlo y repaso espaciado con medición de recuerdo.
 // 0.30 (entrega 2): repaso por tema, ideas parecidas, progreso en 3 medidas, alerta de ritmo, JARVIS con contexto e importación de Kindle.
+// 0.33: «Libros que menciona» (búsqueda en el texto + Open Library, y «Es un libro» desde el lector).
 // 0.32 (entrega 4): lector del libro completo con resaltados de 5 colores, página y progreso como el Kindle.
 // 0.31 (entrega 3): rutas de lectura, mapa de conexiones, laboratorio de casos con ARC, metas en horas, resumen semanal y escaneo del ISBN.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -57,6 +58,7 @@ import { BarraLectura, Estante, Portada, PortadaTipografica } from '../component
 import { Escuchar } from '../components/Escuchar';
 import { EscanerIsbn } from '../components/EscanerIsbn';
 import { LectorChronos } from '../components/LectorChronos';
+import { MencionesLibro } from '../components/MencionesChronos';
 import { convertirEpub } from '../lib/epub';
 import { leerKindle, librosDe, mismoLibro, type Subrayado } from '../../worker/chronos-kindle';
 
@@ -1376,6 +1378,7 @@ function FichaLibro({ id }: { id: string }) {
             aplicaciones en CAENE y las tarjetas de repaso, y aparecen aquí solas.
           </p>
         )}
+        <MencionesLibro ficha={f} />
         <Capa titulo="Pregúntale a JARVIS">
           <p className="text-[14px] text-muted">Responde solo con la ficha de este libro y tus notas, citando de dónde sale cada cosa.</p>
           <PreguntaJarvis libro={l.id} />
