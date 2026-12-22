@@ -107,3 +107,43 @@ export function coincideBusqueda(q: string, l: { titulo: string; autor: string; 
 export function fechaLimaDe(isoUtc: string): string {
   return new Date(Date.parse(isoUtc) - 5 * 3_600_000).toISOString().slice(0, 10);
 }
+
+// ── Repaso espaciado (0.29) ──────────────────────────────────────────────────
+// Variante sencilla de SM-2 con tres respuestas honestas. Lo que importa medir es el recuerdo sin ayuda.
+export const RESULTADOS = ['sin_ayuda', 'con_duda', 'fallo'] as const;
+export type Resultado = (typeof RESULTADOS)[number];
+export const NOMBRE_RESULTADO: Record<Resultado, string> = { sin_ayuda: 'Lo sabía sin ayuda', con_duda: 'Dudé', fallo: 'No lo sabía' };
+export const NUEVAS_POR_DIA = 10;
+export const INTERVALO_MAX = 180;
+
+export interface EstadoTarjeta {
+  intervalo: number;
+  facilidad: number;
+  repeticiones: number;
+  lapsos: number;
+}
+
+/** Próximo estado de una tarjeta según tu respuesta. `previo` nulo = tarjeta nueva. */
+export function siguienteRepaso(previo: EstadoTarjeta | null, r: Resultado): EstadoTarjeta {
+  const p = previo ?? { intervalo: 0, facilidad: 2.5, repeticiones: 0, lapsos: 0 };
+  const tope = (n: number) => Math.min(INTERVALO_MAX, Math.max(1, Math.round(n)));
+  if (r === 'fallo') return { intervalo: 1, facilidad: Math.max(1.3, +(p.facilidad - 0.2).toFixed(2)), repeticiones: 0, lapsos: p.lapsos + 1 };
+  if (r === 'con_duda') {
+    const intervalo = p.repeticiones === 0 ? 1 : tope(Math.max(p.intervalo + 1, p.intervalo * 1.2));
+    return { intervalo, facilidad: Math.max(1.3, +(p.facilidad - 0.15).toFixed(2)), repeticiones: p.repeticiones + 1, lapsos: p.lapsos };
+  }
+  const intervalo = p.repeticiones === 0 ? 1 : p.repeticiones === 1 ? 3 : tope(p.intervalo * p.facilidad);
+  return { intervalo, facilidad: Math.min(3, +(p.facilidad + 0.05).toFixed(2)), repeticiones: p.repeticiones + 1, lapsos: p.lapsos };
+}
+
+/** Suma días a una fecha AAAA-MM-DD. */
+export function sumarDiasFecha(f: string, dias: number): string {
+  return new Date(Date.parse(`${f}T12:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Recuerdo sin ayuda en un periodo: aciertos sin ayuda / intentos. Sin intentos no hay porcentaje («Sin datos»). */
+export function medirRecuerdo(intentos: { resultado: string }[]): { aciertos: number; intentos: number; porcentaje: number | null } {
+  const n = intentos.length;
+  const a = intentos.filter((i) => i.resultado === 'sin_ayuda').length;
+  return { aciertos: a, intentos: n, porcentaje: n ? Math.floor((100 * a) / n) : null };
+}

@@ -75,8 +75,24 @@ export interface Paquete {
   linkedin?: string[];
   curaduria?: { tipo: string; titulo: string; autor?: string; url?: string; nota?: string }[];
   glosario?: { termino: string; definicion: string }[];
+  /** 0.29: resumen largo por capítulo, en palabras propias (no sustituye al libro). */
+  resumen_extenso?: { n: string; titulo: string; texto: string; te_llevas?: string }[];
+  /** 0.29: pasos concretos para aplicar el libro; cada uno se puede enviar a ARC. */
+  plan?: { titulo?: string; nota?: string; pasos: PasoPlan[] };
+  /** 0.29: guía para enseñarlo en un taller o una clase. */
+  ensenar?: {
+    objetivo: string; duracion_min?: number; publico?: string; puntos_clave?: string[]; dinamica?: { min: number; paso: string }[];
+    preguntas?: string[]; materiales?: string[];
+  };
   legado?: Record<string, unknown>;
 }
+export interface PasoPlan {
+  id: string;
+  dia: number;
+  titulo: string;
+  detalle?: string;
+}
+export const MAX_DIA_PLAN = 60;
 
 const txt = (v: unknown, max = 20_000) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
 const opt = (v: unknown, max = 20_000) => v === undefined || v === null || (typeof v === 'string' && v.length <= max);
@@ -136,6 +152,27 @@ export function validarPaquete(crudo: string | Record<string, unknown>): Paquete
   if (!lista(d.curaduria) || !(d.curaduria ?? []).every((c: any) => txt(c?.titulo, 300) && txt(c?.tipo, 40) && urlOk(c?.url))) return 'Cada recurso de curaduría necesita tipo, título y, si tiene enlace, que sea https.';
   if (d.red_team?.criticas && !(Array.isArray(d.red_team.criticas) && d.red_team.criticas.every((c: any) => txt(c?.texto, 3000) && urlOk(c?.url))))
     return 'Cada crítica del Red Team necesita su texto y, si tiene enlace, que sea https.';
+  if (d.resumen_extenso !== undefined && !(Array.isArray(d.resumen_extenso) && d.resumen_extenso.every((c: any) => txt(c?.n, 20) && txt(c?.titulo, 300) && txt(c?.texto, 20_000) && opt(c?.te_llevas, 3000))))
+    return 'Cada parte del resumen extenso necesita número, título y texto.';
+  if (d.plan !== undefined) {
+    const pasos = d.plan?.pasos;
+    if (!Array.isArray(pasos) || !pasos.length || pasos.length > 40) return 'El plan necesita entre 1 y 40 pasos.';
+    const vistos = new Set<string>();
+    for (const x of pasos as any[]) {
+      if (!txt(x?.id, 40) || vistos.has(x.id)) return 'Cada paso del plan necesita un id único.';
+      vistos.add(x.id);
+      if (!(Number.isInteger(x.dia) && x.dia >= 1 && x.dia <= MAX_DIA_PLAN)) return `El día del paso ${x.id} va de 1 a ${MAX_DIA_PLAN}.`;
+      if (!txt(x.titulo, 200) || !opt(x.detalle, 1000)) return `El paso ${x.id} necesita un título de hasta 200 caracteres y un detalle de hasta 1000.`;
+    }
+  }
+  if (d.ensenar !== undefined) {
+    const e = d.ensenar;
+    if (!txt(e?.objetivo, 2000)) return 'La guía para enseñar necesita su objetivo.';
+    if (e.duracion_min !== undefined && !(Number.isInteger(e.duracion_min) && e.duracion_min > 0 && e.duracion_min <= 600)) return 'La duración de la guía va en minutos.';
+    for (const k of ['puntos_clave', 'preguntas', 'materiales']) if (e[k] !== undefined && !(Array.isArray(e[k]) && e[k].every((x: unknown) => txt(x, 2000)))) return `La lista ${k} de la guía debe tener frases.`;
+    if (e.dinamica !== undefined && !(Array.isArray(e.dinamica) && e.dinamica.every((x: any) => Number.isInteger(x?.min) && x.min > 0 && txt(x?.paso, 2000))))
+      return 'Cada momento de la dinámica necesita minutos y qué se hace.';
+  }
   return d as unknown as Paquete;
 }
 
