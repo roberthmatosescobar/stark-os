@@ -102,13 +102,13 @@ test('estante de 3 por fila; la portada se voltea, la ficha se abre, se registra
   await expect(page.getByRole('heading', { name: 'Estrategia de prueba', level: 1 })).toBeVisible();
   await expect(page.getByText('Una tesis sintética para probar la ficha.')).toBeVisible();
   await expect(page.getByText(/Veredicto · 8\/10 · Leer solo los capítulos clave/)).toBeVisible();
-  await expect(page.getByText('Página 84 de 200 · 42 %')).toBeVisible();
+  await expect(page.getByTestId('avance-texto')).toHaveText('42 % leído · pág. 84 de 200');
   if (shots) await page.screenshot({ path: `${shots}/33-chronos-ficha.png`, fullPage: true });
 
   await page.getByLabel('Voy en la página').fill('114');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(page.getByText('Avance guardado.')).toBeVisible();
-  await expect(page.getByText('Página 114 de 200 · 57 %')).toBeVisible();
+  await expect(page.getByTestId('avance-texto')).toHaveText('57 % leído · pág. 114 de 200');
   expect(enviados.avance[0]).toMatchObject({ pagina: '114' });
 
   await page.getByRole('radio', { name: 'Idea principal' }).click();

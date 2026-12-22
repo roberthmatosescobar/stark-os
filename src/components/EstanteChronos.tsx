@@ -1,7 +1,7 @@
 // Estante de Chronos: tres portadas por fila (como Kindle). Un toque a la portada la voltea; el título abre la ficha.
 import { useRef, useState } from 'react';
 import { Link } from '../lib/router';
-import { BASE_CHRONOS, COLOR_AREA, NOMBRE_AREA, NOMBRE_ESTADO, porcentaje, urlPortada, type Libro } from '../lib/chronos';
+import { avanceDe, BASE_CHRONOS, COLOR_AREA, NOMBRE_AREA, NOMBRE_ESTADO, urlPortada, type Libro } from '../lib/chronos';
 
 export function PortadaTipografica({ libro, grande = false }: { libro: Pick<Libro, 'titulo' | 'autor' | 'area'>; grande?: boolean }) {
   const [fondo, tinta] = COLOR_AREA[libro.area ?? 'sin'];
@@ -21,7 +21,7 @@ export function Portada({ libro, grande = false }: { libro: Libro; grande?: bool
 }
 
 export function BarraLectura({ libro, fina = false }: { libro: Libro; fina?: boolean }) {
-  const pct = porcentaje(libro.pagina_actual, libro.paginas_total);
+  const pct = avanceDe(libro);
   if (pct === null) return null;
   return (
     <div
@@ -30,7 +30,7 @@ export function BarraLectura({ libro, fina = false }: { libro: Libro; fina?: boo
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={pct}
-      aria-valuetext={`Página ${libro.pagina_actual} de ${libro.paginas_total} (${pct} %)`}
+      aria-valuetext={libro.paginas_total ? `Página ${libro.pagina_actual} de ${libro.paginas_total} (${pct} %)` : `${pct} %`}
       className={`overflow-hidden rounded-full bg-white/10 ${fina ? 'h-1' : 'h-2'}`}
     >
       <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
@@ -41,7 +41,7 @@ export function BarraLectura({ libro, fina = false }: { libro: Libro; fina?: boo
 function LibroEstante({ libro }: { libro: Libro }) {
   const [volteado, setVolteado] = useState(false);
   const atras = useRef<HTMLDivElement>(null);
-  const pct = porcentaje(libro.pagina_actual, libro.paginas_total);
+  const pct = avanceDe(libro);
   const ficha = `${BASE_CHRONOS}?libro=${encodeURIComponent(libro.id)}`;
   return (
     <li className="min-w-0" data-libro={libro.id}>
@@ -61,7 +61,15 @@ function LibroEstante({ libro }: { libro: Libro }) {
             className="absolute inset-0 overflow-hidden rounded-md shadow-[0_6px_16px_rgba(0,0,0,0.45)] ring-1 ring-white/10 [backface-visibility:hidden] [-webkit-backface-visibility:hidden]"
           >
             <Portada libro={libro} />
-            {libro.estado === 'terminado' && <span className="absolute right-1 top-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white">✓</span>}
+            {libro.estado === 'terminado' ? (
+              <span className="absolute right-1 top-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white">✓</span>
+            ) : (
+              pct !== null && pct > 0 && (
+                <span data-testid="pct-portada" className="absolute right-0 top-0 rounded-bl-md bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                  {pct}%
+                </span>
+              )
+            )}
           </button>
           <div
             ref={atras}
@@ -76,7 +84,8 @@ function LibroEstante({ libro }: { libro: Libro }) {
               {libro.area && <span className="text-[10px] text-muted">{NOMBRE_AREA[libro.area]}</span>}
               {pct !== null && (
                 <span className="text-[10px] text-muted">
-                  Pág. {libro.pagina_actual}/{libro.paginas_total} · {pct} %
+                  {libro.paginas_total ? `Pág. ${libro.pagina_actual}/${libro.paginas_total} · ` : ''}
+                  {pct} %
                 </span>
               )}
               {libro.idea && <span className="mt-1 line-clamp-4 text-[10.5px] leading-snug">{libro.idea}</span>}

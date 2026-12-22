@@ -1,6 +1,7 @@
 // Chronos (0.29): tu biblioteca personal. Estante de 3 por fila, ficha con las capas del libro, avance, diario, notas y respaldo.
 // 0.29: resumen extenso, «Escuchar», plan del libro enviado a ARC, guía para enseñarlo y repaso espaciado con medición de recuerdo.
 // 0.30 (entrega 2): repaso por tema, ideas parecidas, progreso en 3 medidas, alerta de ritmo, JARVIS con contexto e importación de Kindle.
+// 0.33: «Libros que menciona» (búsqueda en el texto + Open Library, y «Es un libro» desde el lector).
 // 0.32 (entrega 4): lector del libro completo con resaltados de 5 colores, página y progreso como el Kindle.
 // 0.31 (entrega 3): rutas de lectura, mapa de conexiones, laboratorio de casos con ARC, metas en horas, resumen semanal y escaneo del ISBN.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -28,7 +29,7 @@ import {
   coincideBusqueda,
   descargar,
   leerArchivoV15,
-  porcentaje,
+  avanceDe,
   reducirImagen,
   sha256Texto,
   uid,
@@ -57,6 +58,7 @@ import { BarraLectura, Estante, Portada, PortadaTipografica } from '../component
 import { Escuchar } from '../components/Escuchar';
 import { EscanerIsbn } from '../components/EscanerIsbn';
 import { LectorChronos } from '../components/LectorChronos';
+import { MencionesLibro } from '../components/MencionesChronos';
 import { convertirEpub } from '../lib/epub';
 import { leerKindle, librosDe, mismoLibro, type Subrayado } from '../../worker/chronos-kindle';
 
@@ -86,11 +88,16 @@ const botonPrincipal = 'min-h-11 rounded-full bg-accent px-5 text-[15px] font-se
 const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-3 py-2.5 text-[16px] focus:border-accent focus:outline-none';
 /** Fecha AAAA-MM-DD en Lima, con un desfase en días. */
 const fechaLima = (dias = 0) => new Date(Date.now() - 5 * 3_600_000 + dias * 86_400_000).toISOString().slice(0, 10);
-const fechaDia = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const fechaDia = new Intl.DateTimeFormat('es-PE', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
 /** «A tu ritmo lo terminas el 12 feb» o el aviso de que el libro está quieto. Nunca inventa una fecha sin datos. */
 function textoRitmo(r: Ritmo, conTotal: boolean): string {
   if (r.alerta) return `Llevas ${r.dias_sin_leer} días sin avanzar este libro.`;
-  if (r.fecha_estimada) return `A tu ritmo (${String(r.paginas_dia).replace('.', ',')} págs. por día) lo terminas el ${fechaDia.format(new Date(`${r.fecha_estimada}T12:00:00Z`)).replace(/\.$/, '')}.`;
+  if (r.fecha_estimada)
+    return `A tu ritmo (${String(r.paginas_dia).replace('.', ',')} págs. por día) lo terminas el ${fechaDia.format(new Date(`${r.fecha_estimada}T12:00:00Z`)).replace(/\.$/, '')}.`;
   if (!conTotal) return 'Sin total de páginas no puedo estimar cuándo lo terminas.';
   return 'Sin avance en las últimas dos semanas: aún no hay fecha estimada.';
 }
@@ -98,6 +105,43 @@ const ubicacionNota = (p: string) => (/^\d/.test(p) ? `p. ${p}` : p);
 const textoMedicion = (m: Medicion) => (m.intentos ? `${m.aciertos} de ${m.intentos} sin ayuda (${m.porcentaje} %)` : 'Sin datos todavía');
 /** «p. 84» solo si la ubicación es un número de página; si es un capítulo o una sección, se muestra tal cual. */
 const ubicacionCita = (p: string) => (/^\d/.test(p) ? `p. ${p}` : p);
+
+/** Barra «Seguir leyendo» (como la del Kindle): el último libro que leíste, con su porcentaje. Abre el lector directo. */
+function SeguirLeyendo({ libros }: { libros: Libro[] }) {
+  const l = libros
+    .filter((x) => !x.borrado && !x.archivado && x.estado === 'leyendo' && x.ultima_lectura)
+    .sort((a, b) => (b.ultima_lectura ?? '').localeCompare(a.ultima_lectura ?? ''))[0];
+  if (!l) return null;
+  const pct = avanceDe(l);
+  return (
+    <>
+      <div aria-hidden="true" className="h-16" />
+      <Link
+        to={`${BASE_CHRONOS}?libro=${encodeURIComponent(l.id)}&leer=1`}
+        aria-label={`Seguir leyendo ${l.titulo}`}
+        className="glass fixed inset-x-3 z-20 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-white/10 p-2 pr-4 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+        style={{
+          bottom: 'calc(var(--nav-height) + var(--safe-bottom) + 10px)',
+        }}
+        data-testid="seguir-leyendo"
+      >
+        <span className="block aspect-[2/3] w-9 shrink-0 overflow-hidden rounded">
+          <Portada libro={l} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-semibold">{l.titulo}</span>
+          <span className="block truncate text-[13px] text-muted">
+            {l.autor}
+            {pct !== null ? ` · ${pct} %` : ''}
+          </span>
+        </span>
+        <span aria-hidden="true" className="text-[20px] text-accent">
+          ▶
+        </span>
+      </Link>
+    </>
+  );
+}
 
 function SinSesion() {
   return (
@@ -209,6 +253,7 @@ function Principal({ vista }: { vista: Vista }) {
           )}
         </>
       )}
+      {d && estado === 'ok' && vista === 'biblioteca' && <SeguirLeyendo libros={d.libros} />}
       {vista === 'inicio' && estado !== 'cargando' && (
         <Link to="/explorar/biblioteca" className="mt-6 block rounded-2xl border border-white/10 bg-surface p-4 hover:border-accent/50">
           <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Por descubrir</p>
@@ -261,13 +306,22 @@ function Inicio({ d }: { d: EstadoChronos }) {
             <div className="mt-2">
               <BarraLectura libro={actual} />
             </div>
-            <p className="mt-1 text-[13px] text-muted">{actual.paginas_total ? `Página ${actual.pagina_actual} de ${actual.paginas_total}` : `Página ${actual.pagina_actual}`}</p>
+            <p className="mt-1 text-[13px] text-muted">
+              {actual.paginas_total ? `Página ${actual.pagina_actual} de ${actual.paginas_total}` : avanceDe(actual) !== null ? `${avanceDe(actual)} % leído` : 'Sin empezar'}
+            </p>
             {d.ritmo?.[actual.id] && (
-              <p className={`mt-1 text-[13px] ${d.ritmo[actual.id].alerta ? 'font-semibold text-amber-300' : 'text-muted'}`}>{textoRitmo(d.ritmo[actual.id], !!actual.paginas_total)}</p>
+              <p className={`mt-1 text-[13px] ${d.ritmo[actual.id].alerta ? 'font-semibold text-amber-300' : 'text-muted'}`}>
+                {textoRitmo(d.ritmo[actual.id], !!actual.paginas_total)}
+              </p>
             )}
-            <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(actual.id)}#avance`} className="mt-2 inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
-              Registrar avance →
-            </Link>
+            <div className="mt-2 flex flex-wrap gap-x-4">
+              <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(actual.id)}&leer=1`} className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
+                Seguir leyendo →
+              </Link>
+              <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(actual.id)}#avance`} className="inline-flex min-h-11 items-center text-[14px] text-muted">
+                Registrar avance
+              </Link>
+            </div>
           </div>
         </section>
       )}
@@ -405,7 +459,9 @@ function PreguntaJarvis({ libro }: { libro?: string }) {
             </ol>
           )}
           <p className="mt-2 text-[12px] text-muted">
-            {r.motor === 'workers-ai' ? 'Respondido con IA dentro de tu cuenta de Cloudflare: tus fichas y notas no salen de ahí.' : 'Motor esencial: búsqueda en tu biblioteca, sin IA.'}
+            {r.motor === 'workers-ai'
+              ? 'Respondido con IA dentro de tu cuenta de Cloudflare: tus fichas y notas no salen de ahí.'
+              : 'Motor esencial: búsqueda en tu biblioteca, sin IA.'}
           </p>
         </div>
       )}
@@ -430,7 +486,7 @@ function Biblioteca({ d }: { d: EstadoChronos }) {
         (!col || l.colecciones.includes(col)) &&
         (!q.trim() || coincideBusqueda(q, l)),
     );
-    const pct = (l: Libro) => porcentaje(l.pagina_actual, l.paginas_total) ?? -1;
+    const pct = (l: Libro) => avanceDe(l) ?? -1;
     if (orden === 'autor') r.sort((a, b) => a.autor.localeCompare(b.autor, 'es'));
     if (orden === 'titulo') r.sort((a, b) => a.titulo.localeCompare(b.titulo, 'es'));
     if (orden === 'avance') r.sort((a, b) => pct(b) - pct(a));
@@ -531,14 +587,14 @@ function Progreso({ d }: { d: EstadoChronos }) {
         </div>
       </div>
       <p className="mt-2 text-[13px] text-muted">
-        Leer, recordar y aplicar se miden por separado: terminar un libro no prueba que lo domines. Una aplicación cuenta como verificada solo con su resultado y su
-        evidencia{d.aplicacion?.en_prueba ? `; tienes ${d.aplicacion.en_prueba} en prueba` : ''}.
+        Leer, recordar y aplicar se miden por separado: terminar un libro no prueba que lo domines. Una aplicación cuenta como verificada solo con su resultado y su evidencia
+        {d.aplicacion?.en_prueba ? `; tienes ${d.aplicacion.en_prueba} en prueba` : ''}.
       </p>
       <h2 className="mt-6 font-display text-[20px] font-semibold">En curso</h2>
       {enCurso.length ? (
         <ul className="mt-3 space-y-3">
           {enCurso.map((l) => {
-            const pct = porcentaje(l.pagina_actual, l.paginas_total);
+            const pct = avanceDe(l);
             return (
               <li key={l.id}>
                 <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(l.id)}`} className="flex gap-3 rounded-2xl border border-white/10 bg-surface p-3">
@@ -672,7 +728,11 @@ function Repaso({ de, tema, alTerminar }: { de: string | null; tema: string | nu
     setEnviando(true);
     setError('');
     try {
-      await chronos.responder({ paquete_id: t.paquete_id, tarjeta_id: t.tarjeta_id, resultado: r });
+      await chronos.responder({
+        paquete_id: t.paquete_id,
+        tarjeta_id: t.tarjeta_id,
+        resultado: r,
+      });
       setHechas((h) => [...h, r]);
       setVer(false);
       setI((n) => n + 1);
@@ -688,16 +748,16 @@ function Repaso({ de, tema, alTerminar }: { de: string | null; tema: string | nu
     return (
       <>
         {temas}
-      <section className="mt-6 rounded-2xl border border-white/10 bg-surface p-5">
-        <h2 className="font-display text-[22px] font-semibold">{hechas.length ? 'Repaso terminado' : tema ? `Al día en «${tema}»` : 'Estás al día'}</h2>
-        <p className="mt-2 text-[15px]">
-          {hechas.length ? `Hoy: ${sin} de ${hechas.length} sin ayuda. Las que fallaste vuelven mañana.` : 'No te toca ninguna tarjeta por ahora.'}
-        </p>
-        <p className="mt-1 text-[14px] text-muted">Recuerdo en 7 días: {textoMedicion(d.medicion.dias7)}</p>
-        <Link to={de ? `${BASE_CHRONOS}?libro=${encodeURIComponent(de)}` : `${BASE_CHRONOS}?ver=progreso`} className={`${boton} mt-4 inline-flex items-center`}>
-          {de ? 'Volver al libro' : 'Ver progreso'}
-        </Link>
-      </section>
+        <section className="mt-6 rounded-2xl border border-white/10 bg-surface p-5">
+          <h2 className="font-display text-[22px] font-semibold">{hechas.length ? 'Repaso terminado' : tema ? `Al día en «${tema}»` : 'Estás al día'}</h2>
+          <p className="mt-2 text-[15px]">
+            {hechas.length ? `Hoy: ${sin} de ${hechas.length} sin ayuda. Las que fallaste vuelven mañana.` : 'No te toca ninguna tarjeta por ahora.'}
+          </p>
+          <p className="mt-1 text-[14px] text-muted">Recuerdo en 7 días: {textoMedicion(d.medicion.dias7)}</p>
+          <Link to={de ? `${BASE_CHRONOS}?libro=${encodeURIComponent(de)}` : `${BASE_CHRONOS}?ver=progreso`} className={`${boton} mt-4 inline-flex items-center`}>
+            {de ? 'Volver al libro' : 'Ver progreso'}
+          </Link>
+        </section>
       </>
     );
   }
@@ -1286,15 +1346,38 @@ function Registro() {
 
 // ── Ficha ────────────────────────────────────────────────────────────────────
 function Capa({ titulo, children, abierta = false, id }: { titulo: string; children: ReactNode; abierta?: boolean; id?: string }) {
+  // Mientras está abierta, el título queda fijo arriba: tocarlo cierra la sección y te deja en su inicio,
+  // sin tener que buscar la flecha a mitad de la lectura. Al final también hay un «Cerrar sección».
+  const [abiertaYa, setAbierta] = useState(abierta);
+  const ref = useRef<HTMLDetailsElement>(null);
+  const cerrar = () => {
+    setAbierta(false);
+    requestAnimationFrame(() => {
+      const el = ref.current;
+      if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' });
+    });
+  };
   return (
-    <details id={id} open={abierta} className="group rounded-2xl border border-white/10 bg-surface">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 font-display text-[18px] font-semibold">
+    <details ref={ref} id={id} open={abiertaYa} className="group scroll-mt-28 rounded-2xl border border-white/10 bg-surface">
+      <summary
+        className="sticky top-[var(--alto-cabecera,calc(var(--safe-top)+64px))] z-[5] flex min-h-12 cursor-pointer list-none items-center justify-between rounded-2xl bg-surface px-4 font-display text-[18px] font-semibold group-open:rounded-b-none group-open:border-b group-open:border-white/10 group-open:shadow-[0_6px_12px_rgba(0,0,0,0.35)]"
+        onClick={(e) => {
+          e.preventDefault();
+          if (abiertaYa) cerrar();
+          else setAbierta(true);
+        }}
+      >
         {titulo}
         <span aria-hidden="true" className="text-muted transition-transform group-open:rotate-90">
           ›
         </span>
       </summary>
-      <div className="px-4 pb-4 text-[15px] leading-relaxed">{children}</div>
+      <div className="px-4 pb-4 pt-2 text-[15px] leading-relaxed">
+        {children}
+        <button type="button" className="mt-4 flex min-h-11 w-full items-center justify-center gap-1 rounded-full border border-white/15 text-[14px] text-muted" onClick={cerrar}>
+          ▴ Cerrar sección
+        </button>
+      </div>
     </details>
   );
 }
@@ -1366,8 +1449,7 @@ function FichaLibro({ id }: { id: string }) {
       </header>
 
       <div className="mt-3 space-y-3">
-        <LeerLibro ficha={f} recargar={cargar} />
-        <Avance ficha={f} recargar={cargar} />
+        <TuAvance ficha={f} recargar={cargar} />
         {p ? (
           <CapasPaquete ficha={f} recargar={cargar} />
         ) : (
@@ -1376,12 +1458,15 @@ function FichaLibro({ id }: { id: string }) {
             aplicaciones en CAENE y las tarjetas de repaso, y aparecen aquí solas.
           </p>
         )}
+        <MencionesLibro ficha={f} />
         <Capa titulo="Pregúntale a JARVIS">
           <p className="text-[14px] text-muted">Responde solo con la ficha de este libro y tus notas, citando de dónde sale cada cosa.</p>
           <PreguntaJarvis libro={l.id} />
         </Capa>
         <Capa titulo={`Laboratorio de casos (${f.casos?.length ?? 0})`}>
-          <p className="text-[14px] text-muted">Lleva una idea del libro a un problema real: hipótesis, acción, indicador y resultado. Solo cuenta como verificada con evidencia.</p>
+          <p className="text-[14px] text-muted">
+            Lleva una idea del libro a un problema real: hipótesis, acción, indicador y resultado. Solo cuenta como verificada con evidencia.
+          </p>
           <ul className="mt-3 space-y-2">
             {(f.casos ?? []).map((c) => (
               <li key={c.id}>
@@ -1408,7 +1493,14 @@ async function subirEpub(libroId: string, f: File, progreso: (hechos: number, to
     let intento = 0;
     for (;;) {
       try {
-        await chronos.subirCapitulo(libroId, { carga, n, total, archivo: f.name.slice(0, 200), titulo: c.titulo, bloques: c.bloques });
+        await chronos.subirCapitulo(libroId, {
+          carga,
+          n,
+          total,
+          archivo: f.name.slice(0, 200),
+          titulo: c.titulo,
+          bloques: c.bloques,
+        });
         break;
       } catch (e) {
         if (++intento >= 3) throw e;
@@ -1418,82 +1510,6 @@ async function subirEpub(libroId: string, f: File, progreso: (hechos: number, to
     progreso(n + 1, total);
   }
   return { libro, total };
-}
-
-function LeerLibro({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
-  const lec = ficha.lector;
-  const [abierto, setAbierto] = useState(() => new URLSearchParams(window.location.search).get('leer') === '1');
-  const [progreso, setProgreso] = useState<[number, number] | null>(null);
-  const [aviso, setAviso] = useState('');
-  const disponible = !!lec?.disponible;
-  async function cargar(f: File) {
-    setAviso('');
-    setProgreso([0, 1]);
-    try {
-      const { total } = await subirEpub(ficha.libro.id, f, (a, b) => setProgreso([a, b]));
-      setAviso(`Listo: ${total} secciones cargadas. Ya puedes leerlo.`);
-      recargar();
-    } catch (e) {
-      setAviso(mensaje(e));
-    } finally {
-      setProgreso(null);
-    }
-  }
-  return (
-    <div className="rounded-2xl border border-white/10 bg-surface p-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="font-display text-[18px] font-semibold">Leer el libro</h2>
-          <p className="text-[13px] text-muted">
-            {disponible
-              ? `${lec!.porcentaje !== null ? `${Math.floor(lec!.porcentaje)} % leído` : 'Sin empezar'} · ${lec!.resaltados} resaltado${lec!.resaltados === 1 ? '' : 's'}`
-              : lec?.incompleto
-                ? 'La carga quedó a medias: vuelve a elegir el EPUB.'
-                : 'Agrega el EPUB para leerlo aquí, con los colores del Kindle.'}
-          </p>
-        </div>
-        {disponible && (
-          <button type="button" className={botonPrincipal} onClick={() => setAbierto(true)}>
-            {lec!.porcentaje ? 'Seguir leyendo' : 'Leer'}
-          </button>
-        )}
-      </div>
-      {progreso && (
-        <div className="mt-3">
-          <progress className="w-full" value={progreso[0]} max={progreso[1]} aria-label="Subiendo el libro" />
-          <p className="text-[13px] text-muted">
-            Subiendo {progreso[0]} de {progreso[1]} secciones…
-          </p>
-        </div>
-      )}
-      {!progreso && (!disponible || lec?.origen === 'epub') && (
-        <label className={`${boton} mt-3 inline-flex cursor-pointer items-center`}>
-          {disponible ? 'Reemplazar el EPUB' : 'Agregar el EPUB'}
-          <input
-            type="file"
-            accept=".epub,application/epub+zip"
-            className="sr-only"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = '';
-              if (f) void cargar(f);
-            }}
-          />
-        </label>
-      )}
-      {lec?.origen === 'repo' && <p className="mt-2 text-[12px] text-muted">El texto viene de tu repositorio privado.</p>}
-      <Aviso texto={aviso} />
-      {abierto && disponible && (
-        <LectorChronos
-          id={ficha.libro.id}
-          cerrar={() => {
-            setAbierto(false);
-            recargar();
-          }}
-        />
-      )}
-    </div>
-  );
 }
 
 /** Varios EPUB a la vez: cada uno se asigna al libro de tu estante con el mismo título. */
@@ -1507,14 +1523,35 @@ function EpubsEnBloque({ libros, recargar }: { libros: EstadoChronos['libros']; 
     for (const [i, f] of fs.entries()) {
       try {
         const meta = convertirEpub(new Uint8Array(await f.arrayBuffer()), new DOMParser());
-        const l = libros.find((x) => !x.borrado && meta.titulo && mismoLibro(meta.titulo, x.titulo)) ?? libros.find((x) => !x.borrado && mismoLibro(f.name.replace(/\.epub$/i, '').replace(/[_-]+/g, ' '), x.titulo));
+        const l =
+          libros.find((x) => !x.borrado && meta.titulo && mismoLibro(meta.titulo, x.titulo)) ??
+          libros.find((x) => !x.borrado && mismoLibro(f.name.replace(/\.epub$/i, '').replace(/[_-]+/g, ' '), x.titulo));
         if (!l) {
-          out[i] = { archivo: f.name, libro: null, estado: `No encontré «${meta.titulo ?? f.name}» en tu estante. Regístralo primero o súbelo desde su ficha.` };
+          out[i] = {
+            archivo: f.name,
+            libro: null,
+            estado: `No encontré «${meta.titulo ?? f.name}» en tu estante. Regístralo primero o súbelo desde su ficha.`,
+          };
         } else {
           out[i] = { archivo: f.name, libro: l.titulo, estado: 'Subiendo…' };
           setFilas([...out]);
-          const { total } = await subirEpub(l.id, f, (a, b) => ((out[i] = { archivo: f.name, libro: l.titulo, estado: `Subiendo ${a} de ${b}…` }), setFilas([...out])));
-          out[i] = { archivo: f.name, libro: l.titulo, estado: `Listo (${total} secciones)` };
+          const { total } = await subirEpub(
+            l.id,
+            f,
+            (a, b) => (
+              (out[i] = {
+                archivo: f.name,
+                libro: l.titulo,
+                estado: `Subiendo ${a} de ${b}…`,
+              }),
+              setFilas([...out])
+            ),
+          );
+          out[i] = {
+            archivo: f.name,
+            libro: l.titulo,
+            estado: `Listo (${total} secciones)`,
+          };
         }
       } catch (e) {
         out[i] = { ...out[i], estado: mensaje(e) };
@@ -1528,8 +1565,8 @@ function EpubsEnBloque({ libros, recargar }: { libros: EstadoChronos['libros']; 
     <div className="rounded-2xl border border-white/10 bg-surface p-4">
       <h2 className="font-display text-[19px] font-semibold">Leer tus libros en Chronos</h2>
       <p className="mt-1 text-[14px] leading-relaxed text-muted">
-        Elige uno o varios EPUB: cada uno se une al libro de tu estante con el mismo título y queda listo para leer con resaltados de 5 colores. El texto se convierte en tu
-        iPhone y se guarda en tu cuenta privada.
+        Elige uno o varios EPUB: cada uno se une al libro de tu estante con el mismo título y queda listo para leer con resaltados de 5 colores. El texto se convierte en tu iPhone
+        y se guarda en tu cuenta privada.
       </p>
       <label className={`${boton} mt-3 inline-flex cursor-pointer items-center ${ocupado ? 'pointer-events-none opacity-50' : ''}`}>
         Elegir EPUB
@@ -1558,20 +1595,31 @@ function EpubsEnBloque({ libros, recargar }: { libros: EstadoChronos['libros']; 
   );
 }
 
-function Avance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
+/** «Tu avance»: lo que llevas, seguir leyendo en Chronos y, si lees en papel o en la app de Kindle, registrarlo a mano. */
+function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
   const l = ficha.libro;
-  const [pagina, setPagina] = useState(String(l.pagina_actual || ''));
+  const lec = ficha.lector;
+  const disponible = !!lec?.disponible;
+  const [abierto, setAbierto] = useState(() => new URLSearchParams(window.location.search).get('leer') === '1');
+  const [modo, setModo] = useState<'pagina' | 'porcentaje'>(l.paginas_total ? 'pagina' : 'porcentaje');
+  const [valor, setValor] = useState('');
   const [nota, setNota] = useState('');
   const [minutos, setMinutos] = useState('');
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const pct = porcentaje(l.pagina_actual, l.paginas_total);
+  const [progreso, setProgreso] = useState<[number, number] | null>(null);
+  const pct = avanceDe(l);
   const enviar = async (b: Record<string, unknown>, ok: string) => {
     setOcupado(true);
     try {
-      await chronos.avance(l.id, { ...b, nota: nota || undefined, minutos: minutos ? Number(minutos) : undefined });
+      await chronos.avance(l.id, {
+        ...b,
+        nota: nota || undefined,
+        minutos: minutos ? Number(minutos) : undefined,
+      });
       setNota('');
       setMinutos('');
+      setValor('');
       setAviso(ok);
       recargar();
     } catch (e) {
@@ -1580,57 +1628,171 @@ function Avance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
       setOcupado(false);
     }
   };
+  async function cargarEpub(f: File) {
+    setAviso('');
+    setProgreso([0, 1]);
+    try {
+      const { total } = await subirEpub(l.id, f, (a, b) => setProgreso([a, b]));
+      setAviso(`Listo: ${total} secciones cargadas. Ya puedes leerlo.`);
+      recargar();
+    } catch (e) {
+      setAviso(mensaje(e));
+    } finally {
+      setProgreso(null);
+    }
+  }
+  const terminado = l.estado === 'terminado';
   return (
     <section id="avance" aria-labelledby="t-avance" className="rounded-2xl border border-accent/40 bg-card/70 p-4">
-      <h2 id="t-avance" className="font-display text-[19px] font-semibold">
-        Dónde vas
-      </h2>
-      <p className="mt-1 text-[15px]">
-        {l.paginas_total ? `Página ${l.pagina_actual} de ${l.paginas_total}${pct !== null ? ` · ${pct} %` : ''}` : `Página ${l.pagina_actual} · sin total de páginas`}
-        {ficha.paginas_leidas > 0 && <span className="text-muted"> · {ficha.paginas_leidas} páginas leídas en total</span>}
-      </p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="t-avance" className="font-display text-[19px] font-semibold">
+            Tu avance
+          </h2>
+          <p className="mt-1 text-[15px]" data-testid="avance-texto">
+            {terminado ? 'Terminado' : pct !== null ? `${pct} % leído` : 'Sin empezar'}
+            {l.paginas_total ? (
+              <span className="text-muted">
+                {' '}
+                · pág. {l.pagina_actual} de {l.paginas_total}
+              </span>
+            ) : null}
+          </p>
+          {disponible && (
+            <p className="text-[13px] text-muted">
+              {lec!.resaltados} resaltado{lec!.resaltados === 1 ? '' : 's'} · el lector guarda tu avance y tus minutos solo
+            </p>
+          )}
+        </div>
+        {disponible && (
+          <button type="button" className={`${botonPrincipal} shrink-0`} onClick={() => setAbierto(true)}>
+            {pct ? 'Seguir leyendo' : 'Leer'}
+          </button>
+        )}
+      </div>
       <div className="mt-2">
         <BarraLectura libro={l} />
       </div>
-      {l.estado === 'terminado' ? (
-        <button type="button" disabled={ocupado} className={`${boton} mt-3`} onClick={() => void enviar({ releer: true }, 'Empezaste una relectura.')}>
-          Releer desde el inicio
-        </button>
-      ) : (
-        <form
-          className="mt-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void enviar({ pagina }, 'Avance guardado.');
-          }}
-        >
-          <div className="flex items-end gap-2">
-            <div className="flex-1">
-              <label htmlFor="pagina" className="text-[14px] font-semibold">
-                Voy en la página
-              </label>
-              <input id="pagina" inputMode="numeric" value={pagina} onChange={(e) => setPagina(e.target.value)} className={campo} />
-            </div>
-            <button type="submit" disabled={ocupado || pagina === ''} className={botonPrincipal}>
-              Guardar
-            </button>
-          </div>
-          <label htmlFor="minutos-sesion" className="mt-2 block text-[13px] text-muted">
-            Minutos que leíste (opcional, cuentan para tu meta semanal)
+
+      {!disponible && !progreso && (
+        <div className="mt-3">
+          <p className="text-[13px] text-muted">
+            {lec?.incompleto ? 'La carga del EPUB quedó a medias: vuelve a elegirlo.' : 'Agrega el EPUB para leerlo aquí, como en el Kindle.'}
+          </p>
+          <label className={`${boton} mt-2 inline-flex cursor-pointer items-center`}>
+            Agregar el EPUB
+            <input
+              type="file"
+              accept=".epub,application/epub+zip"
+              className="sr-only"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (f) void cargarEpub(f);
+              }}
+            />
           </label>
-          <input id="minutos-sesion" inputMode="numeric" value={minutos} onChange={(e) => setMinutos(e.target.value.replace(/\D/g, '').slice(0, 3))} className={campo} />
-          <label htmlFor="nota-sesion" className="mt-2 block text-[13px] text-muted">
-            Nota de la sesión (opcional)
-          </label>
-          <input id="nota-sesion" maxLength={1000} value={nota} onChange={(e) => setNota(e.target.value)} className={campo} />
-          {l.paginas_total && (
-            <button type="button" disabled={ocupado} className="mt-2 min-h-11 text-[14px] text-accent underline" onClick={() => void enviar({ terminar: true }, '¡Terminado!')}>
-              Lo terminé
-            </button>
-          )}
-        </form>
+        </div>
       )}
+      {progreso && (
+        <div className="mt-3">
+          <progress className="w-full" value={progreso[0]} max={progreso[1]} aria-label="Subiendo el libro" />
+          <p className="text-[13px] text-muted">
+            Subiendo {progreso[0]} de {progreso[1]} secciones…
+          </p>
+        </div>
+      )}
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {terminado ? (
+          <button type="button" disabled={ocupado} className={boton} onClick={() => void enviar({ releer: true }, 'Empezaste una relectura.')}>
+            Releer desde el inicio
+          </button>
+        ) : (
+          <button type="button" disabled={ocupado} className={boton} onClick={() => void enviar({ terminar: true }, '¡Terminado!')}>
+            Marcar como terminado
+          </button>
+        )}
+      </div>
+
+      {!terminado && (
+        <details className="mt-3 rounded-xl border border-white/10 p-3" open={!disponible}>
+          <summary className="min-h-9 cursor-pointer text-[14px] font-semibold">{disponible ? '¿Leíste fuera de Chronos? Regístralo' : 'Registrar lo que leíste'}</summary>
+          <form
+            className="mt-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void enviar(modo === 'pagina' ? { pagina: valor } : { porcentaje: valor.replace(',', '.').replace('%', '') }, 'Avance guardado.');
+            }}
+          >
+            <div role="radiogroup" aria-label="Cómo registras" className="flex gap-1">
+              {(
+                [
+                  ['pagina', 'Página'],
+                  ['porcentaje', '% (como en el Kindle)'],
+                ] as const
+              ).map(([k, t]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={modo === k}
+                  className={`min-h-9 rounded-full border px-3 text-[13px] ${modo === k ? 'border-accent text-accent' : 'border-white/15 text-muted'}`}
+                  onClick={() => setModo(k)}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 flex items-end gap-2">
+              <div className="flex-1">
+                <label htmlFor="avance-valor" className="text-[14px] font-semibold">
+                  {modo === 'pagina' ? 'Voy en la página' : 'Voy en el %'}
+                </label>
+                <input id="avance-valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} className={campo} />
+              </div>
+              <button type="submit" disabled={ocupado || valor === ''} className={botonPrincipal}>
+                Guardar
+              </button>
+            </div>
+            <label htmlFor="minutos-sesion" className="mt-2 block text-[13px] text-muted">
+              Minutos que leíste (opcional, cuentan para tu meta semanal)
+            </label>
+            <input id="minutos-sesion" inputMode="numeric" value={minutos} onChange={(e) => setMinutos(e.target.value.replace(/\D/g, '').slice(0, 3))} className={campo} />
+            <label htmlFor="nota-sesion" className="mt-2 block text-[13px] text-muted">
+              Nota de la sesión (opcional)
+            </label>
+            <input id="nota-sesion" maxLength={1000} value={nota} onChange={(e) => setNota(e.target.value)} className={campo} />
+          </form>
+        </details>
+      )}
+      {disponible && lec?.origen === 'epub' && (
+        <label className="mt-2 inline-flex min-h-9 cursor-pointer items-center text-[13px] text-muted underline">
+          Reemplazar el EPUB
+          <input
+            type="file"
+            accept=".epub,application/epub+zip"
+            className="sr-only"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f) void cargarEpub(f);
+            }}
+          />
+        </label>
+      )}
+      {lec?.origen === 'repo' && <p className="mt-2 text-[12px] text-muted">El texto viene de tu repositorio privado.</p>}
       <Aviso texto={aviso} />
+      {abierto && disponible && (
+        <LectorChronos
+          id={l.id}
+          titulo={l.titulo}
+          cerrar={() => {
+            setAbierto(false);
+            recargar();
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -1642,7 +1804,8 @@ function ExtensionResumen({ partes }: { partes: { texto: string; te_llevas?: str
   const ok = palabras >= 6000 && palabras <= 9000;
   return (
     <p className={`mt-2 text-[13px] ${ok ? 'text-accent' : 'text-amber-300'}`} data-testid="extension-resumen">
-      {palabras.toLocaleString('es-PE')} palabras · unas {paginas} páginas{ok ? '' : palabras < 6000 ? ' · por debajo de las 6.000 que pediste' : ' · por encima de las 9.000'}
+      {palabras.toLocaleString('es-PE')} palabras · unas {paginas} páginas
+      {ok ? '' : palabras < 6000 ? ' · por debajo de las 6.000 que pediste' : ' · por encima de las 9.000'}
     </p>
   );
 }
@@ -1682,7 +1845,10 @@ function PlanLibro({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) 
   const [inicio, setInicio] = useState(fechaLima(1));
   const [hora, setHora] = useState('08:00');
   const [sel, setSel] = useState<Set<string>>(() => new Set(pasos.filter((x) => !enviados.has(x.id)).map((x) => x.id)));
-  const [estado, setEstado] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
+  const [estado, setEstado] = useState<{
+    tipo: 'ok' | 'error';
+    texto: string;
+  } | null>(null);
   const [enviando, setEnviando] = useState(false);
   const pendientes = [...sel].filter((id) => !enviados.has(id));
   const tema = NOMBRE_AREA[(ficha.libro.area ?? 'personal') as Area];
@@ -1690,8 +1856,15 @@ function PlanLibro({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) 
     setEnviando(true);
     setEstado(null);
     try {
-      const r = await chronos.enviarPlan(ficha.libro.id, { inicio, hora, pasos: pendientes });
-      setEstado({ tipo: 'ok', texto: `Listo: ${r.creados} ${r.creados === 1 ? 'paso quedó' : 'pasos quedaron'} en ARC.` });
+      const r = await chronos.enviarPlan(ficha.libro.id, {
+        inicio,
+        hora,
+        pasos: pendientes,
+      });
+      setEstado({
+        tipo: 'ok',
+        texto: `Listo: ${r.creados} ${r.creados === 1 ? 'paso quedó' : 'pasos quedaron'} en ARC.`,
+      });
       recargar();
     } catch (e) {
       setEstado({ tipo: 'error', texto: mensaje(e) });
@@ -1725,7 +1898,12 @@ function PlanLibro({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) 
                   <span className="block text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">Día {x.dia}</span>
                   <span className="block font-semibold leading-snug">{x.titulo}</span>
                   {x.detalle && <span className="mt-0.5 block text-[14px] text-muted">{x.detalle}</span>}
-                  {e && <span className="mt-1 block text-[13px] text-accent">✓ En ARC{e.evento ? ` · ${fechaHora.format(new Date(e.evento))}` : ''}</span>}
+                  {e && (
+                    <span className="mt-1 block text-[13px] text-accent">
+                      ✓ En ARC
+                      {e.evento ? ` · ${fechaHora.format(new Date(e.evento))}` : ''}
+                    </span>
+                  )}
                 </span>
               </label>
             </li>
@@ -1838,7 +2016,9 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
           <div className="mt-3 space-y-3">
             {p.rutas_lectura.map((r) => (
               <div key={r.titulo} className="rounded-xl border border-white/10 bg-bg p-3">
-                <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-accent">{r.minutos >= 120 ? `${Math.round(r.minutos / 60)} horas` : r.minutos >= 60 ? '1 hora' : `${r.minutos} minutos`}</p>
+                <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-accent">
+                  {r.minutos >= 120 ? `${Math.round(r.minutos / 60)} horas` : r.minutos >= 60 ? '1 hora' : `${r.minutos} minutos`}
+                </p>
                 <p className="font-semibold">{r.titulo}</p>
                 <ol className="mt-1 list-decimal space-y-1 pl-5 text-[14px]">
                   {r.pasos.map((x) => (
@@ -1854,10 +2034,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
         <Capa titulo="Resumen extenso">
           <p className="text-[14px] text-muted">Capítulo por capítulo, con más detalle que «En 1 página». Escrito con mis palabras: te ayuda a estudiar, no reemplaza al libro.</p>
           <ExtensionResumen partes={p.resumen_extenso} />
-          <Escuchar
-            etiqueta="Escuchar todo"
-            texto={p.resumen_extenso.map((c) => `${c.titulo}. ${c.texto}${c.te_llevas ? ` Qué te llevas: ${c.te_llevas}` : ''}`).join('\n\n')}
-          />
+          <Escuchar etiqueta="Escuchar todo" texto={p.resumen_extenso.map((c) => `${c.titulo}. ${c.texto}${c.te_llevas ? ` Qué te llevas: ${c.te_llevas}` : ''}`).join('\n\n')} />
           <nav aria-label="Partes del resumen extenso" className="mt-3 flex flex-wrap gap-1.5">
             {p.resumen_extenso.map((c, i) => (
               <a key={i} href={`#rx-${i}`} className="rounded-full border border-white/15 px-2.5 py-1 text-[13px] text-muted">
@@ -2104,7 +2281,9 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
               )}
             </div>
           )}
-          <p className="mt-2 text-[13px] text-muted">El repaso diario (Chronos → Inicio) mezcla las tarjetas de todos tus libros y te las vuelve a mostrar justo antes de que las olvides.</p>
+          <p className="mt-2 text-[13px] text-muted">
+            El repaso diario (Chronos → Inicio) mezcla las tarjetas de todos tus libros y te las vuelve a mostrar justo antes de que las olvides.
+          </p>
         </Capa>
       ) : null}
       {p.citas?.length ? (
@@ -2311,8 +2490,7 @@ function Notas({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
             <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">
               {NOMBRE_TIPO_NOTA[n.tipo]}
               {n.pagina ? ` · ${ubicacionNota(n.pagina)}` : ''}
-              {n.origen === 'kindle' ? ' · Kindle' : ''}{' '}
-              <span className="font-normal normal-case tracking-normal text-muted">· {fecha.format(new Date(n.creado))}</span>
+              {n.origen === 'kindle' ? ' · Kindle' : ''} <span className="font-normal normal-case tracking-normal text-muted">· {fecha.format(new Date(n.creado))}</span>
             </p>
             <p className={`mt-1 whitespace-pre-line [overflow-wrap:anywhere] ${n.tipo === 'cita' ? 'italic' : ''}`}>{n.texto}</p>
             {n.tipo === 'aplicacion' && <Verificacion nota={n} recargar={recargar} />}
@@ -2429,7 +2607,10 @@ function ImportarKindle({ ficha, recargar }: { ficha: Ficha; recargar: () => voi
   const l = ficha.libro;
   const [todos, setTodos] = useState<Subrayado[] | null>(null);
   const [elegido, setElegido] = useState('');
-  const [estado, setEstado] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
+  const [estado, setEstado] = useState<{
+    tipo: 'ok' | 'error';
+    texto: string;
+  } | null>(null);
   const [guardando, setGuardando] = useState(false);
   const titulos = todos ? librosDe(todos) : [];
   const deEste = todos ? todos.filter((x) => (elegido ? x.libro === elegido : mismoLibro(x.libro, l.titulo))) : [];
@@ -2458,7 +2639,10 @@ function ImportarKindle({ ficha, recargar }: { ficha: Ficha; recargar: () => voi
         })),
       );
       const r = await chronos.notasLote(l.id, notas);
-      setEstado({ tipo: 'ok', texto: `Listo: ${r.nuevas} ${r.nuevas === 1 ? 'subrayado nuevo' : 'subrayados nuevos'}${r.repetidas ? `, ${r.repetidas} ya estaban` : ''}.` });
+      setEstado({
+        tipo: 'ok',
+        texto: `Listo: ${r.nuevas} ${r.nuevas === 1 ? 'subrayado nuevo' : 'subrayados nuevos'}${r.repetidas ? `, ${r.repetidas} ya estaban` : ''}.`,
+      });
       setTodos(null);
       recargar();
     } catch (e) {
@@ -2471,8 +2655,8 @@ function ImportarKindle({ ficha, recargar }: { ficha: Ficha; recargar: () => voi
     <details className="mt-3 rounded-xl border border-white/10 bg-bg p-3">
       <summary className="cursor-pointer text-[15px] font-semibold">Importar subrayados de Kindle</summary>
       <p className="mt-2 text-[14px] text-muted">
-        En la app de Kindle abre el libro, entra a Cuaderno, toca Exportar y guarda el archivo que llega a tu correo. También sirve «My Clippings.txt» de un lector Kindle. El archivo
-        se lee aquí mismo y nada se guarda hasta que confirmes.
+        En la app de Kindle abre el libro, entra a Cuaderno, toca Exportar y guarda el archivo que llega a tu correo. También sirve «My Clippings.txt» de un lector Kindle. El
+        archivo se lee aquí mismo y nada se guarda hasta que confirmes.
       </p>
       <label className="mt-2 block text-[14px]">
         Archivo de Kindle
@@ -2545,7 +2729,10 @@ function MetasLectura({ d, anio, terminados }: { d: EstadoChronos; anio: number;
   const h = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
   async function guardar() {
     try {
-      const m = { horas_semana: horas ? Number(horas.replace(',', '.')) : null, libros_anio: libros ? Number(libros) : null };
+      const m = {
+        horas_semana: horas ? Number(horas.replace(',', '.')) : null,
+        libros_anio: libros ? Number(libros) : null,
+      };
       await chronos.metas(m);
       setMetas(m);
       setEditando(false);
@@ -2633,7 +2820,13 @@ function ResumenSemanal() {
 
 // ── Mapa de conexiones ───────────────────────────────────────────────────────
 const COLOR_RELACION: Record<string, string> = {
-  complementa: '#7FC8A9', aplica: '#8FB4F0', amplia: '#B9A2F0', contradice: '#E57373', tension: '#E3C98A', variante: '#D9A37A', parecida: '#9aa0a6',
+  complementa: '#7FC8A9',
+  aplica: '#8FB4F0',
+  amplia: '#B9A2F0',
+  contradice: '#E57373',
+  tension: '#E3C98A',
+  variante: '#D9A37A',
+  parecida: '#9aa0a6',
 };
 function MapaConexiones() {
   const [m, setM] = useState<Mapa | null>(null);
@@ -2660,10 +2853,24 @@ function MapaConexiones() {
   if (!m.libros.length) return <p className="mt-6 text-[15px] text-muted">Cuando tengas libros con ficha, aquí verás cómo se conectan.</p>;
   const n = m.libros.length;
   const R = 130;
-  const pos = new Map(m.libros.map((l, i) => [l.id, { x: 170 + R * Math.cos((2 * Math.PI * i) / n - Math.PI / 2), y: 170 + R * Math.sin((2 * Math.PI * i) / n - Math.PI / 2) }]));
+  const pos = new Map(
+    m.libros.map((l, i) => [
+      l.id,
+      {
+        x: 170 + R * Math.cos((2 * Math.PI * i) / n - Math.PI / 2),
+        y: 170 + R * Math.sin((2 * Math.PI * i) / n - Math.PI / 2),
+      },
+    ]),
+  );
   const aristas = [
     ...m.conexiones.map((c) => ({ ...c, tipo: c.relacion, texto: c.porque })),
-    ...m.parecidos.map((c) => ({ desde: c.desde, hacia: c.hacia, relacion: 'parecida', tipo: 'parecida', texto: `Ideas parecidas: «${c.ideas[0]}» y «${c.ideas[1]}».` })),
+    ...m.parecidos.map((c) => ({
+      desde: c.desde,
+      hacia: c.hacia,
+      relacion: 'parecida',
+      tipo: 'parecida',
+      texto: `Ideas parecidas: «${c.ideas[0]}» y «${c.ideas[1]}».`,
+    })),
   ];
   const titulo = (id: string) => m.libros.find((l) => l.id === id)?.titulo ?? id;
   const corto = (t: string) => (t.length > 18 ? `${t.slice(0, 17)}…` : t);
@@ -2697,7 +2904,15 @@ function MapaConexiones() {
           const p = pos.get(l.id)!;
           const activo = sel === l.id;
           return (
-            <g key={l.id} role="button" tabIndex={0} aria-label={l.titulo} onClick={() => setSel(activo ? null : l.id)} onKeyDown={(e) => e.key === 'Enter' && setSel(activo ? null : l.id)} className="cursor-pointer">
+            <g
+              key={l.id}
+              role="button"
+              tabIndex={0}
+              aria-label={l.titulo}
+              onClick={() => setSel(activo ? null : l.id)}
+              onKeyDown={(e) => e.key === 'Enter' && setSel(activo ? null : l.id)}
+              className="cursor-pointer"
+            >
               <circle cx={p.x} cy={p.y} r={activo ? 11 : 8} fill={activo ? 'var(--color-accent)' : '#e8e1d2'} stroke="#111" strokeWidth={2} />
               <text x={p.x} y={p.y + (p.y > 170 ? 24 : -16)} textAnchor="middle" fontSize="10" fill="currentColor" className="fill-current">
                 {corto(l.titulo)}
@@ -2773,7 +2988,15 @@ function NuevoCaso({ libroId, ideas, area, creado }: { libroId: string; ideas: {
     setError('');
     try {
       const concepto = ideas.find((x) => x.id === idea)?.titulo;
-      await chronos.crearCaso({ libro_id: libroId, titulo, ambito, idea_id: idea || undefined, concepto, problema, hipotesis });
+      await chronos.crearCaso({
+        libro_id: libroId,
+        titulo,
+        ambito,
+        idea_id: idea || undefined,
+        concepto,
+        problema,
+        hipotesis,
+      });
       setAbierto(false);
       setTitulo('');
       setProblema('');
@@ -2918,7 +3141,12 @@ function TarjetaCaso({ caso, ideas, recargar, conLibro = false }: { caso: Caso; 
       </form>
       <div className="mt-3 flex flex-wrap gap-2">
         {(siguiente[c.estado] ?? []).map(([e, t]) => (
-          <button key={e} type="button" className={e === 'verificada' ? botonPrincipal : boton} onClick={() => void guardar({ ...valores(), estado: e }, `Estado: ${NOMBRE_ESTADO_CASO[e]}.`)}>
+          <button
+            key={e}
+            type="button"
+            className={e === 'verificada' ? botonPrincipal : boton}
+            onClick={() => void guardar({ ...valores(), estado: e }, `Estado: ${NOMBRE_ESTADO_CASO[e]}.`)}
+          >
             {t}
           </button>
         ))}
@@ -2933,7 +3161,11 @@ function TarjetaCaso({ caso, ideas, recargar, conLibro = false }: { caso: Caso; 
                 aria-label={`Entrevista con ${x.quien} realizada`}
                 className="h-5 w-5 accent-[var(--color-accent)]"
                 checked={x.hecha}
-                onChange={(e) => void guardar({ entrevistas: c.entrevistas.map((y) => (y.id === x.id ? { ...y, hecha: e.target.checked } : y)) })}
+                onChange={(e) =>
+                  void guardar({
+                    entrevistas: c.entrevistas.map((y) => (y.id === x.id ? { ...y, hecha: e.target.checked } : y)),
+                  })
+                }
               />
               <span>
                 {x.quien}
@@ -2950,7 +3182,18 @@ function TarjetaCaso({ caso, ideas, recargar, conLibro = false }: { caso: Caso; 
             className={`${boton} mt-1 shrink-0`}
             disabled={!quien.trim()}
             onClick={() => {
-              void guardar({ entrevistas: [...c.entrevistas, { id: uid().slice(0, 12), quien, fecha: cuando || null, hecha: false, nota: null }] });
+              void guardar({
+                entrevistas: [
+                  ...c.entrevistas,
+                  {
+                    id: uid().slice(0, 12),
+                    quien,
+                    fecha: cuando || null,
+                    hecha: false,
+                    nota: null,
+                  },
+                ],
+              });
               setQuien('');
               setCuando('');
             }}

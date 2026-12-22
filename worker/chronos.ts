@@ -16,6 +16,8 @@ import { buscar, ideasParecidas, librosParecidos, type IdeaLibro } from './chron
 import { ntfy } from './seguimientos';
 import { PATRON_ID, convertirV15, leerEstadoV15, sinPortada, validarPaquete, type Paquete, type PasoPlan } from './chronos-paquete';
 import { crearAviso, validarNuevo } from './avisos';
+import { IDIOMAS_TRADUCCION, leerWikcionario, type Idioma } from './chronos-consulta';
+import { elegirResultado, ESTADOS_MENCION, normalizarTitulo, resultadoSimple, type DocOL } from './chronos-menciones';
 import { COLORES, porcentajeLeido, validarCapitulo, validarIndice, validarResaltado, type Bloque, type Color } from './chronos-lector';
 const CARPETA_TEXTOS = 'chronos/textos';
 
@@ -49,6 +51,7 @@ interface FilaLibro {
   id: string; titulo: string; subtitulo: string | null; autor: string; edicion: string | null; isbn: string | null; idioma: string | null;
   area: string | null; etiquetas: string; formato: string; paginas_total: number | null; pagina_actual: number; ronda: number; estado: EstadoLibro;
   paquete_id: string | null; tiene_portada: number; ultima_lectura: string | null; archivado: string | null; borrado: string | null; creado: string; actualizado: string;
+  porcentaje: number | null;
 }
 const libroPublico = (l: FilaLibro) => ({ ...l, etiquetas: JSON.parse(l.etiquetas || '[]') as string[], tiene_portada: !!l.tiene_portada });
 
@@ -508,11 +511,11 @@ Si los fragmentos no alcanzan para responder, dilo con honestidad. No inventes c
 Puedes conectar ideas de distintos fragmentos, marcando la conexión como tuya.`;
 
 // ── Respaldo ─────────────────────────────────────────────────────────────────
-const TABLAS_RESPALDO = ['ch_libro', 'ch_sesion', 'ch_nota', 'ch_coleccion', 'ch_coleccion_libro', 'ch_paquete', 'ch_legado', 'ch_repaso', 'ch_intento', 'ch_plan', 'ch_caso', 'ch_resaltado', 'ch_lectura'] as const;
+const TABLAS_RESPALDO = ['ch_libro', 'ch_sesion', 'ch_nota', 'ch_coleccion', 'ch_coleccion_libro', 'ch_paquete', 'ch_legado', 'ch_repaso', 'ch_intento', 'ch_plan', 'ch_caso', 'ch_resaltado', 'ch_lectura', 'ch_mencion', 'ch_mencion_busqueda', 'ch_marcador'] as const;
 /** Tablas que no existían en los respaldos de 0.28: si faltan, se restauran vacías. */
-const TABLAS_NUEVAS = new Set<string>(['ch_repaso', 'ch_intento', 'ch_plan', 'ch_caso', 'ch_resaltado', 'ch_lectura']);
+const TABLAS_NUEVAS = new Set<string>(['ch_repaso', 'ch_intento', 'ch_plan', 'ch_caso', 'ch_resaltado', 'ch_lectura', 'ch_mencion', 'ch_mencion_busqueda', 'ch_marcador']);
 const COLUMNAS: Record<(typeof TABLAS_RESPALDO)[number] | 'ch_portada', string[]> = {
-  ch_libro: ['id', 'titulo', 'subtitulo', 'autor', 'edicion', 'isbn', 'idioma', 'area', 'etiquetas', 'formato', 'paginas_total', 'pagina_actual', 'ronda', 'estado', 'paquete_id', 'tiene_portada', 'ultima_lectura', 'archivado', 'borrado', 'creado', 'actualizado'],
+  ch_libro: ['id', 'titulo', 'subtitulo', 'autor', 'edicion', 'isbn', 'idioma', 'area', 'etiquetas', 'formato', 'paginas_total', 'pagina_actual', 'ronda', 'estado', 'paquete_id', 'tiene_portada', 'ultima_lectura', 'archivado', 'borrado', 'creado', 'actualizado', 'porcentaje'],
   ch_sesion: ['id', 'libro_id', 'ronda', 'desde', 'hasta', 'nota', 'creado', 'minutos'],
   ch_nota: ['id', 'libro_id', 'tipo', 'texto', 'pagina', 'borrado', 'creado', 'actualizado', 'verificada', 'resultado', 'evidencia', 'origen'],
   ch_coleccion: ['id', 'nombre', 'creado'],
@@ -526,9 +529,12 @@ const COLUMNAS: Record<(typeof TABLAS_RESPALDO)[number] | 'ch_portada', string[]
     'decision', 'estado', 'entrevistas', 'aviso_id', 'verificada', 'borrado', 'creado', 'actualizado'],
   ch_resaltado: ['id', 'libro_id', 'n', 'b', 'ini', 'b2', 'fin', 'texto', 'color', 'nota', 'borrado', 'creado', 'actualizado'],
   ch_lectura: ['libro_id', 'n', 'b', 'porcentaje', 'actualizado'],
+  ch_mencion: ['id', 'libro_id', 'clave', 'titulo', 'autor', 'anio', 'titulo_ol', 'editorial', 'isbn', 'enlace', 'olid', 'n', 'b', 'donde', 'fragmento', 'veces', 'origen', 'estado', 'verificado', 'creado', 'actualizado'],
+  ch_mencion_busqueda: ['libro_id', 'fecha', 'candidatos', 'verificados'],
+  ch_marcador: ['id', 'libro_id', 'n', 'b', 'texto', 'creado'],
   ch_portada: ['id', 'mime', 'datos', 'bytes', 'sha', 'actualizado'],
 };
-const CLAVE: Record<string, string[]> = { ch_coleccion_libro: ['coleccion_id', 'libro_id'], ch_lectura: ['libro_id'] };
+const CLAVE: Record<string, string[]> = { ch_coleccion_libro: ['coleccion_id', 'libro_id'], ch_lectura: ['libro_id'], ch_mencion_busqueda: ['libro_id'] };
 
 async function exportar(env: Env) {
   const datos: Record<string, unknown[]> = {};
@@ -708,8 +714,180 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
     });
   }
 
+  // ── Ficha de consulta del lector: diccionario, Wikipedia y traducción ──────
+  if (path === '/api/private/chronos/consulta' && request.method === 'GET') {
+    const q = texto(url.searchParams.get('q'), 120);
+    const tipo = url.searchParams.get('tipo');
+    if (!q) return invalido('Falta la palabra.');
+    const cab = { 'User-Agent': 'stark-os/1.0 (uso personal; lector de Chronos)', Accept: 'application/json' };
+    if (tipo === 'diccionario') {
+      const api = env.WIKCIONARIO_API ?? 'https://es.wiktionary.org/w/api.php';
+      const traer = async (palabra: string) => {
+        const u = `${api}?action=parse&format=json&formatversion=2&prop=wikitext&redirects=1&page=${encodeURIComponent(palabra)}`;
+        const r = await fetch(u, { headers: cab }).catch(() => null);
+        if (!r?.ok) return null;
+        const d = (await r.json().catch(() => null)) as { parse?: { title?: string; wikitext?: string } } | null;
+        return d?.parse?.wikitext ? { titulo: d.parse.title ?? palabra, wiki: d.parse.wikitext } : null;
+      };
+      const palabra = q.trim().split(/\s+/)[0].replace(/[^\p{L}\p{N}-]/gu, '');
+      let pag = (await traer(palabra)) ?? (palabra !== palabra.toLowerCase() ? await traer(palabra.toLowerCase()) : null);
+      let def = pag ? leerWikcionario(pag.titulo, pag.wiki) : null;
+      let forma: string | null = null;
+      if (def?.lema) {
+        const otra = await traer(def.lema);
+        const d2 = otra ? leerWikcionario(otra.titulo, otra.wiki) : null;
+        if (d2?.entradas.length) {
+          forma = def.palabra;
+          def = d2;
+          pag = otra;
+        }
+      }
+      if (!def) return ok({ diccionario: null, fuente: 'Wikcionario' });
+      return ok({ diccionario: { ...def, forma }, fuente: 'Wikcionario', enlace: `https://es.wiktionary.org/wiki/${encodeURIComponent(pag!.titulo)}` });
+    }
+    if (tipo === 'wikipedia') {
+      const api = env.WIKIPEDIA_API ?? 'https://es.wikipedia.org/api/rest_v1';
+      const r = await fetch(`${api}/page/summary/${encodeURIComponent(q.trim().replace(/\s+/g, '_'))}?redirect=true`, { headers: cab }).catch(() => null);
+      if (!r || r.status === 404) return ok({ wikipedia: null, fuente: 'Wikipedia' });
+      if (!r.ok) return error(502, 'servicio', 'private', 'Wikipedia no respondió.');
+      const d = (await r.json().catch(() => null)) as { type?: string; title?: string; extract?: string; content_urls?: { mobile?: { page?: string } } } | null;
+      if (!d?.extract) return ok({ wikipedia: null, fuente: 'Wikipedia' });
+      const enlace = d.content_urls?.mobile?.page;
+      return ok({
+        wikipedia: { titulo: d.title ?? q, resumen: d.extract.slice(0, 1200), desambiguacion: d.type === 'disambiguation', enlace: enlace && /^https:\/\/es\.m\.wikipedia\.org\//.test(enlace) ? enlace : null },
+        fuente: 'Wikipedia',
+      });
+    }
+    return invalido('Tipo de consulta no válido.');
+  }
+  if (path === '/api/private/chronos/traducir' && request.method === 'POST') {
+    const b = await cuerpo();
+    const t = texto(b.texto, 1500);
+    const a = (Object.keys(IDIOMAS_TRADUCCION) as Idioma[]).includes(b.a) ? (b.a as Idioma) : 'en';
+    const de = (Object.keys(IDIOMAS_TRADUCCION) as Idioma[]).includes(b.de) ? (b.de as Idioma) : 'es';
+    if (!t) return invalido('Falta el texto.');
+    if (!env.AI) return error(503, 'servicio', 'private', 'La traducción no está disponible ahora.');
+    try {
+      const r = (await env.AI.run('@cf/meta/m2m100-1.2b' as Parameters<Ai['run']>[0], { text: t, source_lang: de, target_lang: a } as never)) as { translated_text?: string };
+      if (!r?.translated_text) throw new Error('sin texto');
+      return ok({ traduccion: r.translated_text, a, fuente: 'Traducción automática (Workers AI · m2m100)' });
+    } catch {
+      return error(502, 'servicio', 'private', 'No pude traducir ahora. Intenta de nuevo.');
+    }
+  }
+
+  // ── Libros que menciona cada libro (0.33) ───────────────────────────────────
+  const olBase = env.OPENLIBRARY_API ?? 'https://openlibrary.org';
+  const buscarOL = async (titulo: string, autor: string | null, limite = 5): Promise<DocOL[] | null> => {
+    const q = new URLSearchParams({ title: titulo, limit: String(limite), fields: 'key,title,subtitle,author_name,first_publish_year,publisher,isbn,editions,editions.title,editions.publisher,editions.isbn' });
+    if (autor) q.set('author', autor);
+    const r = await fetch(`${olBase}/search.json?${q}`, { headers: { 'User-Agent': 'stark-os (uso personal)' } }).catch(() => null);
+    if (!r?.ok) return null;
+    return (((await r.json().catch(() => null)) as { docs?: DocOL[] } | null)?.docs ?? []) as DocOL[];
+  };
+  if (path === '/api/private/chronos/obras' && request.method === 'GET') {
+    const q = texto(url.searchParams.get('q'), 200);
+    if (!q || q.length < 2) return invalido('Escribe al menos dos letras del título.');
+    const docs = await buscarOL(q, texto(url.searchParams.get('autor'), 200), 8);
+    if (!docs) return error(502, 'servicio', 'private', 'Open Library no respondió. Intenta de nuevo.');
+    return ok({ resultados: docs.map(resultadoSimple).filter(Boolean), fuente: 'Open Library' });
+  }
+  const mMen = /^\/api\/private\/chronos\/libro\/([^/]+)\/(menciones|menciones\/verificar|mencion)$/.exec(path);
+  if (mMen) {
+    const id = idLibro(decodeURIComponent(mMen[1]));
+    const l = id ? await env.DB.prepare('SELECT id, titulo FROM ch_libro WHERE id = ?1').bind(id).first<{ id: string; titulo: string }>() : null;
+    if (!l) return error(404, 'not_found', 'private', 'Ese libro no existe.');
+    if (mMen[2] === 'menciones' && request.method === 'GET') {
+      const rs = await env.DB.prepare('SELECT * FROM ch_mencion WHERE libro_id = ?1 ORDER BY COALESCE(n, 99999), COALESCE(b, 0), creado').bind(l.id).all<Record<string, unknown>>();
+      const bq = await env.DB.prepare('SELECT fecha, candidatos, verificados FROM ch_mencion_busqueda WHERE libro_id = ?1').bind(l.id).first();
+      return ok({ menciones: rs.results.map(({ libro_id: _l, clave: _c, ...m }) => ({ ...m, verificado: !!m.verificado })), busqueda: bq ?? null });
+    }
+    // Verificar en Open Library los candidatos que encontró la búsqueda en el texto (hasta 12 por llamada).
+    if (mMen[2] === 'menciones/verificar' && request.method === 'POST') {
+      const b = await cuerpo();
+      const lista = Array.isArray(b.candidatos) ? (b.candidatos as Record<string, unknown>[]).slice(0, 12) : [];
+      const nuevas: string[] = [];
+      let verificados = 0;
+      for (const c of lista) {
+        const titulo = texto(c.titulo, 300);
+        if (!titulo) continue;
+        const clave = normalizarTitulo(titulo);
+        if (!clave || (await env.DB.prepare('SELECT 1 FROM ch_mencion WHERE libro_id = ?1 AND clave = ?2').bind(l.id, clave).first())) continue;
+        const autor = texto(c.autor, 200);
+        const puntos = Number.isInteger(c.puntos) ? (c.puntos as number) : 0;
+        const docs = await buscarOL(titulo, autor);
+        const dato = docs ? elegirResultado(titulo, autor, docs) : null;
+        if (!dato && puntos < 3) continue; // pista débil y sin coincidencia: no se guarda
+        if (dato) verificados++;
+        const nid = crypto.randomUUID();
+        await env.DB.prepare(
+          `INSERT INTO ch_mencion (id, libro_id, clave, titulo, autor, anio, titulo_ol, editorial, isbn, enlace, olid, n, b, donde, fragmento, veces, origen, estado, verificado, creado, actualizado)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, 'auto', 'pendiente', ?17, ?18, ?18)`,
+        )
+          .bind(nid, l.id, clave, titulo, dato?.autor ?? autor, dato?.anio ?? null, dato?.titulo_ol ?? null, dato?.editorial ?? null, dato?.isbn ?? null, dato?.enlace ?? null, dato?.olid ?? null,
+            Number.isInteger(c.n) ? c.n : null, Number.isInteger(c.b) ? c.b : null, texto(c.donde, 120), texto(c.fragmento, 300), Number.isInteger(c.veces) ? Math.min(c.veces as number, 9999) : 1, dato ? 1 : 0, ahora)
+          .run();
+        nuevas.push(nid);
+      }
+      if (b.fin) {
+        const tot = Number.isInteger(b.total) ? b.total : 0;
+        const ver = (await env.DB.prepare("SELECT COUNT(*) AS n FROM ch_mencion WHERE libro_id = ?1 AND origen = 'auto' AND verificado = 1").bind(l.id).first<{ n: number }>())!.n;
+        await env.DB.prepare('INSERT INTO ch_mencion_busqueda (libro_id, fecha, candidatos, verificados) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(libro_id) DO UPDATE SET fecha = excluded.fecha, candidatos = excluded.candidatos, verificados = excluded.verificados')
+          .bind(l.id, ahora, tot, ver).run();
+      }
+      return ok({ nuevas: nuevas.length, verificados });
+    }
+    // Agregar a mano (desde el lector o la ficha): con los datos de un resultado de Open Library o sin datos.
+    if (mMen[2] === 'mencion' && request.method === 'POST') {
+      const b = await cuerpo();
+      const cliente = idCliente(b.cliente_id);
+      if (!cliente) return invalido('Falta el identificador.');
+      if (await env.DB.prepare('SELECT 1 FROM ch_mencion WHERE id = ?1').bind(cliente).first()) return ok({ repetido: true });
+      const titulo = texto(b.titulo, 300);
+      if (!titulo) return invalido('Escribe el título del libro.');
+      const clave = normalizarTitulo(titulo);
+      const enlace = typeof b.enlace === 'string' && /^https:\/\/openlibrary\.org\/works\/OL\d+W$/.test(b.enlace) ? b.enlace : null;
+      const anio = Number.isInteger(b.anio) && b.anio > -3000 && b.anio < 2100 ? b.anio : null;
+      const previo = await env.DB.prepare('SELECT id FROM ch_mencion WHERE libro_id = ?1 AND clave = ?2').bind(l.id, clave).first<{ id: string }>();
+      if (previo) {
+        await env.DB.prepare(
+          "UPDATE ch_mencion SET estado = 'confirmado', autor = COALESCE(?1, autor), anio = COALESCE(?2, anio), titulo_ol = COALESCE(?3, titulo_ol), editorial = COALESCE(?4, editorial), isbn = COALESCE(?5, isbn), enlace = COALESCE(?6, enlace), olid = COALESCE(?7, olid), verificado = MAX(verificado, ?8), actualizado = ?9 WHERE id = ?10",
+        ).bind(texto(b.autor, 200), anio, texto(b.titulo_ol, 300), texto(b.editorial, 200), texto(b.isbn, 20), enlace, enlace ? enlace.replace('https://openlibrary.org', '') : null, enlace ? 1 : 0, ahora, previo.id).run();
+        return ok({ id: previo.id, unida: true });
+      }
+      await env.DB.prepare(
+        `INSERT INTO ch_mencion (id, libro_id, clave, titulo, autor, anio, titulo_ol, editorial, isbn, enlace, olid, n, b, donde, fragmento, veces, origen, estado, verificado, creado, actualizado)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, 1, 'manual', 'confirmado', ?16, ?17, ?17)`,
+      )
+        .bind(cliente, l.id, clave, titulo, texto(b.autor, 200), anio, texto(b.titulo_ol, 300), texto(b.editorial, 200), texto(b.isbn, 20), enlace, enlace ? enlace.replace('https://openlibrary.org', '') : null,
+          Number.isInteger(b.n) ? b.n : null, Number.isInteger(b.b) ? b.b : null, texto(b.donde, 120), texto(b.fragmento, 300), enlace ? 1 : 0, ahora)
+        .run();
+      return ok({ id: cliente });
+    }
+    return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
+  }
+  const mMen1 = /^\/api\/private\/chronos\/mencion\/([A-Za-z0-9_-]{8,64})$/.exec(path);
+  if (mMen1 && request.method === 'POST') {
+    const m = await env.DB.prepare('SELECT id FROM ch_mencion WHERE id = ?1').bind(mMen1[1]).first<{ id: string }>();
+    if (!m) return error(404, 'not_found', 'private', 'Esa mención no existe.');
+    const b = await cuerpo();
+    if (b.borrar) {
+      await env.DB.prepare('DELETE FROM ch_mencion WHERE id = ?1').bind(m.id).run();
+      return ok({ borrado: true });
+    }
+    if (!ESTADOS_MENCION.includes(b.estado)) return invalido('Estado no válido.');
+    await env.DB.prepare('UPDATE ch_mencion SET estado = ?1, actualizado = ?2 WHERE id = ?3').bind(b.estado, ahora, m.id).run();
+    return ok({ estado: b.estado });
+  }
+  if (path.startsWith('/api/private/chronos/libro/') && path.endsWith('/menciones/confirmar-verificadas') && request.method === 'POST') {
+    const id = idLibro(decodeURIComponent(path.split('/')[5]));
+    if (!id) return error(404, 'not_found', 'private', 'Ese libro no existe.');
+    const r = await env.DB.prepare("UPDATE ch_mencion SET estado = 'confirmado', actualizado = ?1 WHERE libro_id = ?2 AND estado = 'pendiente' AND verificado = 1").bind(ahora, id).run();
+    return ok({ confirmadas: r.meta.changes ?? 0 });
+  }
+
   // ── Lector: texto completo, posición y resaltados ─────────────────────────
-  const mLec = /^\/api\/private\/chronos\/libro\/([^/]+)\/(texto|texto\/borrar|posicion|resaltado)$/.exec(path) ?? /^\/api\/private\/chronos\/libro\/([^/]+)\/(texto)\/(\d{1,4})$/.exec(path);
+  const mLec = /^\/api\/private\/chronos\/libro\/([^/]+)\/(texto|texto\/borrar|posicion|resaltado|marcador)$/.exec(path) ?? /^\/api\/private\/chronos\/libro\/([^/]+)\/(texto)\/(\d{1,4})$/.exec(path);
   if (mLec) {
     const id = idLibro(decodeURIComponent(mLec[1]));
     const l = id ? await env.DB.prepare('SELECT id, titulo, autor, paquete_id, paginas_total FROM ch_libro WHERE id = ?1').bind(id).first<{ id: string; titulo: string; autor: string; paquete_id: string | null; paginas_total: number | null }>() : null;
@@ -729,7 +907,9 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
       const indice = clave ? (await env.DB.prepare('SELECT n, titulo, caracteres FROM ch_texto WHERE libro_id = ?1 ORDER BY n').bind(clave).all<{ n: number; titulo: string; caracteres: number }>()).results : [];
       const posicion = await env.DB.prepare('SELECT n, b, porcentaje, actualizado FROM ch_lectura WHERE libro_id = ?1').bind(l.id).first();
       const rs = await env.DB.prepare('SELECT * FROM ch_resaltado WHERE libro_id = ?1 AND borrado IS NULL ORDER BY n, b, ini').bind(l.id).all<FilaResaltado>();
+      const marcadores = (await env.DB.prepare('SELECT id, n, b, texto, creado FROM ch_marcador WHERE libro_id = ?1 ORDER BY n, b').bind(l.id).all()).results;
       return ok({
+        marcadores,
         info: info ? { origen: info.origen, capitulos: info.capitulos, recibidos: info.recibidos, caracteres: info.caracteres, archivo: info.archivo, completo: info.completo } : null,
         indice, posicion: posicion ?? null, resaltados: rs.results.map(resaltadoPublico), paginas_total: l.paginas_total, titulo: l.titulo, autor: l.autor,
       });
@@ -781,8 +961,23 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
         `INSERT INTO ch_lectura (libro_id, n, b, porcentaje, actualizado) VALUES (?1, ?2, ?3, ?4, ?5)
          ON CONFLICT(libro_id) DO UPDATE SET n = excluded.n, b = excluded.b, porcentaje = excluded.porcentaje, actualizado = excluded.actualizado`,
       ).bind(l.id, n, bl, pct, ahora).run();
-      await env.DB.prepare('UPDATE ch_libro SET ultima_lectura = ?1 WHERE id = ?2').bind(ahora, l.id).run();
+      await env.DB.prepare("UPDATE ch_libro SET ultima_lectura = ?1, porcentaje = ?3, estado = CASE WHEN estado = 'pendiente' THEN 'leyendo' ELSE estado END WHERE id = ?2").bind(ahora, l.id, pct).run();
       return ok({ porcentaje: pct });
+    }
+    // Marcador (la cinta del Kindle): si ya hay uno en ese bloque, se quita.
+    if (que === 'marcador' && request.method === 'POST') {
+      const b = await cuerpo();
+      const n = Number(b.n), bl = Number(b.b);
+      if (!Number.isInteger(n) || n < 0 || !Number.isInteger(bl) || bl < 0) return invalido('La posición del marcador no es válida.');
+      const previo = await env.DB.prepare('SELECT id FROM ch_marcador WHERE libro_id = ?1 AND n = ?2 AND b = ?3').bind(l.id, n, bl).first<{ id: string }>();
+      if (previo) {
+        await env.DB.prepare('DELETE FROM ch_marcador WHERE id = ?1').bind(previo.id).run();
+        return ok({ quitado: previo.id });
+      }
+      const mid = idCliente(b.cliente_id) ?? crypto.randomUUID();
+      const t = texto(b.texto, 200) ?? '';
+      await env.DB.prepare('INSERT INTO ch_marcador (id, libro_id, n, b, texto, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(mid, l.id, n, bl, t, ahora).run();
+      return ok({ marcador: { id: mid, n, b: bl, texto: t, creado: ahora } });
     }
     if (que === 'resaltado' && request.method === 'POST') {
       const b = await cuerpo();
@@ -949,18 +1144,29 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
     let desde = l.pagina_actual;
     let estado: EstadoLibro;
     let pagina: number;
+    let porcentajeNuevo: number | null = l.porcentaje;
     if (b.releer) {
       ronda = l.ronda + 1;
       desde = 0;
       pagina = 0;
+      porcentajeNuevo = 0;
       estado = 'leyendo';
     } else if (b.terminar) {
       pagina = l.paginas_total ?? l.pagina_actual;
+      porcentajeNuevo = 100;
       estado = 'terminado';
+    } else if (b.porcentaje !== undefined && b.porcentaje !== null && b.porcentaje !== '') {
+      // Avance en porcentaje (el lector de Chronos o lo que muestra la app de Kindle).
+      const pc = Number(b.porcentaje);
+      if (!(Number.isFinite(pc) && pc >= 0 && pc <= 100)) return invalido('El porcentaje debe estar entre 0 y 100.');
+      porcentajeNuevo = Math.round(pc * 10) / 10;
+      pagina = l.paginas_total ? Math.round((porcentajeNuevo / 100) * l.paginas_total) : l.pagina_actual;
+      estado = porcentajeNuevo >= 100 ? 'terminado' : porcentajeNuevo > 0 ? 'leyendo' : l.estado === 'pendiente' ? 'pendiente' : 'leyendo';
     } else {
       const p = validarPagina(b.pagina, l.paginas_total);
       if (p === null) return invalido(l.paginas_total ? `Escribe una página entera entre 0 y ${l.paginas_total}.` : 'Escribe una página entera desde 0.');
       pagina = p;
+      if (l.paginas_total) porcentajeNuevo = Math.round((p / l.paginas_total) * 1000) / 10;
       // Registrar una página reanuda una lectura en pausa o abandonada.
       estado = estadoPorPagina(p, l.paginas_total, l.estado === 'pendiente' ? 'pendiente' : 'leyendo');
     }
@@ -972,9 +1178,9 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
     }
     await env.DB.batch([
       env.DB.prepare('INSERT INTO ch_sesion (id, libro_id, ronda, desde, hasta, nota, minutos, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(cliente, l.id, ronda, desde, pagina, nota, minutos, ahora),
-      env.DB.prepare('UPDATE ch_libro SET pagina_actual = ?1, ronda = ?2, estado = ?3, ultima_lectura = ?4, actualizado = ?4 WHERE id = ?5').bind(pagina, ronda, estado, ahora, l.id),
+      env.DB.prepare('UPDATE ch_libro SET pagina_actual = ?1, ronda = ?2, estado = ?3, ultima_lectura = ?4, actualizado = ?4, porcentaje = ?6 WHERE id = ?5').bind(pagina, ronda, estado, ahora, l.id, porcentajeNuevo),
     ]);
-    return ok({ pagina, estado, ronda });
+    return ok({ pagina, estado, ronda, porcentaje: porcentajeNuevo });
   }
 
   // Notas: nota, idea, cita (con página), aplicación o pregunta. El texto se guarda tal cual y se muestra como texto.
