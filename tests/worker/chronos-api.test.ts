@@ -190,6 +190,73 @@ describe('Chronos', () => {
     expect((await llamar('/api/private/chronos/libro/CH-REPASO')).body.plan_enviado).toHaveLength(2);
   });
 
+  it('entrega 2: repaso por tema, ideas parecidas, JARVIS con contexto, Kindle, aplicación verificada y ritmo', async () => {
+    const pa = paqueteMinimo({
+      id: 'CH-SIM-A',
+      libro: { titulo: 'Negociar con calma', autor: 'Autora A', etiquetas: ['Negociación'] },
+      ideas: [{ id: 'a1', titulo: 'Escucha táctica', materialidad: 'nucleo', que_dice: 'Escuchar con atención para que la otra parte se sienta comprendida en la negociación.' }],
+      tarjetas: [{ id: 'ta', pregunta: '¿Qué es la escucha táctica?', respuesta: 'Escuchar para que el otro se sienta comprendido.' }],
+    });
+    const pb = paqueteMinimo({
+      id: 'CH-SIM-B',
+      libro: { titulo: 'Hablar menos', autor: 'Autor B', etiquetas: ['comunicación'] },
+      ideas: [{ id: 'b1', titulo: 'Escuchar antes de hablar', materialidad: 'palanca', que_dice: 'En una negociación, escuchar y comprender a la otra parte abre la conversación.' }],
+      tarjetas: [{ id: 'tb', pregunta: '¿Por qué escuchar primero?', respuesta: 'Abre la conversación.' }],
+    });
+    server.ediciones.chronos.push({ path: 'chronos/libros/CH-SIM-A.json', sha: 'sha-a', contenido: JSON.stringify(pa) });
+    server.ediciones.chronos.push({ path: 'chronos/libros/CH-SIM-B.json', sha: 'sha-b', contenido: JSON.stringify(pb) });
+    await post('/api/private/chronos/sincronizar', {});
+    // Repaso por tema (sin importar mayúsculas ni tildes).
+    const tema = (await llamar('/api/private/chronos/repaso?tema=negociacion')).body;
+    expect(tema.cola.map((t: any) => t.tarjeta_id)).toEqual(['ta']);
+    expect(tema.temas).toEqual(expect.arrayContaining([{ nombre: 'negociación', total: 1 }, { nombre: 'comunicación', total: 1 }]));
+    // Ideas parecidas en otro libro.
+    const fa = (await llamar('/api/private/chronos/libro/CH-SIM-A')).body;
+    expect(fa.parecidas.a1[0]).toMatchObject({ libro_id: 'CH-SIM-B', idea_id: 'b1', titulo: 'Escuchar antes de hablar' });
+    // JARVIS con contexto del libro: envía solo fragmentos de la ficha y responde citando.
+    server.ediciones.llmModo = 'ok';
+    const antes = server.ediciones.llm.length;
+    const j = (await post('/api/private/chronos/jarvis', { pregunta: '¿Qué es la escucha táctica?', libro: 'CH-SIM-A' })).body;
+    expect(j).toMatchObject({ motor: 'workers-ai', aviso: null });
+    expect(j.fuentes.map((f: any) => f.libro)).toContain('Negociar con calma');
+    const enviado = server.ediciones.llm[antes];
+    expect(enviado.messages[1].content).toContain('Escucha táctica');
+    expect(enviado.messages[1].content).not.toContain('Escuchar antes de hablar'); // otro libro: no entra
+    server.ediciones.llmModo = 'cuota';
+    const sinCuota = (await post('/api/private/chronos/jarvis', { pregunta: 'escuchar en la negociación' })).body;
+    expect(sinCuota.motor).toBe('esencial');
+    expect(sinCuota.aviso).toMatch(/cuota/);
+    expect(sinCuota.fuentes.length).toBeGreaterThan(0);
+    server.ediciones.llmModo = 'ok';
+    expect((await post('/api/private/chronos/jarvis', { pregunta: 'x' })).status).toBe(400);
+    // Kindle: lote idempotente; una cita sin ubicación queda marcada.
+    const lote = [
+      { cliente_id: 'k0000000001', tipo: 'cita', texto: 'Subrayado uno.', pagina: 'p. 12' },
+      { cliente_id: 'k0000000002', tipo: 'cita', texto: 'Subrayado dos.' },
+      { cliente_id: 'k0000000003', tipo: 'nota', texto: 'Mi nota de Kindle.', pagina: 'Pos. 40' },
+    ];
+    expect((await post('/api/private/chronos/libro/CH-SIM-A/notas-lote', { origen: 'kindle', notas: lote })).body).toMatchObject({ nuevas: 3, repetidas: 0 });
+    expect((await post('/api/private/chronos/libro/CH-SIM-A/notas-lote', { origen: 'kindle', notas: lote })).body).toMatchObject({ nuevas: 0, repetidas: 3 });
+    expect((await post('/api/private/chronos/libro/CH-SIM-A/notas-lote', { notas: [{ cliente_id: 'k0000000009', tipo: 'idea', texto: 'x' }] })).status).toBe(400);
+    let notas = (await llamar('/api/private/chronos/libro/CH-SIM-A')).body.notas;
+    expect(notas.find((n: any) => n.id === 'k0000000002')).toMatchObject({ pagina: 'Sin ubicación', origen: 'kindle' });
+    // Aplicación: verificada solo con resultado y evidencia.
+    const ap = (await post('/api/private/chronos/libro/CH-SIM-A/nota', { cliente_id: uid(), tipo: 'aplicacion', texto: 'Escuchar al aliado antes de proponer.' })).body.id;
+    expect((await post(`/api/private/chronos/nota/${ap}`, { verificar: { resultado: 'Aceptó la reunión.' } })).status).toBe(400);
+    expect((await post('/api/private/chronos/nota/k0000000001', { verificar: { resultado: 'a', evidencia: 'b' } })).status).toBe(400);
+    let est = (await llamar('/api/private/chronos')).body;
+    expect(est.aplicacion).toMatchObject({ verificadas: 0, en_prueba: 1 });
+    await post(`/api/private/chronos/nota/${ap}`, { verificar: { resultado: 'Aceptó la reunión.', evidencia: 'Correo del 5 de enero.' } });
+    est = (await llamar('/api/private/chronos')).body;
+    expect(est.aplicacion).toMatchObject({ verificadas: 1, verificadas_30: 1, en_prueba: 0 });
+    expect(est.aplicacion.pasos_enviados).toBe(2);
+    notas = (await llamar('/api/private/chronos/libro/CH-SIM-A')).body.notas;
+    expect(notas.find((n: any) => n.id === ap)).toMatchObject({ resultado: 'Aceptó la reunión.', evidencia: 'Correo del 5 de enero.' });
+    // Ritmo del libro que estás leyendo.
+    expect(est.ritmo[libroId]).toMatchObject({ dias_sin_leer: 0, alerta: false });
+    expect(est.ritmo[libroId].paginas_dia).toBeGreaterThan(0);
+  });
+
   it('un respaldo de 0.28 (sin tablas de repaso ni plan) todavía se puede restaurar', async () => {
     const r = (await llamar('/api/private/chronos/respaldo')).body.respaldo;
     expect(r.conteos.ch_repaso).toBeGreaterThan(0);
@@ -219,6 +286,16 @@ describe('Chronos', () => {
     expect(otra).toMatchObject({ nuevos: 0, ya_importados: 2 });
     expect((await llamar('/api/private/chronos')).body.libros.length).toBe(antes + 2);
     expect(server.sql('SELECT COUNT(*) AS n FROM ch_legado')[0].n).toBe(1);
+  });
+
+  it('importar v1.5 otra vez no pisa una ficha nueva del repositorio', async () => {
+    const nueva = paqueteMinimo({ id: 'CH-DOS', libro: { titulo: 'Libro Dos', autor: 'Autor Dos' }, tesis: 'Ficha nueva procesada.' });
+    server.ediciones.chronos.push({ path: 'chronos/libros/CH-DOS.json', sha: 'sha-dos', contenido: JSON.stringify(nueva) });
+    await post('/api/private/chronos/sincronizar', {});
+    const vista = (await post('/api/private/chronos/importar-v15', { estado: estadoV15(), confirmar: true })).body;
+    expect(vista.libros.find((l: any) => l.id === 'CH-DOS').ficha_nueva).toBe(true);
+    expect(vista.avisos.join(' ')).toMatch(/ficha nueva/);
+    expect((await llamar('/api/private/chronos/libro/CH-DOS')).body.paquete.datos.tesis).toBe('Ficha nueva procesada.');
   });
 
   it('respaldo: exporta, restaura en una base vacía igual a la original y rechaza un respaldo alterado', async () => {

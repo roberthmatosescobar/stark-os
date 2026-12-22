@@ -1,5 +1,6 @@
 // Chronos (0.29): tu biblioteca personal. Estante de 3 por fila, ficha con las capas del libro, avance, diario, notas y respaldo.
 // 0.29: resumen extenso, «Escuchar», plan del libro enviado a ARC, guía para enseñarlo y repaso espaciado con medición de recuerdo.
+// 0.30 (entrega 2): repaso por tema, ideas parecidas, progreso en 3 medidas, alerta de ritmo, JARVIS con contexto e importación de Kindle.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../lib/api';
 import { Link, useRouter } from '../lib/router';
@@ -25,6 +26,7 @@ import {
   leerArchivoV15,
   porcentaje,
   reducirImagen,
+  sha256Texto,
   uid,
   type Area,
   type ColaRepaso,
@@ -34,7 +36,10 @@ import {
   type Libro,
   type Medicion,
   type Nota,
+  type Parecida,
+  type RespuestaJarvis,
   type Resultado,
+  type Ritmo,
   type Sugerencia,
   type TipoNota,
   type VistaRestaurar,
@@ -42,6 +47,7 @@ import {
 } from '../lib/chronos';
 import { BarraLectura, Estante, Portada, PortadaTipografica } from '../components/EstanteChronos';
 import { Escuchar } from '../components/Escuchar';
+import { leerKindle, librosDe, mismoLibro, type Subrayado } from '../../worker/chronos-kindle';
 
 type Vista = 'inicio' | 'biblioteca' | 'progreso' | 'datos' | 'repaso';
 const PESTANAS: [Vista, string][] = [
@@ -68,6 +74,15 @@ const botonPrincipal = 'min-h-11 rounded-full bg-accent px-5 text-[15px] font-se
 const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-3 py-2.5 text-[16px] focus:border-accent focus:outline-none';
 /** Fecha AAAA-MM-DD en Lima, con un desfase en días. */
 const fechaLima = (dias = 0) => new Date(Date.now() - 5 * 3_600_000 + dias * 86_400_000).toISOString().slice(0, 10);
+const fechaDia = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+/** «A tu ritmo lo terminas el 12 feb» o el aviso de que el libro está quieto. Nunca inventa una fecha sin datos. */
+function textoRitmo(r: Ritmo, conTotal: boolean): string {
+  if (r.alerta) return `Llevas ${r.dias_sin_leer} días sin avanzar este libro.`;
+  if (r.fecha_estimada) return `A tu ritmo (${String(r.paginas_dia).replace('.', ',')} págs. por día) lo terminas el ${fechaDia.format(new Date(`${r.fecha_estimada}T12:00:00Z`)).replace(/\.$/, '')}.`;
+  if (!conTotal) return 'Sin total de páginas no puedo estimar cuándo lo terminas.';
+  return 'Sin avance en las últimas dos semanas: aún no hay fecha estimada.';
+}
+const ubicacionNota = (p: string) => (/^\d/.test(p) ? `p. ${p}` : p);
 const textoMedicion = (m: Medicion) => (m.intentos ? `${m.aciertos} de ${m.intentos} sin ayuda (${m.porcentaje} %)` : 'Sin datos todavía');
 /** «p. 84» solo si la ubicación es un número de página; si es un capítulo o una sección, se muestra tal cual. */
 const ubicacionCita = (p: string) => (/^\d/.test(p) ? `p. ${p}` : p);
@@ -170,7 +185,14 @@ function Principal({ vista }: { vista: Vista }) {
           {vista === 'biblioteca' && <Biblioteca d={d} />}
           {vista === 'progreso' && <Progreso d={d} />}
           {vista === 'datos' && <Datos d={d} recargar={cargar} />}
-          {vista === 'repaso' && <Repaso de={new URLSearchParams(window.location.search).get('de')} alTerminar={cargar} />}
+          {vista === 'repaso' && (
+            <Repaso
+              key={window.location.search}
+              de={new URLSearchParams(window.location.search).get('de')}
+              tema={new URLSearchParams(window.location.search).get('tema')}
+              alTerminar={cargar}
+            />
+          )}
         </>
       )}
       {vista === 'inicio' && estado !== 'cargando' && (
@@ -226,12 +248,34 @@ function Inicio({ d }: { d: EstadoChronos }) {
               <BarraLectura libro={actual} />
             </div>
             <p className="mt-1 text-[13px] text-muted">{actual.paginas_total ? `Página ${actual.pagina_actual} de ${actual.paginas_total}` : `Página ${actual.pagina_actual}`}</p>
+            {d.ritmo?.[actual.id] && (
+              <p className={`mt-1 text-[13px] ${d.ritmo[actual.id].alerta ? 'font-semibold text-amber-300' : 'text-muted'}`}>{textoRitmo(d.ritmo[actual.id], !!actual.paginas_total)}</p>
+            )}
             <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(actual.id)}#avance`} className="mt-2 inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
               Registrar avance →
             </Link>
           </div>
         </section>
       )}
+      {(() => {
+        const quietos = leyendo.filter((l) => l.id !== actual?.id && d.ritmo?.[l.id]?.alerta);
+        return quietos.length ? (
+          <section aria-label="Alerta de ritmo" className="mt-4 rounded-2xl border border-amber-300/40 bg-surface p-4">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-amber-300">Alerta de ritmo</p>
+            <ul className="mt-1 space-y-1 text-[15px]">
+              {quietos.map((l) => (
+                <li key={l.id}>
+                  <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(l.id)}#avance`} className="underline">
+                    {l.titulo}
+                  </Link>
+                  <span className="text-muted"> · {d.ritmo![l.id].dias_sin_leer} días sin avanzar</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-[13px] text-muted">Si ya no lo vas a seguir, márcalo en pausa o abandonado: no cuenta en tu contra.</p>
+          </section>
+        ) : null;
+      })()}
       {d.repaso && d.repaso.total > 0 && (
         <section aria-label="Repaso de hoy" className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface p-4">
           <div>
@@ -275,7 +319,83 @@ function Inicio({ d }: { d: EstadoChronos }) {
           <Estante libros={recientes} />
         </div>
       </section>
+      <section aria-labelledby="t-biblioteca-jarvis" className="mt-6 rounded-2xl border border-white/10 bg-surface p-4">
+        <h2 id="t-biblioteca-jarvis" className="font-display text-[20px] font-semibold">
+          Pregúntale a tu biblioteca
+        </h2>
+        <p className="mt-1 text-[14px] text-muted">JARVIS responde solo con tus fichas y tus notas, y te dice de qué libro sale cada cosa.</p>
+        <PreguntaJarvis />
+      </section>
     </>
+  );
+}
+
+// ── JARVIS con contexto ──────────────────────────────────────────────────────
+function PreguntaJarvis({ libro }: { libro?: string }) {
+  const [pregunta, setPregunta] = useState('');
+  const [r, setR] = useState<RespuestaJarvis | null>(null);
+  const [error, setError] = useState('');
+  const [pensando, setPensando] = useState(false);
+  async function preguntar() {
+    setPensando(true);
+    setError('');
+    try {
+      setR(await chronos.jarvis(pregunta, libro));
+    } catch (e) {
+      setError(mensaje(e));
+    } finally {
+      setPensando(false);
+    }
+  }
+  return (
+    <div className="mt-2">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void preguntar();
+        }}
+      >
+        <label htmlFor={`jarvis-${libro ?? 'todo'}`} className="sr-only">
+          Tu pregunta para JARVIS
+        </label>
+        <textarea
+          id={`jarvis-${libro ?? 'todo'}`}
+          rows={2}
+          maxLength={1000}
+          value={pregunta}
+          onChange={(e) => setPregunta(e.target.value)}
+          className={campo}
+          placeholder={libro ? '¿Cómo aplico esto a la cobranza de auspiciadores?' : '¿Qué dicen mis libros sobre negociar con aliados?'}
+        />
+        <button type="submit" disabled={pensando || pregunta.trim().length < 3} className={`${botonPrincipal} mt-2`}>
+          {pensando ? 'Pensando…' : 'Preguntar a JARVIS'}
+        </button>
+      </form>
+      {error && (
+        <p role="alert" className="mt-2 text-red-300">
+          {error}
+        </p>
+      )}
+      {r && (
+        <div className="mt-3 rounded-xl border border-white/10 bg-bg p-3" aria-live="polite">
+          {r.aviso && <p className="mb-2 text-[13px] text-amber-300">{r.aviso}</p>}
+          <p className="whitespace-pre-line">{r.respuesta}</p>
+          {r.fuentes.length > 0 && (
+            <ol className="mt-3 space-y-1 border-t border-white/10 pt-2 text-[13px] text-muted" aria-label="Fuentes de la respuesta">
+              {r.fuentes.map((f) => (
+                <li key={f.n}>
+                  [{f.n}] {libro ? '' : `${f.libro} · `}
+                  {f.etiqueta}
+                </li>
+              ))}
+            </ol>
+          )}
+          <p className="mt-2 text-[12px] text-muted">
+            {r.motor === 'workers-ai' ? 'Respondido con IA dentro de tu cuenta de Cloudflare: tus fichas y notas no salen de ahí.' : 'Motor esencial: búsqueda en tu biblioteca, sin IA.'}
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -363,16 +483,35 @@ function Progreso({ d }: { d: EstadoChronos }) {
   const porEstado = ESTADOS.map((s) => [s, activos.filter((l) => l.estado === s).length] as const);
   return (
     <section className="mt-5">
-      <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-2xl border border-white/10 bg-surface p-4">
-          <p className="font-display text-[28px] font-semibold">{terminados.length}</p>
-          <p className="text-[13px] text-muted">terminados en {anio}</p>
+      <div className="grid grid-cols-3 gap-2" aria-label="Lectura, memoria y aplicación" role="group">
+        <div className="rounded-2xl border border-white/10 bg-surface p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">Lectura</p>
+          <p className="mt-1 font-display text-[26px] font-semibold leading-none">{d.semana.paginas}</p>
+          <p className="mt-1 text-[12px] leading-snug text-muted">
+            págs. en 7 días · {terminados.length} {terminados.length === 1 ? 'terminado' : 'terminados'} en {anio}
+          </p>
         </div>
-        <div className="rounded-2xl border border-white/10 bg-surface p-4">
-          <p className="font-display text-[28px] font-semibold">{d.semana.paginas}</p>
-          <p className="text-[13px] text-muted">páginas en 7 días · {d.semana.sesiones} registros</p>
+        <div className="rounded-2xl border border-white/10 bg-surface p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">Memoria</p>
+          <p className="mt-1 font-display text-[26px] font-semibold leading-none">
+            {d.repaso?.medicion.dias7.porcentaje != null ? `${d.repaso.medicion.dias7.porcentaje} %` : '—'}
+          </p>
+          <p className="mt-1 text-[12px] leading-snug text-muted">
+            {d.repaso?.medicion.dias7.intentos ? `${d.repaso.medicion.dias7.aciertos} de ${d.repaso.medicion.dias7.intentos} sin ayuda, 7 días` : 'Sin datos todavía'}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-surface p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">Aplicación</p>
+          <p className="mt-1 font-display text-[26px] font-semibold leading-none">{d.aplicacion?.verificadas_30 ?? 0}</p>
+          <p className="mt-1 text-[12px] leading-snug text-muted">
+            verificadas en 30 días · {d.aplicacion?.pasos_cumplidos ?? 0} de {d.aplicacion?.pasos_enviados ?? 0} pasos del plan
+          </p>
         </div>
       </div>
+      <p className="mt-2 text-[13px] text-muted">
+        Leer, recordar y aplicar se miden por separado: terminar un libro no prueba que lo domines. Una aplicación cuenta como verificada solo con su resultado y su
+        evidencia{d.aplicacion?.en_prueba ? `; tienes ${d.aplicacion.en_prueba} en prueba` : ''}.
+      </p>
       <h2 className="mt-6 font-display text-[20px] font-semibold">En curso</h2>
       {enCurso.length ? (
         <ul className="mt-3 space-y-3">
@@ -393,6 +532,9 @@ function Progreso({ d }: { d: EstadoChronos }) {
                     <span className="mt-1.5 block">
                       <BarraLectura libro={l} />
                     </span>
+                    {d.ritmo?.[l.id] && (
+                      <span className={`mt-1 block text-[12px] ${d.ritmo[l.id].alerta ? 'text-amber-300' : 'text-muted'}`}>{textoRitmo(d.ritmo[l.id], !!l.paginas_total)}</span>
+                    )}
                   </span>
                 </Link>
               </li>
@@ -432,15 +574,19 @@ function Progreso({ d }: { d: EstadoChronos }) {
       ) : (
         <p className="mt-2 text-[15px] text-muted">Cuando tengas libros con ficha, sus tarjetas entran aquí al repaso diario.</p>
       )}
-      <p className="mt-3 text-[13px] text-muted">
-        Leer el 100 % de un libro no significa dominarlo: aquí cuenta lo que recuerdas sin mirar. La medición de aplicación (casos verificados) aún no está construida.
-      </p>
+      {d.repaso?.total ? (
+        <p className="mt-2 text-[14px]">
+          <Link to={`${BASE_CHRONOS}?ver=repaso`} className="text-accent underline">
+            Repasar por tema
+          </Link>
+        </p>
+      ) : null}
     </section>
   );
 }
 
 // ── Repaso espaciado ─────────────────────────────────────────────────────────
-function Repaso({ de, alTerminar }: { de: string | null; alTerminar: () => void }) {
+function Repaso({ de, tema, alTerminar }: { de: string | null; tema: string | null; alTerminar: () => void }) {
   const [d, setD] = useState<ColaRepaso | null>(null);
   const [i, setI] = useState(0);
   const [ver, setVer] = useState(false);
@@ -449,10 +595,10 @@ function Repaso({ de, alTerminar }: { de: string | null; alTerminar: () => void 
   const [enviando, setEnviando] = useState(false);
   useEffect(() => {
     chronos
-      .repaso(de ?? undefined)
+      .repaso(de ?? undefined, tema ?? undefined)
       .then(setD)
       .catch((e) => setError(mensaje(e)));
-  }, [de]);
+  }, [de, tema]);
   if (error)
     return (
       <p role="alert" className="mt-4 text-red-300">
@@ -466,6 +612,28 @@ function Repaso({ de, alTerminar }: { de: string | null; alTerminar: () => void 
       </p>
     );
   const t = d.cola[i];
+  const temas =
+    !de && d.temas?.length ? (
+      <nav aria-label="Repasar por tema" className="mt-4 flex flex-wrap gap-1.5">
+        <Link
+          to={`${BASE_CHRONOS}?ver=repaso`}
+          aria-current={!tema ? 'page' : undefined}
+          className={`min-h-9 rounded-full px-3 py-1.5 text-[13px] ${!tema ? 'bg-accent font-semibold text-bg' : 'border border-white/15'}`}
+        >
+          Todos
+        </Link>
+        {d.temas.map((x) => (
+          <Link
+            key={x.nombre}
+            to={`${BASE_CHRONOS}?ver=repaso&tema=${encodeURIComponent(x.nombre)}`}
+            aria-current={tema === x.nombre ? 'page' : undefined}
+            className={`min-h-9 rounded-full px-3 py-1.5 text-[13px] ${tema === x.nombre ? 'bg-accent font-semibold text-bg' : 'border border-white/15'}`}
+          >
+            {x.nombre} <span className="opacity-70">({x.total})</span>
+          </Link>
+        ))}
+      </nav>
+    ) : null;
   async function responder(r: Resultado) {
     if (!t) return;
     setEnviando(true);
@@ -485,8 +653,10 @@ function Repaso({ de, alTerminar }: { de: string | null; alTerminar: () => void 
   if (!t) {
     const sin = hechas.filter((h) => h === 'sin_ayuda').length;
     return (
+      <>
+        {temas}
       <section className="mt-6 rounded-2xl border border-white/10 bg-surface p-5">
-        <h2 className="font-display text-[22px] font-semibold">{hechas.length ? 'Repaso terminado' : 'Estás al día'}</h2>
+        <h2 className="font-display text-[22px] font-semibold">{hechas.length ? 'Repaso terminado' : tema ? `Al día en «${tema}»` : 'Estás al día'}</h2>
         <p className="mt-2 text-[15px]">
           {hechas.length ? `Hoy: ${sin} de ${hechas.length} sin ayuda. Las que fallaste vuelven mañana.` : 'No te toca ninguna tarjeta por ahora.'}
         </p>
@@ -495,11 +665,13 @@ function Repaso({ de, alTerminar }: { de: string | null; alTerminar: () => void 
           {de ? 'Volver al libro' : 'Ver progreso'}
         </Link>
       </section>
+      </>
     );
   }
   return (
     <section aria-label="Tarjeta de repaso" className="mt-5">
-      <p className="text-[13px] text-muted">
+      {i === 0 && temas}
+      <p className="mt-3 text-[13px] text-muted">
         Tarjeta {i + 1} de {d.cola.length}
         {t.nueva ? ' · nueva' : ''}
       </p>
@@ -1158,6 +1330,10 @@ function FichaLibro({ id }: { id: string }) {
             aplicaciones en CAENE y las tarjetas de repaso, y aparecen aquí solas.
           </p>
         )}
+        <Capa titulo="Pregúntale a JARVIS">
+          <p className="text-[14px] text-muted">Responde solo con la ficha de este libro y tus notas, citando de dónde sale cada cosa.</p>
+          <PreguntaJarvis libro={l.id} />
+        </Capa>
         <Notas ficha={f} recargar={cargar} />
         <Diario ficha={f} />
         <Ajustes ficha={f} colecciones={cols} recargar={cargar} />
@@ -1354,6 +1530,24 @@ function PlanLibro({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) 
   );
 }
 
+function Parecidas({ lista }: { lista?: Parecida[] }) {
+  if (!lista?.length) return null;
+  return (
+    <p className="mt-2 rounded-lg border border-white/10 bg-bg px-3 py-2 text-[13px]">
+      <span className="font-semibold text-accent">Parecida en otro libro: </span>
+      {lista.map((x, i) => (
+        <span key={`${x.libro_id}-${x.idea_id}`}>
+          {i > 0 && ' · '}
+          <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(x.libro_id)}`} className="underline">
+            {x.titulo}
+          </Link>{' '}
+          <span className="text-muted">({x.libro_titulo})</span>
+        </span>
+      ))}
+    </p>
+  );
+}
+
 function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
   const p = ficha.paquete!.datos;
   const { version, origen } = ficha.paquete!;
@@ -1487,6 +1681,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
                     {e.limites ? ` · Límites: ${e.limites}` : ''}
                   </p>
                 ))}
+                <Parecidas lista={ficha.parecidas?.[i.id]} />
               </li>
             ))}
           </ol>
@@ -1751,7 +1946,15 @@ function Notas({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
     }
   }
   function exportar() {
-    const md = [`# ${l.titulo}`, `${l.autor}`, '', ...ficha.notas.map((n) => `- **${NOMBRE_TIPO_NOTA[n.tipo]}**${n.pagina ? ` (p. ${n.pagina})` : ''}: ${n.texto}`)].join('\n');
+    const md = [
+      `# ${l.titulo}`,
+      `${l.autor}`,
+      '',
+      ...ficha.notas.map(
+        (n) =>
+          `- **${NOMBRE_TIPO_NOTA[n.tipo]}**${n.pagina ? ` (${ubicacionNota(n.pagina)})` : ''}: ${n.texto}${n.verificada ? `\n  - Verificada. Resultado: ${n.resultado}. Evidencia: ${n.evidencia}` : ''}`,
+      ),
+    ].join('\n');
     descargar(
       `notas-${
         l.titulo
@@ -1848,14 +2051,18 @@ function Notas({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
           Deshacer borrado
         </button>
       )}
+      <ImportarKindle ficha={ficha} recargar={recargar} />
       <ul className="mt-3 space-y-3" aria-label="Notas guardadas">
         {ficha.notas.map((n) => (
           <li key={n.id} className="rounded-xl border border-white/10 bg-bg p-3">
             <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">
               {NOMBRE_TIPO_NOTA[n.tipo]}
-              {n.pagina ? ` · p. ${n.pagina}` : ''} <span className="font-normal normal-case tracking-normal text-muted">· {fecha.format(new Date(n.creado))}</span>
+              {n.pagina ? ` · ${ubicacionNota(n.pagina)}` : ''}
+              {n.origen === 'kindle' ? ' · Kindle' : ''}{' '}
+              <span className="font-normal normal-case tracking-normal text-muted">· {fecha.format(new Date(n.creado))}</span>
             </p>
             <p className={`mt-1 whitespace-pre-line [overflow-wrap:anywhere] ${n.tipo === 'cita' ? 'italic' : ''}`}>{n.texto}</p>
+            {n.tipo === 'aplicacion' && <Verificacion nota={n} recargar={recargar} />}
             <div className="mt-1 flex gap-3 text-[13px]">
               <button
                 type="button"
@@ -1888,6 +2095,188 @@ function Notas({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** Una aplicación pasa de «en prueba» a «verificada» solo con su resultado y su evidencia escritos. */
+function Verificacion({ nota, recargar }: { nota: Nota; recargar: () => void }) {
+  const [abierta, setAbierta] = useState(false);
+  const [resultado, setResultado] = useState(nota.resultado ?? '');
+  const [evidencia, setEvidencia] = useState(nota.evidencia ?? '');
+  const [error, setError] = useState('');
+  async function guardar(v: { resultado: string; evidencia: string } | null) {
+    setError('');
+    try {
+      await chronos.verificar(nota.id, v);
+      setAbierta(false);
+      recargar();
+    } catch (e) {
+      setError(mensaje(e));
+    }
+  }
+  if (nota.verificada)
+    return (
+      <div className="mt-2 rounded-lg border border-accent/40 p-2 text-[14px]">
+        <p className="font-semibold text-accent">✓ Aplicación verificada · {fecha.format(new Date(nota.verificada))}</p>
+        <p>
+          <span className="font-semibold">Resultado: </span>
+          {nota.resultado}
+        </p>
+        <p>
+          <span className="font-semibold">Evidencia: </span>
+          {nota.evidencia}
+        </p>
+        <button type="button" className="min-h-9 text-[13px] text-muted underline" onClick={() => void guardar(null)}>
+          Volver a «en prueba»
+        </button>
+      </div>
+    );
+  return abierta ? (
+    <form
+      className="mt-2 rounded-lg border border-white/10 p-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void guardar({ resultado, evidencia });
+      }}
+    >
+      <label className="block text-[13px]">
+        ¿Qué resultado tuvo?
+        <textarea rows={2} maxLength={2000} value={resultado} onChange={(e) => setResultado(e.target.value)} className={campo} />
+      </label>
+      <label className="mt-2 block text-[13px]">
+        ¿Cuál es la evidencia? (un dato, un documento, una respuesta)
+        <textarea rows={2} maxLength={2000} value={evidencia} onChange={(e) => setEvidencia(e.target.value)} className={campo} />
+      </label>
+      {error && (
+        <p role="alert" className="mt-1 text-[13px] text-red-300">
+          {error}
+        </p>
+      )}
+      <div className="mt-2 flex gap-2">
+        <button type="submit" disabled={!resultado.trim() || !evidencia.trim()} className={botonPrincipal}>
+          Marcar como verificada
+        </button>
+        <button type="button" className={boton} onClick={() => setAbierta(false)}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  ) : (
+    <p className="mt-1 text-[13px]">
+      <span className="text-muted">En prueba · </span>
+      <button type="button" className="min-h-9 text-accent underline" onClick={() => setAbierta(true)}>
+        La apliqué: registrar resultado
+      </button>
+    </p>
+  );
+}
+
+/** Subrayados de Kindle: el archivo se lee en tu navegador, ves la vista previa y luego se guardan sin duplicar. */
+function ImportarKindle({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
+  const l = ficha.libro;
+  const [todos, setTodos] = useState<Subrayado[] | null>(null);
+  const [elegido, setElegido] = useState('');
+  const [estado, setEstado] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const titulos = todos ? librosDe(todos) : [];
+  const deEste = todos ? todos.filter((x) => (elegido ? x.libro === elegido : mismoLibro(x.libro, l.titulo))) : [];
+  async function leer(f: File) {
+    setEstado(null);
+    try {
+      const s = leerKindle(await f.text());
+      if (!s.length) throw new Error('No encontré subrayados en ese archivo. Usa el cuaderno exportado desde la app de Kindle o «My Clippings.txt».');
+      setTodos(s);
+      const ls = librosDe(s);
+      setElegido(ls.some((x) => mismoLibro(x.libro, l.titulo)) ? '' : (ls[0]?.libro ?? ''));
+    } catch (e) {
+      setTodos(null);
+      setEstado({ tipo: 'error', texto: mensaje(e) });
+    }
+  }
+  async function importar() {
+    setGuardando(true);
+    try {
+      const notas = await Promise.all(
+        deEste.map(async (x) => ({
+          cliente_id: `k${(await sha256Texto(`${l.id}|${x.tipo}|${x.texto}`)).slice(0, 40)}`,
+          tipo: x.tipo,
+          texto: x.texto.slice(0, 4000),
+          pagina: x.pagina,
+        })),
+      );
+      const r = await chronos.notasLote(l.id, notas);
+      setEstado({ tipo: 'ok', texto: `Listo: ${r.nuevas} ${r.nuevas === 1 ? 'subrayado nuevo' : 'subrayados nuevos'}${r.repetidas ? `, ${r.repetidas} ya estaban` : ''}.` });
+      setTodos(null);
+      recargar();
+    } catch (e) {
+      setEstado({ tipo: 'error', texto: mensaje(e) });
+    } finally {
+      setGuardando(false);
+    }
+  }
+  return (
+    <details className="mt-3 rounded-xl border border-white/10 bg-bg p-3">
+      <summary className="cursor-pointer text-[15px] font-semibold">Importar subrayados de Kindle</summary>
+      <p className="mt-2 text-[14px] text-muted">
+        En la app de Kindle abre el libro, entra a Cuaderno, toca Exportar y guarda el archivo que llega a tu correo. También sirve «My Clippings.txt» de un lector Kindle. El archivo
+        se lee aquí mismo y nada se guarda hasta que confirmes.
+      </p>
+      <label className="mt-2 block text-[14px]">
+        Archivo de Kindle
+        <input
+          type="file"
+          accept=".html,.htm,.txt,text/html,text/plain"
+          className="mt-1 block w-full text-[14px]"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void leer(f);
+            e.target.value = '';
+          }}
+        />
+      </label>
+      {todos && (
+        <div className="mt-3">
+          {titulos.length > 1 || !titulos.some((x) => mismoLibro(x.libro, l.titulo)) ? (
+            <label className="block text-[14px]">
+              Libro del archivo
+              <select value={elegido} onChange={(e) => setElegido(e.target.value)} className={campo}>
+                {titulos.some((x) => mismoLibro(x.libro, l.titulo)) && <option value="">{l.titulo} (este libro)</option>}
+                {titulos
+                  .filter((x) => !mismoLibro(x.libro, l.titulo))
+                  .map((x) => (
+                    <option key={x.libro} value={x.libro}>
+                      {x.libro} ({x.n})
+                    </option>
+                  ))}
+              </select>
+            </label>
+          ) : null}
+          <p className="mt-2 text-[14px]">
+            {deEste.length} {deEste.length === 1 ? 'subrayado' : 'subrayados'} ({deEste.filter((x) => x.tipo === 'nota').length} notas tuyas). Vista previa:
+          </p>
+          <ul className="mt-1 max-h-48 space-y-1 overflow-auto text-[13px] text-muted" aria-label="Vista previa de subrayados">
+            {deEste.slice(0, 20).map((x, i) => (
+              <li key={i} className="border-l-2 border-white/15 pl-2">
+                {x.texto.length > 160 ? `${x.texto.slice(0, 160)}…` : x.texto} {x.pagina && <span className="text-accent">({x.pagina})</span>}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-2 flex gap-2">
+            <button type="button" disabled={!deEste.length || guardando} onClick={() => void importar()} className={botonPrincipal}>
+              {guardando ? 'Importando…' : `Importar ${deEste.length}`}
+            </button>
+            <button type="button" className={boton} onClick={() => setTodos(null)}>
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+      {estado && (
+        <p role={estado.tipo === 'error' ? 'alert' : 'status'} className={`mt-2 text-[14px] ${estado.tipo === 'error' ? 'text-red-300' : 'text-accent'}`}>
+          {estado.texto}
+        </p>
+      )}
+    </details>
   );
 }
 

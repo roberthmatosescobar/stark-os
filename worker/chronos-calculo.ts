@@ -147,3 +147,28 @@ export function medirRecuerdo(intentos: { resultado: string }[]): { aciertos: nu
   const a = intentos.filter((i) => i.resultado === 'sin_ayuda').length;
   return { aciertos: a, intentos: n, porcentaje: n ? Math.floor((100 * a) / n) : null };
 }
+
+// ── Ritmo de lectura (0.30) ──────────────────────────────────────────────────
+export const DIAS_ALERTA_RITMO = 7;
+export const VENTANA_RITMO = 14;
+
+/**
+ * Ritmo de un libro en curso: páginas por día en los últimos 14 días (sin contar correcciones dos veces), días sin
+ * avanzar y fecha estimada de término. Sin total de páginas o sin avance reciente no hay fecha: no se inventa.
+ */
+export function calcularRitmo(
+  l: { pagina_actual: number; paginas_total: number | null; ultima_lectura: string | null; creado: string },
+  sesionesVentana: { ronda: number; desde: number; hasta: number }[],
+  hoy: string,
+): { paginas_dia: number; dias_sin_leer: number; fecha_estimada: string | null; alerta: boolean } {
+  const ref = fechaLimaDe(l.ultima_lectura ?? l.creado);
+  const dias = Math.max(0, Math.round((Date.parse(`${hoy}T12:00:00Z`) - Date.parse(`${ref}T12:00:00Z`)) / 86_400_000));
+  const avance = paginasAvanzadas(sesionesVentana);
+  const porDia = avance / VENTANA_RITMO;
+  let fecha: string | null = null;
+  if (l.paginas_total && porDia > 0) {
+    const faltan = Math.max(0, l.paginas_total - l.pagina_actual);
+    fecha = new Date(Date.parse(`${hoy}T12:00:00Z`) + Math.ceil(faltan / porDia) * 86_400_000).toISOString().slice(0, 10);
+  }
+  return { paginas_dia: Math.round(porDia * 10) / 10, dias_sin_leer: dias, fecha_estimada: fecha, alerta: dias >= DIAS_ALERTA_RITMO };
+}

@@ -47,6 +47,8 @@ function servirEdiciones(port) {
     whisper: [],
     whisperTexto: 'Bueno, mi propuesta es aprobar el piloto. Este, o sea, tenemos tres razones, ¿no?',
     whisperModo: 'ok',
+    llm: [],
+    llmModo: 'ok',
   };
   const srv = createServer((req, res) => {
     if (req.url === '/biblioteca.json') {
@@ -221,6 +223,19 @@ function servirEdiciones(port) {
           estado.whisper.push({ language: d.language, bytes: Math.floor(((d.audio ?? '').length * 3) / 4) });
           if (estado.whisperModo === 'cuota') return res.writeHead(429).end('{}');
           res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ text: estado.whisperTexto, ...(estado.whisperSegmentos ? { segments: estado.whisperSegmentos } : {}) }));
+        });
+      return;
+    }
+    // Modelo de lenguaje simulado (JARVIS en Chronos): responde citando el primer fragmento y guarda lo que recibió.
+    if (req.method === 'POST' && req.url === '/llm') {
+      let cuerpo = '';
+      req
+        .on('data', (d) => (cuerpo += d))
+        .on('end', () => {
+          const d = JSON.parse(cuerpo || '{}');
+          estado.llm.push(d);
+          if (estado.llmModo === 'cuota') return res.writeHead(429).end('{}');
+          res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ response: 'Según la ficha, la idea central es la del fragmento [1].' }));
         });
       return;
     }
