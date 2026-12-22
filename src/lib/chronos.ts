@@ -78,6 +78,10 @@ export interface Nota {
   tipo: TipoNota;
   texto: string;
   pagina: string | null;
+  verificada?: string | null;
+  resultado?: string | null;
+  evidencia?: string | null;
+  origen?: string | null;
   creado: string;
   actualizado: string;
 }
@@ -122,6 +126,33 @@ export interface TarjetaCola {
 export interface ColaRepaso extends Omit<ResumenRepaso, 'pendientes'> {
   cola: TarjetaCola[];
   nuevas_sin_empezar: number;
+  temas?: { nombre: string; total: number }[];
+}
+export interface Ritmo {
+  paginas_dia: number;
+  dias_sin_leer: number;
+  fecha_estimada: string | null;
+  alerta: boolean;
+}
+export interface Aplicacion {
+  verificadas: number;
+  verificadas_30: number;
+  en_prueba: number;
+  pasos_enviados: number;
+  pasos_cumplidos: number;
+}
+export interface Parecida {
+  libro_id: string;
+  libro_titulo: string;
+  idea_id: string;
+  titulo: string;
+  parecido: number;
+}
+export interface RespuestaJarvis {
+  respuesta: string;
+  motor: 'workers-ai' | 'esencial';
+  aviso: string | null;
+  fuentes: { n: number; etiqueta: string; libro: string; libro_id: string }[];
 }
 export interface EstadoChronos {
   libros: Libro[];
@@ -129,6 +160,8 @@ export interface EstadoChronos {
   semana: { desde: string; paginas: number; sesiones: number; dias: number };
   notas: number;
   repaso?: ResumenRepaso;
+  aplicacion?: Aplicacion;
+  ritmo?: Record<string, Ritmo>;
   sync: SyncChronos | null;
   sync_configurado: boolean;
 }
@@ -144,6 +177,8 @@ export interface Ficha {
   paginas_leidas: number;
   plan_enviado?: { paso_id: string; aviso_id: string; evento: string | null }[];
   repaso?: { pendientes: number; en_repaso: number; total: number } | null;
+  parecidas?: Record<string, Parecida[]>;
+  ritmo?: Ritmo | null;
 }
 export interface Sugerencia {
   isbn: string;
@@ -217,7 +252,17 @@ export const chronos = {
   restaurar: (respaldo: unknown, confirmar = false) => api.post<VistaRestaurar>(`${base}/restaurar`, { respaldo, confirmar }),
   importarV15: (estado: unknown, confirmar = false) => api.post<VistaV15>(`${base}/importar-v15`, { estado, confirmar }),
   sincronizar: () => api.post<{ resultado: SyncChronos }>(`${base}/sincronizar`),
-  repaso: (libro?: string) => api.get<ColaRepaso>(`${base}/repaso${libro ? `?libro=${encodeURIComponent(libro)}` : ''}`),
+  repaso: (libro?: string, tema?: string) => {
+    const q = new URLSearchParams();
+    if (libro) q.set('libro', libro);
+    if (tema) q.set('tema', tema);
+    const s = q.toString();
+    return api.get<ColaRepaso>(`${base}/repaso${s ? `?${s}` : ''}`);
+  },
+  verificar: (nota: string, v: { resultado: string; evidencia: string } | null) => api.post<{ verificada: string | null }>(`${base}/nota/${encodeURIComponent(nota)}`, { verificar: v }),
+  notasLote: (id: string, notas: { cliente_id: string; tipo: 'cita' | 'nota'; texto: string; pagina?: string | null }[]) =>
+    api.post<{ nuevas: number; repetidas: number }>(`${base}/libro/${encodeURIComponent(id)}/notas-lote`, { origen: 'kindle', notas }),
+  jarvis: (pregunta: string, libro?: string) => api.post<RespuestaJarvis>(`${base}/jarvis`, { pregunta, libro }),
   responder: (b: { paquete_id: string; tarjeta_id: string; resultado: string }) =>
     api.post<{ vence?: string; intervalo?: number; repetido?: boolean }>(`${base}/repaso`, { cliente_id: uid(), ...b }),
   enviarPlan: (id: string, b: { inicio: string; hora: string; pasos: string[] }) =>

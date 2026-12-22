@@ -8,9 +8,10 @@ import type { Env } from './env';
 import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
 import {
-  AREAS, ESTADOS, FORMATOS, NUEVAS_POR_DIA, RESULTADOS, TIPOS_NOTA, clavesDuplicado, estadoPorPagina, fechaLimaDe, limpiarIsbn, medirRecuerdo,
-  paginasAvanzadas, paginasLeidas, siguienteRepaso, sumarDiasFecha, validarPagina, validarTotal, type EstadoLibro, type Resultado,
+  AREAS, ESTADOS, FORMATOS, NUEVAS_POR_DIA, RESULTADOS, TIPOS_NOTA, VENTANA_RITMO, calcularRitmo, clavesDuplicado, estadoPorPagina, fechaLimaDe, limpiarIsbn,
+  medirRecuerdo, normalizar, paginasAvanzadas, paginasLeidas, siguienteRepaso, sumarDiasFecha, validarPagina, validarTotal, type EstadoLibro, type Resultado,
 } from './chronos-calculo';
+import { buscar, ideasParecidas, type IdeaLibro } from './chronos-similar';
 import { PATRON_ID, convertirV15, leerEstadoV15, sinPortada, validarPaquete, type Paquete, type PasoPlan } from './chronos-paquete';
 import { crearAviso, validarNuevo } from './avisos';
 
@@ -174,34 +175,47 @@ export async function sincronizarChronos(env: Env): Promise<ResultadoSyncChronos
 }
 
 // ── Repaso espaciado ─────────────────────────────────────────────────────────
-interface TarjetaRepaso { paquete_id: string; libro_id: string; libro_titulo: string; tarjeta_id: string; pregunta: string; respuesta: string; idea: string | null }
+interface TarjetaRepaso { paquete_id: string; libro_id: string; libro_titulo: string; tarjeta_id: string; pregunta: string; respuesta: string; idea: string | null; temas: string[] }
 interface FilaRepaso { id: string; paquete_id: string; tarjeta_id: string; intervalo: number; facilidad: number; repeticiones: number; lapsos: number; vence: string; creado: string }
 
 /** Tarjetas de los libros activos (ni archivados ni borrados) que tienen ficha. */
 async function tarjetasActivas(env: Env): Promise<TarjetaRepaso[]> {
   const filas = await env.DB.prepare(
-    `SELECT l.id AS libro_id, l.titulo, p.id AS paquete_id, json_extract(p.datos, '$.tarjetas') AS tarjetas, json_extract(p.datos, '$.ideas') AS ideas
+    `SELECT l.id AS libro_id, l.titulo, l.etiquetas, p.id AS paquete_id, json_extract(p.datos, '$.tarjetas') AS tarjetas, json_extract(p.datos, '$.ideas') AS ideas,
+       json_extract(p.datos, '$.libro.etiquetas') AS etiquetas_paquete
      FROM ch_libro l JOIN ch_paquete p ON p.id = l.paquete_id WHERE l.borrado IS NULL AND l.archivado IS NULL ORDER BY COALESCE(l.ultima_lectura, l.creado) DESC`,
-  ).all<{ libro_id: string; titulo: string; paquete_id: string; tarjetas: string | null; ideas: string | null }>();
+  ).all<{ libro_id: string; titulo: string; etiquetas: string; paquete_id: string; tarjetas: string | null; ideas: string | null; etiquetas_paquete: string | null }>();
   const vistos = new Set<string>();
   const r: TarjetaRepaso[] = [];
   for (const f of filas.results) {
     if (vistos.has(f.paquete_id)) continue;
     vistos.add(f.paquete_id);
     const ideas = new Map(((JSON.parse(f.ideas ?? '[]') ?? []) as { id: string; titulo: string }[]).map((i) => [i.id, i.titulo]));
+    const temas = temasDe(f.etiquetas, f.etiquetas_paquete);
     for (const t of (JSON.parse(f.tarjetas ?? '[]') ?? []) as { id: string; pregunta: string; respuesta: string; idea?: string }[])
-      r.push({ paquete_id: f.paquete_id, libro_id: f.libro_id, libro_titulo: f.titulo, tarjeta_id: t.id, pregunta: t.pregunta, respuesta: t.respuesta, idea: (t.idea && ideas.get(t.idea)) || null });
+      r.push({ paquete_id: f.paquete_id, libro_id: f.libro_id, libro_titulo: f.titulo, tarjeta_id: t.id, pregunta: t.pregunta, respuesta: t.respuesta, idea: (t.idea && ideas.get(t.idea)) || null, temas });
   }
   return r;
+}
+
+/** Temas de un libro: tus etiquetas y las de su ficha, sin repetir (en minúsculas, como se escriben). */
+function temasDe(propias: string | null, paquete: string | null): string[] {
+  const todas = [...(JSON.parse(propias || '[]') as string[]), ...((JSON.parse(paquete || '[]') ?? []) as string[])].filter((x) => typeof x === 'string' && x.trim());
+  const vistos = new Map<string, string>();
+  for (const t of todas) if (!vistos.has(normalizar(t))) vistos.set(normalizar(t), t.trim().toLocaleLowerCase('es'));
+  return [...vistos.values()];
 }
 
 /** Inicio del día en Lima, hace `dias` días, como instante UTC. */
 const desdeLima = (hoy: string, dias: number) => new Date(Date.parse(`${hoy}T00:00:00-05:00`) - dias * 86_400_000).toISOString();
 
 /** Cola de hoy (vencidas primero, luego nuevas hasta el cupo diario) y medición de recuerdo. */
-async function estadoRepaso(env: Env, ahora: string, libro?: string) {
+async function estadoRepaso(env: Env, ahora: string, libro?: string, tema?: string) {
   const hoy = fechaLimaDe(ahora);
-  const tarjetas = await tarjetasActivas(env);
+  const todas = await tarjetasActivas(env);
+  const conteoTemas = new Map<string, number>();
+  for (const t of todas) for (const x of t.temas) conteoTemas.set(x, (conteoTemas.get(x) ?? 0) + 1);
+  const tarjetas = tema ? todas.filter((t) => t.temas.some((x) => normalizar(x) === normalizar(tema))) : todas;
   const filas = (await env.DB.prepare('SELECT * FROM ch_repaso').all<FilaRepaso>()).results;
   const porId = new Map(filas.map((f) => [f.id, f]));
   const cupo = Math.max(0, NUEVAS_POR_DIA - filas.filter((f) => fechaLimaDe(f.creado) === hoy).length);
@@ -229,8 +243,114 @@ async function estadoRepaso(env: Env, ahora: string, libro?: string) {
     en_repaso: enRepaso,
     total: enRepaso + nuevas.length,
     medicion: { dias7: medirRecuerdo(intentos.filter((i) => i.creado >= d7)), dias30: medirRecuerdo(intentos) },
+    temas: [...conteoTemas].map(([nombre, total]) => ({ nombre, total })).sort((a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre)),
   };
 }
+
+// ── Aplicación (transferencia) y ritmo ───────────────────────────────────────
+/** Lo aplicado: aplicaciones verificadas (con resultado y evidencia), las que siguen en prueba y los pasos del plan cumplidos en ARC. */
+async function medirAplicacion(env: Env, ahora: string) {
+  const desde30 = desdeLima(fechaLimaDe(ahora), 29);
+  const a = await env.DB.prepare(
+    `SELECT COUNT(*) AS total, SUM(CASE WHEN verificada IS NOT NULL THEN 1 ELSE 0 END) AS verificadas,
+       SUM(CASE WHEN verificada >= ?1 THEN 1 ELSE 0 END) AS verificadas30
+     FROM ch_nota WHERE tipo = 'aplicacion' AND borrado IS NULL`,
+  ).bind(desde30).first<{ total: number; verificadas: number | null; verificadas30: number | null }>();
+  const p = await env.DB.prepare(
+    `SELECT COUNT(*) AS enviados, SUM(CASE WHEN a.estado = 'confirmado' THEN 1 ELSE 0 END) AS cumplidos
+     FROM ch_plan c LEFT JOIN aviso a ON a.id = c.aviso_id`,
+  ).first<{ enviados: number; cumplidos: number | null }>();
+  return {
+    verificadas: a?.verificadas ?? 0,
+    verificadas_30: a?.verificadas30 ?? 0,
+    en_prueba: (a?.total ?? 0) - (a?.verificadas ?? 0),
+    pasos_enviados: p?.enviados ?? 0,
+    pasos_cumplidos: p?.cumplidos ?? 0,
+  };
+}
+
+async function ritmoDe(env: Env, l: FilaLibro, hoy: string) {
+  const ses = await env.DB.prepare('SELECT ronda, desde, hasta FROM ch_sesion WHERE libro_id = ?1 AND creado >= ?2')
+    .bind(l.id, desdeLima(hoy, VENTANA_RITMO - 1))
+    .all<{ ronda: number; desde: number; hasta: number }>();
+  return calcularRitmo(l, ses.results, hoy);
+}
+
+/** Ideas de todos los libros con ficha, para «ideas parecidas» y la búsqueda de JARVIS. */
+async function ideasDeTodos(env: Env): Promise<IdeaLibro[]> {
+  const filas = await env.DB.prepare(
+    `SELECT l.id AS libro_id, l.titulo, json_extract(p.datos, '$.ideas') AS ideas FROM ch_libro l JOIN ch_paquete p ON p.id = l.paquete_id WHERE l.borrado IS NULL`,
+  ).all<{ libro_id: string; titulo: string; ideas: string | null }>();
+  const r: IdeaLibro[] = [];
+  for (const f of filas.results)
+    for (const i of (JSON.parse(f.ideas ?? '[]') ?? []) as { id: string; titulo: string; que_dice: string; mecanismo?: string; etiquetas?: string[] }[])
+      r.push({ libro_id: f.libro_id, libro_titulo: f.titulo, idea_id: i.id, titulo: i.titulo, texto: [i.que_dice, i.mecanismo ?? '', ...(i.etiquetas ?? [])].join(' ') });
+  return r;
+}
+
+// ── JARVIS con el contexto de tus libros ─────────────────────────────────────
+// Corre en Workers AI dentro de tu propia cuenta de Cloudflare (no entrena con tus datos y entra en la asignación gratuita).
+// Nunca se envía a servicios externos el contenido de las fichas ni tus notas.
+export const MODELO_CHRONOS = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+interface Fragmento { clave: string; texto: string; extra: { etiqueta: string; libro: string; libro_id: string } }
+
+async function fragmentosBiblioteca(env: Env, libroId: string | null): Promise<Fragmento[]> {
+  const filas = await env.DB.prepare(
+    `SELECT l.id, l.titulo, p.datos FROM ch_libro l JOIN ch_paquete p ON p.id = l.paquete_id WHERE l.borrado IS NULL ${libroId ? 'AND l.id = ?1' : ''}`,
+  )
+    .bind(...(libroId ? [libroId] : []))
+    .all<{ id: string; titulo: string; datos: string }>();
+  const r: Fragmento[] = [];
+  const add = (l: { id: string; titulo: string }, clave: string, etiqueta: string, texto: string | undefined) => {
+    if (texto && texto.trim()) r.push({ clave: `${l.id}|${clave}`, texto: texto.slice(0, 2500), extra: { etiqueta, libro: l.titulo, libro_id: l.id } });
+  };
+  for (const l of filas.results) {
+    const p = JSON.parse(l.datos) as Paquete;
+    add(l, 'tesis', 'Tesis', [p.tesis, p.para_ti].filter(Boolean).join(' '));
+    if (libroId) add(l, 'resumen', 'Resumen', p.resumen);
+    for (const i of p.ideas ?? [])
+      add(l, `i:${i.id}`, `Idea: ${i.titulo}`, [i.titulo, i.que_dice, i.mecanismo, i.usar_cuando && `Úsala cuando: ${i.usar_cuando}`, i.evitar_cuando && `Evítala cuando: ${i.evitar_cuando}`].filter(Boolean).join(' '));
+    if (libroId) {
+      for (const c of p.capitulos ?? []) add(l, `c:${c.n}`, `Cap. ${c.n}: ${c.titulo}`, `${c.titulo}. ${c.esencia}`);
+      for (const c of p.resumen_extenso ?? []) add(l, `r:${c.n}`, `Resumen extenso ${c.n}: ${c.titulo}`, `${c.titulo}. ${c.texto} ${c.te_llevas ?? ''}`);
+      if (p.red_team) add(l, 'crit', 'Crítica', [p.red_team.respaldo, ...(p.red_team.criticas ?? []).map((x) => x.texto), p.red_team.limites, p.red_team.riesgo].filter(Boolean).join(' '));
+      for (const x of p.aplicacion?.propuestas ?? []) add(l, `ap:${x.titulo}`, `Propuesta: ${x.titulo}`, `${x.titulo}. ${x.detalle}`);
+    }
+  }
+  const notas = await env.DB.prepare(
+    `SELECT n.id, n.tipo, n.texto, n.pagina, n.resultado, l.id AS libro_id, l.titulo FROM ch_nota n JOIN ch_libro l ON l.id = n.libro_id
+     WHERE n.borrado IS NULL ${libroId ? 'AND n.libro_id = ?1' : ''} ORDER BY n.creado DESC LIMIT 400`,
+  )
+    .bind(...(libroId ? [libroId] : []))
+    .all<{ id: string; tipo: string; texto: string; pagina: string | null; resultado: string | null; libro_id: string; titulo: string }>();
+  for (const n of notas.results)
+    add({ id: n.libro_id, titulo: n.titulo }, `n:${n.id}`, `Tu nota (${n.tipo}${n.pagina ? `, ${n.pagina}` : ''})`, [n.texto, n.resultado && `Resultado: ${n.resultado}`].filter(Boolean).join(' '));
+  return r;
+}
+
+async function llmChronos(env: Env, mensajes: { role: 'system' | 'user'; content: string }[]): Promise<{ ok: true; texto: string } | { ok: false; motivo: 'cuota' | 'sin_servicio' | 'error' }> {
+  try {
+    if (env.WHISPER_API) {
+      const r = await fetch(`${env.WHISPER_API}/llm`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modelo: MODELO_CHRONOS, messages: mensajes }) });
+      if (r.status === 429) return { ok: false, motivo: 'cuota' };
+      if (!r.ok) return { ok: false, motivo: 'error' };
+      const t = ((await r.json()) as { response?: string }).response?.trim();
+      return t ? { ok: true, texto: t.slice(0, 6000) } : { ok: false, motivo: 'error' };
+    }
+    if (!env.AI) return { ok: false, motivo: 'sin_servicio' };
+    const r = (await env.AI.run(MODELO_CHRONOS as Parameters<Ai['run']>[0], { messages: mensajes, max_tokens: 800, temperature: 0.3 } as never)) as { response?: string };
+    const t = r?.response?.trim();
+    return t ? { ok: true, texto: t.slice(0, 6000) } : { ok: false, motivo: 'error' };
+  } catch (e) {
+    return { ok: false, motivo: /4006|limit|quota|neuron/i.test(String(e)) ? 'cuota' : 'error' };
+  }
+}
+
+const INSTRUCCIONES_CHRONOS = `Eres JARVIS, el asistente de lectura de Roberth dentro de STARK OS. Responde en español, claro y directo, en un máximo de 250 palabras.
+Usa SOLO los fragmentos numerados que te doy (fichas de sus libros y sus propias notas). Cita cada afirmación con su número entre corchetes, por ejemplo [2].
+Distingue lo que dice el autor, lo que interpreta la ficha y lo que escribió Roberth en sus notas.
+Si los fragmentos no alcanzan para responder, dilo con honestidad. No inventes cifras, casos, nombres ni páginas.
+Puedes conectar ideas de distintos fragmentos, marcando la conexión como tuya.`;
 
 // ── Respaldo ─────────────────────────────────────────────────────────────────
 const TABLAS_RESPALDO = ['ch_libro', 'ch_sesion', 'ch_nota', 'ch_coleccion', 'ch_coleccion_libro', 'ch_paquete', 'ch_legado', 'ch_repaso', 'ch_intento', 'ch_plan'] as const;
@@ -239,7 +359,7 @@ const TABLAS_NUEVAS = new Set<string>(['ch_repaso', 'ch_intento', 'ch_plan']);
 const COLUMNAS: Record<(typeof TABLAS_RESPALDO)[number] | 'ch_portada', string[]> = {
   ch_libro: ['id', 'titulo', 'subtitulo', 'autor', 'edicion', 'isbn', 'idioma', 'area', 'etiquetas', 'formato', 'paginas_total', 'pagina_actual', 'ronda', 'estado', 'paquete_id', 'tiene_portada', 'ultima_lectura', 'archivado', 'borrado', 'creado', 'actualizado'],
   ch_sesion: ['id', 'libro_id', 'ronda', 'desde', 'hasta', 'nota', 'creado'],
-  ch_nota: ['id', 'libro_id', 'tipo', 'texto', 'pagina', 'borrado', 'creado', 'actualizado'],
+  ch_nota: ['id', 'libro_id', 'tipo', 'texto', 'pagina', 'borrado', 'creado', 'actualizado', 'verificada', 'resultado', 'evidencia', 'origen'],
   ch_coleccion: ['id', 'nombre', 'creado'],
   ch_coleccion_libro: ['coleccion_id', 'libro_id'],
   ch_paquete: ['id', 'version', 'origen', 'datos', 'actualizado'],
@@ -339,6 +459,12 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
         const r = await estadoRepaso(env, ahora);
         return { pendientes: r.cola.length, vencidas: r.vencidas, nuevas_hoy: r.nuevas_hoy, en_repaso: r.en_repaso, total: r.total, medicion: r.medicion };
       })(),
+      aplicacion: await medirAplicacion(env, ahora),
+      ritmo: Object.fromEntries(
+        await Promise.all(
+          libros.results.filter((l) => l.estado === 'leyendo' && !l.archivado).map(async (l) => [l.id, await ritmoDe(env, l, hoy)] as const),
+        ),
+      ),
       sync: sync ? JSON.parse(sync.valor) : null,
       sync_configurado: !!env.GH_PRIVADO_TOKEN,
     });
@@ -436,14 +562,21 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
     const l = id ? await env.DB.prepare('SELECT * FROM ch_libro WHERE id = ?1').bind(id).first<FilaLibro>() : null;
     if (!l) return error(404, 'not_found', 'private', 'Ese libro no existe.');
     const paquete = l.paquete_id ? await env.DB.prepare('SELECT version, origen, datos FROM ch_paquete WHERE id = ?1').bind(l.paquete_id).first<{ version: string; origen: string; datos: string }>() : null;
-    const notas = await env.DB.prepare('SELECT id, tipo, texto, pagina, creado, actualizado FROM ch_nota WHERE libro_id = ?1 AND borrado IS NULL ORDER BY creado DESC').bind(l.id).all();
+    const notas = await env.DB.prepare(
+      'SELECT id, tipo, texto, pagina, verificada, resultado, evidencia, origen, creado, actualizado FROM ch_nota WHERE libro_id = ?1 AND borrado IS NULL ORDER BY creado DESC',
+    )
+      .bind(l.id)
+      .all();
     const sesiones = await env.DB.prepare('SELECT id, ronda, desde, hasta, nota, creado FROM ch_sesion WHERE libro_id = ?1 ORDER BY creado DESC').bind(l.id).all<{ ronda: number; desde: number; hasta: number }>();
     const cols = await env.DB.prepare('SELECT coleccion_id FROM ch_coleccion_libro WHERE libro_id = ?1').bind(l.id).all<{ coleccion_id: string }>();
     const plan = l.paquete_id
       ? (await env.DB.prepare('SELECT paso_id, aviso_id, evento FROM ch_plan WHERE paquete_id = ?1').bind(l.paquete_id).all<{ paso_id: string; aviso_id: string; evento: string | null }>()).results
       : [];
     const rep = l.paquete_id ? await estadoRepaso(env, ahora, l.id) : null;
+    const parecidas = l.paquete_id ? ideasParecidas(await ideasDeTodos(env), l.id) : {};
     return ok({
+      parecidas,
+      ritmo: l.estado === 'leyendo' ? await ritmoDe(env, l, fechaLimaDe(ahora)) : null,
       plan_enviado: plan,
       repaso: rep ? { pendientes: rep.cola.length, en_repaso: rep.en_repaso, total: rep.total } : null,
       libro: { ...libroPublico(l), colecciones: cols.results.map((c) => c.coleccion_id) },
@@ -582,6 +715,19 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
       await env.DB.prepare('UPDATE ch_nota SET borrado = ?1, actualizado = ?2 WHERE id = ?3').bind(b.borrar ? ahora : null, ahora, mNota[1]).run();
       return ok({ borrada: !!b.borrar });
     }
+    // Aplicación verificada: solo para notas de aplicación y con resultado y evidencia escritos. Sin eso sigue «en prueba».
+    if ('verificar' in b) {
+      if (n.tipo !== 'aplicacion') return invalido('Solo una aplicación se puede marcar como verificada.');
+      if (!b.verificar) {
+        await env.DB.prepare('UPDATE ch_nota SET verificada = NULL, actualizado = ?1 WHERE id = ?2').bind(ahora, mNota[1]).run();
+        return ok({ verificada: null });
+      }
+      const resultado = texto(b.verificar.resultado, 2000);
+      const evidencia = texto(b.verificar.evidencia, 2000);
+      if (!resultado || !evidencia) return invalido('Para marcarla como verificada escribe qué resultado tuvo y cuál es la evidencia.');
+      await env.DB.prepare('UPDATE ch_nota SET verificada = ?1, resultado = ?2, evidencia = ?3, actualizado = ?1 WHERE id = ?4').bind(ahora, resultado, evidencia, mNota[1]).run();
+      return ok({ verificada: ahora });
+    }
     const tipo = 'tipo' in b ? (TIPOS_NOTA.includes(b.tipo) ? b.tipo : null) : n.tipo;
     const t = 'texto' in b ? (typeof b.texto === 'string' ? b.texto.trim() : '') : n.texto;
     const pagina = 'pagina' in b ? texto(b.pagina, 40) : n.pagina;
@@ -590,6 +736,75 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
     if (tipo === 'cita' && !pagina) return invalido('Una cita necesita su página o ubicación.');
     await env.DB.prepare('UPDATE ch_nota SET tipo = ?1, texto = ?2, pagina = ?3, actualizado = ?4 WHERE id = ?5').bind(tipo, t, pagina, ahora, mNota[1]).run();
     return ok({ id: mNota[1] });
+  }
+
+  // Subrayados de Kindle (u otro lote de notas). Los ids vienen del contenido: importar dos veces no duplica.
+  const mLote = /^\/api\/private\/chronos\/libro\/([^/]+)\/notas-lote$/.exec(path);
+  if (mLote && request.method === 'POST') {
+    const id = idLibro(decodeURIComponent(mLote[1]));
+    if (!id || !(await env.DB.prepare('SELECT 1 FROM ch_libro WHERE id = ?1').bind(id).first())) return error(404, 'not_found', 'private', 'Ese libro no existe.');
+    const b = await cuerpo();
+    if (!Array.isArray(b.notas) || !b.notas.length || b.notas.length > 2000) return invalido('Envía entre 1 y 2000 notas.');
+    const origen = b.origen === 'kindle' ? 'kindle' : null;
+    const filas: [string, string, string, string | null][] = [];
+    for (const x of b.notas as any[]) {
+      const cid = idCliente(x?.cliente_id);
+      const tipo = x?.tipo === 'cita' || x?.tipo === 'nota' ? x.tipo : null;
+      const t = typeof x?.texto === 'string' ? x.texto.trim() : '';
+      const pagina = texto(x?.pagina, 40);
+      if (!cid || !tipo || !t || t.length > 4000) return invalido('Hay una nota sin identificador, tipo o texto válido.');
+      filas.push([cid, tipo, t, tipo === 'cita' ? (pagina ?? 'Sin ubicación') : pagina]);
+    }
+    const ya = new Set<string>();
+    for (let i = 0; i < filas.length; i += 90) {
+      const ids = filas.slice(i, i + 90).map((f) => f[0]);
+      const r = await env.DB.prepare(`SELECT id FROM ch_nota WHERE id IN (${ids.map((_, j) => `?${j + 1}`).join(', ')})`).bind(...ids).all<{ id: string }>();
+      for (const x of r.results) ya.add(x.id);
+    }
+    const nuevas = filas.filter((f) => !ya.has(f[0]));
+    for (let i = 0; i < nuevas.length; i += 50)
+      await env.DB.batch(
+        nuevas.slice(i, i + 50).map(([cid, tipo, t, pagina]) =>
+          env.DB.prepare('INSERT OR IGNORE INTO ch_nota (id, libro_id, tipo, texto, pagina, origen, creado, actualizado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)').bind(cid, id, tipo, t, pagina, origen, ahora),
+        ),
+      );
+    return ok({ nuevas: nuevas.length, repetidas: filas.length - nuevas.length });
+  }
+
+  // JARVIS con el contexto de un libro (o de toda tu biblioteca si no indicas libro).
+  if (path === '/api/private/chronos/jarvis' && request.method === 'POST') {
+    const b = await cuerpo();
+    const pregunta = typeof b.pregunta === 'string' ? b.pregunta.trim().slice(0, 1000) : '';
+    if (pregunta.length < 3) return invalido('Escribe tu pregunta.');
+    const libroId = b.libro ? idLibro(b.libro) : null;
+    if (b.libro && !libroId) return invalido('Ese libro no existe.');
+    const todos = await fragmentosBiblioteca(env, libroId);
+    if (!todos.length) return ok({ respuesta: libroId ? 'Este libro todavía no tiene ficha ni notas para responder.' : 'Tu biblioteca todavía no tiene fichas ni notas.', motor: 'esencial', aviso: null, fuentes: [] });
+    const elegidos = buscar(todos, pregunta, 10);
+    if (libroId && !elegidos.some((x) => x.clave.endsWith('|tesis'))) {
+      const t = todos.find((x) => x.clave.endsWith('|tesis'));
+      if (t) elegidos.unshift({ ...t, parecido: 0 });
+    }
+    const usados = elegidos.length ? elegidos : todos.slice(0, 6).map((x) => ({ ...x, parecido: 0 }));
+    let total = 0;
+    const recortados = usados.filter((x) => (total += x.texto.length) <= 14_000);
+    const fuentes = recortados.map((x, i) => ({ n: i + 1, etiqueta: x.extra.etiqueta, libro: x.extra.libro, libro_id: x.extra.libro_id }));
+    const bloque = recortados.map((x, i) => `[${i + 1}] (${x.extra.libro} · ${x.extra.etiqueta}) ${x.texto}`).join('\n\n');
+    const r = await llmChronos(env, [
+      { role: 'system', content: INSTRUCCIONES_CHRONOS },
+      { role: 'user', content: `Fragmentos:\n${bloque}\n\nPregunta: ${pregunta}` },
+    ]);
+    if (r.ok) return ok({ respuesta: r.texto, motor: 'workers-ai', aviso: null, fuentes });
+    const aviso =
+      r.motivo === 'cuota'
+        ? 'Se agotó por hoy la cuota gratuita de IA de tu cuenta: te muestro lo más relacionado de tu biblioteca.'
+        : r.motivo === 'sin_servicio'
+          ? 'JARVIS no tiene motor de IA en este entorno: te muestro lo más relacionado de tu biblioteca.'
+          : 'El motor de IA no respondió: te muestro lo más relacionado de tu biblioteca.';
+    const respuesta = elegidos.length
+      ? `Esto es lo más relacionado en tu biblioteca:\n${recortados.map((x, i) => `[${i + 1}] ${x.extra.libro} · ${x.extra.etiqueta}`).join('\n')}`
+      : 'No encontré nada relacionado en tu biblioteca. Prueba con otras palabras.';
+    return ok({ respuesta, motor: 'esencial', aviso, fuentes: elegidos.length ? fuentes : [] });
   }
 
   // Colecciones.
@@ -616,7 +831,8 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
   // Repaso espaciado: la cola de hoy (de todos tus libros o de uno) y la medición de recuerdo.
   if (path === '/api/private/chronos/repaso' && request.method === 'GET') {
     const libro = url.searchParams.get('libro');
-    return ok(await estadoRepaso(env, ahora, libro ? (idLibro(libro) ?? '-') : undefined));
+    const tema = url.searchParams.get('tema')?.slice(0, 40) || undefined;
+    return ok(await estadoRepaso(env, ahora, libro ? (idLibro(libro) ?? '-') : undefined, tema));
   }
   if (path === '/api/private/chronos/repaso' && request.method === 'POST') {
     const b = await cuerpo();
@@ -701,18 +917,22 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
       if (typeof v === 'string') errores.push(`${p.libro.titulo}: ${v}`);
       else validos.push(v);
     }
-    const existentes = new Set((await env.DB.prepare('SELECT id FROM ch_paquete').all<{ id: string }>()).results.map((r) => r.id));
+    const previos = (await env.DB.prepare('SELECT id, origen FROM ch_paquete').all<{ id: string; origen: string }>()).results;
+    const existentes = new Set(previos.map((r) => r.id));
+    // Un libro que ya procesé a fondo (ficha del repositorio) no se pisa con la versión antigua de v1.5.
+    const procesados = new Set(previos.filter((r) => r.origen !== 'v1.5').map((r) => r.id));
     const nuevos = validos.filter((p) => !existentes.has(p.id)).length;
     const huella = await sha256(JSON.stringify(e));
     const vista = {
-      conteos: m.conteos, avisos: m.avisos, errores, libros: validos.map((p) => ({ id: p.id, titulo: p.libro.titulo, autor: p.libro.autor, ideas: p.ideas?.length ?? 0, portada: !!p.portada, nuevo: !existentes.has(p.id) })),
+      conteos: m.conteos, avisos: procesados.size && validos.some((p) => procesados.has(p.id)) ? [...m.avisos, `${validos.filter((p) => procesados.has(p.id)).length} libros ya tienen su ficha nueva: de v1.5 solo se guarda el historial, sin reemplazar la ficha.`] : m.avisos,
+      errores, libros: validos.map((p) => ({ id: p.id, titulo: p.libro.titulo, autor: p.libro.autor, ideas: p.ideas?.length ?? 0, portada: !!p.portada, nuevo: !existentes.has(p.id), ficha_nueva: procesados.has(p.id) })),
       nuevos, ya_importados: validos.length - nuevos, huella,
     };
     if (!b.confirmar) return ok({ aplicado: false, ...vista });
     if (errores.length) return invalido('Hay libros que no pasaron la validación; corrige el archivo antes de importar.');
     const stmts: D1PreparedStatement[] = [];
     const enlazados = new Set<string>();
-    for (const p of validos) stmts.push(...(await stmtsPaquete(env, p, 'v1.5', ahora, enlazados)));
+    for (const p of validos) if (!procesados.has(p.id)) stmts.push(...(await stmtsPaquete(env, p, 'v1.5', ahora, enlazados)));
     const { core: _core, ...resto } = e;
     stmts.push(
       env.DB.prepare('INSERT INTO ch_legado (id, origen, datos, creado) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(id) DO NOTHING').bind(
