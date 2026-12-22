@@ -108,3 +108,23 @@ export function buscar<T extends Doc>(docs: T[], pregunta: string, max = 8): (T 
     .slice(0, max)
     .map((x) => ({ ...x.d, parecido: Math.round(x.s * 100) / 100 }));
 }
+
+/** Parecido entre libros: el mayor parecido entre sus ideas, para el mapa de conexiones. */
+export function librosParecidos(todas: IdeaLibro[], umbral = 0.18) {
+  const clave = (x: IdeaLibro) => `${x.libro_id}|${x.idea_id}`;
+  const v = vectores(todas.map((x) => ({ clave: clave(x), texto: `${x.titulo} ${x.titulo} ${x.texto}` })));
+  const mejor = new Map<string, { a: string; b: string; parecido: number; ideas: [string, string] }>();
+  for (let i = 0; i < todas.length; i++)
+    for (let j = i + 1; j < todas.length; j++) {
+      const x = todas[i];
+      const y = todas[j];
+      if (x.libro_id === y.libro_id) continue;
+      const s = coseno(v.get(clave(x))!, v.get(clave(y))!);
+      if (s < umbral) continue;
+      const [a, b] = [x.libro_id, y.libro_id].sort();
+      const k = `${a}|${b}`;
+      if (!mejor.has(k) || mejor.get(k)!.parecido < s)
+        mejor.set(k, { a, b, parecido: Math.round(s * 100) / 100, ideas: a === x.libro_id ? [x.titulo, y.titulo] : [y.titulo, x.titulo] });
+    }
+  return [...mejor.values()];
+}

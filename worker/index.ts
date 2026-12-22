@@ -19,7 +19,7 @@ import { rutasIaLab } from './ia-lab';
 import { rutasReactor } from './reactor';
 import { pregenerarAudios, rutasIngles, sincronizarIngles } from './ingles';
 import { avisosIngles, resumenSemanalAuto } from './ingles-extra';
-import { rutasChronos, sincronizarChronos } from './chronos';
+import { resumenChronosAuto, rutasChronos, sincronizarChronos } from './chronos';
 import { relojDePruebas } from './lib/reloj';
 
 async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
@@ -134,6 +134,7 @@ export default {
           .then(() => sincronizarClases(env))
           .then(() => sincronizarIngles(env))
           .then(() => sincronizarChronos(env))
+          .then(() => resumenChronosAuto(env))
           .then(() => pregenerarAudios(env))
           .then(() => resumenSemanalAuto(env))
           .catch((err) =>

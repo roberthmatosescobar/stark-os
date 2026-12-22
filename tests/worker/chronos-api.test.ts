@@ -257,11 +257,62 @@ describe('Chronos', () => {
     expect(est.ritmo[libroId].paginas_dia).toBeGreaterThan(0);
   });
 
+  it('entrega 3: minutos, metas, resumen semanal, mapa y laboratorio de casos con ARC', async () => {
+    // Minutos por sesión y metas.
+    expect((await post(`/api/private/chronos/libro/${libroId}/avance`, { cliente_id: uid(), pagina: 40, minutos: 0 })).status).toBe(400);
+    expect((await post(`/api/private/chronos/libro/${libroId}/avance`, { cliente_id: uid(), pagina: 40, minutos: 45 })).status).toBe(200);
+    expect((await post('/api/private/chronos/metas', { horas_semana: 5.3 })).status).toBe(400);
+    expect((await post('/api/private/chronos/metas', { horas_semana: 5, libros_anio: 24 })).body.metas).toEqual({ horas_semana: 5, libros_anio: 24 });
+    const est = (await llamar('/api/private/chronos')).body;
+    expect(est.metas).toEqual({ horas_semana: 5, libros_anio: 24 });
+    expect(est.semana.minutos).toBeGreaterThanOrEqual(45);
+    const rs = (await llamar('/api/private/chronos/resumen-semanal')).body;
+    expect(rs.resumen).toMatchObject({ meta_minutos: 300 });
+    expect(rs.resumen.minutos).toBeGreaterThanOrEqual(45);
+    expect(rs.texto).toMatch(/de 5 h de meta/);
+    // Mapa: la conexión declarada entre libros con ficha y los pares parecidos.
+    const conexion = paqueteMinimo({
+      id: 'CH-SIM-C', libro: { titulo: 'Tercer libro', autor: 'Autora C' },
+      ideas: [{ id: 'c1', titulo: 'Otra cosa', materialidad: 'soporte', que_dice: 'Nada en común.' }],
+      conexiones: [{ hacia: 'Negociar con calma', hacia_libro: 'CH-SIM-A', relacion: 'complementa', porque: 'Se apoyan.' }],
+    });
+    server.ediciones.chronos.push({ path: 'chronos/libros/CH-SIM-C.json', sha: 'sha-c', contenido: JSON.stringify(conexion) });
+    await post('/api/private/chronos/sincronizar', {});
+    const mapa = (await llamar('/api/private/chronos/mapa')).body;
+    expect(mapa.libros.map((l: any) => l.id)).toEqual(expect.arrayContaining(['CH-SIM-A', 'CH-SIM-B', 'CH-SIM-C']));
+    expect(mapa.conexiones).toContainEqual({ desde: 'CH-SIM-C', hacia: 'CH-SIM-A', relacion: 'complementa', porque: 'Se apoyan.' });
+    expect(mapa.parecidos.find((p: any) => p.desde === 'CH-SIM-A' && p.hacia === 'CH-SIM-B')).toBeTruthy();
+    // Laboratorio: crear (idempotente), reglas de estado, entrevistas y pendiente en ARC.
+    const cid = uid();
+    expect((await post('/api/private/chronos/casos', { cliente_id: uid(), libro_id: 'CH-SIM-A', titulo: 'x', ambito: 'otro' })).status).toBe(400);
+    const c = (await post('/api/private/chronos/casos', { cliente_id: cid, libro_id: 'CH-SIM-A', titulo: 'Cobranza con escucha', ambito: 'caene', idea_id: 'a1', hipotesis: 'Si etiqueto, pagan antes.' })).body.caso;
+    expect(c).toMatchObject({ estado: 'propuesta', ambito: 'caene', entrevistas: [] });
+    expect((await post('/api/private/chronos/casos', { cliente_id: cid, libro_id: 'CH-SIM-A', titulo: 'otro', ambito: 'caene' })).body.repetido).toBe(true);
+    expect((await post(`/api/private/chronos/caso/${c.id}`, { estado: 'prueba' })).status).toBe(400);
+    expect((await post(`/api/private/chronos/caso/${c.id}`, { accion: 'Llamar con etiquetas', indicador: 'Días hasta el pago', estado: 'prueba' })).body.caso.estado).toBe('prueba');
+    expect((await post(`/api/private/chronos/caso/${c.id}`, { estado: 'verificada', resultado: 'Pagó en 5 días' })).status).toBe(400);
+    const e = (await post(`/api/private/chronos/caso/${c.id}`, { entrevistas: [{ id: 'e1', quien: 'Contadora del auspiciador', fecha: '2027-01-10', hecha: true }] })).body.caso;
+    expect(e.entrevistas[0]).toMatchObject({ quien: 'Contadora del auspiciador', hecha: true });
+    const v = (await post(`/api/private/chronos/caso/${c.id}`, { estado: 'verificada', resultado: 'Pagó en 5 días', evidencia: 'Voucher del 12 de enero' })).body.caso;
+    expect(v.estado).toBe('verificada');
+    expect(v.verificada).toBeTruthy();
+    const manana = new Date(Date.now() - 5 * 3_600_000 + 86_400_000).toISOString().slice(0, 10);
+    expect((await post(`/api/private/chronos/caso/${c.id}/arc`, { fecha: '2000-01-01', hora: '09:00' })).status).toBe(400);
+    const arc = (await post(`/api/private/chronos/caso/${c.id}/arc`, { fecha: manana, hora: '09:00' })).body;
+    expect(arc.aviso_id).toBeTruthy();
+    const aviso = (await llamar('/api/private/avisos?origen=arc')).body.avisos.find((a: any) => a.id === arc.aviso_id);
+    expect(aviso).toMatchObject({ titulo: 'Caso: Cobranza con escucha', tema: 'corpcaene' });
+    expect((await llamar('/api/private/chronos/libro/CH-SIM-A')).body.casos[0]).toMatchObject({ id: c.id, aviso_id: arc.aviso_id });
+    expect((await llamar('/api/private/chronos/casos')).body.casos[0]).toMatchObject({ libro_titulo: 'Negociar con calma' });
+    const ap = (await llamar('/api/private/chronos')).body.aplicacion;
+    expect(ap.verificadas).toBe(2); // la nota verificada de antes + este caso
+  });
+
   it('un respaldo de 0.28 (sin tablas de repaso ni plan) todavía se puede restaurar', async () => {
     const r = (await llamar('/api/private/chronos/respaldo')).body.respaldo;
     expect(r.conteos.ch_repaso).toBeGreaterThan(0);
     const viejo = structuredClone(r);
-    for (const t of ['ch_repaso', 'ch_intento', 'ch_plan']) delete viejo.datos[t];
+    for (const t of ['ch_repaso', 'ch_intento', 'ch_plan', 'ch_caso']) delete viejo.datos[t];
     const { createHash } = await import('node:crypto');
     viejo.sha256 = createHash('sha256').update(JSON.stringify(viejo.datos)).digest('hex');
     const vista = await post('/api/private/chronos/restaurar', { respaldo: viejo });
@@ -306,7 +357,7 @@ describe('Chronos', () => {
     expect((await post('/api/private/chronos/restaurar', { respaldo: alterado, confirmar: true })).status).toBe(400);
     const igual = (await post('/api/private/chronos/restaurar', { respaldo: r })).body;
     expect(Object.values(igual.nuevos).every((n) => n === 0)).toBe(true);
-    server.sql(['ch_libro', 'ch_sesion', 'ch_nota', 'ch_coleccion', 'ch_coleccion_libro', 'ch_paquete', 'ch_portada', 'ch_legado', 'ch_repaso', 'ch_intento', 'ch_plan'].map((t) => `DELETE FROM ${t};`).join(' '));
+    server.sql(['ch_libro', 'ch_sesion', 'ch_nota', 'ch_coleccion', 'ch_coleccion_libro', 'ch_paquete', 'ch_portada', 'ch_legado', 'ch_repaso', 'ch_intento', 'ch_plan', 'ch_caso'].map((t) => `DELETE FROM ${t};`).join(' '));
     expect((await llamar('/api/private/chronos')).body.libros).toHaveLength(0);
     const vista = (await post('/api/private/chronos/restaurar', { respaldo: r })).body;
     expect(vista.nuevos.ch_libro).toBe(r.conteos.ch_libro);
