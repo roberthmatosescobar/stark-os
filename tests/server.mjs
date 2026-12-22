@@ -246,6 +246,22 @@ function servirEdiciones(port) {
         });
       return;
     }
+    // Wikcionario y Wikipedia simulados (ficha de consulta del lector).
+    if (req.method === 'GET' && req.url.startsWith('/wikcionario/api.php')) {
+      const pagina = new URL(req.url, 'http://x').searchParams.get('page');
+      const json = (o) => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(o));
+      const wiki = {
+        todos: '== {{lengua|es}} ==\n=== Forma flexiva ===\n==== {{forma adjetivo|es}} ====\n;1: {{f.adj2|todo|masculino plural}}.\n',
+        todo: "== {{lengua|es}} ==\n{{pron-graf}}\n=== Etimología ===\n{{etimología|la|totus|todo entero}}.\n=== {{adjetivo indefinido|es}} ===\n;1 {{csem|cantidad}}: Que se toma [[entero]] o en su [[totalidad|conjunto]].\n;2: Usado para ''intensificar''.<ref>Fuente</ref>\n=== Traducciones ===\n{{t|en|a1=all}}\n== {{lengua|pt}} ==\n=== {{adjetivo|pt}} ===\n;1: Inteiro.\n",
+      }[pagina];
+      return wiki ? json({ parse: { title: pagina, wikitext: wiki } }) : json({ error: { code: 'missingtitle' } });
+    }
+    if (req.method === 'GET' && req.url.startsWith('/wikipedia/page/summary/')) {
+      const t = decodeURIComponent(req.url.split('/page/summary/')[1].split('?')[0]);
+      if (t === 'Galileo_Galilei')
+        return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ type: 'standard', title: 'Galileo Galilei', extract: 'Astrónomo sintético de prueba.', content_urls: { mobile: { page: 'https://es.m.wikipedia.org/wiki/Galileo_Galilei' } } }));
+      return res.writeHead(404).end('{}');
+    }
     // Open Library simulado (ISBN, autor y portada).
     if (req.method === 'GET' && req.url.startsWith('/openlibrary/')) {
       estado.openlibrary.push(req.url);
@@ -394,6 +410,10 @@ export async function startServer(port) {
       `DICCIONARIO_API:http://127.0.0.1:${port + 1000}/diccionario`,
       '--var',
       `OPENLIBRARY_API:http://127.0.0.1:${port + 1000}/openlibrary`,
+      '--var',
+      `WIKCIONARIO_API:http://127.0.0.1:${port + 1000}/wikcionario/api.php`,
+      '--var',
+      `WIKIPEDIA_API:http://127.0.0.1:${port + 1000}/wikipedia`,
       '--var',
       `OPENLIBRARY_COVERS:http://127.0.0.1:${port + 1000}/openlibrary/covers`,
       '--var',

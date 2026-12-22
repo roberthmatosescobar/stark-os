@@ -6,8 +6,20 @@ const mensaje = (e: unknown) => (e instanceof Error ? e.message : 'Algo salió m
 
 /** Buscar una obra en Open Library y guardarla como mencionada (o guardarla sin datos). */
 export function BuscarObra({
-  libroId, inicial, lugar, cerrar, guardado, oscuro = true,
-}: { libroId: string; inicial: string; lugar?: { n: number; b: number; donde: string; fragmento: string }; cerrar: () => void; guardado: (t: string) => void; oscuro?: boolean }) {
+  libroId,
+  inicial,
+  lugar,
+  cerrar,
+  guardado,
+  oscuro = true,
+}: {
+  libroId: string;
+  inicial: string;
+  lugar?: { n: number; b: number; donde: string; fragmento: string };
+  cerrar: () => void;
+  guardado: (t: string) => void;
+  oscuro?: boolean;
+}) {
   const [q, setQ] = useState(inicial.replace(/^[«"“\s]+|[»"”.,;:\s]+$/g, '').slice(0, 200));
   const [autor, setAutor] = useState('');
   const [res, setRes] = useState<Obra[] | null>(null);
@@ -32,7 +44,18 @@ export function BuscarObra({
     try {
       await chronos.mencionManual(libroId, {
         titulo: o ? o.titulo : q.trim(),
-        ...(o ? { autor: o.autor, anio: o.anio, titulo_ol: o.titulo_ol, editorial: o.editorial, isbn: o.isbn, enlace: o.enlace } : autor ? { autor } : {}),
+        ...(o
+          ? {
+              autor: o.autor,
+              anio: o.anio,
+              titulo_ol: o.titulo_ol,
+              editorial: o.editorial,
+              isbn: o.isbn,
+              enlace: o.enlace,
+            }
+          : autor
+            ? { autor }
+            : {}),
         ...(lugar ?? {}),
       });
       guardado(o ? o.titulo : q.trim());
@@ -84,7 +107,12 @@ export function BuscarObra({
             ))}
           </ul>
         )}
-        <button type="button" className="mt-3 min-h-11 rounded-full border border-current/30 px-4 text-[14px] opacity-80" disabled={q.trim().length < 2} onClick={() => void guardar(null)}>
+        <button
+          type="button"
+          className="mt-3 min-h-11 rounded-full border border-current/30 px-4 text-[14px] opacity-80"
+          disabled={q.trim().length < 2}
+          onClick={() => void guardar(null)}
+        >
           Guardar sin datos verificados
         </button>
       </div>

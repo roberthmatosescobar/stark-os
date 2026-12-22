@@ -68,6 +68,7 @@ export interface Libro {
   idea?: string | null;
   n_notas?: number;
   n_ideas?: number;
+  porcentaje?: number | null;
 }
 export interface Coleccion {
   id: string;
@@ -176,7 +177,9 @@ export interface Mencion {
   n: number | null; b: number | null; donde: string | null; fragmento: string | null; veces: number; origen: 'auto' | 'manual'; estado: 'pendiente' | 'confirmado' | 'descartado'; verificado: boolean; creado: string; actualizado: string;
 }
 export type Obra = import('../../worker/chronos-menciones').DatosObra;
+export interface Marcador { id: string; n: number; b: number; texto: string; creado: string }
 export interface TextoLibro {
+  marcadores?: Marcador[];
   info: { origen: 'epub' | 'repo'; capitulos: number; recibidos: number; caracteres: number; archivo: string | null; completo: string | null } | null;
   indice: { n: number; titulo: string; caracteres: number }[];
   posicion: { n: number; b: number; porcentaje: number; actualizado: string } | null;
@@ -275,6 +278,11 @@ export interface VistaRestaurar {
 }
 
 export const uid = () => crypto.randomUUID();
+/** Avance del libro en %: por páginas si sabes el total; si no, el del lector o el que anotaste (p. ej. el % de la app de Kindle). */
+export function avanceDe(l: Pick<Libro, 'pagina_actual' | 'paginas_total'> & { porcentaje?: number | null }): number | null {
+  if (l.paginas_total && l.paginas_total > 0) return Math.floor((100 * Math.min(Math.max(l.pagina_actual, 0), l.paginas_total)) / l.paginas_total);
+  return l.porcentaje !== null && l.porcentaje !== undefined ? Math.floor(l.porcentaje) : null;
+}
 export const urlPortada = (l: Pick<Libro, 'id' | 'actualizado'>) => `${base}/portada/${encodeURIComponent(l.id)}?v=${encodeURIComponent(l.actualizado)}`;
 
 export const chronos = {
@@ -287,6 +295,12 @@ export const chronos = {
   resaltar: (id: string, r: { cliente_id: string; n: number; b: number; ini: number; b2: number; fin: number; color: Color; nota?: string }) =>
     api.post<{ resaltado: Resaltado }>(`${base}/libro/${encodeURIComponent(id)}/resaltado`, r),
   editarResaltado: (id: string, b: { color?: Color; nota?: string | null; borrar?: boolean; restaurar?: boolean }) => api.post<{ resaltado?: Resaltado; borrado?: boolean }>(`${base}/resaltado/${encodeURIComponent(id)}`, b),
+  marcador: (id: string, b: { n: number; b: number; texto: string }) => api.post<{ marcador?: Marcador; quitado?: string }>(`${base}/libro/${encodeURIComponent(id)}/marcador`, { cliente_id: uid(), ...b }),
+  consulta: (q: string, tipo: 'diccionario' | 'wikipedia') =>
+    api.get<{ diccionario?: (import('../../worker/chronos-consulta').Diccionario & { forma: string | null }) | null; wikipedia?: { titulo: string; resumen: string; desambiguacion: boolean; enlace: string | null } | null; enlace?: string; fuente: string }>(
+      `${base}/consulta?tipo=${tipo}&q=${encodeURIComponent(q)}`,
+    ),
+  traducir: (texto: string, a: string) => api.post<{ traduccion: string; a: string; fuente: string }>(`${base}/traducir`, { texto, a, de: 'es' }),
   menciones: (id: string) => api.get<{ menciones: Mencion[]; busqueda: { fecha: string; candidatos: number; verificados: number } | null }>(`${base}/libro/${encodeURIComponent(id)}/menciones`),
   verificarMenciones: (id: string, candidatos: unknown[], fin?: { total: number }) =>
     api.post<{ nuevas: number; verificados: number }>(`${base}/libro/${encodeURIComponent(id)}/menciones/verificar`, { candidatos, ...(fin ? { fin: true, total: fin.total } : {}) }),

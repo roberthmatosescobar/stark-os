@@ -50,6 +50,10 @@ async function preparar(page: Page, conTexto: boolean) {
     env.resaltados.push(res);
     return r.fulfill({ json: { ok: true, resaltado: res } });
   });
+  await page.route(/\/api\/private\/chronos\/libro\/CH-L\/marcador$/, (r) => {
+    const b = r.request().postDataJSON();
+    return r.fulfill({ json: { ok: true, marcador: { id: b.cliente_id, n: b.n, b: b.b, texto: b.texto, creado: ahora } } });
+  });
   await page.route(/\/api\/private\/chronos\/resaltado\/[^/]+$/, (r) => {
     const id = r.request().url().split('/').pop()!;
     const b = r.request().postDataJSON();
@@ -76,25 +80,52 @@ async function seleccionar(page: Page, b: number, desde: number, hasta: number) 
     [b, desde, hasta],
   );
 }
+/** Toca el centro de la página para mostrar los menús (como en el Kindle). */
+async function menus(page: Page) {
+  if (await page.getByRole('button', { name: 'Ajustes de lectura' }).isVisible()) return;
+  await page.mouse.click(214, 470);
+  await expect(page.getByRole('button', { name: 'Ajustes de lectura' })).toBeVisible();
+}
+async function rutasConsulta(page: Page) {
+  await page.route(/\/api\/private\/chronos\/consulta\?/, (r) =>
+    r.fulfill({
+      json: r.request().url().includes('tipo=diccionario')
+        ? { ok: true, diccionario: { palabra: 'párrafo', forma: null, etimologia: 'Del latín paragraphus.', entradas: [{ categoria: 'Sustantivo masculino', acepciones: ['Cada una de las divisiones de un escrito.'] }], lema: null }, enlace: 'https://es.wiktionary.org/wiki/p%C3%A1rrafo', fuente: 'Wikcionario' }
+        : { ok: true, wikipedia: null, fuente: 'Wikipedia' },
+    }),
+  );
+  await page.route(/\/api\/private\/chronos\/traducir$/, (r) => r.fulfill({ json: { ok: true, traduccion: 'Paragraph', a: 'en', fuente: 'x' } }));
+}
 
-test('lee el libro: 5 colores del Kindle, color de página, porcentaje y progreso', async ({ page }) => {
+test('lee el libro como en el Kindle: páginas, 5 colores, consulta, página, porcentaje y progreso', async ({ page }) => {
   const env = await preparar(page, true);
+  await rutasConsulta(page);
   await page.goto('/explorar/chronos?libro=CH-L');
   await expect(page.getByTestId('extension-resumen')).toHaveText(/6[.,]500 palabras · unas 19 páginas/);
   await page.getByRole('button', { name: 'Leer', exact: true }).click();
   const lector = page.getByRole('dialog', { name: 'Leer Libro sintético' });
   await expect(lector.getByText('Capítulo uno')).toBeVisible();
+  await expect(lector).toHaveAttribute('data-modo', 'paginas');
   await expect(page.getByTestId('porcentaje')).toHaveText('0 %');
+  await expect(lector.getByText(/Toca el centro para ver el menú/)).toBeVisible();
 
-  // Resaltar con cada uno de los 5 colores.
-  const colores = ['aguamarina', 'rosa', 'naranja', 'amarillo', 'verde'];
+  // Seleccionar una palabra abre el diccionario, como el Kindle.
+  await seleccionar(page, 1, 0, 7);
+  await expect(page.getByRole('dialog', { name: 'Consulta' }).getByText('Cada una de las divisiones de un escrito.')).toBeVisible();
+  await page.getByRole('dialog', { name: 'Consulta' }).getByRole('button', { name: 'Traducir al inglés' }).click();
+  await expect(page.getByRole('dialog', { name: 'Consulta' }).getByText('Paragraph', { exact: true })).toBeVisible();
+  // «Subrayar» usa el último color; «Colores» abre los 5 del Kindle.
+  await page.getByRole('button', { name: 'Subrayar en amarillo' }).click();
+  await expect(lector.locator('mark[data-color="amarillo"]')).toHaveCount(1);
+  const colores = ['aguamarina', 'rosa', 'naranja', 'verde'];
   for (const [i, c] of colores.entries()) {
-    await seleccionar(page, i + 1, 0, 8);
+    await seleccionar(page, i + 2, 0, 16);
+    await page.getByRole('button', { name: 'Colores' }).click();
     await page.getByRole('button', { name: `Resaltar en ${c}` }).click();
     await expect(lector.locator(`mark[data-color="${c}"]`)).toHaveCount(1);
   }
-  expect(env.resaltados.map((r) => r.color)).toEqual(colores);
-  expect(env.resaltados[0]).toMatchObject({ n: 0, b: 1, ini: 0, fin: 8, texto: 'Párrafo ' });
+  expect(env.resaltados.map((r) => r.color)).toEqual(['amarillo', ...colores]);
+  expect(env.resaltados[0]).toMatchObject({ n: 0, b: 1, ini: 0, fin: 7, texto: 'Párrafo' });
 
   // Tocar un resaltado: cambiar color y quitarlo.
   await lector.locator('mark[data-color="verde"]').click();
@@ -103,7 +134,17 @@ test('lee el libro: 5 colores del Kindle, color de página, porcentaje y progres
   await page.getByRole('button', { name: 'Quitar resaltado' }).click();
   await expect(lector.locator('mark[data-color="rosa"]')).toHaveCount(1);
 
+  // Pasar página tocando el borde derecho (y volver con el izquierdo).
+  const caja = page.getByTestId('pagina-lector');
+  const total = Number(await caja.getAttribute('data-paginas'));
+  expect(total).toBeGreaterThan(1);
+  await page.mouse.click(410, 470);
+  await expect(caja).toHaveAttribute('data-pag', '1');
+  await page.mouse.click(15, 470);
+  await expect(caja).toHaveAttribute('data-pag', '0');
+
   // Color de página como el Kindle.
+  await menus(page);
   await page.getByRole('button', { name: 'Ajustes de lectura' }).click();
   await page.getByRole('tab', { name: 'Diseño' }).click();
   await page.getByRole('button', { name: 'Página sepia' }).click();
@@ -117,26 +158,49 @@ test('lee el libro: 5 colores del Kindle, color de página, porcentaje y progres
   await expect(lector).toHaveAttribute('data-pagina', 'negro'); // el sistema de la prueba está en modo oscuro
   if (shots) await page.screenshot({ path: `${shots}/lector-diseno.png` });
 
-  // Progreso de lectura como el Kindle.
+  // Progreso de lectura como el Kindle, y desplazamiento continuo.
   await page.getByRole('tab', { name: 'Más' }).click();
   await page.getByLabel('Ubicación en el libro').check();
+  await page.getByRole('button', { name: 'Desplazamiento continuo' }).click();
   await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await expect(lector).toHaveAttribute('data-modo', 'continuo');
   await expect(page.getByRole('button', { name: 'Cambiar la información de progreso' })).toHaveText(/Ubicación 1 de \d+/);
   await page.getByRole('button', { name: 'Cambiar la información de progreso' }).click();
   await expect(page.getByRole('button', { name: 'Cambiar la información de progreso' })).toHaveText('Aprendiendo tu velocidad de lectura');
 
-  // Avanzar: el porcentaje sube y la posición se guarda.
+  // Marcador, índice y «Volver».
+  await menus(page);
+  await page.getByRole('button', { name: 'Marcar esta página' }).click();
+  await expect(page.getByRole('img', { name: 'Página marcada' })).toBeVisible();
   await page.getByRole('button', { name: 'Índice' }).click();
   await page.getByRole('button', { name: /Dos/ }).click();
   await expect(lector.getByText('Capítulo dos')).toBeVisible();
   await expect(page.getByTestId('porcentaje')).not.toHaveText('0 %');
   await expect.poll(() => env.posicion.some((p) => p.n === 1)).toBe(true);
+  await menus(page);
+  await page.getByRole('button', { name: /Volver al 0 %/ }).click();
+  await expect(lector.getByText('Capítulo uno')).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/lector-capitulo.png` });
 
-  // Mis resaltados, con filtro por color.
-  await page.getByRole('button', { name: 'Mis resaltados' }).click();
-  await page.getByRole('button', { name: 'Solo aguamarina' }).click();
-  await expect(page.getByRole('dialog', { name: /Mis resaltados/ }).getByRole('listitem')).toHaveCount(1);
+  // Buscar en el libro.
+  await menus(page);
+  await page.getByRole('button', { name: 'Buscar en el libro' }).click();
+  await page.getByLabel('Qué buscas').fill('número 99');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await expect(page.getByRole('list', { name: 'Resultados de la búsqueda' }).getByRole('listitem')).toHaveCount(1);
+  await page.getByRole('list', { name: 'Resultados de la búsqueda' }).getByRole('button').click();
+  await expect(lector.getByText('Capítulo dos')).toBeVisible();
+
+  // Mi cuaderno: resaltados con filtro, marcadores y tarjetas.
+  await menus(page);
+  await page.getByRole('button', { name: 'Mi cuaderno' }).click();
+  const cuaderno = page.getByRole('dialog', { name: /Mi cuaderno/ });
+  await cuaderno.getByRole('button', { name: 'Solo aguamarina' }).click();
+  await expect(cuaderno.getByRole('listitem')).toHaveCount(1);
+  await cuaderno.getByRole('tab', { name: 'Marcadores (1)' }).click();
+  await cuaderno.getByRole('tab', { name: 'Tarjetas' }).click();
+  await cuaderno.getByRole('button', { name: 'Voltear la tarjeta' }).click();
+  await expect(cuaderno.getByText(/Sin nota/)).toBeVisible();
 });
 
 test('sube el EPUB desde la ficha: se convierte en el iPhone y llega por capítulos', async ({ page }) => {

@@ -43,6 +43,9 @@ export interface Env {
   /** Datos de libros por ISBN (Open Library, gratis y sin clave). En pruebas, un servidor simulado. */
   OPENLIBRARY_API?: string;
   OPENLIBRARY_COVERS?: string;
+  /** Ficha de consulta del lector: Wikcionario (API de MediaWiki) y Wikipedia (REST). Se cambian en las pruebas. */
+  WIKCIONARIO_API?: string;
+  WIKIPEDIA_API?: string;
   /** Solo para pruebas locales: desfase del reloj del Worker, en ms (ver lib/reloj.ts). */
   DESFASE_RELOJ_MS?: string;
 }

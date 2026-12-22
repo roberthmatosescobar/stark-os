@@ -101,6 +101,8 @@ test('«Es un libro» desde el lector: busca en Open Library y lo guarda con su 
   await page.goto('/explorar/chronos?libro=CH-M');
   await page.getByRole('button', { name: 'Leer', exact: true }).click();
   const lector = page.getByRole('dialog', { name: 'Leer Libro sintético' });
+  await expect(lector.getByText('Capítulo uno')).toBeVisible();
+  await page.mouse.click(214, 470); // el centro muestra los menús, como en el Kindle
   await page.getByRole('button', { name: 'Índice' }).click();
   await page.getByRole('button', { name: /Dos/ }).click();
   await expect(lector.getByText('Capítulo dos')).toBeVisible();

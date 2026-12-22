@@ -14,7 +14,11 @@ const mensaje = (e: unknown) => (e instanceof Error ? e.message : 'Algo salió m
 /** Recorre el libro y verifica los candidatos en Open Library, por tandas. */
 async function buscarEnLibro(id: string, propio: string, progreso: (t: string) => void) {
   const t = await chronos.texto(id);
-  const caps: { n: number; titulo: string; bloques: Awaited<ReturnType<typeof chronos.capitulo>>['bloques'] }[] = [];
+  const caps: {
+    n: number;
+    titulo: string;
+    bloques: Awaited<ReturnType<typeof chronos.capitulo>>['bloques'];
+  }[] = [];
   // De a 4 capítulos a la vez: más rápido sin cargar de más al servidor.
   for (let i = 0; i < t.indice.length; i += 4) {
     const lote = await Promise.all(t.indice.slice(i, i + 4).map((c) => chronos.capitulo(id, c.n)));
@@ -39,7 +43,11 @@ async function buscarEnLibro(id: string, propio: string, progreso: (t: string) =
 export function MencionesLibro({ ficha }: { ficha: Ficha }) {
   const id = ficha.libro.id;
   const [lista, setLista] = useState<Mencion[] | null>(null);
-  const [busqueda, setBusqueda] = useState<{ fecha: string; candidatos: number; verificados: number } | null>(null);
+  const [busqueda, setBusqueda] = useState<{
+    fecha: string;
+    candidatos: number;
+    verificados: number;
+  } | null>(null);
   const [progreso, setProgreso] = useState('');
   const [aviso, setAviso] = useState('');
   const [vista, setVista] = useState<'confirmado' | 'pendiente' | 'descartado'>('confirmado');
@@ -62,7 +70,11 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
     setProgreso('Abriendo el libro…');
     try {
       const r = await buscarEnLibro(id, ficha.libro.titulo, setProgreso);
-      setAviso(r.candidatos ? `Listo: revisé ${r.candidatos} posibles obras y ${r.verificados} coinciden con Open Library. Revísalas en «Por revisar».` : 'No encontré títulos de obras en el texto. Puedes agregarlas a mano.');
+      setAviso(
+        r.candidatos
+          ? `Listo: revisé ${r.candidatos} posibles obras y ${r.verificados} coinciden con Open Library. Revísalas en «Por revisar».`
+          : 'No encontré títulos de obras en el texto. Puedes agregarlas a mano.',
+      );
       setVista('pendiente');
       cargar();
     } catch (e) {
@@ -77,7 +89,13 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
   }
   async function alEstante(m: Mencion) {
     try {
-      await chronos.crear({ cliente_id: crypto.randomUUID(), titulo: m.titulo, autor: m.autor ?? '', formato: 'otro', ...(m.isbn ? { isbn: m.isbn } : {}) });
+      await chronos.crear({
+        cliente_id: crypto.randomUUID(),
+        titulo: m.titulo,
+        autor: m.autor ?? '',
+        formato: 'otro',
+        ...(m.isbn ? { isbn: m.isbn } : {}),
+      });
       setAviso(`«${m.titulo}» quedó en tu estante como pendiente.`);
     } catch (e) {
       setAviso(mensaje(e));
@@ -107,7 +125,13 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
       </div>
       {busqueda && !progreso && (
         <p className="mt-2 text-[12px] text-muted">
-          Última búsqueda: {new Date(busqueda.fecha).toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' })} · {busqueda.candidatos} posibles, {busqueda.verificados} verificadas
+          Última búsqueda:{' '}
+          {new Date(busqueda.fecha).toLocaleDateString('es-PE', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          })}{' '}
+          · {busqueda.candidatos} posibles, {busqueda.verificados} verificadas
         </p>
       )}
       {progreso && (
@@ -131,7 +155,14 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
                 ['descartado', 'Descartados'],
               ] as const
             ).map(([k, t]) => (
-              <button key={k} type="button" role="tab" aria-selected={vista === k} className={`min-h-11 border-b-2 px-3 text-[14px] ${vista === k ? 'border-accent font-semibold' : 'border-transparent text-muted'}`} onClick={() => setVista(k)}>
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={vista === k}
+                className={`min-h-11 border-b-2 px-3 text-[14px] ${vista === k ? 'border-accent font-semibold' : 'border-transparent text-muted'}`}
+                onClick={() => setVista(k)}
+              >
                 {t} ({de(k).length})
               </button>
             ))}
@@ -148,16 +179,30 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
                 <li key={m.id} className="rounded-xl border border-white/10 bg-bg p-3">
                   <p className="font-display text-[17px] font-semibold leading-snug">{m.titulo}</p>
                   <p className="text-[14px]">
-                    {[m.autor, m.anio !== null ? (m.anio < 0 ? `${-m.anio} a. C.` : String(m.anio)) : null].filter(Boolean).join(' · ') || <span className="text-muted">Autor y año sin verificar</span>}
+                    {[m.autor, m.anio !== null ? (m.anio < 0 ? `${-m.anio} a. C.` : String(m.anio)) : null].filter(Boolean).join(' · ') || (
+                      <span className="text-muted">Autor y año sin verificar</span>
+                    )}
                   </p>
                   {m.verificado ? (
                     <p className="mt-1 text-[12px] text-muted">
-                      {[m.titulo_ol && m.titulo_ol !== m.titulo ? `En Open Library: «${m.titulo_ol}»` : null, m.editorial && `Editorial: ${m.editorial}`, m.isbn && `ISBN ${m.isbn}`, 'Datos: Open Library'].filter(Boolean).join(' · ')}
+                      {[
+                        m.titulo_ol && m.titulo_ol !== m.titulo ? `En Open Library: «${m.titulo_ol}»` : null,
+                        m.editorial && `Editorial: ${m.editorial}`,
+                        m.isbn && `ISBN ${m.isbn}`,
+                        'Datos: Open Library',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </p>
                   ) : (
                     <p className="mt-1 text-[12px] text-amber-300">Sin datos verificados: Open Library no tiene una obra con este título{m.autor ? ' y autor' : ''}.</p>
                   )}
-                  {m.donde && <p className="mt-2 text-[13px] text-muted">Aparece en: {m.donde}{m.veces > 1 ? ` · ${m.veces} veces` : ''}</p>}
+                  {m.donde && (
+                    <p className="mt-2 text-[13px] text-muted">
+                      Aparece en: {m.donde}
+                      {m.veces > 1 ? ` · ${m.veces} veces` : ''}
+                    </p>
+                  )}
                   {m.fragmento && <blockquote className="mt-1 border-l-2 border-accent/50 pl-3 text-[14px] italic text-muted">{m.fragmento}</blockquote>}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {m.estado !== 'confirmado' && (
@@ -210,4 +255,3 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
     </section>
   );
 }
-
