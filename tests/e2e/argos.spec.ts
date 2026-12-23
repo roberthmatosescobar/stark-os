@@ -1,0 +1,129 @@
+import { expect, test } from '@playwright/test';
+
+// ARGOS 0.34 · panel, organizaciones y ficha con expediente. Datos sintéticos (empresas y RUC ficticios).
+test.use({ serviceWorkers: 'block' });
+const shots = process.env.SHOTS_DIR;
+
+const resumen = {
+  ok: true,
+  importado: true,
+  corte: '2026-12-10',
+  hoy: '2026-12-23',
+  tc: 3.471,
+  total: 1234567.89,
+  anios: [2023, 2024, 2025, 2026].map((anio, i) => ({
+    anio,
+    soles: [300000, 420000, 380000, 134567.89][i],
+    pen: 0,
+    usd: 0,
+    facturas: 10 + i,
+    notas: i,
+    por_emisor: { HIST: 0, CC: 100000 * (i + 1), CEE: 20000 },
+    cartera: 5 + i,
+  })),
+  mismo_corte: [
+    { anio: 2025, corte: '2025-12-10', soles: 350000 },
+    { anio: 2026, corte: '2026-12-10', soles: 134567.89 },
+  ],
+  emisores: [
+    { codigo: 'HIST', razon: 'Centro de Altos Estudios de Negocios y Economía S.A.C.', ruc: '20600170288', activa: false, facturas: 3, notas: 0, desde: '2019-01-01', hasta: '2021-01-01' },
+    { codigo: 'CC', razon: 'Corporación CAENE S.A.C.', ruc: '20607075272', activa: true, facturas: 30, notas: 4, desde: '2021-09-29', hasta: '2026-12-10' },
+    { codigo: 'CEE', razon: 'CAENE Educación Ejecutiva S.A.C.', ruc: '20609081229', activa: true, facturas: 8, notas: 1, desde: '2022-02-01', hasta: '2026-10-01' },
+  ],
+  certificado: true,
+  incidencias: 0,
+  cartera: {
+    anio: 2026,
+    total: 2,
+    movimientos: [
+      { grupo: '20000000001', nombre: 'Empresa Sintética Uno S.A.', estado: 'continúa' },
+      { grupo: '20000000002', nombre: 'Empresa Sintética Dos S.A.C.', estado: 'primera vez en registros' },
+      { grupo: '20000000003', nombre: 'Empresa Sintética Tres S.A.', estado: 'fuera del umbral' },
+    ],
+  },
+  concentracion_top5: 61.4,
+  ticket_promedio: 9612.5,
+  organizaciones: 3,
+  top: [{ grupo: '20000000001', nombre: 'Empresa Sintética Uno S.A.', soles: 80000 }],
+  proximos: [{ id: 'o1', grupo: '20000000001', nombre: 'Empresa Sintética Uno S.A.', tipo: 'cobro', descripcion: 'Cuota sintética', fecha: '2027-01-09', monto: 1000, moneda: 'PEN', estado: 'sin_verificar', vencido: false }],
+  documentos_pendientes: 3,
+  revisiones: 0,
+  sin_pdf: 0,
+  ultima_importacion: null,
+};
+const ficha = {
+  ok: true,
+  grupo: '20000000001',
+  nombre: 'EMPRESA SINTÉTICA UNO S.A.',
+  rucs: ['20000000001'],
+  org: { nombre_comercial: 'Sintética Uno', categoria: null, sector: null, tipo: 'empresa', notas: '2026 · Auspicio sintético.' },
+  total: 110000,
+  pen: 110000,
+  usd: 0,
+  anios: [
+    { anio: 2022, soles: 30000, facturas: 1, notas: 0, cartera: true },
+    { anio: 2026, soles: 80000, facturas: 1, notas: 0, cartera: true },
+  ],
+  primera: '2022-10-03',
+  ultima: '2026-12-10',
+  comprobantes: [
+    { id: 'CC-E001-9', emisor: 'CC', fecha: '2026-12-10', ruc: '20000000001', cliente: 'X', moneda: 'PEN', total: 94400, igv: 14400, base: 80000, pdf: 'a'.repeat(64), notas: [] },
+  ],
+  documentos: [
+    {
+      id: 'd1',
+      tipo: 'propuesta',
+      titulo: 'Propuesta sintética 2026',
+      estado: 'propuesto',
+      fecha: '2026-07-22',
+      vigencia_desde: '2026-05-15',
+      vigencia_hasta: '2027-05-15',
+      renovacion_automatica: 0,
+      monto_c: 8000000,
+      moneda: 'PEN',
+      numero: null,
+      comprobante_id: null,
+      archivo_sha: 'b'.repeat(64),
+      fuente: 'Correo sintético',
+      notas: null,
+    },
+    { id: 'd2', tipo: 'contrato', titulo: 'Contrato firmado', estado: 'pendiente', fecha: null, vigencia_desde: null, vigencia_hasta: null, renovacion_automatica: null, monto_c: null, moneda: null, numero: null, comprobante_id: null, archivo_sha: null, fuente: 'Por ubicar en el correo', notas: null },
+  ],
+  obligaciones: [{ id: 'o1', parte: 'contraparte', tipo: 'cobro', descripcion: 'Cuota sintética', fecha: '2027-01-09', monto: 1000, moneda: 'PEN', estado: 'sin_verificar', evidencia: null }],
+  contactos: [{ id: 'c1', nombre: 'Persona Sintética', cargo: null, correo: 'persona@ejemplo.test', telefono: null, fuente: 'Destinataria de la propuesta', notas: null }],
+};
+
+test('ARGOS: resumen, organizaciones y ficha con expediente (estados del documento en palabras)', async ({ page }) => {
+  await page.route('**/api/private/argos', (r) => r.fulfill({ json: resumen }));
+  await page.route('**/api/private/argos/organizaciones*', (r) =>
+    r.fulfill({ json: { ok: true, anio: 2026, total: 1, organizaciones: [{ grupo: '20000000001', nombre: 'Empresa Sintética Uno S.A.', rucs: ['20000000001'], clase: 'organizacion', total: 110000, anios: {}, facturas: 2, primera: '2022-10-03', ultima: '2026-12-10', estado: 'continúa', categoria: null }] } }),
+  );
+  await page.route('**/api/private/argos/org/20000000001', (r) => r.fulfill({ json: ficha }));
+  await page.goto('/caene');
+  await page.getByRole('link', { name: 'Abrir ARGOS' }).click();
+  await expect(page.getByText('S/ 1,234,567.89')).toBeVisible();
+  await expect(page.getByText('Es facturación, no cobranza.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Cuadra sin incidencias')).toBeVisible();
+  await expect(page.getByText(/Abajo 61\.6 % frente a 2025/)).toBeVisible();
+  await page.getByRole('button', { name: /Fuera del umbral/i }).click();
+  await expect(page.getByRole('link', { name: 'Empresa Sintética Tres S.A.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ver como tabla' }).first().click();
+  await expect(page.getByRole('cell', { name: 'S/ 420,000.00' })).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/argos-resumen.png`, fullPage: true });
+  await page.getByRole('group', { name: 'Secciones de ARGOS' }).getByRole('button', { name: 'Organizaciones' }).click();
+  await page.getByRole('link', { name: /Empresa Sintética Uno/ }).click();
+  await expect(page.getByRole('heading', { name: 'Sintética Uno' })).toBeVisible();
+  await expect(page.getByText('Propuesta', { exact: true })).toBeVisible();
+  await expect(page.getByText('Pendiente de ubicar')).toBeVisible();
+  await expect(page.getByText(/sin renovación automática/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Descargar CC-E001-9' })).toHaveAttribute('href', `/api/private/argos/archivo/${'a'.repeat(64)}?descargar=1`);
+  await expect(page.getByText('Fuente: Destinataria de la propuesta')).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/argos-ficha.png`, fullPage: true });
+});
+
+test('ARGOS sin datos abre el importador', async ({ page }) => {
+  await page.route('**/api/private/argos', (r) => r.fulfill({ json: { ok: true, importado: false } }));
+  await page.goto('/argos');
+  await expect(page.getByRole('heading', { name: 'Importar el paquete de ARGOS' })).toBeVisible();
+  await expect(page.getByText('Elegir ZIP')).toBeVisible();
+});

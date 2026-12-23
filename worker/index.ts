@@ -17,6 +17,7 @@ import { rutaTelegram } from './telegram';
 import { rutasVoz } from './voz';
 import { rutasIaLab } from './ia-lab';
 import { rutasReactor } from './reactor';
+import { rutasArgos } from './argos';
 import { pregenerarAudios, rutasIngles, sincronizarIngles } from './ingles';
 import { avisosIngles, resumenSemanalAuto } from './ingles-extra';
 import { resumenChronosAuto, rutasChronos, sincronizarChronos } from './chronos';
@@ -60,7 +61,8 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
     (await rutasIaLab(request, env, path)) ??
     (await rutasReactor(request, env, path)) ??
     (await rutasIngles(request, env, path)) ??
-    (await rutasChronos(request, env, path));
+    (await rutasChronos(request, env, path)) ??
+    (await rutasArgos(request, env, path));
   if (seguimientos) return seguimientos;
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
   if (path === '/api/private/whoami') {

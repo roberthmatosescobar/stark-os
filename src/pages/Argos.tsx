@@ -1,0 +1,764 @@
+// ARGOS 0.34 · CAENE → ARGOS. Memoria comercial, contractual y documental de CAENE (privado, solo tu passkey).
+// Todo lo que se ve es facturación electrónica neta de notas de crédito: nunca se presenta como cobranza sin evidencia.
+import { useCallback, useEffect, useMemo, useState, type ReactNode, type SVGProps } from 'react';
+import { api, ApiError } from '../lib/api';
+import { Link, useRouter } from '../lib/router';
+import { dinero, fechaCorta, importarPaquete, leerPaquete, type FichaArgos, type OrgLista, type Paquete, type ResumenArgos } from '../lib/argos';
+
+type Vista = 'resumen' | 'organizaciones' | 'importar';
+const VISTAS: { id: Vista; nombre: string }[] = [
+  { id: 'resumen', nombre: 'Resumen' },
+  { id: 'organizaciones', nombre: 'Organizaciones' },
+  { id: 'importar', nombre: 'Importar' },
+];
+
+const ic = (p: SVGProps<SVGSVGElement>) => ({
+  width: 18,
+  height: 18,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.8,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+  'aria-hidden': true,
+  ...p,
+});
+const IconoVer = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...ic(p)}>
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+const IconoBajar = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...ic(p)}>
+    <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
+  </svg>
+);
+const IconoVolver = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...ic(p)}>
+    <path d="m15 18-6-6 6-6" />
+  </svg>
+);
+
+const tarjeta = 'rounded-2xl border border-white/10 bg-surface p-4';
+const chip = (activo: boolean) =>
+  `min-h-11 shrink-0 rounded-full border px-4 text-[14px] font-medium ${activo ? 'border-accent bg-accent text-bg' : 'border-white/15 text-muted'}`;
+
+const ETIQUETA_DOC: Record<string, string> = {
+  firmado: 'Firmado',
+  propuesto: 'Propuesta',
+  negociado: 'En negociación',
+  observado: 'Observado',
+  pendiente: 'Pendiente de ubicar',
+  citado: 'Citado en factura',
+};
+const TIPO_DOC: Record<string, string> = {
+  contrato: 'Contrato',
+  propuesta: 'Propuesta',
+  adenda: 'Adenda',
+  convenio: 'Convenio',
+  oc: 'Orden de compra',
+  os: 'Orden de servicio',
+  hes: 'HES',
+  acta: 'Acta de conformidad',
+  cotizacion: 'Cotización',
+  comunicacion: 'Comunicación',
+  otro: 'Documento',
+};
+const ETIQUETA_OBL: Record<string, string> = { pendiente: 'Pendiente', cumplido: 'Cumplido', sin_verificar: 'Sin verificar', anulado: 'Anulado' };
+const EMISOR_CORTO: Record<string, string> = { HIST: 'Centro de Altos Estudios (histórica)', CC: 'Corporación CAENE', CEE: 'CAENE Educación Ejecutiva' };
+
+function Estado({ children, fuerte = false }: { children: ReactNode; fuerte?: boolean }) {
+  return (
+    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[12px] font-medium ${fuerte ? 'border-accent text-accent' : 'border-white/15 text-muted'}`}>{children}</span>
+  );
+}
+
+function Marco({ children, volver }: { children: ReactNode; volver?: { a: string; texto: string } }) {
+  return (
+    <>
+      <header className="pb-2 pt-6">
+        <Link to={volver?.a ?? '/caene'} className="inline-flex min-h-11 items-center gap-1 text-[14px] text-muted">
+          <IconoVolver /> {volver?.texto ?? 'CAENE'}
+        </Link>
+        <h1 className="font-display text-[32px] font-bold leading-tight">ARGOS</h1>
+        <p className="mt-1 text-muted">Memoria comercial, contractual y documental de CAENE.</p>
+      </header>
+      {children}
+    </>
+  );
+}
+
+function BotonesArchivo({ sha, nombre }: { sha: string; nombre: string }) {
+  return (
+    <span className="flex gap-2">
+      <a href={`/api/private/argos/archivo/${sha}`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/15 px-3 text-[13px]" aria-label={`Ver ${nombre}`}>
+        <IconoVer /> Ver
+      </a>
+      <a href={`/api/private/argos/archivo/${sha}?descargar=1`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/15 px-3 text-[13px]" aria-label={`Descargar ${nombre}`}>
+        <IconoBajar /> Descargar
+      </a>
+    </span>
+  );
+}
+
+/** Barras por año con su tabla equivalente (accesible y para leer cifras exactas). */
+function Barras({ datos, resaltar }: { datos: { etiqueta: string; valor: number; nota?: string }[]; resaltar?: string }) {
+  const [tabla, setTabla] = useState(false);
+  const max = Math.max(1, ...datos.map((d) => d.valor));
+  const W = 340,
+    H = 150,
+    paso = W / Math.max(1, datos.length),
+    ancho = Math.min(30, paso * 0.62);
+  const corto = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)} M` : v >= 1e3 ? `${Math.round(v / 1e3)} mil` : String(Math.round(v)));
+  return (
+    <div>
+      {tabla ? (
+        <table className="w-full text-[14px]">
+          <thead>
+            <tr className="text-left text-muted">
+              <th className="py-1 font-medium">Año</th>
+              <th className="py-1 text-right font-medium">Sin IGV</th>
+            </tr>
+          </thead>
+          <tbody>
+            {datos.map((d) => (
+              <tr key={d.etiqueta} className="border-t border-white/10">
+                <td className="py-1.5">
+                  {d.etiqueta}
+                  {d.nota ? <span className="text-muted"> · {d.nota}</span> : null}
+                </td>
+                <td className="py-1.5 text-right tabular-nums">{dinero(d.valor)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <svg viewBox={`0 0 ${W} ${H + 34}`} className="w-full" role="img" aria-label={datos.map((d) => `${d.etiqueta}: ${dinero(d.valor, 'PEN', false)}`).join('; ')}>
+          {datos.map((d, i) => {
+            const h = Math.max(2, (d.valor / max) * H);
+            const x = i * paso + (paso - ancho) / 2;
+            const fuerte = d.etiqueta === resaltar;
+            return (
+              <g key={d.etiqueta}>
+                <rect x={x} y={H - h + 14} width={ancho} height={h} rx={4} fill="var(--color-accent)" opacity={fuerte ? 1 : 0.55} />
+                <text x={x + ancho / 2} y={H - h + 9} textAnchor="middle" fontSize="10" fill="var(--color-muted)">
+                  {corto(d.valor)}
+                </text>
+                <text x={x + ancho / 2} y={H + 30} textAnchor="middle" fontSize="11" fill="var(--color-ink)">
+                  {d.etiqueta}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      )}
+      <button type="button" onClick={() => setTabla((t) => !t)} className="mt-1 min-h-11 text-[13px] text-accent">
+        {tabla ? 'Ver gráfico' : 'Ver como tabla'}
+      </button>
+    </div>
+  );
+}
+
+function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista) => void }) {
+  const anios = r.anios ?? [];
+  const ultimo = anios.at(-1);
+  const mc = r.mismo_corte ?? [];
+  const actual = mc.at(-1),
+    previo = mc.at(-2);
+  const variacion = actual && previo && previo.soles > 0 ? Math.round(((actual.soles - previo.soles) / previo.soles) * 1000) / 10 : null;
+  const [abierto, setAbierto] = useState<string | null>(null);
+  const grupos = useMemo(() => {
+    const m: Record<string, { grupo: string; nombre: string }[]> = {};
+    for (const x of r.cartera?.movimientos ?? []) (m[x.estado] ??= []).push(x);
+    return m;
+  }, [r.cartera]);
+  return (
+    <div className="mt-4 space-y-4">
+      <section className={tarjeta} aria-labelledby="t-total">
+        <p id="t-total" className="text-[13px] uppercase tracking-wide text-muted">
+          Facturado sin IGV · {anios[0]?.anio}–{ultimo?.anio}
+        </p>
+        <p className="mt-1 font-display text-[34px] font-semibold tabular-nums leading-tight">{dinero(r.total ?? 0)}</p>
+        <p className="mt-1 text-[13px] text-muted">
+          Neto de notas de crédito, al {fechaCorta(r.corte)}. Dólares a S/ {r.tc} (tipo de cambio del informe). Es facturación, no cobranza.
+        </p>
+        <p className="mt-2">
+          {r.certificado ? <Estado fuerte>Cuadra sin incidencias</Estado> : <Estado>{r.incidencias} incidencias: total no certificado</Estado>}
+        </p>
+      </section>
+
+      {actual && previo ? (
+        <section className={tarjeta} aria-labelledby="t-corte">
+          <h2 id="t-corte" className="font-semibold">
+            Al mismo corte ({fechaCorta(actual.corte).slice(0, 5)})
+          </h2>
+          <div className="mt-2 grid grid-cols-2 gap-3">
+            <div>
+              <p className="text-[13px] text-muted">{actual.anio}</p>
+              <p className="text-[20px] font-semibold tabular-nums">{dinero(actual.soles, 'PEN', false)}</p>
+            </div>
+            <div>
+              <p className="text-[13px] text-muted">{previo.anio}</p>
+              <p className="text-[20px] font-semibold tabular-nums">{dinero(previo.soles, 'PEN', false)}</p>
+            </div>
+          </div>
+          {variacion !== null ? (
+            <p className="mt-2 text-[14px]">
+              {variacion >= 0 ? 'Arriba' : 'Abajo'} {Math.abs(variacion).toLocaleString('es-PE')} % frente a {previo.anio} en el mismo tramo del año.
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      <section className={tarjeta} aria-labelledby="t-anios">
+        <h2 id="t-anios" className="font-semibold">
+          Evolución anual
+        </h2>
+        <p className="text-[13px] text-muted">{ultimo ? `${ultimo.anio} va al ${fechaCorta(r.corte)}.` : ''}</p>
+        <div className="mt-2">
+          <Barras datos={anios.map((a) => ({ etiqueta: String(a.anio), valor: a.soles, nota: `${a.facturas} facturas · ${a.notas} NC` }))} resaltar={String(ultimo?.anio)} />
+        </div>
+      </section>
+
+      <section aria-labelledby="t-emisores">
+        <h2 id="t-emisores" className="mb-2 font-semibold">
+          Por razón social
+        </h2>
+        <div className="space-y-2">
+          {(r.emisores ?? []).map((e) => {
+            const suma = anios.reduce((s, a) => s + (a.por_emisor[e.codigo as 'CC'] ?? 0), 0);
+            return (
+              <div key={e.codigo} className={tarjeta}>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-medium">{e.razon}</p>
+                    <p className="text-[13px] text-muted">
+                      RUC {e.ruc} · {e.activa ? 'activa' : 'dada de baja, solo histórico'}
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-right font-semibold tabular-nums">{dinero(suma, 'PEN', false)}</p>
+                </div>
+                <p className="mt-1 text-[13px] text-muted">
+                  {e.facturas} facturas y {e.notas} NC · {fechaCorta(e.desde)} a {fechaCorta(e.hasta)}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {r.cartera ? (
+        <section className={tarjeta} aria-labelledby="t-cartera">
+          <h2 id="t-cartera" className="font-semibold">
+            Cartera {r.cartera.anio}: {r.cartera.total} organizaciones sobre S/ 3,000
+          </h2>
+          <p className="text-[13px] text-muted">Organizaciones con más de S/ 3,000 sin IGV en el año. «Fuera del umbral» no significa que se perdieron.</p>
+          <div className="mt-2 divide-y divide-white/10">
+            {['primera vez en registros', 'continúa', 'regresa', 'fuera del umbral'].map((k) => (
+              <div key={k}>
+                <button type="button" aria-expanded={abierto === k} onClick={() => setAbierto(abierto === k ? null : k)} className="flex min-h-11 w-full items-center justify-between text-left">
+                  <span className="first-letter:uppercase">{k}</span>
+                  <span className="tabular-nums text-muted">{grupos[k]?.length ?? 0}</span>
+                </button>
+                {abierto === k ? (
+                  <ul className="pb-2">
+                    {(grupos[k] ?? []).map((g) => (
+                      <li key={g.grupo}>
+                        <Link to={`/argos?org=${g.grupo}`} className="block min-h-11 py-2 text-[14px] text-accent">
+                          {g.nombre}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <section className="grid grid-cols-2 gap-2" aria-label="Indicadores">
+        <div className={tarjeta}>
+          <p className="text-[13px] text-muted">5 principales en {ultimo?.anio}</p>
+          <p className="text-[22px] font-semibold tabular-nums">{(r.concentracion_top5 ?? 0).toLocaleString('es-PE')} %</p>
+          <p className="text-[12px] text-muted">de lo facturado</p>
+        </div>
+        <div className={tarjeta}>
+          <p className="text-[13px] text-muted">Ticket promedio {ultimo?.anio}</p>
+          <p className="text-[22px] font-semibold tabular-nums">{dinero(r.ticket_promedio ?? 0, 'PEN', false)}</p>
+          <p className="text-[12px] text-muted">por factura, sin IGV</p>
+        </div>
+      </section>
+
+      {r.top?.length ? (
+        <section className={tarjeta} aria-labelledby="t-top">
+          <h2 id="t-top" className="font-semibold">
+            Principales de {ultimo?.anio}
+          </h2>
+          <ol className="mt-1 divide-y divide-white/10">
+            {r.top.map((t) => (
+              <li key={t.grupo}>
+                <Link to={`/argos?org=${t.grupo}`} className="flex min-h-11 items-center justify-between gap-3 py-2">
+                  <span className="truncate">{t.nombre}</span>
+                  <span className="shrink-0 tabular-nums text-muted">{dinero(t.soles, 'PEN', false)}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+          <button type="button" onClick={() => cambiarVista('organizaciones')} className="mt-1 min-h-11 text-[14px] text-accent">
+            Ver las {r.organizaciones} organizaciones
+          </button>
+        </section>
+      ) : null}
+
+      <section className={tarjeta} aria-labelledby="t-prox">
+        <h2 id="t-prox" className="font-semibold">
+          Compromisos próximos (90 días)
+        </h2>
+        {r.proximos?.length ? (
+          <ul className="mt-1 divide-y divide-white/10">
+            {r.proximos.map((o) => (
+              <li key={o.id}>
+                <Link to={`/argos?org=${o.grupo}`} className="block min-h-11 py-2">
+                  <p className="text-[14px]">{o.descripcion}</p>
+                  <p className="text-[13px] text-muted">
+                    {o.nombre} · {o.fecha ? fechaCorta(o.fecha) : 'sin fecha'}
+                    {o.monto != null ? ` · ${dinero(o.monto, o.moneda ?? 'PEN')}` : ''} · {o.vencido ? 'Vencido' : ETIQUETA_OBL[o.estado] ?? o.estado}
+                  </p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1 text-[14px] text-muted">Aún no hay compromisos cargados. Llegarán con los expedientes y ARGOS Mail.</p>
+        )}
+      </section>
+
+      <section className="grid grid-cols-3 gap-2" aria-label="Pendientes">
+        {[
+          [r.documentos_pendientes ?? 0, 'documentos por ubicar o aclarar'],
+          [r.revisiones ?? 0, 'filas por revisar'],
+          [r.sin_pdf ?? 0, 'comprobantes sin PDF'],
+        ].map(([n, t]) => (
+          <div key={String(t)} className={tarjeta}>
+            <p className="text-[22px] font-semibold tabular-nums">{n}</p>
+            <p className="text-[12px] leading-snug text-muted">{t}</p>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function Organizaciones({ anio }: { anio: number | undefined }) {
+  const [q, setQ] = useState('');
+  const [cartera, setCartera] = useState(false);
+  const [datos, setDatos] = useState<{ anio: number; organizaciones: OrgLista[] } | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void api
+        .get<{ anio: number; organizaciones: OrgLista[] }>(`/api/private/argos/organizaciones?q=${encodeURIComponent(q)}${cartera ? '&cartera=1' : ''}`)
+        .then(setDatos)
+        .catch(() => setDatos({ anio: 0, organizaciones: [] }));
+    }, 180);
+    return () => clearTimeout(t);
+  }, [q, cartera]);
+  const [limite, setLimite] = useState(40);
+  return (
+    <div className="mt-4">
+      <label className="block">
+        <span className="sr-only">Buscar organización o RUC</span>
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setLimite(40);
+          }}
+          placeholder="Buscar por nombre o RUC"
+          className="min-h-11 w-full rounded-xl border border-white/15 bg-surface px-4"
+        />
+      </label>
+      <label className="mt-3 flex min-h-11 items-center gap-2 text-[14px]">
+        <input type="checkbox" checked={cartera} onChange={(e) => setCartera(e.target.checked)} className="h-5 w-5 accent-[var(--color-accent)]" />
+        Solo cartera {anio}
+      </label>
+      {!datos ? (
+        <p role="status" className="mt-4 text-muted">
+          Buscando…
+        </p>
+      ) : (
+        <>
+          <p className="mt-2 text-[13px] text-muted">{datos.organizaciones.length} organizaciones · orden por facturación histórica</p>
+          <ul className="mt-2 space-y-2">
+            {datos.organizaciones.slice(0, limite).map((o) => (
+              <li key={o.grupo}>
+                <Link to={`/argos?org=${o.grupo}`} className={`${tarjeta} block`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="font-medium leading-snug">{o.nombre}</p>
+                    <p className="shrink-0 tabular-nums">{dinero(o.total, 'PEN', false)}</p>
+                  </div>
+                  <p className="mt-1 text-[13px] text-muted">
+                    RUC {o.rucs.join(' · ')} · {o.facturas} facturas · última {fechaCorta(o.ultima)}
+                  </p>
+                  {o.estado ? (
+                    <p className="mt-1">
+                      <Estado fuerte={o.estado !== 'fuera del umbral'}>{o.estado}</Estado>
+                    </p>
+                  ) : null}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {datos.organizaciones.length > limite ? (
+            <button type="button" onClick={() => setLimite((l) => l + 40)} className="mt-3 min-h-11 w-full rounded-full border border-white/15">
+              Ver más
+            </button>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Ficha({ grupo }: { grupo: string }) {
+  const [f, setF] = useState<FichaArgos | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    setF(null);
+    setErr(null);
+    void api
+      .get<FichaArgos>(`/api/private/argos/org/${encodeURIComponent(grupo)}`)
+      .then(setF)
+      .catch((e) => setErr(e instanceof ApiError ? e.message : 'No se pudo abrir la ficha.'));
+  }, [grupo]);
+  if (err) return <p className={`${tarjeta} mt-4 text-muted`}>{err}</p>;
+  if (!f)
+    return (
+      <p role="status" className="mt-8 text-center text-muted">
+        Abriendo la ficha…
+      </p>
+    );
+  const porEstado = ['firmado', 'negociado', 'propuesto', 'citado', 'observado', 'pendiente'];
+  const docs = [...f.documentos].sort((a, b) => porEstado.indexOf(a.estado) - porEstado.indexOf(b.estado));
+  return (
+    <div className="mt-2 space-y-4">
+      <section className={tarjeta} aria-labelledby="t-org">
+        <h2 id="t-org" className="font-display text-[24px] font-semibold leading-tight">
+          {f.org?.nombre_comercial || f.nombre}
+        </h2>
+        {f.org?.nombre_comercial ? <p className="text-[14px] text-muted">{f.nombre}</p> : null}
+        <p className="mt-1 text-[13px] text-muted">
+          RUC {f.rucs.join(' · ') || '—'}
+          {f.org?.categoria ? ` · ${f.org.categoria}` : ''}
+          {f.org?.sector ? ` · ${f.org.sector}` : ''}
+        </p>
+        <p className="mt-3 text-[13px] uppercase tracking-wide text-muted">Facturado sin IGV, histórico</p>
+        <p className="font-display text-[28px] font-semibold tabular-nums">{dinero(f.total)}</p>
+        <p className="text-[13px] text-muted">
+          {f.usd ? `Incluye ${dinero(f.usd, 'USD')} convertidos al tipo del informe. ` : ''}Primera factura {fechaCorta(f.primera)} · última {fechaCorta(f.ultima)}. Sin evidencia de cobro en
+          ARGOS todavía.
+        </p>
+        {f.org?.notas ? <p className="mt-2 whitespace-pre-line text-[14px]">{f.org.notas}</p> : null}
+      </section>
+
+      {f.anios.length > 1 ? (
+        <section className={tarjeta} aria-labelledby="t-fa">
+          <h2 id="t-fa" className="font-semibold">
+            Por año
+          </h2>
+          <Barras datos={f.anios.map((a) => ({ etiqueta: String(a.anio), valor: a.soles, nota: a.cartera ? 'en cartera' : 'bajo el umbral' }))} />
+        </section>
+      ) : null}
+
+      <section aria-labelledby="t-exp">
+        <h2 id="t-exp" className="mb-2 font-semibold">
+          Expediente
+        </h2>
+        {docs.length ? (
+          <ul className="space-y-2">
+            {docs.map((d) => (
+              <li key={d.id} className={tarjeta}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Estado fuerte={d.estado === 'firmado'}>{ETIQUETA_DOC[d.estado] ?? d.estado}</Estado>
+                  {(TIPO_DOC[d.tipo] ?? d.tipo) !== ETIQUETA_DOC[d.estado] ? <span className="text-[13px] text-muted">{TIPO_DOC[d.tipo] ?? d.tipo}</span> : null}
+                </div>
+                <p className="mt-1 font-medium">{d.titulo}</p>
+                <p className="text-[13px] text-muted">
+                  {[
+                    d.fecha ? fechaCorta(d.fecha) : null,
+                    d.numero ? `N.° ${d.numero}` : null,
+                    d.vigencia_desde || d.vigencia_hasta ? `vigencia ${fechaCorta(d.vigencia_desde)} – ${fechaCorta(d.vigencia_hasta)}` : null,
+                    d.renovacion_automatica === 0 ? 'sin renovación automática' : d.renovacion_automatica === 1 ? 'renovación automática' : null,
+                    d.monto_c != null ? `${dinero(d.monto_c / 100, d.moneda ?? 'PEN')} sin IGV` : null,
+                    d.comprobante_id ? `citado en ${d.comprobante_id}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+                {d.notas ? <p className="mt-1 text-[14px]">{d.notas}</p> : null}
+                <p className="mt-1 text-[12px] text-muted">Fuente: {d.fuente}</p>
+                {d.archivo_sha ? (
+                  <div className="mt-2">
+                    <BotonesArchivo sha={d.archivo_sha} nombre={d.titulo} />
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={`${tarjeta} text-[14px] text-muted`}>Sin contratos, OC ni convenios cargados aún. ARGOS Mail los buscará en el correo.</p>
+        )}
+      </section>
+
+      {f.obligaciones.length ? (
+        <section className={tarjeta} aria-labelledby="t-obl">
+          <h2 id="t-obl" className="font-semibold">
+            Compromisos y seguimiento
+          </h2>
+          <ul className="mt-1 divide-y divide-white/10">
+            {f.obligaciones.map((o) => (
+              <li key={o.id} className="py-2">
+                <p className="text-[14px]">{o.descripcion}</p>
+                <p className="text-[13px] text-muted">
+                  {o.fecha ? fechaCorta(o.fecha) : 'Sin fecha'}
+                  {o.monto != null ? ` · ${dinero(o.monto, o.moneda ?? 'PEN')}` : ''} · {o.parte === 'caene' ? 'le toca a CAENE' : 'le toca a la contraparte'} ·{' '}
+                  {ETIQUETA_OBL[o.estado] ?? o.estado}
+                </p>
+                {o.evidencia ? <p className="text-[12px] text-muted">Evidencia: {o.evidencia}</p> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {f.contactos.length ? (
+        <section className={tarjeta} aria-labelledby="t-con">
+          <h2 id="t-con" className="font-semibold">
+            Contactos
+          </h2>
+          <ul className="mt-1 divide-y divide-white/10">
+            {f.contactos.map((c) => (
+              <li key={c.id} className="py-2">
+                <p className="font-medium">{c.nombre}</p>
+                <p className="text-[13px] text-muted">{[c.cargo, c.telefono].filter(Boolean).join(' · ') || 'Cargo por confirmar'}</p>
+                {c.correo ? (
+                  <a href={`mailto:${c.correo}`} className="inline-flex min-h-11 items-center text-[14px] text-accent">
+                    {c.correo}
+                  </a>
+                ) : null}
+                <p className="text-[12px] text-muted">Fuente: {c.fuente}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <section aria-labelledby="t-comp">
+        <h2 id="t-comp" className="mb-2 font-semibold">
+          Facturas ({f.comprobantes.length})
+        </h2>
+        <ul className="space-y-2">
+          {f.comprobantes.map((c) => (
+            <li key={c.id} className={tarjeta}>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-medium">{c.id}</p>
+                  <p className="text-[13px] text-muted">
+                    {fechaCorta(c.fecha)} · {EMISOR_CORTO[c.emisor] ?? c.emisor}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="tabular-nums">{dinero(c.base, c.moneda)}</p>
+                  <p className="text-[12px] text-muted">con IGV {dinero(c.total, c.moneda)}</p>
+                </div>
+              </div>
+              {c.notas.map((n) => (
+                <p key={n.id} className="mt-1 text-[13px] text-muted">
+                  Nota de crédito {n.id} ({fechaCorta(n.fecha)}): −{dinero(n.base, c.moneda)}
+                </p>
+              ))}
+              {c.pdf ? (
+                <div className="mt-2">
+                  <BotonesArchivo sha={c.pdf} nombre={c.id} />
+                </div>
+              ) : (
+                <p className="mt-1 text-[12px] text-muted">PDF no cargado.</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function Importar({ alTerminar }: { alTerminar: () => void }) {
+  const [paquete, setPaquete] = useState<Paquete | null>(null);
+  const [nombre, setNombre] = useState('');
+  const [sim, setSim] = useState<Awaited<ReturnType<typeof importarPaquete>> | null>(null);
+  const [final, setFinal] = useState<Awaited<ReturnType<typeof importarPaquete>> | null>(null);
+  const [avance, setAvance] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function elegir(f: File | undefined) {
+    if (!f) return;
+    setErr(null);
+    setSim(null);
+    setFinal(null);
+    setNombre(f.name);
+    try {
+      setAvance('Leyendo el paquete en tu dispositivo…');
+      const p = await leerPaquete(new Uint8Array(await f.arrayBuffer()));
+      setPaquete(p);
+      setSim(await importarPaquete(p, true, setAvance));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'No se pudo leer el paquete.');
+    } finally {
+      setAvance(null);
+    }
+  }
+  async function confirmar() {
+    if (!paquete) return;
+    setErr(null);
+    try {
+      setFinal(await importarPaquete(paquete, false, setAvance));
+      alTerminar();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'La importación se detuvo. Puedes repetirla: no duplica nada.');
+    } finally {
+      setAvance(null);
+    }
+  }
+  return (
+    <div className="mt-4 space-y-4">
+      <section className={tarjeta}>
+        <h2 className="font-semibold">Importar el paquete de ARGOS</h2>
+        <p className="mt-1 text-[14px] text-muted">
+          Elige el ZIP del paquete. Se lee aquí mismo; solo llegan a tu base privada los comprobantes, sus PDF y los expedientes. Puedes repetirlo cuando quieras: lo ya
+          cargado no se duplica y lo que no cuadre queda en revisión, sin sobrescribir nada.
+        </p>
+        <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-full bg-accent px-4 font-semibold text-bg">
+          Elegir ZIP
+          <input type="file" accept=".zip,application/zip" className="sr-only" onChange={(e) => void elegir(e.target.files?.[0])} />
+        </label>
+        {nombre ? <p className="mt-2 text-[13px] text-muted">{nombre}</p> : null}
+      </section>
+      {avance ? (
+        <p role="status" className={`${tarjeta} text-[14px]`}>
+          {avance}
+        </p>
+      ) : null}
+      {err ? (
+        <p role="alert" className={`${tarjeta} text-[14px]`}>
+          {err}
+        </p>
+      ) : null}
+      {sim && !final ? (
+        <section className={tarjeta} aria-labelledby="t-sim">
+          <h2 id="t-sim" className="font-semibold">
+            Simulación (aún no se guardó nada)
+          </h2>
+          <ul className="mt-2 space-y-1 text-[14px]">
+            <li>{sim.filas} comprobantes en el paquete</li>
+            <li>{sim.nuevos} nuevos</li>
+            <li>{sim.repetidos} ya estaban (no se duplican)</li>
+            <li>{sim.conflictos} por revisar</li>
+            <li>{sim.expedientes} expedientes</li>
+          </ul>
+          {sim.rechazos.length ? (
+            <ul className="mt-2 text-[13px] text-muted">
+              {sim.rechazos.slice(0, 10).map((r) => (
+                <li key={r.documento + r.motivo}>
+                  {r.documento}: {r.motivo}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <button type="button" onClick={() => void confirmar()} disabled={!!avance} className="mt-3 min-h-11 rounded-full bg-accent px-4 font-semibold text-bg disabled:opacity-60">
+            Importar ahora
+          </button>
+        </section>
+      ) : null}
+      {final ? (
+        <section className={tarjeta} role="status">
+          <h2 className="font-semibold">Listo</h2>
+          <p className="mt-1 text-[14px]">
+            {final.nuevos} comprobantes nuevos, {final.repetidos} que ya estaban, {final.conflictos} por revisar, {final.archivos} documentos guardados y {final.expedientes}{' '}
+            expedientes.
+          </p>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+export function Argos() {
+  const { ubicacion } = useRouter();
+  const params = new URLSearchParams(ubicacion.split('?')[1] ?? '');
+  const org = params.get('org');
+  const [vista, setVista] = useState<Vista>((VISTAS.find((v) => v.id === params.get('vista'))?.id as Vista) ?? 'resumen');
+  const [r, setR] = useState<ResumenArgos | null>(null);
+  const [carga, setCarga] = useState<'cargando' | 'ok' | 'sin_sesion' | 'error'>('cargando');
+  const cargar = useCallback(async () => {
+    try {
+      setR(await api.get<ResumenArgos>('/api/private/argos'));
+      setCarga('ok');
+    } catch (e) {
+      setCarga(e instanceof ApiError && e.status === 401 ? 'sin_sesion' : 'error');
+    }
+  }, []);
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+  const cambiarVista = (v: Vista) => {
+    setVista(v);
+    window.history.replaceState(null, '', v === 'resumen' ? '/argos' : `/argos?vista=${v}`);
+  };
+
+  if (org) return <Marco volver={{ a: '/argos?vista=organizaciones', texto: 'Organizaciones' }}>{<Ficha grupo={org} />}</Marco>;
+  if (carga === 'cargando')
+    return (
+      <Marco>
+        <p role="status" className="mt-8 text-center text-muted">
+          Cargando ARGOS…
+        </p>
+      </Marco>
+    );
+  if (carga === 'sin_sesion')
+    return (
+      <Marco>
+        <div className={`${tarjeta} mt-4`}>
+          <p>ARGOS es privado: entra con tu passkey para verlo.</p>
+          <Link to="/perfil" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
+            Ir a Perfil
+          </Link>
+        </div>
+      </Marco>
+    );
+  if (carga === 'error' || !r)
+    return (
+      <Marco>
+        <p className={`${tarjeta} mt-4 text-muted`}>No se pudo cargar ARGOS.</p>
+      </Marco>
+    );
+  const vistaReal = !r.importado ? 'importar' : vista;
+  return (
+    <Marco>
+      {r.importado ? (
+        <div role="group" aria-label="Secciones de ARGOS" className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
+          {VISTAS.map((v) => (
+            <button key={v.id} type="button" aria-pressed={vistaReal === v.id} onClick={() => cambiarVista(v.id)} className={chip(vistaReal === v.id)}>
+              {v.nombre}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {vistaReal === 'resumen' ? <Resumen r={r} cambiarVista={cambiarVista} /> : null}
+      {vistaReal === 'organizaciones' ? <Organizaciones anio={r.cartera?.anio} /> : null}
+      {vistaReal === 'importar' ? <Importar alTerminar={() => void cargar()} /> : null}
+    </Marco>
+  );
+}
