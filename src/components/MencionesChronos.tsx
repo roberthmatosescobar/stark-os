@@ -1,11 +1,11 @@
 // Chronos 0.33 · «Libros que menciona»: sección propia dentro de cada libro.
 // La búsqueda corre en tu iPhone sobre el texto del libro (sin IA) y cada obra se verifica en Open Library.
 // Los datos que se muestran vienen solo de Open Library; lo que no coincide queda «sin verificar» y lo decides tú.
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { chronos, type Ficha, type Mencion } from '../lib/chronos';
 import { candidatosMencion } from '../../worker/chronos-menciones';
-import { LectorChronos } from './LectorChronos';
 import { BuscarObra } from './BuscarObra';
+const LectorChronos = lazy(() => import('./LectorChronos').then((m) => ({ default: m.LectorChronos })));
 
 const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-[15px] font-medium disabled:opacity-50';
 const botonPrincipal = 'min-h-11 rounded-full bg-accent px-5 text-[15px] font-semibold text-bg disabled:opacity-50';
@@ -251,7 +251,11 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
           }}
         />
       )}
-      {leer && <LectorChronos id={id} inicio={leer} cerrar={() => setLeer(null)} />}
+      {leer && (
+        <Suspense fallback={null}>
+          <LectorChronos id={id} inicio={leer} cerrar={() => setLeer(null)} />
+        </Suspense>
+      )}
     </section>
   );
 }

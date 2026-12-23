@@ -20,6 +20,8 @@ const files = walk(dist)
   .filter((f) => !skip.has(f.slice(1)))
   // Las fuentes de alfabetos que la app no usa se descargan solo si hicieran falta.
   .filter((f) => !/(cyrillic|greek|vietnamese)/.test(f))
+  // Lo pesado que se usa poco (escáner de ISBN, lector de PDF) se descarga la primera vez que lo usas, no al instalar.
+  .filter((f) => !(f.startsWith('/assets/') && statSync(join(dist, f)).size > 300 * 1024))
   .sort();
 
 const hash = createHash('sha256');
@@ -88,7 +90,44 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (req.mode === 'navigate') {
-    event.respondWith(fetch(req).catch(() => caches.match('/index.html')));
+    // Abre al instante con la app guardada en el teléfono y trae la versión nueva en segundo plano (rápido incluso con mala señal).
+    event.respondWith(
+      caches.open(SHELL).then((c) =>
+        c.match('/index.html').then((guardado) => {
+          // El servidor redirige /index.html → /, y el navegador rechaza una respuesta «redirigida» al abrir una página
+          // (net::ERR_FAILED): se entrega una copia limpia.
+          const hit = guardado && guardado.redirected ? new Response(guardado.body, { status: guardado.status, statusText: guardado.statusText, headers: guardado.headers }) : guardado;
+          const red = fetch(req)
+            .then((res) => {
+              if (res.ok && res.headers.get('content-type')?.includes('text/html')) c.put('/index.html', res.clone());
+              return res;
+            })
+            .catch(() => hit || Response.error());
+          if (hit) {
+            event.waitUntil(red.then(() => undefined, () => undefined));
+            return hit;
+          }
+          return red;
+        }),
+      ),
+    );
+    return;
+  }
+
+  if (url.pathname.startsWith('/assets/')) {
+    // Archivos con huella (no cambian): de la caché; si falta, se descarga una vez y se guarda.
+    event.respondWith(
+      caches.open(SHELL).then((c) =>
+        c.match(req).then(
+          (hit) =>
+            hit ||
+            fetch(req).then((res) => {
+              if (res.ok) c.put(req, res.clone());
+              return res;
+            }),
+        ),
+      ),
+    );
     return;
   }
 

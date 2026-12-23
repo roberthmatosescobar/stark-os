@@ -132,6 +132,8 @@ export interface ColaRepaso extends Omit<ResumenRepaso, 'pendientes'> {
 }
 export interface Ritmo {
   paginas_dia: number;
+  /** Libros sin total de páginas (EPUB, PDF): cuánto % avanzas por día. */
+  pct_dia?: number | null;
   dias_sin_leer: number;
   fecha_estimada: string | null;
   alerta: boolean;
@@ -203,7 +205,8 @@ export interface Ficha {
   parecidas?: Record<string, Parecida[]>;
   ritmo?: Ritmo | null;
   casos?: Caso[];
-  lector?: { disponible: boolean; capitulos: number; origen: 'epub' | 'repo' | null; incompleto: boolean; porcentaje: number | null; resaltados: number };
+  lector?: {
+    caracteres?: number; disponible: boolean; capitulos: number; origen: 'epub' | 'repo' | null; incompleto: boolean; porcentaje: number | null; resaltados: number };
 }
 export type AmbitoCaso = 'caene' | 'personal' | 'academico';
 export type EstadoCaso = 'propuesta' | 'prueba' | 'verificada' | 'descartada';
@@ -280,8 +283,9 @@ export interface VistaRestaurar {
 export const uid = () => crypto.randomUUID();
 /** Avance del libro en %: por páginas si sabes el total; si no, el del lector o el que anotaste (p. ej. el % de la app de Kindle). */
 export function avanceDe(l: Pick<Libro, 'pagina_actual' | 'paginas_total'> & { porcentaje?: number | null }): number | null {
-  if (l.paginas_total && l.paginas_total > 0) return Math.floor((100 * Math.min(Math.max(l.pagina_actual, 0), l.paginas_total)) / l.paginas_total);
-  return l.porcentaje !== null && l.porcentaje !== undefined ? Math.floor(l.porcentaje) : null;
+  const hayPct = l.porcentaje !== null && l.porcentaje !== undefined;
+  if (l.paginas_total && l.paginas_total > 0 && (l.pagina_actual > 0 || !hayPct)) return Math.floor((100 * Math.min(Math.max(l.pagina_actual, 0), l.paginas_total)) / l.paginas_total);
+  return hayPct ? Math.floor(l.porcentaje as number) : null;
 }
 export const urlPortada = (l: Pick<Libro, 'id' | 'actualizado'>) => `${base}/portada/${encodeURIComponent(l.id)}?v=${encodeURIComponent(l.actualizado)}`;
 

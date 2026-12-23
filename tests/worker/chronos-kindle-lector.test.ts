@@ -139,3 +139,20 @@ describe('API del lector como el Kindle', () => {
     expect(t.body.message).toMatch(/no está disponible/);
   });
 });
+
+describe('Ritmo en % desde el lector', () => {
+  it('la sesión del lector guarda de qué % a qué % leíste y la ficha estima cuándo terminas', async () => {
+    const id = (await post('/api/private/chronos/libro', { cliente_id: uid(), titulo: 'EPUB sin páginas', autor: 'Autora Sintética' })).body.libro.id;
+    await post(`/api/private/chronos/libro/${id}/avance`, { cliente_id: uid(), porcentaje: 10, porcentaje_desde: 0, minutos: 30 });
+    await post(`/api/private/chronos/libro/${id}/avance`, { cliente_id: uid(), porcentaje: 24, porcentaje_desde: 10, minutos: 40 });
+    const f = (await llamar(`/api/private/chronos/libro/${id}`)).body;
+    expect(f.ritmo.pct_dia).toBe(1.7); // 24 % en 14 días
+    expect(f.ritmo.fecha_estimada).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const resp = (await llamar('/api/private/chronos/respaldo')).body.respaldo;
+    const s = resp.datos.ch_sesion.filter((x: any) => x.libro_id === id);
+    expect(s.map((x: any) => [x.pct_desde, x.pct_hasta]).sort()).toEqual([
+      [0, 10],
+      [10, 24],
+    ]);
+  });
+});

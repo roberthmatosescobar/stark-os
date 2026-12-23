@@ -14,6 +14,26 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
+// Si se publicó una versión nueva mientras la app estaba abierta, una parte que aún no se había cargado puede ya no
+// existir en el servidor: se recarga una vez para tomar la versión nueva en vez de mostrar un error.
+window.addEventListener('vite:preloadError', (e) => {
+  e.preventDefault();
+  try {
+    if (sessionStorage.getItem('stark-recarga') === '1') return;
+    sessionStorage.setItem('stark-recarga', '1');
+  } catch {
+    /* sin almacenamiento: se recarga igual */
+  }
+  location.reload();
+});
+window.addEventListener('load', () => {
+  try {
+    setTimeout(() => sessionStorage.removeItem('stark-recarga'), 10_000);
+  } catch {
+    /* nada */
+  }
+});
+
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {

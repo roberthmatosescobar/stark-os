@@ -36,7 +36,7 @@ describe('Ritmo de lectura', () => {
   const libro = { pagina_actual: 100, paginas_total: 300, ultima_lectura: '2027-01-10T15:00:00.000Z', creado: '2027-01-01T15:00:00.000Z' };
   it('estima la fecha con las páginas de las últimas dos semanas', () => {
     const r = calcularRitmo(libro, [{ ronda: 1, desde: 30, hasta: 100 }], '2027-01-11');
-    expect(r).toEqual({ paginas_dia: 5, dias_sin_leer: 1, fecha_estimada: '2027-02-20', alerta: false });
+    expect(r).toEqual({ paginas_dia: 5, pct_dia: null, dias_sin_leer: 1, fecha_estimada: '2027-02-20', alerta: false });
   });
   it('avisa cuando lleva 7 días quieto y no inventa fecha sin avance ni total', () => {
     const r = calcularRitmo(libro, [], '2027-01-17');
