@@ -1,0 +1,194 @@
+// ARGOS Mail, seguimiento y bot de ARGOS. Datos 100 % sintéticos (dominios .test, RUC ficticios).
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+// @ts-expect-error módulo JS de pruebas
+import { startServer, TEST_ARGOS_MAIL_TOKEN, TEST_ARGOS_BOT_TOKEN, TEST_ARGOS_CHAT } from '../server.mjs';
+// @ts-expect-error módulo JS del lector
+import { carpetasPermitidas, clasificar, etiquetas } from '../../herramientas/argos-mail/clasificar.mjs';
+import { asuntoBase, diasHabiles, nivel, sinRespuesta, tocaAvisar } from '../../worker/argos-seguimiento';
+
+describe('Seguimiento (puro)', () => {
+  it('días hábiles, niveles escalonados y cuándo avisar', () => {
+    expect(diasHabiles('2026-12-18', '2026-12-22')).toBe(2); // vie → mar: lun y mar
+    expect(nivel('2026-12-30', '2026-12-23')).toBe('por_vencer');
+    expect(nivel('2027-01-09', '2026-12-23')).toBeNull();
+    expect(nivel('2026-12-23', '2026-12-23')).toBe('hoy');
+    expect(nivel('2026-12-20', '2026-12-23')).toBe('atrasado');
+    expect(nivel('2026-12-10', '2026-12-23')).toBe('critico');
+    expect(['2026-12-30', '2026-12-26', '2026-12-23', '2026-12-22'].map((f) => tocaAvisar(f, '2026-12-23'))).toEqual([true, true, true, true]);
+    expect(tocaAvisar('2026-12-28', '2026-12-23')).toBe(false);
+  });
+  it('agrupa respuestas y reenvíos, y detecta lo que espera respuesta de CAENE', () => {
+    expect(asuntoBase('RE: RV: Fw:  Orden de compra 123')).toBe('orden de compra 123');
+    const c = (direccion: 'entrante' | 'saliente', fecha: string, hilo: string, responsable = 'Socio Dos', masivo = 0) => ({
+      hilo,
+      direccion,
+      fecha,
+      masivo,
+      responsable,
+      grupo: 'G1',
+      asunto: hilo,
+      de_correo: 'x@empresa.test',
+      dominio: 'empresa.test',
+    });
+    const r = sinRespuesta(
+      [
+        c('entrante', '2026-12-10T10:00:00Z', 'a'),
+        c('saliente', '2026-12-11T10:00:00Z', 'a'), // respondido
+        c('entrante', '2026-12-15T10:00:00Z', 'b'),
+        c('entrante', '2026-12-15T10:00:30Z', 'b', 'Socio Tres'), // misma copia en otro buzón
+        c('entrante', '2026-12-22T10:00:00Z', 'c'), // aún no cumple 2 días hábiles
+        c('entrante', '2026-12-01T10:00:00Z', 'd', 'Socio Dos', 1), // masivo
+      ],
+      '2026-12-23',
+    );
+    expect(r.map((x) => [x.hilo, x.responsables.sort(), x.dias_habiles])).toEqual([['b', ['Socio Dos', 'Socio Tres'], 6]]);
+  });
+});
+
+describe('Clasificador del lector (puro)', () => {
+  const env = { sent_mailbox: 'INBOX.Sent', junk_mailbox: 'INBOX.Junk', trash_mailbox: 'INBOX.Trash', drafts_mailbox: 'INBOX.Drafts' };
+  it('nunca abre Spam, Papelera, Borradores ni carpetas sospechosas; sí Entrada, Enviados y empresas', () => {
+    const todas = ['INBOX', 'INBOX.Drafts', 'INBOX.Sent', 'INBOX.Junk', 'INBOX.Trash', 'INBOX.SPAM viejo', 'INBOX.Phishing reportado', 'INBOX.AAP - Empresa Sintética', 'INBOX.Eliminados 2020'];
+    expect(carpetasPermitidas(todas, env)).toEqual(['INBOX', 'INBOX.Sent', 'INBOX.AAP - Empresa Sintética']);
+  });
+  it('lo personal no sale; conversación con empresa sí; masivo solo si trae un documento', () => {
+    const base = { carpeta: 'INBOX', env, para: ['socio.uno@caene.org.pe'], cc: [], texto: '', adjuntos: [], cabeceras: {} };
+    expect(clasificar({ ...base, de: 'amigo@gmail.com', asunto: 'Cumpleaños el sábado' }).relevante).toBe(false);
+    expect(clasificar({ ...base, de: 'ana@empresa.test', asunto: 'Reunión de auspicio' })).toMatchObject({ relevante: true, direccion: 'entrante', etiquetas: ['propuesta'] });
+    expect(clasificar({ ...base, de: 'news@tienda.test', asunto: 'Ofertas', cabeceras: { 'list-unsubscribe': '<x>' } }).relevante).toBe(false);
+    expect(
+      clasificar({ ...base, de: 'no-reply@portal.test', asunto: 'Nuevo comentario en Factura E001-9', adjuntos: [{ nombre: 'factura.pdf', bytes: 1000 }], cabeceras: {} }),
+    ).toMatchObject({ relevante: true, masivo: true, etiquetas: ['factura'] });
+    expect(clasificar({ ...base, carpeta: 'INBOX.Sent', de: 'socio.uno@caene.org.pe', para: ['ana@empresa.test'], asunto: 'RE: OC 4600000001' })).toMatchObject({
+      relevante: true,
+      direccion: 'saliente',
+    });
+    expect(clasificar({ ...base, carpeta: 'INBOX.AAP - Empresa', de: 'amigo@gmail.com', asunto: 'hola' }).relevante).toBe(true);
+    expect(etiquetas('Adjunto la HES 1011000001 y la orden de compra')).toEqual(['oc', 'hes']);
+  });
+});
+
+let server: any;
+let cookie = '';
+const mail = (ruta: string, init: RequestInit = {}, token = TEST_ARGOS_MAIL_TOKEN) =>
+  fetch(server.url + ruta, { ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init.headers ?? {}) } }).then(async (r) => ({
+    status: r.status,
+    body: (await r.json().catch(() => ({}))) as any,
+  }));
+const priv = (ruta: string, init: RequestInit = {}) =>
+  fetch(server.url + ruta, { ...init, headers: { 'Content-Type': 'application/json', Origin: server.url, Cookie: cookie, ...(init.headers ?? {}) } }).then(async (r) => (await r.json()) as any);
+const claveBot = createHash('sha256').update(`stark-os:argos-telegram:${TEST_ARGOS_BOT_TOKEN}`).digest('base64url');
+const bot = (update: unknown, clave = claveBot) =>
+  fetch(server.url + '/api/argos-telegram', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Bot-Api-Secret-Token': clave }, body: JSON.stringify(update) });
+const delBot = () => server.ediciones.telegram.filter((m: any) => m.url.includes(TEST_ARGOS_BOT_TOKEN));
+
+beforeAll(async () => {
+  server = await startServer(8874);
+  cookie = server.crearSesion();
+  // Base sintética: una empresa con factura, contacto (su dominio enlaza los correos) y un compromiso atrasado de Socio Dos.
+  await priv('/api/private/argos/importar', {
+    method: 'POST',
+    body: JSON.stringify({
+      filas: [{ empresa: 'CC', documento: 'CC-E001-1', tipo: 'FE', fecha: '2026-03-01', ruc: '20000000001', cliente: 'Empresa Sintética S.A.', grupo: 'G1', clase: 'organizacion', moneda: 'PEN', total: '11800', igv: '1800' }],
+    }),
+  });
+  await priv('/api/private/argos/expediente', {
+    method: 'POST',
+    body: JSON.stringify({
+      grupo: 'G1',
+      contactos: [{ id: 'g1-ana', nombre: 'Ana Sintética', correo: 'ana@empresa.test', fuente: 'Prueba' }],
+      obligaciones: [{ id: 'g1-oc', tipo: 'documento', parte: 'caene', descripcion: 'Pedir la OC sintética', fecha: '2026-01-05', estado: 'pendiente', responsable: 'Socio Dos' }],
+    }),
+  });
+}, 120_000);
+afterAll(() => server?.stop());
+
+describe('ARGOS Mail (API del lector)', () => {
+  it('sin el token correcto no entra nada', async () => {
+    expect((await mail('/api/argos-mail/conocidos', { method: 'POST', body: '{}' }, 'otro-token-cualquiera-de-mas-de-32-caracteres')).status).toBe(401);
+    expect((await fetch(server.url + '/api/argos-mail/conocidos', { method: 'POST' })).status).toBe(401);
+  });
+
+  it('guarda el correo, lo enlaza a la empresa por su dominio, pide solo los adjuntos que faltan y no duplica', async () => {
+    const pdf = new TextEncoder().encode('%PDF-1.4 oc sintetica %%EOF');
+    const sha = createHash('sha256').update(pdf).digest('hex');
+    const msg = {
+      buzon: 'socio.dos@caene.org.pe',
+      responsable: 'Socio Dos',
+      carpeta: 'INBOX',
+      uid: 41,
+      message_id: '<m1@empresa.test>',
+      direccion: 'entrante',
+      fecha: '2026-12-01T15:00:00Z',
+      de_nombre: 'Ana',
+      de_correo: 'ana@empresa.test',
+      para: ['socio.dos@caene.org.pe'],
+      asunto: 'Orden de compra 4600000001',
+      extracto: 'Adjuntamos la OC.',
+      etiquetas: ['oc'],
+      adjuntos: [{ nombre: 'OC.pdf', bytes: pdf.length, mime: 'application/pdf', sha }],
+    };
+    const r = (await mail('/api/argos-mail/mensaje', { method: 'POST', body: JSON.stringify(msg) })).body;
+    expect(r).toMatchObject({ grupo: 'G1', adjuntos_faltantes: [sha] });
+    const put = await fetch(`${server.url}/api/argos-mail/archivo/${sha}`, { method: 'PUT', headers: { Authorization: `Bearer ${TEST_ARGOS_MAIL_TOKEN}`, 'Content-Type': 'application/pdf' }, body: pdf });
+    expect(put.status).toBe(200);
+    expect((await mail('/api/argos-mail/mensaje', { method: 'POST', body: JSON.stringify(msg) })).body.adjuntos_faltantes).toEqual([]);
+    expect((await mail('/api/argos-mail/conocidos', { method: 'POST', body: JSON.stringify({ buzon: 'socio.dos@caene.org.pe', carpeta: 'INBOX' }) })).body.uids).toEqual([41]);
+    expect((await mail('/api/argos-mail/mensaje', { method: 'POST', body: JSON.stringify({ ...msg, buzon: 'alguien@otro.test' }) })).status).toBe(400);
+    const f = await priv('/api/private/argos/org/G1');
+    expect(f.correos).toHaveLength(1);
+    expect(f.correos[0]).toMatchObject({ asunto: 'Orden de compra 4600000001', responsable: 'Socio Dos', adjuntos: [{ sha, nombre: 'OC.pdf', disponible: true }] });
+  });
+
+  it('seguimiento: el correo sin responder y el compromiso vencido salen por responsable', async () => {
+    const s = await priv('/api/private/argos/seguimiento');
+    expect(s.sin_respuesta.map((x: any) => [x.asunto, x.responsables, x.nombre])).toEqual([['Orden de compra 4600000001', ['Socio Dos'], 'Empresa Sintética S.A.']]);
+    expect(s.compromisos.map((x: any) => [x.descripcion, x.responsable, x.nivel])).toEqual([['Pedir la OC sintética', 'Socio Dos', 'critico']]);
+    expect(s.por_responsable['Socio Dos']).toEqual({ atrasados: 0, criticos: 1, por_vencer: 0, sin_respuesta: 1 });
+    // Una respuesta desde CAENE cierra el hilo.
+    await mail('/api/argos-mail/mensaje', {
+      method: 'POST',
+      body: JSON.stringify({ buzon: 'socio.dos@caene.org.pe', responsable: 'Socio Dos', carpeta: 'INBOX.Sent', uid: 7, message_id: '<r1@caene>', direccion: 'saliente', fecha: '2026-12-02T15:00:00Z', de_correo: 'socio.dos@caene.org.pe', para: ['ana@empresa.test'], asunto: 'RE: Orden de compra 4600000001' }),
+    });
+    expect((await priv('/api/private/argos/seguimiento')).sin_respuesta).toEqual([]);
+  });
+
+  it('una alerta de lectura o sesión vencida avisa por el bot de ARGOS', async () => {
+    const antes = delBot().length;
+    await mail('/api/argos-mail/corrida', { method: 'POST', body: JSON.stringify({ id: 'c1', estado: 'alerta_lectura', detalle: { x: 1 } }) });
+    const m = delBot().slice(antes);
+    expect(m).toHaveLength(1);
+    expect(m[0].cuerpo).toMatchObject({ chat_id: TEST_ARGOS_CHAT });
+    expect(m[0].cuerpo.text).toContain('se detuvo por seguridad');
+  });
+});
+
+describe('Bot de ARGOS', () => {
+  it('rechaza el webhook sin la clave y no responde a otros chats', async () => {
+    expect((await bot({}, 'clave-falsa')).status).toBe(401);
+    const antes = delBot().length;
+    await bot({ message: { chat: { id: 999 }, text: '/atrasados' } });
+    expect(delBot().length).toBe(antes);
+  });
+  it('atrasados por responsable con botón «Recordar», y la ficha de una empresa por nombre', async () => {
+    await priv('/api/private/argos/expediente', {
+      method: 'POST',
+      body: JSON.stringify({ grupo: 'G1', obligaciones: [{ id: 'g1-oc', tipo: 'documento', parte: 'caene', descripcion: 'Pedir la OC sintética', fecha: '2026-01-05', estado: 'pendiente', responsable: 'Socio Dos' }] }),
+    });
+    let antes = delBot().length;
+    await bot({ message: { chat: { id: Number(TEST_ARGOS_CHAT) }, text: '/atrasados' } });
+    const a = delBot().slice(antes)[0].cuerpo;
+    expect(a.text).toContain('<b>Socio Dos</b>');
+    expect(a.text).toContain('CRÍTICO: Pedir la OC sintética');
+    expect(a.reply_markup.inline_keyboard[0][0]).toMatchObject({ text: 'Recordar a Socio Dos' });
+    expect(a.reply_markup.inline_keyboard[0][0].url).toMatch(/^https:\/\/wa\.me\/\?text=/);
+    antes = delBot().length;
+    await bot({ message: { chat: { id: Number(TEST_ARGOS_CHAT) }, text: 'sintética' } });
+    const f = delBot().slice(antes)[0].cuerpo;
+    expect(f.text).toContain('Empresa Sintética S.A.');
+    expect(f.text).toContain('S/ 10,000');
+    expect(f.text).toContain('Es facturación');
+    expect(f.text).toContain('Ana Sintética');
+  });
+});

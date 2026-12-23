@@ -18,6 +18,8 @@ import { rutasVoz } from './voz';
 import { rutasIaLab } from './ia-lab';
 import { rutasReactor } from './reactor';
 import { rutasArgos } from './argos';
+import { rutasArgosMail } from './argos-mail';
+import { motorArgosBot, rutaArgosTelegram } from './argos-bot';
 import { pregenerarAudios, rutasIngles, sincronizarIngles } from './ingles';
 import { avisosIngles, resumenSemanalAuto } from './ingles-extra';
 import { resumenChronosAuto, rutasChronos, sincronizarChronos } from './chronos';
@@ -102,6 +104,8 @@ export default {
       if (path.startsWith('/api/private/')) return await handlePrivate(request, env, path);
       if (path.startsWith('/api/auth/')) return await handleAuth(request, env, path);
       if (path === '/api/telegram') return await rutaTelegram(request, env);
+      if (path === '/api/argos-telegram') return await rutaArgosTelegram(request, env);
+      if (path.startsWith('/api/argos-mail/')) return (await rutasArgosMail(request, env, path))!;
       if (path.startsWith('/api/')) return error(404, 'not_found', 'public', 'Ruta no encontrada.');
       return env.ASSETS.fetch(request);
     } catch (err) {
@@ -124,6 +128,7 @@ export default {
       ctx.waitUntil(
         ejecutarMotor(env)
           .then(() => avisosIngles(env))
+          .then(() => motorArgosBot(env))
           .then(() => undefined)
           .catch((err) =>
             console.error(JSON.stringify({ level: 'error', evento: 'motor_avisos', detalle: err instanceof Error ? err.message : 'error' })),

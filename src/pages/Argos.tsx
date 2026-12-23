@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode, type SVGProps } from 'react';
 import { api, ApiError } from '../lib/api';
 import { Link, useRouter } from '../lib/router';
-import { dinero, fechaCorta, importarPaquete, leerPaquete, type FichaArgos, type OrgLista, type Paquete, type ResumenArgos } from '../lib/argos';
+import { dinero, fechaCorta, importarPaquete, leerPaquete, type FichaArgos, type OrgLista, type Paquete, type ResumenArgos, type SeguimientoArgos } from '../lib/argos';
 
 type Vista = 'resumen' | 'organizaciones' | 'importar';
 const VISTAS: { id: Vista; nombre: string }[] = [
@@ -161,6 +161,78 @@ function Barras({ datos, resaltar }: { datos: { etiqueta: string; valor: number;
   );
 }
 
+
+const NIVEL: Record<string, string> = { critico: 'Crítico', atrasado: 'Atrasado', hoy: 'Vence hoy', por_vencer: 'Por vencer' };
+const LECTURA: Record<string, string> = { ok: 'al día', en_curso: 'leyendo ahora', sesion_vencida: 'sesión de SiteGround vencida', alerta_lectura: 'detenido por seguridad', error: 'con error' };
+
+/** Quién está atrasado y en qué (compromisos escalonados y correos de empresas sin respuesta). */
+function Seguimiento() {
+  const [s, setS] = useState<SeguimientoArgos | null>(null);
+  useEffect(() => {
+    void api
+      .get<SeguimientoArgos>('/api/private/argos/seguimiento')
+      .then(setS)
+      .catch(() => setS(null));
+  }, []);
+  if (!s) return null;
+  const nombres = Object.keys(s.por_responsable).sort();
+  return (
+    <section className={tarjeta} aria-labelledby="t-seg">
+      <h2 id="t-seg" className="font-semibold">
+        Seguimiento por responsable
+      </h2>
+      <p className="text-[13px] text-muted">
+        Correo: {s.corrida ? `última lectura ${fechaCorta(s.corrida.inicio.slice(0, 10))}, ${LECTURA[s.corrida.estado] ?? s.corrida.estado}` : 'ARGOS Mail aún no ha leído los buzones'}.
+      </p>
+      {nombres.length ? (
+        <div className="mt-2 divide-y divide-white/10">
+          {nombres.map((n) => {
+            const x = s.por_responsable[n];
+            const comp = s.compromisos.filter((c) => c.responsable === n);
+            const resp = s.sin_respuesta.filter((c) => c.responsables.includes(n));
+            return (
+              <details key={n} className="py-1">
+                <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2">
+                  <span className="font-medium">{n}</span>
+                  <span className="text-[13px] text-muted">
+                    {[x.criticos ? `${x.criticos} críticos` : '', x.atrasados ? `${x.atrasados} atrasados` : '', x.por_vencer ? `${x.por_vencer} por vencer` : '', x.sin_respuesta ? `${x.sin_respuesta} sin respuesta` : '']
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </summary>
+                <ul className="pb-2 text-[14px]">
+                  {comp.map((c) => (
+                    <li key={c.id} className="py-1">
+                      <Link to={`/argos?org=${c.grupo}`} className="block">
+                        {NIVEL[c.nivel] ?? c.nivel}: {c.descripcion} <span className="text-muted">— {c.nombre}, {fechaCorta(c.fecha)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                  {resp.slice(0, 10).map((c) => (
+                    <li key={c.hilo} className="py-1">
+                      {c.grupo ? (
+                        <Link to={`/argos?org=${c.grupo}`} className="block">
+                          Sin respuesta {c.dias_habiles} días hábiles: «{c.asunto}» <span className="text-muted">— {c.nombre}</span>
+                        </Link>
+                      ) : (
+                        <span>
+                          Sin respuesta {c.dias_habiles} días hábiles: «{c.asunto}» <span className="text-muted">— {c.nombre ?? c.de}</span>
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="mt-2 text-[14px]">Todo al día: sin compromisos por vencer ni correos de empresas sin respuesta.</p>
+      )}
+    </section>
+  );
+}
+
 function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista) => void }) {
   const anios = r.anios ?? [];
   const ultimo = anios.at(-1);
@@ -312,6 +384,8 @@ function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista
           </button>
         </section>
       ) : null}
+
+      <Seguimiento />
 
       <section className={tarjeta} aria-labelledby="t-prox">
         <h2 id="t-prox" className="font-semibold">
@@ -550,6 +624,34 @@ function Ficha({ grupo }: { grupo: string }) {
                   </a>
                 ) : null}
                 <p className="text-[12px] text-muted">Fuente: {c.fuente}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {f.correos?.length ? (
+        <section className={tarjeta} aria-labelledby="t-cor">
+          <h2 id="t-cor" className="font-semibold">
+            Correos ({f.correos.length})
+          </h2>
+          <ul className="mt-1 divide-y divide-white/10">
+            {f.correos.map((c) => (
+              <li key={c.id} className="py-2">
+                <p className="text-[14px] font-medium">{c.asunto || '(sin asunto)'}</p>
+                <p className="text-[13px] text-muted">
+                  {fechaCorta(c.fecha.slice(0, 10))} · {c.direccion === 'saliente' ? `enviado por ${c.responsable ?? c.buzon}` : `de ${c.de_nombre || c.de_correo} a ${c.responsable ?? c.buzon}`}
+                  {c.etiquetas.length ? ` · ${c.etiquetas.join(', ').toUpperCase()}` : ''}
+                </p>
+                {c.extracto ? <p className="mt-1 line-clamp-2 text-[13px]">{c.extracto}</p> : null}
+                {c.adjuntos
+                  .filter((a) => a.disponible)
+                  .map((a) => (
+                    <div key={a.sha} className="mt-2">
+                      <p className="text-[12px] text-muted">{a.nombre}</p>
+                      <BotonesArchivo sha={a.sha} nombre={a.nombre} />
+                    </div>
+                  ))}
               </li>
             ))}
           </ul>
