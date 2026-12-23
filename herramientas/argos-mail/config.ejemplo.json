@@ -1,0 +1,10 @@
+{
+  "app": "https://TU-STARK-OS.workers.dev",
+  "token": "PEGA-AQUI-EL-MISMO-ARGOS_MAIL_TOKEN-QUE-GUARDASTE-EN-GITHUB",
+  "siteId": "EL-siteId-DE-TU-SITE-TOOLS",
+  "pausaMs": 300,
+  "buzones": [
+    { "correo": "persona1@caene.org.pe", "responsable": "Persona 1" },
+    { "correo": "persona2@caene.org.pe", "responsable": "Persona 2" }
+  ]
+}

@@ -1,0 +1,20 @@
+# ARGOS Mail
+
+Lee cada día, **en solo lectura**, los buzones corporativos de CAENE en SiteGround y envía a ARGOS (STARK OS) solo lo empresarial.
+
+- Entra con **tu sesión de administrador de SiteGround** (la inicias tú una vez con `npm run iniciar-sesion`; la sesión queda solo en esta laptop).
+- Abre cada buzón con «Acceder a Webmail» y descarga los correos por la vía de Roundcube que **no los marca como leídos** (probado el 23/12/2026 en un buzón de prueba: 5 de 5 siguieron sin leer, 0 cambios en 44).
+- Antes y después de cada buzón compara los «sin leer» de cada carpeta. Si alguno baja, **se detiene** y te avisa por el bot de ARGOS.
+- Lee **Entrada, Enviados y las carpetas de empresas**. **Nunca** Spam, Papelera, Borradores ni carpetas con nombres sospechosos.
+- No mueve, borra, responde ni cambia configuraciones. No abre adjuntos: solo calcula su huella y sube PDF, Word, Excel e imágenes.
+- Lo personal (sin empresas ni documentos) **no sale de la laptop**.
+- Reanuda donde quedó y nunca duplica (estado local + lo que ya tiene ARGOS).
+
+## Instalar (Windows)
+
+1. Instala Node.js LTS desde https://nodejs.org
+2. En esta carpeta: `powershell -ExecutionPolicy Bypass -File .\instalar.ps1`
+3. Completa `config.json` (token, siteId y buzones). **No compartas este archivo ni lo subas a ningún repositorio.**
+4. `npm run iniciar-sesion`, luego `npm run simular`, luego `npm run leer`.
+
+Queda programado todos los días a las 7:00. Si SiteGround cierra la sesión, el bot de ARGOS te avisa: repite `npm run iniciar-sesion`.

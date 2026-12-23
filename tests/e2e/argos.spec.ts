@@ -99,12 +99,28 @@ test('ARGOS: resumen, organizaciones y ficha con expediente (estados del documen
     r.fulfill({ json: { ok: true, anio: 2026, total: 1, organizaciones: [{ grupo: '20000000001', nombre: 'Empresa Sintética Uno S.A.', rucs: ['20000000001'], clase: 'organizacion', total: 110000, anios: {}, facturas: 2, primera: '2022-10-03', ultima: '2026-12-10', estado: 'continúa', categoria: null }] } }),
   );
   await page.route('**/api/private/argos/org/20000000001', (r) => r.fulfill({ json: ficha }));
+  await page.route('**/api/private/argos/seguimiento', (r) =>
+    r.fulfill({
+      json: {
+        ok: true,
+        hoy: '2026-12-23',
+        compromisos: [{ id: 'o1', grupo: '20000000001', nombre: 'Empresa Sintética Uno S.A.', descripcion: 'Pedir la OC sintética', fecha: '2026-12-10', monto: null, moneda: null, responsable: 'Socio Dos', nivel: 'critico' }],
+        sin_respuesta: [{ hilo: 'h', asunto: 'Cotización sintética', de: 'ana@empresa.test', nombre: 'Empresa Sintética Uno S.A.', grupo: '20000000001', responsables: ['Socio Dos'], desde: '2026-12-15', dias_habiles: 6, nivel: 'atrasado' }],
+        por_responsable: { 'Socio Dos': { atrasados: 0, criticos: 1, por_vencer: 0, sin_respuesta: 1 } },
+        corrida: { inicio: '2026-12-23T12:00:00Z', fin: '2026-12-23T12:30:00Z', estado: 'ok' },
+      },
+    }),
+  );
   await page.goto('/caene');
   await page.getByRole('link', { name: 'Abrir ARGOS' }).click();
   await expect(page.getByText('S/ 1,234,567.89')).toBeVisible();
   await expect(page.getByText('Es facturación, no cobranza.', { exact: false })).toBeVisible();
   await expect(page.getByText('Cuadra sin incidencias')).toBeVisible();
   await expect(page.getByText(/Abajo 61\.6 % frente a 2025/)).toBeVisible();
+  await expect(page.getByText('1 críticos · 1 sin respuesta')).toBeVisible();
+  await page.getByText('Socio Dos', { exact: true }).click();
+  await expect(page.getByText(/Crítico: Pedir la OC sintética/)).toBeVisible();
+  await expect(page.getByText(/Sin respuesta 6 días hábiles: «Cotización sintética»/)).toBeVisible();
   await page.getByRole('button', { name: /Fuera del umbral/i }).click();
   await expect(page.getByRole('link', { name: 'Empresa Sintética Tres S.A.' })).toBeVisible();
   await page.getByRole('button', { name: 'Ver como tabla' }).first().click();

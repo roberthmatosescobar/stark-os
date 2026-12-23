@@ -1,0 +1,111 @@
+// ARGOS · seguimiento puro (sin base de datos): quién está atrasado, en qué y con qué empresa.
+// - Compromisos: avisos escalonados 7 y 3 días antes, el día, el día siguiente; desde 7 días de atraso es «crítico».
+// - Correos: un hilo cuyo último mensaje es de una empresa (no masivo) y lleva 2 días hábiles sin respuesta de CAENE.
+
+export type Nivel = 'por_vencer' | 'hoy' | 'atrasado' | 'critico';
+
+/** Días entre dos fechas AAAA-MM-DD (b − a), en calendario. */
+export const dias = (a: string, b: string) => Math.round((Date.parse(b.slice(0, 10) + 'T12:00:00Z') - Date.parse(a.slice(0, 10) + 'T12:00:00Z')) / 864e5);
+
+/** Días hábiles (lun–vie) transcurridos desde `desde` hasta `hoy`, sin contar el día de inicio. */
+export function diasHabiles(desde: string, hoy: string): number {
+  let n = 0;
+  const d = new Date(desde.slice(0, 10) + 'T12:00:00Z');
+  const fin = Date.parse(hoy.slice(0, 10) + 'T12:00:00Z');
+  while (true) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    if (d.getTime() > fin) break;
+    const w = d.getUTCDay();
+    if (w !== 0 && w !== 6) n++;
+  }
+  return n;
+}
+
+/** Nivel de un compromiso con fecha, o null si aún no toca avisar (o ya no está pendiente). */
+export function nivel(fecha: string | null, hoy: string): Nivel | null {
+  if (!fecha) return null;
+  const d = dias(hoy, fecha); // > 0: faltan d días
+  if (d > 7) return null;
+  if (d > 0) return 'por_vencer';
+  if (d === 0) return 'hoy';
+  if (d > -7) return 'atrasado';
+  return 'critico';
+}
+
+/** ¿Toca avisar hoy? 7 y 3 días antes, el día, el día siguiente, y luego cada lunes mientras siga atrasado. */
+export function tocaAvisar(fecha: string, hoy: string): boolean {
+  const d = dias(hoy, fecha);
+  if ([7, 3, 0, -1].includes(d)) return true;
+  return d < -1 && new Date(hoy + 'T12:00:00Z').getUTCDay() === 1;
+}
+
+const PREFIJOS = /^\s*((re|rv|fw|fwd|res|enc|r)\s*(\[\d+\])?\s*:\s*)+/i;
+/** Asunto sin «RE:», «RV:», «FW:»… ni espacios repetidos, en minúsculas: agrupa respuestas y reenvíos. */
+export const asuntoBase = (s: string | null | undefined) =>
+  (s ?? '')
+    .replace(PREFIJOS, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+    .slice(0, 160);
+export const claveHilo = (asunto: string | null | undefined, dominio: string | null | undefined) => `${asuntoBase(asunto)}|${(dominio ?? '').toLowerCase()}`;
+
+export interface CorreoHilo {
+  hilo: string;
+  direccion: 'entrante' | 'saliente';
+  fecha: string;
+  masivo: number;
+  responsable: string | null;
+  grupo: string | null;
+  asunto: string | null;
+  de_correo: string | null;
+  dominio: string | null;
+}
+
+export interface SinRespuesta {
+  hilo: string;
+  asunto: string | null;
+  de: string | null;
+  dominio: string | null;
+  grupo: string | null;
+  responsables: string[];
+  desde: string;
+  dias_habiles: number;
+  nivel: Nivel;
+}
+
+/** Hilos esperando respuesta de CAENE (el mismo correo puede haber llegado a varios buzones: todos sus dueños responden). */
+export function sinRespuesta(correos: CorreoHilo[], hoy: string, minimo = 2): SinRespuesta[] {
+  const por = new Map<string, CorreoHilo[]>();
+  for (const c of correos) (por.get(c.hilo) ?? por.set(c.hilo, []).get(c.hilo)!).push(c);
+  const out: SinRespuesta[] = [];
+  for (const [hilo, lista] of por) {
+    lista.sort((a, b) => a.fecha.localeCompare(b.fecha));
+    const ultimo = lista.at(-1)!;
+    if (ultimo.direccion !== 'entrante' || ultimo.masivo) continue;
+    const dh = diasHabiles(ultimo.fecha, hoy);
+    if (dh < minimo) continue;
+    // Todas las copias del último mensaje (mismo minuto) llegan a sus buzones: esos dueños son los responsables.
+    const responsables = [...new Set(lista.filter((c) => c.direccion === 'entrante' && c.fecha.slice(0, 16) === ultimo.fecha.slice(0, 16)).map((c) => c.responsable ?? '—'))];
+    out.push({
+      hilo,
+      asunto: ultimo.asunto,
+      de: ultimo.de_correo,
+      dominio: ultimo.dominio,
+      grupo: ultimo.grupo,
+      responsables,
+      desde: ultimo.fecha,
+      dias_habiles: dh,
+      nivel: dh >= 7 ? 'critico' : 'atrasado',
+    });
+  }
+  return out.sort((a, b) => b.dias_habiles - a.dias_habiles);
+}
+
+const LIBRES = new Set(['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'yahoo.es', 'live.com', 'icloud.com', 'msn.com', 'hotmail.es', 'outlook.es', 'protonmail.com', 'gmail.es']);
+/** Dominio de correo corporativo (no gratuito ni de CAENE), o null. */
+export function dominioEmpresa(correo: string | null | undefined): string | null {
+  const d = (correo ?? '').toLowerCase().split('@')[1]?.trim();
+  if (!d || LIBRES.has(d) || d === 'caene.org.pe' || d.endsWith('.caene.org.pe')) return null;
+  return d;
+}

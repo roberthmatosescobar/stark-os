@@ -1,0 +1,145 @@
+// ARGOS Mail · recepción de lo que trae el lector de la laptop. No usa la sesión con passkey (corre solo de madrugada):
+// se autentica con ARGOS_MAIL_TOKEN (secreto del despliegue y de la laptop), comparado en tiempo constante.
+// El lector ya filtró lo personal: aquí llegan encabezados, un extracto corto y adjuntos empresariales.
+import type { Env } from './env';
+import { error, json } from './http/headers';
+import { guardarArchivo } from './argos';
+import { claveHilo, dominioEmpresa } from './argos-seguimiento';
+import { avisarArgos } from './argos-bot';
+
+const iso = () => new Date().toISOString();
+const t = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+
+async function tokenValido(request: Request, env: Env): Promise<boolean> {
+  const esperado = env.ARGOS_MAIL_TOKEN;
+  const h = request.headers.get('Authorization') ?? '';
+  if (!esperado || esperado.length < 32 || !h.startsWith('Bearer ')) return false;
+  const [a, b] = await Promise.all(
+    [h.slice(7), esperado].map(async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))),
+  );
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i];
+  return d === 0;
+}
+
+export async function grupoDeDominio(env: Env, dominio: string | null): Promise<string | null> {
+  if (!dominio) return null;
+  const r = await env.DB.prepare('SELECT grupo FROM ar_dominio WHERE dominio = ?').bind(dominio).first<{ grupo: string }>();
+  return r?.grupo ?? null;
+}
+
+async function guardarMensaje(env: Env, b: Record<string, unknown>) {
+  const buzon = t(b.buzon, 120)?.toLowerCase();
+  const carpeta = t(b.carpeta, 200);
+  const uid = Number(b.uid);
+  const fecha = t(b.fecha, 40);
+  const direccion = b.direccion === 'saliente' ? 'saliente' : 'entrante';
+  if (!buzon || !buzon.endsWith('@caene.org.pe') || !carpeta || !Number.isInteger(uid) || uid < 1 || !fecha || Number.isNaN(Date.parse(fecha)))
+    return { error: 'Mensaje incompleto.' };
+  const para = (Array.isArray(b.para) ? b.para : []).slice(0, 30).map((x) => String(x).toLowerCase().slice(0, 160));
+  const deCorreo = t(b.de_correo, 160)?.toLowerCase() ?? null;
+  // Dominio externo principal: del remitente si entra; del primer destinatario externo si sale.
+  const dominio = direccion === 'entrante' ? dominioEmpresa(deCorreo) : (para.map(dominioEmpresa).find(Boolean) ?? null);
+  const grupo = await grupoDeDominio(env, dominio);
+  const asunto = t(b.asunto, 300);
+  const id = `${buzon}|${carpeta}|${uid}`;
+  const adjuntos = (Array.isArray(b.adjuntos) ? b.adjuntos : []).slice(0, 30) as Record<string, unknown>[];
+  const etiquetas = (Array.isArray(b.etiquetas) ? b.etiquetas : []).slice(0, 10).map((x) => String(x).slice(0, 20));
+  const stmts = [
+    env.DB.prepare(
+      `INSERT INTO ar_correo (id, buzon, responsable, carpeta, uid, message_id, in_reply_to, hilo, direccion, fecha, de_nombre, de_correo, para, dominio, grupo, asunto, extracto, etiquetas, masivo, creado)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`,
+    ).bind(
+      id,
+      buzon,
+      t(b.responsable, 60),
+      carpeta,
+      uid,
+      t(b.message_id, 300),
+      t(b.in_reply_to, 300),
+      claveHilo(asunto, dominio),
+      direccion,
+      new Date(fecha).toISOString(),
+      t(b.de_nombre, 120),
+      deCorreo,
+      JSON.stringify(para),
+      dominio,
+      grupo,
+      asunto,
+      t(b.extracto, 600),
+      JSON.stringify(etiquetas),
+      b.masivo === true ? 1 : 0,
+      iso(),
+    ),
+  ];
+  const validos = adjuntos.filter((a) => typeof a.sha === 'string' && /^[0-9a-f]{64}$/.test(a.sha) && t(a.nombre, 200));
+  for (const a of validos)
+    stmts.push(
+      env.DB.prepare('INSERT INTO ar_correo_adjunto (correo_id, sha, nombre, mime, bytes) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING').bind(
+        id,
+        a.sha,
+        t(a.nombre, 200),
+        t(a.mime, 100),
+        Number.isFinite(Number(a.bytes)) ? Number(a.bytes) : null,
+      ),
+    );
+  await env.DB.batch(stmts);
+  const shas = validos.map((a) => String(a.sha));
+  const ya = shas.length
+    ? new Set(
+        (
+          await env.DB.prepare(`SELECT sha FROM ar_archivo WHERE completo = 1 AND sha IN (${shas.map(() => '?').join(',')})`)
+            .bind(...shas)
+            .all<{ sha: string }>()
+        ).results.map((r) => r.sha),
+      )
+    : new Set<string>();
+  return { id, grupo, adjuntos_faltantes: shas.filter((s) => !ya.has(s)) };
+}
+
+export async function rutasArgosMail(request: Request, env: Env, path: string): Promise<Response | null> {
+  if (!path.startsWith('/api/argos-mail/')) return null;
+  if (!(await tokenValido(request, env))) return error(401, 'unauthorized', 'private', 'Token de ARGOS Mail no válido.');
+  const ok = (d: Record<string, unknown>) => json({ ok: true, ...d }, { surface: 'private' });
+  const sub = path.slice('/api/argos-mail'.length);
+  const body = async () => ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+
+  if (sub === '/mensaje' && request.method === 'POST') {
+    const r = await guardarMensaje(env, await body());
+    return 'error' in r ? error(400, 'invalid', 'private', String(r.error)) : ok(r);
+  }
+  const arch = sub.match(/^\/archivo\/([0-9a-f]{64})$/);
+  if (arch && request.method === 'PUT') {
+    const r = await guardarArchivo(env, arch[1], request, 'correo');
+    return r instanceof Response ? r : ok(r);
+  }
+  if (sub === '/conocidos' && request.method === 'POST') {
+    // Para reanudar sin duplicar: qué uid de esta carpeta ya están en ARGOS.
+    const b = await body();
+    const buzon = t(b.buzon, 120)?.toLowerCase(),
+      carpeta = t(b.carpeta, 200);
+    if (!buzon || !carpeta) return error(400, 'invalid', 'private', 'Falta buzón o carpeta.');
+    const r = await env.DB.prepare('SELECT uid FROM ar_correo WHERE buzon = ? AND carpeta = ?').bind(buzon, carpeta).all<{ uid: number }>();
+    return ok({ uids: r.results.map((x) => x.uid) });
+  }
+  if (sub === '/corrida' && request.method === 'POST') {
+    const b = await body();
+    const id = t(b.id, 60);
+    const estado = ['en_curso', 'ok', 'sesion_vencida', 'error', 'alerta_lectura'].includes(String(b.estado)) ? String(b.estado) : null;
+    if (!id || !estado) return error(400, 'invalid', 'private', 'Corrida no válida.');
+    const detalle = t(typeof b.detalle === 'string' ? b.detalle : JSON.stringify(b.detalle ?? null), 4000);
+    await env.DB.prepare(
+      `INSERT INTO ar_mail_corrida (id, inicio, fin, estado, detalle) VALUES (?,?,?,?,?)
+       ON CONFLICT(id) DO UPDATE SET fin = excluded.fin, estado = excluded.estado, detalle = excluded.detalle`,
+    )
+      .bind(id, iso(), estado === 'en_curso' ? null : iso(), estado, detalle)
+      .run();
+    if (estado === 'sesion_vencida')
+      await avisarArgos(env, 'ARGOS Mail no pudo entrar a SiteGround: la sesión venció. Abre ARGOS Mail en tu laptop con «Iniciar sesión» y vuelve a entrar.');
+    if (estado === 'alerta_lectura')
+      await avisarArgos(env, 'ARGOS Mail se detuvo por seguridad: notó un cambio en los correos sin leer durante la lectura. No siguió con ningún buzón. Revisa el detalle en ARGOS.');
+    if (estado === 'error') await avisarArgos(env, `ARGOS Mail tuvo un problema y se detuvo: ${(detalle ?? '').slice(0, 300)}`);
+    return ok({ id, estado });
+  }
+  return error(404, 'not_found', 'private', 'Ruta de ARGOS Mail no encontrada.');
+}

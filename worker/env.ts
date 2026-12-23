@@ -26,6 +26,11 @@ export interface Env {
   TELEGRAM_BOT_TOKEN?: string;
   /** Número del chat privado del propietario con el bot. Secreto del Worker. */
   TELEGRAM_CHAT_ID?: string;
+  /** ARGOS Mail (lector de la laptop): token largo, solo en secretos. */
+  ARGOS_MAIL_TOKEN?: string;
+  /** Bot de Telegram de ARGOS (separado del de ARC) y el chat del dueño. */
+  ARGOS_TELEGRAM_TOKEN?: string;
+  ARGOS_TELEGRAM_CHAT?: string;
   /** Solo para pruebas locales; en producción es https://api.telegram.org. */
   TELEGRAM_API?: string;
   /** Token de GitHub de solo lectura sobre el repositorio privado de clases. Secreto del Worker; nunca en el repositorio. */
