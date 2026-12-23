@@ -1,0 +1,60 @@
+// ARGOS Mail · decide qué correo es empresarial ANTES de que salga de la laptop. Lo personal no se envía.
+// Puro (sin red ni disco) para poder probarlo.
+
+const LIBRES = new Set(['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'yahoo.es', 'live.com', 'icloud.com', 'msn.com', 'hotmail.es', 'outlook.es', 'protonmail.com', 'gmail.es']);
+export const PROPIO = 'caene.org.pe';
+
+export function dominioEmpresa(correo) {
+  const d = String(correo ?? '').toLowerCase().split('@')[1]?.trim();
+  if (!d || LIBRES.has(d) || d === PROPIO || d.endsWith('.' + PROPIO)) return null;
+  return d;
+}
+
+// Carpetas que NUNCA se abren: spam, papelera, borradores y cualquier nombre sospechoso.
+const PROHIBIDA = /(spam|junk|basura|correo no deseado|no deseado|trash|papelera|eliminad|deleted|borrador|draft|virus|phish|malware|cuarentena|quarantine|sospech|suspicious|fraude|scam|archive\.spam)/i;
+/** Carpetas permitidas: Entrada, Enviados y las carpetas propias (de empresas), nunca las prohibidas. */
+export function carpetasPermitidas(todas, env = {}) {
+  const fijas = new Set([env.junk_mailbox, env.trash_mailbox, env.drafts_mailbox].filter(Boolean));
+  return todas.filter((c) => !fijas.has(c) && !PROHIBIDA.test(c) && (c === 'INBOX' || c === env.sent_mailbox || /^INBOX[./]/.test(c) || !c.includes('INBOX')));
+}
+export const esEnviados = (c, env = {}) => c === env.sent_mailbox || /(^|[./])(sent|enviados|sent items|elementos enviados)$/i.test(c);
+export const esCarpetaEmpresa = (c, env = {}) => c !== 'INBOX' && !esEnviados(c, env);
+
+const ETIQUETAS = [
+  ['oc', /\b(orden(es)?\s+de\s+compra|purchase\s+order)\b|\bO\.?C\.?\s*(n[°ºo.]*\s*)?\d{6,}|\bOC\b/],
+  ['os', /\borden(es)?\s+de\s+servicio\b|\bO\.?S\.?\s*(n[°ºo.]*\s*)?\d{6,}/i],
+  ['hes', /\bHES\b|hoja\s+de\s+entrada|entrada\s+de\s+servicio/i],
+  ['contrato', /\bcontrato|\badenda|\bconvenio/i],
+  ['factura', /\bfactura|nota\s+de\s+cr[eé]dito|comprobante\s+electr/i],
+  ['pago', /\bconstancia\s+de\s+(pago|dep[oó]sito)|\babono\b|transferencia|\bdetracci[oó]n|\bpago\s+(realizado|efectuado|programado)/i],
+  ['propuesta', /\bpropuesta|\bcotizaci[oó]n|\bauspicio|\bpatrocinio/i],
+  ['acta', /\bacta\s+de\s+conformidad|\bconformidad\s+de\s+servicio/i],
+];
+export function etiquetas(texto) {
+  return ETIQUETAS.filter(([, re]) => re.test(texto)).map(([k]) => k);
+}
+
+const ADJUNTO_UTIL = /\.(pdf|docx?|xlsx?|png|jpe?g)$/i;
+export const adjuntoUtil = (a) => ADJUNTO_UTIL.test(a.nombre ?? '') && a.bytes > 0 && a.bytes <= 25 * 1024 * 1024 && !a.enLinea;
+
+/**
+ * m: { carpeta, env, de, para[], cc[], asunto, texto, adjuntos[{nombre,bytes,enLinea}], cabeceras{} }
+ * → { relevante, motivo, direccion, masivo, etiquetas }
+ */
+export function clasificar(m) {
+  const direccion = esEnviados(m.carpeta, m.env) ? 'saliente' : 'entrante';
+  const h = m.cabeceras ?? {};
+  const de = String(m.de ?? '').toLowerCase();
+  const masivo = Boolean(h['list-unsubscribe'] || /bulk|list|junk/i.test(String(h.precedence ?? '')) || /(no-?reply|newsletter|mailer|notificaciones?@|marketing@)/.test(de));
+  const util = (m.adjuntos ?? []).filter(adjuntoUtil);
+  const et = etiquetas([m.asunto, ...util.map((a) => a.nombre), (m.texto ?? '').slice(0, 4000)].join('\n'));
+  const externos = [de, ...(m.para ?? []), ...(m.cc ?? [])].map(dominioEmpresa).filter(Boolean);
+  const base = { direccion, masivo, etiquetas: et };
+  if (esCarpetaEmpresa(m.carpeta, m.env)) return { ...base, relevante: true, motivo: 'carpeta de empresa' };
+  if (externos.length && !masivo) return { ...base, relevante: true, motivo: 'conversación con empresa' };
+  if (et.length && (util.length || externos.length)) return { ...base, relevante: true, motivo: 'documento empresarial' };
+  return { ...base, relevante: false, motivo: masivo ? 'masivo' : externos.length ? 'sin señales' : 'personal o interno' };
+}
+
+/** Texto corto para ARGOS (sin firmas largas ni espacios). */
+export const extracto = (t) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 600);

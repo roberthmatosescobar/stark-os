@@ -16,6 +16,7 @@ import {
   type Comprobante,
   type Emisor,
 } from './argos-calculo';
+import { dominioEmpresa, nivel, sinRespuesta, type CorreoHilo } from './argos-seguimiento';
 
 const iso = () => new Date().toISOString();
 const PARTE = 1_500_000; // bytes por fila de D1
@@ -56,6 +57,52 @@ function vistaAnios(calc: Calculo) {
     por_emisor: { HIST: s(a.por_emisor.HIST), CC: s(a.por_emisor.CC), CEE: s(a.por_emisor.CEE) },
     cartera: a.cartera,
   }));
+}
+
+
+/** Fecha de hoy en Lima (UTC−5, sin horario de verano). */
+export const hoyLima = (ms = Date.now()) => new Date(ms - 5 * 3600e3).toISOString().slice(0, 10);
+
+/** Quién está atrasado y en qué: compromisos escalonados y correos de empresas sin respuesta. */
+export async function seguimiento(env: Env, hoy = hoyLima()) {
+  const [filas, obl, correos, corrida] = await Promise.all([
+    cargar(env),
+    env.DB.prepare("SELECT id, grupo, tipo, descripcion, fecha, monto_c, moneda, estado, responsable, parte FROM ar_obligacion WHERE estado IN ('pendiente','sin_verificar') AND fecha IS NOT NULL").all<
+      Record<string, any>
+    >(),
+    env.DB.prepare('SELECT hilo, direccion, fecha, masivo, responsable, grupo, asunto, de_correo, dominio FROM ar_correo WHERE fecha >= ?')
+      .bind(new Date(Date.parse(hoy) - 120 * 864e5).toISOString())
+      .all<CorreoHilo>(),
+    env.DB.prepare('SELECT inicio, fin, estado, detalle FROM ar_mail_corrida ORDER BY inicio DESC LIMIT 1').first<Record<string, unknown>>(),
+  ]);
+  const nombres = new Map(calcular(filas).grupos.map((g) => [g.grupo, g.nombre]));
+  const compromisos = obl.results
+    .map((o) => ({
+      id: o.id as string,
+      grupo: o.grupo as string,
+      nombre: nombres.get(o.grupo) ?? o.grupo,
+      tipo: o.tipo as string,
+      descripcion: o.descripcion as string,
+      fecha: o.fecha as string,
+      monto: o.monto_c == null ? null : Number(o.monto_c) / 100,
+      moneda: o.moneda as string | null,
+      estado: o.estado as string,
+      responsable: (o.responsable as string | null) ?? (o.parte === 'contraparte' ? 'Roberth (seguimiento)' : 'Roberth'),
+      nivel: nivel(o.fecha, hoy),
+    }))
+    .filter((o) => o.nivel)
+    .sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const pendientes = sinRespuesta(correos.results, hoy).map((p) => ({ ...p, nombre: p.grupo ? (nombres.get(p.grupo) ?? p.grupo) : p.dominio }));
+  const por: Record<string, { atrasados: number; criticos: number; por_vencer: number; sin_respuesta: number }> = {};
+  const de = (n: string) => (por[n] ??= { atrasados: 0, criticos: 0, por_vencer: 0, sin_respuesta: 0 });
+  for (const c of compromisos) {
+    const x = de(c.responsable);
+    if (c.nivel === 'critico') x.criticos++;
+    else if (c.nivel === 'atrasado') x.atrasados++;
+    else x.por_vencer++;
+  }
+  for (const p of pendientes) for (const r of p.responsables) de(r).sin_respuesta++;
+  return { hoy, compromisos, sin_respuesta: pendientes, por_responsable: por, corrida: corrida ?? null };
 }
 
 async function resumen(env: Env) {
@@ -156,11 +203,18 @@ async function organizaciones(env: Env, url: URL) {
 
 async function ficha(env: Env, grupo: string) {
   const filas = (await cargar(env)).filter((f) => f.grupo === grupo);
-  const [org, docs, obl, contactos] = await Promise.all([
+  const [org, docs, obl, contactos, correos] = await Promise.all([
     env.DB.prepare('SELECT * FROM ar_org WHERE grupo = ?').bind(grupo).first<Record<string, unknown>>(),
     env.DB.prepare('SELECT * FROM ar_documento WHERE grupo = ? ORDER BY fecha IS NULL, fecha').bind(grupo).all<Record<string, unknown>>(),
     env.DB.prepare('SELECT * FROM ar_obligacion WHERE grupo = ? ORDER BY fecha IS NULL, fecha').bind(grupo).all<Record<string, unknown>>(),
     env.DB.prepare('SELECT * FROM ar_contacto WHERE grupo = ? ORDER BY nombre').bind(grupo).all<Record<string, unknown>>(),
+    env.DB.prepare(
+      `SELECT c.id, c.buzon, c.responsable, c.carpeta, c.direccion, c.fecha, c.de_nombre, c.de_correo, c.asunto, c.extracto, c.etiquetas,
+         (SELECT json_group_array(json_object('sha', a.sha, 'nombre', a.nombre)) FROM ar_correo_adjunto a WHERE a.correo_id = c.id) AS adjuntos
+       FROM ar_correo c WHERE c.grupo = ? AND c.masivo = 0 ORDER BY c.fecha DESC LIMIT 40`,
+    )
+      .bind(grupo)
+      .all<Record<string, unknown>>(),
   ]);
   if (!filas.length && !org) return null;
   const calc = calcular(filas);
@@ -203,6 +257,11 @@ async function ficha(env: Env, grupo: string) {
     documentos: docs.results.map(conArchivo),
     obligaciones: obl.results.map((o) => ({ ...o, monto: o.monto_c == null ? null : Number(o.monto_c) / 100 })),
     contactos: contactos.results,
+    correos: correos.results.map((c) => ({
+      ...c,
+      etiquetas: JSON.parse(String(c.etiquetas ?? '[]')),
+      adjuntos: (JSON.parse(String(c.adjuntos ?? '[]')) as { sha: string; nombre: string }[]).map((a) => ({ ...a, disponible: archivos.has(a.sha) })),
+    })),
   };
 }
 
@@ -285,7 +344,7 @@ async function importar(env: Env, b: Record<string, unknown>) {
   return { importacion: simular ? null : id, simulacion: simular, filas: filas.length, nuevos: entran.length, repetidos, conflictos: rechazos.length, rechazos: rechazos.slice(0, 50), pdf_pendientes: pdfPendientes };
 }
 
-async function guardarArchivo(env: Env, sha: string, request: Request): Promise<Response | Record<string, unknown>> {
+export async function guardarArchivo(env: Env, sha: string, request: Request, origenFijo?: 'correo'): Promise<Response | Record<string, unknown>> {
   const ya = await env.DB.prepare('SELECT completo FROM ar_archivo WHERE sha = ?').bind(sha).first<{ completo: number }>();
   if (ya?.completo) return { sha, repetido: true };
   const buf = new Uint8Array(await request.arrayBuffer());
@@ -294,7 +353,7 @@ async function guardarArchivo(env: Env, sha: string, request: Request): Promise<
   if (digest !== sha) return error(400, 'invalid', 'private', 'La huella del archivo no coincide: no se guardó.');
   const mime = buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46 ? 'application/pdf' : (request.headers.get('Content-Type') ?? 'application/octet-stream').slice(0, 80);
   const nombre = (decodeURIComponent(request.headers.get('X-Nombre') ?? '') || `${sha.slice(0, 12)}.pdf`).replace(/[^\p{L}\p{N} ._()-]/gu, '').slice(0, 120);
-  const origen = de(['paquete', 'correo', 'manual'] as const, request.headers.get('X-Origen')) ?? 'manual';
+  const origen = origenFijo ?? de(['paquete', 'manual'] as const, request.headers.get('X-Origen')) ?? 'manual';
   const partes = Math.ceil(buf.length / PARTE);
   const stmts = [
     env.DB.prepare('DELETE FROM ar_archivo_parte WHERE sha = ?').bind(sha),
@@ -393,9 +452,9 @@ async function guardarExpediente(env: Env, b: Record<string, unknown>) {
     const monto = d.monto == null ? null : Math.round(Number(d.monto) * 100);
     stmts.push(
       env.DB.prepare(
-        `INSERT INTO ar_obligacion (id, grupo, documento_id, parte, tipo, descripcion, fecha, monto_c, moneda, estado, evidencia, creado, actualizado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+        `INSERT INTO ar_obligacion (id, grupo, documento_id, parte, tipo, descripcion, fecha, monto_c, moneda, estado, evidencia, responsable, creado, actualizado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
          ON CONFLICT(id) DO UPDATE SET documento_id=excluded.documento_id, parte=excluded.parte, tipo=excluded.tipo, descripcion=excluded.descripcion, fecha=excluded.fecha, monto_c=excluded.monto_c,
-           moneda=excluded.moneda, estado=excluded.estado, evidencia=excluded.evidencia, actualizado=excluded.actualizado`,
+           moneda=excluded.moneda, estado=excluded.estado, evidencia=excluded.evidencia, responsable=excluded.responsable, actualizado=excluded.actualizado`,
       ).bind(
         id,
         grupo,
@@ -408,6 +467,7 @@ async function guardarExpediente(env: Env, b: Record<string, unknown>) {
         de(['PEN', 'USD'] as const, d.moneda),
         de(ESTADOS_OBL, d.estado) ?? 'pendiente',
         texto(d.evidencia, 400),
+        texto(d.responsable, 60),
         ahora,
         ahora,
       ),
@@ -426,6 +486,13 @@ async function guardarExpediente(env: Env, b: Record<string, unknown>) {
       ).bind(id, grupo, nombre, texto(d.cargo, 120), texto(d.correo, 160), texto(d.telefono, 40), fuente, texto(d.notas, 600), ahora),
     );
     conts++;
+    // El dominio del correo del contacto enlaza los correos de esa empresa con su ficha.
+    const dom = dominioEmpresa(texto(d.correo, 160));
+    if (dom)
+      stmts.push(
+        env.DB.prepare('INSERT INTO ar_dominio (dominio, grupo, fuente) VALUES (?,?,?) ON CONFLICT(dominio) DO NOTHING').bind(dom, grupo, `contacto ${nombre}`),
+        env.DB.prepare('UPDATE ar_correo SET grupo = ? WHERE dominio = ? AND grupo IS NULL').bind(grupo, dom),
+      );
   }
   await env.DB.batch(stmts);
   return { grupo, documentos: docs, obligaciones: obls, contactos: conts };
@@ -461,6 +528,7 @@ export async function rutasArgos(request: Request, env: Env, path: string): Prom
     const r = await guardarExpediente(env, await cuerpo());
     return 'error' in r ? error(400, 'invalid', 'private', String(r.error)) : ok(r);
   }
+  if (sub === '/seguimiento' && m === 'GET') return ok(await seguimiento(env));
   if (sub === '/revision' && m === 'GET') {
     const r = await env.DB.prepare('SELECT id, momento, documento, motivo, resuelto FROM ar_revision ORDER BY resuelto, momento DESC LIMIT 200').all();
     return ok({ revision: r.results });

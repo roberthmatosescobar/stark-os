@@ -1,0 +1,264 @@
+#!/usr/bin/env node
+// ARGOS Mail · lector diario de los buzones corporativos de CAENE en SiteGround, en SOLO LECTURA.
+// - Entra con la sesión de administrador de SiteGround del dueño (iniciada por él una vez: «--iniciar-sesion»).
+// - Abre cada buzón con «Acceder a Webmail» y lee por la vía de Roundcube que NO marca como leído (viewsource / BODY.PEEK).
+//   Antes y después compara los «sin leer» de cada carpeta: si alguno baja, se detiene y avisa (nunca sigue).
+// - Solo Entrada, Enviados y carpetas de empresas. Nunca Spam, Papelera, Borradores ni carpetas sospechosas.
+// - No mueve, borra, responde ni cambia nada. No abre ni ejecuta adjuntos: solo calcula su huella y los sube.
+// - Solo envía a STARK OS lo empresarial (clasificar.mjs). Lo personal no sale de la laptop.
+// Uso:  node argos-mail.mjs --iniciar-sesion   (una vez, con ventana: inicias sesión en SiteGround)
+//       node argos-mail.mjs                    (la corrida diaria, sin ventana)
+//       node argos-mail.mjs --simular          (revisa y cuenta, sin enviar nada)
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { simpleParser } from 'mailparser';
+import { adjuntoUtil, carpetasPermitidas, clasificar, extracto } from './clasificar.mjs';
+
+const DIR = dirname(fileURLToPath(import.meta.url));
+const CONF = JSON.parse(readFileSync(join(DIR, 'config.json'), 'utf8'));
+const ESTADO_F = join(DIR, 'estado.json');
+const PERFIL = join(DIR, 'perfil-navegador');
+const args = new Set(process.argv.slice(2));
+const SIMULAR = args.has('--simular');
+const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+const log = (...x) => console.log(new Date().toISOString().slice(11, 19), ...x);
+const estado = existsSync(ESTADO_F) ? JSON.parse(readFileSync(ESTADO_F, 'utf8')) : {};
+const guardarEstado = () => writeFileSync(ESTADO_F, JSON.stringify(estado));
+const TOOLS = `https://tools.siteground.com/email?siteId=${CONF.siteId}`;
+
+async function api(metodo, ruta, cuerpo, tipo = 'application/json') {
+  if (SIMULAR) return { ok: true, simulado: true, adjuntos_faltantes: [] };
+  for (let i = 1; i <= 4; i++) {
+    try {
+      const r = await fetch(CONF.app + ruta, {
+        method: metodo,
+        headers: { Authorization: `Bearer ${CONF.token}`, 'Content-Type': tipo },
+        body: tipo === 'application/json' ? JSON.stringify(cuerpo) : cuerpo,
+        signal: AbortSignal.timeout(60_000),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) throw new Error('STARK OS rechazó el token de ARGOS Mail (revisa config.json y el secreto ARGOS_MAIL_TOKEN).');
+      if (r.ok) return j;
+      if (r.status < 500) throw new Error(j.message ?? `HTTP ${r.status}`);
+    } catch (e) {
+      if (i === 4 || /token/.test(String(e.message))) throw e;
+    }
+    await pausa(3000 * i);
+  }
+}
+
+const corrida = { id: randomUUID(), buzones: {} };
+const reportar = (estadoCorrida, detalle) => api('POST', '/api/argos-mail/corrida', { id: corrida.id, estado: estadoCorrida, detalle }).catch((e) => log('No se pudo reportar:', e.message));
+
+async function abrirTools(page) {
+  await page.goto(TOOLS, { waitUntil: 'domcontentloaded' });
+  await page.waitForLoadState('networkidle').catch(() => {});
+  if (page.url().includes('login.siteground.com')) return false;
+  await page.waitForFunction(() => document.body.innerText.includes('@caene.org.pe'), null, { timeout: 60_000 });
+  return true;
+}
+
+/** Abre el webmail del buzón desde Site Tools («Acceder a Webmail»), en la misma pestaña. Devuelve el frame de Roundcube. */
+async function abrirBuzon(page, correo) {
+  if (!(await abrirTools(page))) return null;
+  // «Cargar más» hasta que aparezca el buzón.
+  for (let i = 0; i < 20; i++) {
+    const hay = await page.evaluate((c) => [...document.querySelectorAll('*')].some((e) => e.children.length === 0 && e.textContent.trim() === c), correo);
+    if (hay) break;
+    const mas = page.getByRole('button', { name: /cargar m[aá]s|load more/i });
+    if (!(await mas.count())) break;
+    await mas.first().click();
+    await pausa(1500);
+  }
+  // El webmail se abre en otra pestaña: se redirige a la misma para seguir con la sesión.
+  await page.evaluate(() => {
+    window.open = (u) => {
+      location.href = u;
+      return null;
+    };
+  });
+  const tarjeta = page.locator('div', { has: page.getByText(correo, { exact: true }) }).filter({ has: page.locator('button') }).last();
+  await tarjeta.scrollIntoViewIfNeeded();
+  await tarjeta.locator('button').last().click();
+  await page.getByText(/acceder a (un correo web|webmail)|log in to webmail/i).first().click();
+  await page.waitForURL(/siteground\.biz\/webmail/, { timeout: 60_000 });
+  const frame = await (async () => {
+    for (let i = 0; i < 60; i++) {
+      const f = page.frames().find((x) => x.url().includes('/webmail/roundcube/'));
+      if (f && (await f.evaluate(() => Boolean(window.rcmail?.env?.request_token)).catch(() => false))) return f;
+      await pausa(1000);
+    }
+    return null;
+  })();
+  if (!frame) throw new Error(`No cargó el webmail de ${correo}.`);
+  const cuenta = await page.evaluate(() => document.body.innerText).catch(() => '');
+  const cuentaFrame = await frame.evaluate(() => document.body.innerText).catch(() => '');
+  if (!cuenta.includes(correo) && !cuentaFrame.includes(correo)) throw new Error(`El webmail abierto no es el de ${correo}: me detengo.`);
+  return frame;
+}
+
+/** Lista una página de una carpeta (sin cambiar orden ni preferencias del usuario). */
+const listar = (frame, carpeta, pagina) =>
+  frame.evaluate(
+    async ({ carpeta, pagina }) => {
+      const rc = window.rcmail;
+      const r = await fetch(`${location.pathname}?_task=mail&_action=list&_mbox=${encodeURIComponent(carpeta)}&_page=${pagina}&_remote=1&_=${Date.now()}`, {
+        headers: { 'X-Roundcube-Request': rc.env.request_token },
+      });
+      const j = await r.json();
+      const uids = [...j.exec.matchAll(/add_message_row\((\d+),/g)].map((m) => Number(m[1]));
+      const sinLeer = Number((j.exec.match(/set_unread_count\("[^"]*",(\d+)/) || [])[1] ?? NaN);
+      return { uids, paginas: j.env?.pagecount ?? 1, total: j.env?.messagecount ?? 0, sinLeer };
+    },
+    { carpeta, pagina },
+  );
+
+/** Correo completo por la vía que no lo marca como leído. */
+const fuente = (frame, carpeta, uid) =>
+  frame.evaluate(
+    async ({ carpeta, uid }) => {
+      const r = await fetch(`${location.pathname}?_task=mail&_action=viewsource&_uid=${uid}&_mbox=${encodeURIComponent(carpeta)}&_extwin=1`, { credentials: 'same-origin' });
+      return r.ok ? await r.text() : null;
+    },
+    { carpeta, uid },
+  );
+
+async function sinLeerPorCarpeta(frame, carpetas) {
+  const out = {};
+  for (const c of carpetas) out[c] = (await listar(frame, c, 1)).sinLeer;
+  return out;
+}
+
+async function procesarBuzon(page, { correo, responsable }) {
+  const frame = await abrirBuzon(page, correo);
+  if (!frame) return 'sesion_vencida';
+  const env = await frame.evaluate(() => {
+    const e = window.rcmail.env;
+    return { carpetas: Object.keys(e.mailboxes || {}), sent_mailbox: e.sent_mailbox, junk_mailbox: e.junk_mailbox, trash_mailbox: e.trash_mailbox, drafts_mailbox: e.drafts_mailbox };
+  });
+  const carpetas = carpetasPermitidas(env.carpetas, env);
+  log(`${correo}: ${carpetas.length} carpetas permitidas de ${env.carpetas.length}`);
+  const antes = await sinLeerPorCarpeta(frame, carpetas);
+  const st = (estado[correo] ??= {});
+  const r = { carpetas: carpetas.length, revisados: 0, enviados: 0, personales: 0, adjuntos: 0, omitidos_grandes: 0 };
+  for (const carpeta of carpetas) {
+    const hechos = new Set(st[carpeta] ?? []);
+    const conocidos = await api('POST', '/api/argos-mail/conocidos', { buzon: correo, carpeta });
+    for (const u of conocidos.uids ?? []) hechos.add(u);
+    const p1 = await listar(frame, carpeta, 1);
+    const todos = new Set(p1.uids);
+    for (let p = 2; p <= p1.paginas; p++) {
+      (await listar(frame, carpeta, p)).uids.forEach((u) => todos.add(u));
+      await pausa(CONF.pausaMs ?? 300);
+    }
+    const nuevos = [...todos].filter((u) => !hechos.has(u)).sort((a, b) => a - b);
+    log(`  ${carpeta}: ${todos.size} correos, ${nuevos.length} nuevos`);
+    for (const uid of nuevos) {
+      const raw = await fuente(frame, carpeta, uid);
+      await pausa(CONF.pausaMs ?? 300);
+      if (raw == null) continue;
+      if (raw.length > 40 * 1024 * 1024) {
+        r.omitidos_grandes++;
+        hechos.add(uid);
+        continue;
+      }
+      const m = await simpleParser(Buffer.from(raw, 'utf8'), { skipHtmlToText: false, skipTextLinks: true });
+      const adjuntos = (m.attachments ?? []).map((a) => ({ nombre: a.filename ?? '', bytes: a.size, mime: a.contentType, enLinea: a.contentDisposition === 'inline' && !a.filename, contenido: a.content }));
+      const de = m.from?.value?.[0]?.address ?? '';
+      const para = (m.to?.value ?? []).map((x) => x.address).filter(Boolean);
+      const cc = (m.cc?.value ?? []).map((x) => x.address).filter(Boolean);
+      const cab = Object.fromEntries([...(m.headers ?? new Map())].map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]));
+      const c = clasificar({ carpeta, env, de, para, cc, asunto: m.subject ?? '', texto: m.text ?? '', adjuntos, cabeceras: cab });
+      r.revisados++;
+      if (!c.relevante) {
+        r.personales++;
+      } else {
+        const utiles = adjuntos.filter(adjuntoUtil).map((a) => ({ ...a, sha: createHash('sha256').update(a.contenido).digest('hex') }));
+        const res = await api('POST', '/api/argos-mail/mensaje', {
+          buzon: correo,
+          responsable,
+          carpeta,
+          uid,
+          message_id: m.messageId ?? null,
+          in_reply_to: m.inReplyTo ?? null,
+          direccion: c.direccion,
+          fecha: (m.date ?? new Date()).toISOString(),
+          de_nombre: m.from?.value?.[0]?.name ?? null,
+          de_correo: de,
+          para: [...para, ...cc],
+          asunto: m.subject ?? '',
+          extracto: extracto(m.text),
+          etiquetas: c.etiquetas,
+          masivo: c.masivo,
+          adjuntos: utiles.map(({ nombre, bytes, mime, sha }) => ({ nombre, bytes, mime, sha })),
+        });
+        for (const sha of res.adjuntos_faltantes ?? []) {
+          const a = utiles.find((x) => x.sha === sha);
+          if (!a) continue;
+          await fetch(`${CONF.app}/api/argos-mail/archivo/${sha}`, {
+            method: 'PUT',
+            headers: { Authorization: `Bearer ${CONF.token}`, 'Content-Type': a.mime || 'application/octet-stream', 'X-Nombre': encodeURIComponent(a.nombre) },
+            body: a.contenido,
+          });
+          r.adjuntos++;
+        }
+        r.enviados++;
+      }
+      hechos.add(uid);
+      st[carpeta] = [...hechos];
+      if (r.revisados % 20 === 0) guardarEstado();
+    }
+    st[carpeta] = [...hechos];
+    guardarEstado();
+  }
+  // Salvaguarda: ningún «sin leer» puede haber bajado por esta lectura.
+  const despues = await sinLeerPorCarpeta(frame, carpetas);
+  const bajaron = carpetas.filter((c) => Number.isFinite(antes[c]) && Number.isFinite(despues[c]) && despues[c] < antes[c]);
+  if (bajaron.length) {
+    corrida.buzones[correo] = { ...r, alerta: bajaron.map((c) => `${c}: ${antes[c]} → ${despues[c]}`) };
+    return 'alerta_lectura';
+  }
+  corrida.buzones[correo] = r;
+  log(`${correo}: revisados ${r.revisados}, empresariales ${r.enviados}, personales descartados ${r.personales}, adjuntos ${r.adjuntos}`);
+  return 'ok';
+}
+
+async function main() {
+  mkdirSync(PERFIL, { recursive: true });
+  if (args.has('--iniciar-sesion')) {
+    const ctx = await chromium.launchPersistentContext(PERFIL, { headless: false });
+    const page = ctx.pages()[0] ?? (await ctx.newPage());
+    await page.goto(TOOLS);
+    console.log('Inicia sesión en SiteGround en la ventana (marca «Stay logged in»). Cuando veas la lista de buzones, ciérrala.');
+    await page.waitForFunction(() => document.body?.innerText.includes('@caene.org.pe'), null, { timeout: 15 * 60_000 }).catch(() => {});
+    await ctx.close();
+    console.log('Listo: la sesión quedó guardada solo en esta laptop.');
+    return;
+  }
+  const ctx = await chromium.launchPersistentContext(PERFIL, { headless: !args.has('--ver') });
+  const page = ctx.pages()[0] ?? (await ctx.newPage());
+  await reportar('en_curso', { inicio: new Date().toISOString() });
+  let final = 'ok';
+  try {
+    for (const b of CONF.buzones) {
+      const e = await procesarBuzon(page, b);
+      if (e !== 'ok') {
+        final = e;
+        break; // sesión vencida o alerta de lectura: no se toca ningún buzón más
+      }
+    }
+  } catch (err) {
+    final = 'error';
+    corrida.error = String(err?.message ?? err).slice(0, 500);
+  } finally {
+    await ctx.close().catch(() => {});
+  }
+  await reportar(final, corrida);
+  log('Fin:', final, SIMULAR ? '(simulación: no se envió nada)' : '');
+  process.exitCode = final === 'ok' ? 0 : 1;
+}
+
+main();

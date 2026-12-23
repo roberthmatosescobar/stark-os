@@ -1,0 +1,16 @@
+{
+  "name": "argos-mail",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Lector diario en solo lectura de los buzones corporativos de CAENE para ARGOS (STARK OS).",
+  "scripts": {
+    "iniciar-sesion": "node argos-mail.mjs --iniciar-sesion",
+    "simular": "node argos-mail.mjs --simular",
+    "leer": "node argos-mail.mjs"
+  },
+  "dependencies": {
+    "mailparser": "^3.7.2",
+    "playwright": "^1.49.1"
+  }
+}

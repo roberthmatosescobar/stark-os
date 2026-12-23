@@ -90,6 +90,27 @@ export interface FichaArgos {
   }[];
   obligaciones: { id: string; parte: string; tipo: string; descripcion: string; fecha: string | null; monto: number | null; moneda: string | null; estado: string; evidencia: string | null }[];
   contactos: { id: string; nombre: string; cargo: string | null; correo: string | null; telefono: string | null; fuente: string; notas: string | null }[];
+  correos?: {
+    id: string;
+    buzon: string;
+    responsable: string | null;
+    carpeta: string;
+    direccion: 'entrante' | 'saliente';
+    fecha: string;
+    de_nombre: string | null;
+    de_correo: string | null;
+    asunto: string | null;
+    extracto: string | null;
+    etiquetas: string[];
+    adjuntos: { sha: string; nombre: string; disponible: boolean }[];
+  }[];
+}
+export interface SeguimientoArgos {
+  hoy: string;
+  compromisos: { id: string; grupo: string; nombre: string; descripcion: string; fecha: string; monto: number | null; moneda: string | null; responsable: string; nivel: string }[];
+  sin_respuesta: { hilo: string; asunto: string | null; de: string | null; nombre: string | null; grupo: string | null; responsables: string[]; desde: string; dias_habiles: number; nivel: string }[];
+  por_responsable: Record<string, { atrasados: number; criticos: number; por_vencer: number; sin_respuesta: number }>;
+  corrida: { inicio: string; fin: string | null; estado: string } | null;
 }
 
 const nf = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
