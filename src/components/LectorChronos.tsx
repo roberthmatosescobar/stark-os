@@ -27,7 +27,7 @@ import { IDIOMAS_TRADUCCION } from '../../worker/chronos-consulta';
 import { BuscarObra } from './BuscarObra';
 import { CLAVE_VELOCIDAD, formatoMin, minutosRestantes, ubicacion } from '../lib/lectura';
 export { minutosRestantes, ubicacion } from '../lib/lectura';
-import { crearCurl, type Curl } from './PasoDePagina';
+import { crearCurl, zonaDe, type Curl, type Zona } from './PasoDePagina';
 import { Escuchar } from './Escuchar';
 
 // ── Ajustes (se guardan solo en este navegador) ──────────────────────────────
@@ -594,9 +594,9 @@ export function LectorChronos({ id, cerrar, inicio, titulo: tituloLibro }: { id:
     return c;
   };
   const dosCuadros = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-  const nuevoCurl = (frente: HTMLElement, debajo?: HTMLElement, arriba = false) => {
+  const nuevoCurl = (frente: HTMLElement, debajo?: HTMLElement, zona: Zona = 'abajo') => {
     curl.current?.quitar();
-    const c = crearCurl(capaCurl.current!, frente, { fondo: pg.fondo, oscuro: pg.oscuro, debajo, arriba });
+    const c = crearCurl(capaCurl.current!, frente, { fondo: pg.fondo, oscuro: pg.oscuro, debajo, zona });
     curl.current = c;
     setGiros((g) => g + 1);
     return c;
@@ -608,7 +608,7 @@ export function LectorChronos({ id, cerrar, inicio, titulo: tituloLibro }: { id:
   // Al volver a un capítulo anterior, la hoja se despliega cuando el capítulo ya está a la vista.
   const curlPendiente = useRef<HTMLElement | null>(null);
 
-  function pasar(dir: 1 | -1, arriba = false) {
+  function pasar(dir: 1 | -1, zona: Zona = 'abajo') {
     if (!capOk || !t) return;
     setSel(null);
     setConsulta(null);
@@ -629,7 +629,7 @@ export function LectorChronos({ id, cerrar, inicio, titulo: tituloLibro }: { id:
     if (!usaCurl()) return cambiar(); // «Deslizar» lo hace la transición del texto; «Ninguna», directo.
     if (dir === 1) {
       // Avanzar: la página actual se levanta desde la esquina y deja ver la siguiente.
-      const c = nuevoCurl(copiaPagina(), undefined, arriba);
+      const c = nuevoCurl(copiaPagina(), undefined, zona);
       cambiar();
       void c.animar(0, 1).then(() => terminarCurl(c));
     } else if (dentro) {
@@ -637,7 +637,7 @@ export function LectorChronos({ id, cerrar, inicio, titulo: tituloLibro }: { id:
       const debajo = copiaPagina();
       cambiar();
       void dosCuadros().then(() => {
-        const c = nuevoCurl(copiaPagina(), debajo, arriba);
+        const c = nuevoCurl(copiaPagina(), debajo, zona);
         c.mover(1);
         void c.animar(1, 0).then(() => terminarCurl(c));
       });
@@ -671,7 +671,7 @@ export function LectorChronos({ id, cerrar, inicio, titulo: tituloLibro }: { id:
     ultimoX: number;
     ultimoT: number;
     vel: number;
-    arriba: boolean;
+    zona: Zona;
   }>(null);
   const alTocar = (e: React.PointerEvent) => {
     toque.current = { x: e.clientX, y: e.clientY, t: Date.now() };
@@ -691,25 +691,25 @@ export function LectorChronos({ id, cerrar, inicio, titulo: tituloLibro }: { id:
       if (destino < 0 || destino >= paginas) return; // entre capítulos se pasa al soltar
       curl.current?.quitar();
       const w = caja.current!.clientWidth;
-      const arriba = yLocal(ini.y) < caja.current!.clientHeight * 0.35;
+      const zona = zonaDe(yLocal(ini.y), caja.current!.clientHeight);
       setSel(null);
       setConsulta(null);
       let listo: Promise<Curl | null>;
       if (dir === 1) {
-        const c = nuevoCurl(copiaPagina(), undefined, arriba);
+        const c = nuevoCurl(copiaPagina(), undefined, zona);
         irPagina(destino);
         listo = Promise.resolve(c);
       } else {
         const debajo = copiaPagina();
         irPagina(destino);
         listo = dosCuadros().then(() => {
-          const c = nuevoCurl(copiaPagina(), debajo, arriba);
+          const c = nuevoCurl(copiaPagina(), debajo, zona);
           c.mover(1, yLocal(e.clientY));
           return c;
         });
       }
       document.getSelection()?.removeAllRanges();
-      const nuevo = { dir, origen: pag, curl: null as Curl | null, listo, w, ultimoX: e.clientX, ultimoT: Date.now(), vel: 0, arriba };
+      const nuevo = { dir, origen: pag, curl: null as Curl | null, listo, w, ultimoX: e.clientX, ultimoT: Date.now(), vel: 0, zona };
       void listo.then((c) => (nuevo.curl = c));
       arrastre.current = nuevo;
       return;
@@ -748,13 +748,13 @@ export function LectorChronos({ id, cerrar, inicio, titulo: tituloLibro }: { id:
     const dx = e.clientX - ini.x,
       dy = e.clientY - ini.y;
     if (document.getSelection()?.toString()) return;
-    const arriba = yLocal(ini.y) < (caja.current?.clientHeight ?? 0) * 0.35;
-    if (!aj.continuo && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - ini.t < 700) return pasar(dx < 0 ? 1 : -1, arriba);
+    const zona = zonaDe(yLocal(ini.y), caja.current?.clientHeight ?? 0);
+    if (!aj.continuo && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - ini.t < 700) return pasar(dx < 0 ? 1 : -1, zona);
     if (Math.abs(dx) > 10 || Math.abs(dy) > 10 || Date.now() - ini.t > 500) return;
     if (m) return setAbierto(res.find((r) => r.id === m.dataset.res) ?? null);
     const w = window.innerWidth;
-    if (!aj.continuo && e.clientX < w * 0.22) return pasar(-1, arriba);
-    if (!aj.continuo && e.clientX > w * 0.78) return pasar(1, arriba);
+    if (!aj.continuo && e.clientX < w * 0.22) return pasar(-1, zona);
+    if (!aj.continuo && e.clientX > w * 0.78) return pasar(1, zona);
     setBarras((v) => !v);
   };
   useEffect(() => {
