@@ -128,24 +128,22 @@ export default {
           ),
       );
     } else if (controller.cron === CRON_SINCRONIZAR) {
+      // Cada tarea corre aunque la anterior falle (antes, un fallo en las noticias saltaba Chronos, clases y resúmenes).
+      const tareas: [string, () => Promise<unknown>][] = [
+        ['edicion', () => sincronizar(env)],
+        ['informes_caene', () => informesDominicales(env)],
+        ['clases', () => sincronizarClases(env)],
+        ['ingles', () => sincronizarIngles(env)],
+        ['chronos', () => sincronizarChronos(env)],
+        ['chronos_resumen', () => resumenChronosAuto(env)],
+        ['audios', () => pregenerarAudios(env)],
+        ['resumen_semanal', () => resumenSemanalAuto(env)],
+      ];
       ctx.waitUntil(
-        sincronizar(env)
-          .then(() => informesDominicales(env))
-          .then(() => sincronizarClases(env))
-          .then(() => sincronizarIngles(env))
-          .then(() => sincronizarChronos(env))
-          .then(() => resumenChronosAuto(env))
-          .then(() => pregenerarAudios(env))
-          .then(() => resumenSemanalAuto(env))
-          .catch((err) =>
-            console.error(
-              JSON.stringify({
-                level: 'warn',
-                evento: 'cron',
-                detalle: err instanceof Error ? err.message : 'error',
-              }),
-            ),
-          ),
+        (async () => {
+          for (const [evento, tarea] of tareas)
+            await tarea().catch((err) => console.error(JSON.stringify({ level: 'warn', evento: `cron_${evento}`, detalle: err instanceof Error ? err.message : 'error' })));
+        })(),
       );
     } else ctx.waitUntil(dispararEdicion(env).then(() => undefined));
   },

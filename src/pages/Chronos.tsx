@@ -4,7 +4,7 @@
 // 0.33: «Libros que menciona» (búsqueda en el texto + Open Library, y «Es un libro» desde el lector).
 // 0.32 (entrega 4): lector del libro completo con resaltados de 5 colores, página y progreso como el Kindle.
 // 0.31 (entrega 3): rutas de lectura, mapa de conexiones, laboratorio de casos con ARC, metas en horas, resumen semanal y escaneo del ISBN.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../lib/api';
 import { Link, useRouter } from '../lib/router';
 import {
@@ -57,9 +57,12 @@ import {
 import { BarraLectura, Estante, Portada, PortadaTipografica } from '../components/EstanteChronos';
 import { Escuchar } from '../components/Escuchar';
 import { EscanerIsbn } from '../components/EscanerIsbn';
-import { LectorChronos } from '../components/LectorChronos';
 import { MencionesLibro } from '../components/MencionesChronos';
-import { convertirEpub } from '../lib/epub';
+import { formatoMin, minutosRestantes, velocidadMedida } from '../lib/lectura';
+// El lector y el conversor de EPUB/PDF se descargan solo cuando los usas: Chronos abre más rápido.
+const LectorChronos = lazy(() => import('../components/LectorChronos').then((m) => ({ default: m.LectorChronos })));
+const convertirLibro = (f: File, bytes: Uint8Array) =>
+  /\.pdf$/i.test(f.name) || f.type === 'application/pdf' ? import('../lib/pdf').then((m) => m.convertirPdf(bytes)) : import('../lib/epub').then((m) => m.convertirEpub(bytes, new DOMParser()));
 import { leerKindle, librosDe, mismoLibro, type Subrayado } from '../../worker/chronos-kindle';
 
 type Vista = 'inicio' | 'biblioteca' | 'progreso' | 'datos' | 'repaso' | 'mapa' | 'casos';
@@ -96,9 +99,10 @@ const fechaDia = new Intl.DateTimeFormat('es-PE', {
 /** «A tu ritmo lo terminas el 12 feb» o el aviso de que el libro está quieto. Nunca inventa una fecha sin datos. */
 function textoRitmo(r: Ritmo, conTotal: boolean): string {
   if (r.alerta) return `Llevas ${r.dias_sin_leer} días sin avanzar este libro.`;
-  if (r.fecha_estimada)
-    return `A tu ritmo (${String(r.paginas_dia).replace('.', ',')} págs. por día) lo terminas el ${fechaDia.format(new Date(`${r.fecha_estimada}T12:00:00Z`)).replace(/\.$/, '')}.`;
-  if (!conTotal) return 'Sin total de páginas no puedo estimar cuándo lo terminas.';
+  const dia = (f: string) => fechaDia.format(new Date(`${f}T12:00:00Z`)).replace(/\.$/, '');
+  if (r.fecha_estimada && r.pct_dia) return `A tu ritmo (${String(r.pct_dia).replace('.', ',')} % por día) lo terminas el ${dia(r.fecha_estimada)}.`;
+  if (r.fecha_estimada) return `A tu ritmo (${String(r.paginas_dia).replace('.', ',')} págs. por día) lo terminas el ${dia(r.fecha_estimada)}.`;
+  if (!conTotal) return 'Aún no hay fecha estimada: lee unos días en Chronos (o registra tu %) y la calculo con tu ritmo real.';
   return 'Sin avance en las últimas dos semanas: aún no hay fecha estimada.';
 }
 const ubicacionNota = (p: string) => (/^\d/.test(p) ? `p. ${p}` : p);
@@ -364,7 +368,8 @@ function Inicio({ d }: { d: EstadoChronos }) {
       )}
       <section aria-label="Esta semana" className="mt-4 grid grid-cols-3 gap-2 text-center">
         {[
-          [d.semana.paginas, 'páginas'],
+          // Si lees EPUB o PDF sin páginas, cuentan los minutos de lectura (los registra el lector solo).
+          d.semana.paginas || !d.semana.minutos ? [d.semana.paginas, 'páginas'] : [d.semana.minutos, 'min leídos'],
           [d.semana.dias, d.semana.dias === 1 ? 'día leído' : 'días leídos'],
           [d.notas, 'notas'],
         ].map(([n, t]) => (
@@ -1485,8 +1490,8 @@ function FichaLibro({ id }: { id: string }) {
 }
 
 // ── Lector: subir el EPUB de un libro (el texto se convierte en tu iPhone y se envía por capítulos) ──
-async function subirEpub(libroId: string, f: File, progreso: (hechos: number, total: number) => void) {
-  const libro = convertirEpub(new Uint8Array(await f.arrayBuffer()), new DOMParser());
+async function subirEpub(libroId: string, f: File, progreso: (hechos: number, total: number) => void, yaConvertido?: Awaited<ReturnType<typeof convertirLibro>>) {
+  const libro = yaConvertido ?? (await convertirLibro(f, new Uint8Array(await f.arrayBuffer())));
   const carga = uid();
   const total = libro.capitulos.length;
   for (const [n, c] of libro.capitulos.entries()) {
@@ -1522,10 +1527,10 @@ function EpubsEnBloque({ libros, recargar }: { libros: EstadoChronos['libros']; 
     setFilas([...out]);
     for (const [i, f] of fs.entries()) {
       try {
-        const meta = convertirEpub(new Uint8Array(await f.arrayBuffer()), new DOMParser());
+        const meta = await convertirLibro(f, new Uint8Array(await f.arrayBuffer()));
         const l =
           libros.find((x) => !x.borrado && meta.titulo && mismoLibro(meta.titulo, x.titulo)) ??
-          libros.find((x) => !x.borrado && mismoLibro(f.name.replace(/\.epub$/i, '').replace(/[_-]+/g, ' '), x.titulo));
+          libros.find((x) => !x.borrado && mismoLibro(f.name.replace(/\.(epub|pdf)$/i, '').replace(/[_-]+/g, ' '), x.titulo));
         if (!l) {
           out[i] = {
             archivo: f.name,
@@ -1546,7 +1551,10 @@ function EpubsEnBloque({ libros, recargar }: { libros: EstadoChronos['libros']; 
               }),
               setFilas([...out])
             ),
+            meta, // ya convertido: no se procesa dos veces
           );
+          // Un PDF trae su número real de páginas: si el libro no lo tenía, se guarda.
+          if ('paginas' in meta && typeof meta.paginas === 'number' && !l.paginas_total) await chronos.editar(l.id, { paginas_total: meta.paginas }).catch(() => undefined);
           out[i] = {
             archivo: f.name,
             libro: l.titulo,
@@ -1565,15 +1573,15 @@ function EpubsEnBloque({ libros, recargar }: { libros: EstadoChronos['libros']; 
     <div className="rounded-2xl border border-white/10 bg-surface p-4">
       <h2 className="font-display text-[19px] font-semibold">Leer tus libros en Chronos</h2>
       <p className="mt-1 text-[14px] leading-relaxed text-muted">
-        Elige uno o varios EPUB: cada uno se une al libro de tu estante con el mismo título y queda listo para leer con resaltados de 5 colores. El texto se convierte en tu iPhone
+        Elige uno o varios EPUB o PDF: cada uno se une al libro de tu estante con el mismo título y queda listo para leer con resaltados de 5 colores. El texto se convierte en tu iPhone
         y se guarda en tu cuenta privada.
       </p>
       <label className={`${boton} mt-3 inline-flex cursor-pointer items-center ${ocupado ? 'pointer-events-none opacity-50' : ''}`}>
-        Elegir EPUB
+        Elegir EPUB o PDF
         <input
           type="file"
           multiple
-          accept=".epub,application/epub+zip"
+          accept=".epub,.pdf,application/epub+zip,application/pdf"
           className="sr-only"
           onChange={(e) => {
             const fs = Array.from(e.target.files ?? []);
@@ -1609,6 +1617,15 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
   const [ocupado, setOcupado] = useState(false);
   const [progreso, setProgreso] = useState<[number, number] | null>(null);
   const pct = avanceDe(l);
+  // Tiempo que te falta, con tu velocidad real medida en el lector de este iPhone (no un promedio genérico).
+  const restante = (() => {
+    const total = lec?.caracteres ?? 0;
+    if (!disponible || !total || pct === null) return null;
+    const v = velocidadMedida();
+    const m = minutosRestantes(Math.round(total * (1 - pct / 100)), v);
+    if (m === null) return 'El tiempo que te falta aparece cuando el lector aprenda tu velocidad (unos minutos de lectura).';
+    return `Te faltan unas ${formatoMin(m)} de lectura a tu velocidad (unas ${Math.round(v.chars / (v.ms / 60_000) / 6)} palabras por minuto).`;
+  })();
   const enviar = async (b: Record<string, unknown>, ok: string) => {
     setOcupado(true);
     try {
@@ -1632,7 +1649,9 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
     setAviso('');
     setProgreso([0, 1]);
     try {
-      const { total } = await subirEpub(l.id, f, (a, b) => setProgreso([a, b]));
+      const { total, libro } = await subirEpub(l.id, f, (a, b) => setProgreso([a, b]));
+      // Un PDF trae su número real de páginas: si el libro no lo tenía, se guarda (sirve para tu avance y la fecha estimada).
+      if ('paginas' in libro && typeof libro.paginas === 'number' && !l.paginas_total) await chronos.editar(l.id, { paginas_total: libro.paginas }).catch(() => undefined);
       setAviso(`Listo: ${total} secciones cargadas. Ya puedes leerlo.`);
       recargar();
     } catch (e) {
@@ -1673,17 +1692,23 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
       <div className="mt-2">
         <BarraLectura libro={l} />
       </div>
+      {!terminado && (ficha.ritmo || restante) && (
+        <div className="mt-2 space-y-0.5 text-[13px] text-muted" data-testid="estimacion">
+          {ficha.ritmo && <p className={ficha.ritmo.alerta ? 'text-amber-300' : ''}>{textoRitmo(ficha.ritmo, !!l.paginas_total)}</p>}
+          {restante && <p>{restante}</p>}
+        </div>
+      )}
 
       {!disponible && !progreso && (
         <div className="mt-3">
           <p className="text-[13px] text-muted">
-            {lec?.incompleto ? 'La carga del EPUB quedó a medias: vuelve a elegirlo.' : 'Agrega el EPUB para leerlo aquí, como en el Kindle.'}
+            {lec?.incompleto ? 'La carga del libro quedó a medias: vuelve a elegir el archivo.' : 'Agrega el EPUB o el PDF para leerlo aquí, como en el Kindle.'}
           </p>
           <label className={`${boton} mt-2 inline-flex cursor-pointer items-center`}>
-            Agregar el EPUB
+            Agregar el EPUB o PDF
             <input
               type="file"
-              accept=".epub,application/epub+zip"
+              accept=".epub,.pdf,application/epub+zip,application/pdf"
               className="sr-only"
               onChange={(e) => {
                 const f = e.target.files?.[0];
@@ -1771,7 +1796,7 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
           Reemplazar el EPUB
           <input
             type="file"
-            accept=".epub,application/epub+zip"
+            accept=".epub,.pdf,application/epub+zip,application/pdf"
             className="sr-only"
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -1784,6 +1809,7 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
       {lec?.origen === 'repo' && <p className="mt-2 text-[12px] text-muted">El texto viene de tu repositorio privado.</p>}
       <Aviso texto={aviso} />
       {abierto && disponible && (
+        <Suspense fallback={<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-bg text-muted">Abriendo el libro…</div>}>
         <LectorChronos
           id={l.id}
           titulo={l.titulo}
@@ -1792,6 +1818,7 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
             recargar();
           }}
         />
+        </Suspense>
       )}
     </section>
   );

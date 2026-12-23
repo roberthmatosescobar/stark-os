@@ -206,7 +206,7 @@ test('lee el libro como en el Kindle: páginas, 5 colores, consulta, página, po
 test('sube el EPUB desde la ficha: se convierte en el iPhone y llega por capítulos', async ({ page }) => {
   const env = await preparar(page, false);
   await page.goto('/explorar/chronos?libro=CH-L');
-  await expect(page.getByText('Agrega el EPUB para leerlo aquí')).toBeVisible();
+  await expect(page.getByText('Agrega el EPUB o el PDF para leerlo aquí')).toBeVisible();
   const xhtml = (t: string, p: string) => `<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>${t}</h1><p>${p}</p><script>alert(1)</script></body></html>`;
   const epub = zipSync({
     mimetype: strToU8('application/epub+zip'),
@@ -225,4 +225,33 @@ test('sube el EPUB desde la ficha: se convierte en el iPhone y llega por capítu
   ]);
   expect(JSON.stringify(env.subidos)).not.toContain('alert');
   expect(new Set(env.subidos.map((s) => s.carga)).size).toBe(1);
+});
+
+test('el resaltado aparece al instante aunque el servidor tarde, y se quita si falla', async ({ page }) => {
+  await preparar(page, true);
+  await rutasConsulta(page);
+  let falla = false;
+  await page.route(/\/api\/private\/chronos\/libro\/CH-L\/resaltado$/, async (r) => {
+    await new Promise((x) => setTimeout(x, 2000)); // servidor lento
+    if (falla) return r.fulfill({ status: 500, json: { ok: false, message: 'Error sintético' } });
+    const b = r.request().postDataJSON();
+    return r.fulfill({ json: { ok: true, resaltado: { id: b.cliente_id, n: b.n, b: b.b, ini: b.ini, b2: b.b2, fin: b.fin, texto: 'x', color: b.color, nota: null, creado: ahora, actualizado: ahora } } });
+  });
+  await page.goto('/explorar/chronos?libro=CH-L');
+  await page.getByRole('button', { name: 'Leer', exact: true }).click();
+  const lector = page.getByRole('dialog', { name: 'Leer Libro sintético' });
+  await expect(lector.getByText('Capítulo uno')).toBeVisible();
+  await seleccionar(page, 2, 0, 16);
+  await page.getByRole('button', { name: 'Colores' }).click();
+  const t0 = Date.now();
+  await page.getByRole('button', { name: 'Resaltar en rosa' }).click();
+  await expect(lector.locator('mark[data-color="rosa"]')).toHaveCount(1, { timeout: 500 });
+  expect(Date.now() - t0).toBeLessThan(1000); // no espera los 2 s del servidor
+  falla = true;
+  await seleccionar(page, 3, 0, 16);
+  await page.getByRole('button', { name: 'Colores' }).click();
+  await page.getByRole('button', { name: 'Resaltar en verde' }).click();
+  await expect(lector.locator('mark[data-color="verde"]')).toHaveCount(1, { timeout: 500 });
+  await expect(lector.locator('mark[data-color="verde"]')).toHaveCount(0, { timeout: 5000 }); // falló: se quita
+  await expect(lector.getByText(/No se guardó el resaltado/)).toBeVisible();
 });

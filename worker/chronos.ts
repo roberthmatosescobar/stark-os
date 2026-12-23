@@ -428,9 +428,9 @@ export function validarEstadoCaso(c: Record<string, unknown>, estado: string): s
 }
 
 async function ritmoDe(env: Env, l: FilaLibro, hoy: string) {
-  const ses = await env.DB.prepare('SELECT ronda, desde, hasta FROM ch_sesion WHERE libro_id = ?1 AND creado >= ?2')
+  const ses = await env.DB.prepare('SELECT ronda, desde, hasta, pct_desde, pct_hasta FROM ch_sesion WHERE libro_id = ?1 AND creado >= ?2')
     .bind(l.id, desdeLima(hoy, VENTANA_RITMO - 1))
-    .all<{ ronda: number; desde: number; hasta: number }>();
+    .all<{ ronda: number; desde: number; hasta: number; pct_desde: number | null; pct_hasta: number | null }>();
   return calcularRitmo(l, ses.results, hoy);
 }
 
@@ -516,7 +516,7 @@ const TABLAS_RESPALDO = ['ch_libro', 'ch_sesion', 'ch_nota', 'ch_coleccion', 'ch
 const TABLAS_NUEVAS = new Set<string>(['ch_repaso', 'ch_intento', 'ch_plan', 'ch_caso', 'ch_resaltado', 'ch_lectura', 'ch_mencion', 'ch_mencion_busqueda', 'ch_marcador']);
 const COLUMNAS: Record<(typeof TABLAS_RESPALDO)[number] | 'ch_portada', string[]> = {
   ch_libro: ['id', 'titulo', 'subtitulo', 'autor', 'edicion', 'isbn', 'idioma', 'area', 'etiquetas', 'formato', 'paginas_total', 'pagina_actual', 'ronda', 'estado', 'paquete_id', 'tiene_portada', 'ultima_lectura', 'archivado', 'borrado', 'creado', 'actualizado', 'porcentaje'],
-  ch_sesion: ['id', 'libro_id', 'ronda', 'desde', 'hasta', 'nota', 'creado', 'minutos'],
+  ch_sesion: ['id', 'libro_id', 'ronda', 'desde', 'hasta', 'nota', 'creado', 'minutos', 'pct_desde', 'pct_hasta'],
   ch_nota: ['id', 'libro_id', 'tipo', 'texto', 'pagina', 'borrado', 'creado', 'actualizado', 'verificada', 'resultado', 'evidencia', 'origen'],
   ch_coleccion: ['id', 'nombre', 'creado'],
   ch_coleccion_libro: ['coleccion_id', 'libro_id'],
@@ -961,7 +961,7 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
         `INSERT INTO ch_lectura (libro_id, n, b, porcentaje, actualizado) VALUES (?1, ?2, ?3, ?4, ?5)
          ON CONFLICT(libro_id) DO UPDATE SET n = excluded.n, b = excluded.b, porcentaje = excluded.porcentaje, actualizado = excluded.actualizado`,
       ).bind(l.id, n, bl, pct, ahora).run();
-      await env.DB.prepare("UPDATE ch_libro SET ultima_lectura = ?1, porcentaje = ?3, estado = CASE WHEN estado = 'pendiente' THEN 'leyendo' ELSE estado END WHERE id = ?2").bind(ahora, l.id, pct).run();
+      await env.DB.prepare("UPDATE ch_libro SET ultima_lectura = ?1, porcentaje = ?3, pagina_actual = CASE WHEN paginas_total > 0 THEN CAST(ROUND(?3 * paginas_total / 100.0) AS INTEGER) ELSE pagina_actual END, estado = CASE WHEN estado = 'pendiente' THEN 'leyendo' ELSE estado END WHERE id = ?2").bind(ahora, l.id, pct).run();
       return ok({ porcentaje: pct });
     }
     // Marcador (la cinta del Kindle): si ya hay uno en ese bloque, se quita.
@@ -1048,11 +1048,11 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
     const parecidas = l.paquete_id ? ideasParecidas(await ideasDeTodos(env), l.id) : {};
     const casos = await env.DB.prepare('SELECT * FROM ch_caso WHERE libro_id = ?1 AND borrado IS NULL ORDER BY creado DESC').bind(l.id).all<FilaCaso>();
     const clave = await claveTexto(env, l);
-    const info = clave ? await env.DB.prepare('SELECT capitulos, recibidos, completo, origen FROM ch_texto_info WHERE libro_id = ?1').bind(clave).first<{ capitulos: number; recibidos: number; completo: string | null; origen: string }>() : null;
+    const info = clave ? await env.DB.prepare('SELECT capitulos, recibidos, completo, origen, caracteres FROM ch_texto_info WHERE libro_id = ?1').bind(clave).first<{ capitulos: number; recibidos: number; completo: string | null; origen: string; caracteres: number }>() : null;
     const pos = await env.DB.prepare('SELECT porcentaje FROM ch_lectura WHERE libro_id = ?1').bind(l.id).first<{ porcentaje: number }>();
     const nRes = await env.DB.prepare('SELECT COUNT(*) AS n FROM ch_resaltado WHERE libro_id = ?1 AND borrado IS NULL').bind(l.id).first<{ n: number }>();
     return ok({
-      lector: { disponible: !!info?.completo, capitulos: info?.capitulos ?? 0, origen: info?.origen ?? null, incompleto: !!info && !info.completo, porcentaje: pos?.porcentaje ?? null, resaltados: nRes?.n ?? 0 },
+      lector: { disponible: !!info?.completo, caracteres: info?.caracteres ?? 0, capitulos: info?.capitulos ?? 0, origen: info?.origen ?? null, incompleto: !!info && !info.completo, porcentaje: pos?.porcentaje ?? null, resaltados: nRes?.n ?? 0 },
       casos: casos.results.map(casoPublico),
       parecidas,
       ritmo: l.estado === 'leyendo' ? await ritmoDe(env, l, fechaLimaDe(ahora)) : null,
@@ -1145,11 +1145,15 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
     let estado: EstadoLibro;
     let pagina: number;
     let porcentajeNuevo: number | null = l.porcentaje;
+    // Desde dónde empezó la sesión: el lector lo manda (porque guarda la posición mientras lees); si no, el % anterior.
+    const pd = Number(b.porcentaje_desde);
+    let pctDesde: number | null = b.porcentaje_desde !== undefined && Number.isFinite(pd) && pd >= 0 && pd <= 100 ? Math.round(pd * 10) / 10 : l.porcentaje;
     if (b.releer) {
       ronda = l.ronda + 1;
       desde = 0;
       pagina = 0;
       porcentajeNuevo = 0;
+      pctDesde = 0;
       estado = 'leyendo';
     } else if (b.terminar) {
       pagina = l.paginas_total ?? l.pagina_actual;
@@ -1177,7 +1181,7 @@ export async function rutasChronos(request: Request, env: Env, path: string): Pr
       if (!(Number.isInteger(minutos) && minutos > 0 && minutos <= 600)) return invalido('Los minutos deben ser un entero entre 1 y 600.');
     }
     await env.DB.batch([
-      env.DB.prepare('INSERT INTO ch_sesion (id, libro_id, ronda, desde, hasta, nota, minutos, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(cliente, l.id, ronda, desde, pagina, nota, minutos, ahora),
+      env.DB.prepare('INSERT INTO ch_sesion (id, libro_id, ronda, desde, hasta, nota, minutos, creado, pct_desde, pct_hasta) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)').bind(cliente, l.id, ronda, desde, pagina, nota, minutos, ahora, pctDesde, porcentajeNuevo),
       env.DB.prepare('UPDATE ch_libro SET pagina_actual = ?1, ronda = ?2, estado = ?3, ultima_lectura = ?4, actualizado = ?4, porcentaje = ?6 WHERE id = ?5').bind(pagina, ronda, estado, ahora, l.id, porcentajeNuevo),
     ]);
     return ok({ pagina, estado, ronda, porcentaje: porcentajeNuevo });

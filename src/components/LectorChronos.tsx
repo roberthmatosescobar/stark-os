@@ -25,6 +25,8 @@ import {
 import { conCursivas, TONO_COLOR } from '../../worker/chronos-lector';
 import { IDIOMAS_TRADUCCION } from '../../worker/chronos-consulta';
 import { BuscarObra } from './BuscarObra';
+import { CLAVE_VELOCIDAD, formatoMin, minutosRestantes, ubicacion } from '../lib/lectura';
+export { minutosRestantes, ubicacion } from '../lib/lectura';
 import { crearCurl, type Curl } from './PasoDePagina';
 import { Escuchar } from './Escuchar';
 
@@ -186,7 +188,6 @@ const TEMAS_BASE: { nombre: string; ajustes: Partial<AjustesLector> }[] = [
 ];
 const CLAVE_AJUSTES = 'chronos-lector-ajustes';
 const CLAVE_TEMAS = 'chronos-lector-temas';
-const CLAVE_VELOCIDAD = 'chronos-lector-velocidad';
 const leerLocal = <T,>(k: string, d: T): T => {
   try {
     const v = localStorage.getItem(k);
@@ -218,16 +219,6 @@ export function paginaEfectiva(a: Pick<AjustesLector, 'pagina' | 'sistema'>, osc
   return a.sistema ? (oscuroSistema ? 'negro' : 'blanco') : a.pagina;
 }
 
-/** Ubicación al estilo Kindle: una cada 150 caracteres (aproximada; el Kindle usa una unidad parecida). */
-export const ubicacion = (caracteres: number) => Math.floor(caracteres / 150) + 1;
-
-/** Minutos que faltan según tu velocidad medida (caracteres por minuto). Sin medición suficiente, null. */
-export function minutosRestantes(caracteres: number, velocidad: { chars: number; ms: number }): number | null {
-  if (velocidad.ms < 3 * 60_000 || velocidad.chars < 2000) return null;
-  const porMin = velocidad.chars / (velocidad.ms / 60_000);
-  return Math.max(1, Math.round(caracteres / porMin));
-}
-const formatoMin = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`);
 
 /** Capítulo y caracteres dentro de él que corresponden a un porcentaje del libro. */
 export function posicionDePorcentaje(caracteres: number[], pct: number): { n: number; resto: number } {
@@ -373,6 +364,7 @@ export function LectorChronos({ id, cerrar, inicio, titulo: tituloLibro }: { id:
   const irAlFinal = useRef(false);
   const ultimo = useRef<{ pos: number; t: number } | null>(null);
   const activo = useRef({ ms: 0, ultimo: Date.now() });
+  const pctInicio = useRef<number | null>(null); // dónde empezó la sesión (para medir tu ritmo en %)
   const caches = useRef(new Map<number, Promise<Cap>>());
   const toque = useRef<{ x: number; y: number; t: number } | null>(null);
 
@@ -517,11 +509,12 @@ export function LectorChronos({ id, cerrar, inicio, titulo: tituloLibro }: { id:
         if (dc > 0 && dc < 6000 && dt > 0 && dt < 120_000) setVelocidad((v) => ({ chars: v.chars + dc, ms: v.ms + dt }));
       }
       ultimo.current = { pos, t: ya };
+      if (pctInicio.current === null && total > 0) pctInicio.current = Math.round((1000 * pos) / total) / 10;
       sumarActividad();
       if (guardarPos.current) clearTimeout(guardarPos.current);
       guardarPos.current = setTimeout(() => void chronos.posicion(id, n, b).catch(() => undefined), 1200);
     },
-    [capOk, antesCap, id, n, sumarActividad],
+    [capOk, antesCap, id, n, sumarActividad, total],
   );
 
   // Al cargar un capítulo: ir al bloque pedido (o a la última página si veníamos de atrás).
@@ -804,37 +797,36 @@ export function LectorChronos({ id, cerrar, inicio, titulo: tituloLibro }: { id:
     return () => document.removeEventListener('selectionchange', f);
   }, [capOk, aj.consultaAuto]);
 
+  // Resaltar es instantáneo: el color aparece en cuanto lo eliges y se guarda en segundo plano (si falla, se quita y avisa).
   async function resaltar(color: Color, nota?: string) {
     if (!sel || !capOk) return;
-    const r = {
-      cliente_id: uid(),
-      n: capOk.n,
-      b: sel.b,
-      ini: sel.ini,
-      b2: sel.b2,
-      fin: sel.fin,
-      color,
-      ...(nota ? { nota } : {}),
-    };
+    const r = { cliente_id: uid(), n: capOk.n, b: sel.b, ini: sel.ini, b2: sel.b2, fin: sel.fin, color, ...(nota ? { nota } : {}) };
+    const ya = new Date().toISOString();
+    const provisional: Resaltado = { id: r.cliente_id, n: r.n, b: r.b, ini: r.ini, b2: r.b2, fin: r.fin, texto: sel.texto, color, nota: nota ?? null, creado: ya, actualizado: ya };
+    setRes((rs) => [...rs, provisional]);
+    document.getSelection()?.removeAllRanges();
+    setSel(null);
+    setConsulta(null);
+    setAj((a) => ({ ...a, color }));
     try {
       const x = await chronos.resaltar(id, r);
-      setRes((rs) => [...rs.filter((y) => y.id !== x.resaltado.id), x.resaltado]);
-      document.getSelection()?.removeAllRanges();
-      setSel(null);
-      setConsulta(null);
-      setAj((a) => ({ ...a, color }));
-      setAviso(`Resaltado en ${NOMBRE_COLOR[color].toLowerCase()}.`);
+      setRes((rs) => rs.map((y) => (y.id === provisional.id ? x.resaltado : y)));
     } catch (e) {
-      setAviso(e instanceof Error ? e.message : 'No pude guardar el resaltado.');
+      setRes((rs) => rs.filter((y) => y.id !== provisional.id));
+      setAviso(e instanceof Error ? `No se guardó el resaltado: ${e.message}` : 'No se guardó el resaltado. Intenta de nuevo.');
     }
   }
+  // Cambiar color, nota o quitar: también al instante, y se revierte si el servidor no responde.
   async function editar(r: Resaltado, b: { color?: Color; nota?: string | null; borrar?: boolean }) {
+    const antes = res;
+    if (b.borrar) setRes((rs) => rs.filter((y) => y.id !== r.id));
+    else setRes((rs) => rs.map((y) => (y.id === r.id ? { ...y, ...(b.color ? { color: b.color } : {}), ...(b.nota !== undefined ? { nota: b.nota } : {}) } : y)));
+    setAbierto(b.borrar ? null : { ...r, ...(b.color ? { color: b.color } : {}), ...(b.nota !== undefined ? { nota: b.nota } : {}) });
     try {
       const x = await chronos.editarResaltado(r.id, b);
-      if (b.borrar) setRes((rs) => rs.filter((y) => y.id !== r.id));
-      else if (x.resaltado) setRes((rs) => rs.map((y) => (y.id === r.id ? x.resaltado! : y)));
-      setAbierto(b.borrar ? null : (x.resaltado ?? null));
+      if (!b.borrar && x.resaltado) setRes((rs) => rs.map((y) => (y.id === r.id ? x.resaltado! : y)));
     } catch (e) {
+      setRes(antes);
       setAviso(e instanceof Error ? e.message : 'No pude cambiar el resaltado.');
     }
   }
@@ -884,7 +876,8 @@ export function LectorChronos({ id, cerrar, inicio, titulo: tituloLibro }: { id:
     sumarActividad();
     const min = Math.round(activo.current.ms / 60_000);
     activo.current.ms = 0;
-    if (min >= 1 && t) void chronos.avance(id, { porcentaje: pct, minutos: Math.min(min, 600) }).catch(() => undefined);
+    if (min >= 1 && t) void chronos.avance(id, { porcentaje: pct, porcentaje_desde: pctInicio.current ?? pct, minutos: Math.min(min, 600) }).catch(() => undefined);
+    pctInicio.current = pct;
   }, [id, pct, t, sumarActividad]);
   useEffect(() => {
     const f = () => document.visibilityState === 'hidden' && enviarSesion();

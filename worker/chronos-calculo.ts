@@ -157,20 +157,28 @@ export const VENTANA_RITMO = 14;
  * avanzar y fecha estimada de término. Sin total de páginas o sin avance reciente no hay fecha: no se inventa.
  */
 export function calcularRitmo(
-  l: { pagina_actual: number; paginas_total: number | null; ultima_lectura: string | null; creado: string },
-  sesionesVentana: { ronda: number; desde: number; hasta: number }[],
+  l: { pagina_actual: number; paginas_total: number | null; ultima_lectura: string | null; creado: string; porcentaje?: number | null },
+  sesionesVentana: { ronda: number; desde: number; hasta: number; pct_desde?: number | null; pct_hasta?: number | null }[],
   hoy: string,
-): { paginas_dia: number; dias_sin_leer: number; fecha_estimada: string | null; alerta: boolean } {
+): { paginas_dia: number; pct_dia: number | null; dias_sin_leer: number; fecha_estimada: string | null; alerta: boolean } {
   const ref = fechaLimaDe(l.ultima_lectura ?? l.creado);
   const dias = Math.max(0, Math.round((Date.parse(`${hoy}T12:00:00Z`) - Date.parse(`${ref}T12:00:00Z`)) / 86_400_000));
   const avance = paginasAvanzadas(sesionesVentana);
   const porDia = avance / VENTANA_RITMO;
+  const enDias = (n: number) => new Date(Date.parse(`${hoy}T12:00:00Z`) + Math.ceil(n) * 86_400_000).toISOString().slice(0, 10);
   let fecha: string | null = null;
+  let pctDia: number | null = null;
   if (l.paginas_total && porDia > 0) {
-    const faltan = Math.max(0, l.paginas_total - l.pagina_actual);
-    fecha = new Date(Date.parse(`${hoy}T12:00:00Z`) + Math.ceil(faltan / porDia) * 86_400_000).toISOString().slice(0, 10);
+    fecha = enDias(Math.max(0, l.paginas_total - l.pagina_actual) / porDia);
+  } else if (!l.paginas_total) {
+    // EPUB o PDF sin total de páginas: el ritmo se mide en porcentaje con lo que avanzaste en las sesiones de la ventana.
+    const pct = sesionesVentana.reduce((a, s) => a + (s.pct_desde !== null && s.pct_desde !== undefined && s.pct_hasta !== null && s.pct_hasta !== undefined ? Math.max(0, s.pct_hasta - s.pct_desde) : 0), 0);
+    if (pct > 0) {
+      pctDia = Math.round((pct / VENTANA_RITMO) * 10) / 10;
+      fecha = enDias(Math.max(0, 100 - (l.porcentaje ?? 0)) / (pct / VENTANA_RITMO));
+    }
   }
-  return { paginas_dia: Math.round(porDia * 10) / 10, dias_sin_leer: dias, fecha_estimada: fecha, alerta: dias >= DIAS_ALERTA_RITMO };
+  return { paginas_dia: Math.round(porDia * 10) / 10, pct_dia: pctDia, dias_sin_leer: dias, fecha_estimada: fecha, alerta: dias >= DIAS_ALERTA_RITMO };
 }
 
 // ── Metas y resumen semanal (0.31) ───────────────────────────────────────────
