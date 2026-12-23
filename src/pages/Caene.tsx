@@ -424,6 +424,16 @@ export function Caene() {
         <p className="mt-1 text-muted">Inteligencia por área: noticias, oportunidades, vigilancia e informes.</p>
       </header>
 
+      <Link to="/argos" className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface p-4" aria-label="Abrir ARGOS">
+        <span>
+          <span className="block font-semibold">ARGOS</span>
+          <span className="block text-[14px] text-muted">Facturas, contratos, OC, HES, convenios y contactos por organización.</span>
+        </span>
+        <span aria-hidden className="text-accent">
+          ›
+        </span>
+      </Link>
+
       <div role="group" aria-label="Áreas de CAENE" className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
         {SECCIONES.map((s) => (
           <button key={s.id} type="button" aria-pressed={seccion === s.id} onClick={() => cambiar(s.id)} className={chip(seccion === s.id)}>
