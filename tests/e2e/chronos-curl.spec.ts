@@ -116,6 +116,26 @@ test('la hoja se dobla como en el Kindle: sigue el dedo, vuelve si la sueltas an
   // Tocar el borde derecho pasa la página con el doblez.
   await page.mouse.click(415, 500);
   await expect(page.getByTestId('hoja-gira')).toHaveCount(1);
+  await expect(page.getByTestId('hoja-gira')).toHaveAttribute('data-zona', 'centro'); // a media altura: rollo vertical
   await page.waitForTimeout(600);
   await expect(page.getByTestId('pagina-lector')).toHaveAttribute('data-pag', '1');
+  // 0.33.3: tomar la hoja a media altura la enrolla en vertical; el dorso es del mismo papel con el texto en espejo.
+  await toque('pointerdown', 410, 450);
+  for (let i = 1; i <= 6; i++) {
+    await toque('pointermove', 410 - i * 30, 450 + i * 6);
+    await page.waitForTimeout(16);
+  }
+  const hoja = page.getByTestId('hoja-gira');
+  await expect(hoja).toHaveAttribute('data-zona', 'centro');
+  const recorte = await hoja.evaluate((h) => (h.children[0] as HTMLElement).style.clipPath);
+  const xs = [...new Set([...recorte.matchAll(/([\d.]+)px [\d.]+px/g)].map((m) => Math.round(Number(m[1]))))];
+  expect(xs.length).toBe(2); // doblez recto: solo el borde izquierdo y la línea del doblez
+  expect(Number(await page.getByTestId('dorso').evaluate((d) => (d as HTMLElement).style.opacity))).toBeGreaterThanOrEqual(0.35);
+  if (shots) await page.screenshot({ path: `${shots}/curl-centro.png` });
+  await toque('pointerup', 230, 486);
+  await page.waitForTimeout(700);
+  await expect(page.getByTestId('pagina-lector')).toHaveAttribute('data-pag', '2');
+  // Desde la esquina de abajo, diagonal.
+  await page.mouse.click(415, 800);
+  await expect(page.getByTestId('hoja-gira')).toHaveAttribute('data-zona', 'abajo');
 });
