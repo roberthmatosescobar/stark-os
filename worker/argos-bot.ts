@@ -7,6 +7,7 @@ import { ntfy } from './seguimientos';
 import { calcular, soles, alMismoCorte } from './argos-calculo';
 import { hoyLima, seguimiento } from './argos';
 import { tocaAvisar } from './argos-seguimiento';
+import { cobranza, cobroDeGrupo } from './argos-cobranza-db';
 
 const listo = (env: Env) => Boolean(env.ARGOS_TELEGRAM_TOKEN);
 const nf = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 });
@@ -99,7 +100,14 @@ async function fichaTexto(env: Env, grupo: string) {
   if (g) {
     l.push(`Facturado sin IGV histórico: <b>${S(soles(g.total_mc))}</b> (${g.facturas} facturas)`);
     if (ult) l.push(`En ${ult.anio}: ${S(soles(ult.eq_mc))} · última factura ${f(g.ultima)}/${g.ultima.slice(0, 4)}`);
-    l.push('Es facturación: sin evidencia de cobro en ARGOS todavía.');
+    const cobro = [...(await cobroDeGrupo(env, grupo, hoyLima())).values()];
+    const conEv = cobro.filter((x) => x.cobrado > 0).length;
+    const venc = cobro.filter((x) => x.estado === 'vencida' || (x.estado === 'parcial' && (x.dias ?? 0) > 0));
+    l.push(
+      conEv
+        ? `Es facturación. Con evidencia de cobro: ${conEv} de ${cobro.length} facturas${venc.length ? ` · ${venc.length} vencidas sin evidencia de cobro completo` : ''}.`
+        : 'Es facturación: sin evidencia de cobro en ARGOS todavía.',
+    );
   }
   const E: Record<string, string> = { firmado: 'Firmado', propuesto: 'Propuesta', negociado: 'En negociación', observado: 'Observado', pendiente: 'Pendiente de ubicar', citado: 'Citado en factura' };
   if (docs.results.length) l.push('\n<b>Expediente</b>', ...docs.results.map((d) => `• ${E[d.estado] ?? d.estado}: ${esc(d.titulo)}`));
@@ -144,11 +152,29 @@ async function resumenTexto(env: Env) {
   ].join('\n');
 }
 
+/** Quién debe (según la evidencia que hay): vencido sin evidencia de cobro, por empresa, del año en curso. */
+export async function cobranzaTexto(env: Env, hoy = hoyLima()) {
+  const c = await cobranza(env, Number(hoy.slice(0, 4)), hoy);
+  const t = c.totales as Record<string, number>;
+  const l = [
+    `<b>Cobranza ${c.anio}</b> (al ${f(hoy)})`,
+    `Facturado: ${S(t.facturado)} · cobrado con evidencia: <b>${S(t.cobrado)}</b>`,
+    `Vencido sin evidencia de cobro: <b>${S(t.vencido)}</b> · por vencer: ${S(t.por_vencer)}`,
+  ];
+  if (t.por_confirmar) l.push(`Por confirmar: ${S(t.por_confirmar)} (${c.por_confirmar.length} avisos esperan tu decisión)`);
+  const deben = c.organizaciones.filter((o) => o.vencido > 0).slice(0, 10);
+  if (deben.length) l.push('', '<b>Vencido por empresa</b>', ...deben.map((o) => `• ${esc(o.nombre)}: ${S(o.vencido)}${o.dias_max ? ` (hasta ${o.dias_max} días)` : ''}`));
+  if (c.documentos.por_leer) l.push('', `Hay ${c.documentos.por_leer} documentos por leer: abre ARGOS → Cobranza para leerlos.`);
+  l.push('', 'Solo cuenta lo que tiene evidencia: «sin evidencia» no quiere decir que no se pagó.');
+  return { texto: l.join('\n'), botones: [[{ text: 'Abrir cobranza', url: `${env.APP_URL}/argos?vista=cobranza` }]] };
+}
+
 const AYUDA = [
   '<b>ARGOS</b> · memoria comercial de CAENE',
   'Escribe el nombre o RUC de una empresa para ver su ficha.',
   '/atrasados — quién está atrasado y en qué',
   '/resumen — facturación al corte y seguimiento',
+  '/cobranza — quién debe, según la evidencia de cobro',
   '/ayuda — esta ayuda',
 ].join('\n');
 
@@ -179,6 +205,10 @@ async function procesar(env: Env, u: any) {
     return void (await enviar(env, r.texto, r.botones));
   }
   if (/^\/resumen/.test(txt)) return void (await enviar(env, await resumenTexto(env)));
+  if (/^\/cobranza/.test(txt)) {
+    const r = await cobranzaTexto(env);
+    return void (await enviar(env, r.texto, r.botones));
+  }
   const q = txt.replace(/^\/empresa(@\w+)?\s*/, '');
   if (q.length < 2) return void (await enviar(env, AYUDA));
   const res = await buscar(env, q);
@@ -221,5 +251,9 @@ export async function motorArgosBot(env: Env, ahora = Date.now()) {
     const r = await textoAtrasados(env, hoy);
     await enviar(env, r.texto, r.botones);
   }
-  if (lima.getUTCDay() === 1) await enviar(env, `<b>Resumen semanal</b>\n${await resumenTexto(env)}`);
+  if (lima.getUTCDay() === 1) {
+    await enviar(env, `<b>Resumen semanal</b>\n${await resumenTexto(env)}`);
+    const r = await cobranzaTexto(env, hoy);
+    await enviar(env, r.texto, r.botones);
+  }
 }

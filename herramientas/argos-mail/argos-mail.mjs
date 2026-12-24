@@ -104,6 +104,33 @@ async function abrirBuzon(page, correo) {
   return frame;
 }
 
+/** Texto de un PDF en la laptop (pdf.js). Si pdf.js no está instalado, se omite: tu navegador lo lee después. */
+let pdfjs;
+async function textoPdf(bytes) {
+  try {
+    pdfjs ??= await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 }).promise;
+    const out = [];
+    for (let i = 1; i <= Math.min(doc.numPages, 15); i++) {
+      const p = await doc.getPage(i);
+      const items = (await p.getTextContent()).items.filter((it) => it.str && it.transform).map((it) => ({ s: it.str, x: it.transform[4], y: it.transform[5] }));
+      const lineas = [];
+      for (const it of items.sort((a, b) => b.y - a.y || a.x - b.x)) {
+        const l = lineas.find((q) => Math.abs(q.y - it.y) < 3);
+        if (l) l.items.push(it);
+        else lineas.push({ y: it.y, items: [it] });
+      }
+      out.push(lineas.map((l) => l.items.sort((a, b) => a.x - b.x).map((x) => x.s).join(' ').replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n'));
+      p.cleanup();
+    }
+    await doc.destroy();
+    return out.join('\n').slice(0, 20000);
+  } catch (e) {
+    if (/Cannot find (package|module)/.test(String(e?.message))) pdfjs = null;
+    return null;
+  }
+}
+
 /** Un corte de red momentáneo («Failed to fetch») no debe tumbar la corrida: reintenta 3 veces con pausa. */
 async function reintentar(fn) {
   for (let i = 1; ; i++) {
@@ -227,6 +254,8 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
           para: [...para, ...cc],
           asunto: m.subject ?? '',
           extracto: extracto(m.text),
+          // Para leer avisos de pago escritos en el correo (las reglas son conservadoras: si no calza, queda por confirmar).
+          cuerpo: c.direccion === 'entrante' && c.etiquetas.includes('pago') ? String(m.text ?? '').slice(0, 4000) : null,
           firma: c.direccion === 'entrante' && !c.masivo ? firma(m.text) : null,
           etiquetas: c.etiquetas,
           masivo: c.masivo,
@@ -241,6 +270,16 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
             body: a.contenido,
           });
           r.adjuntos++;
+        }
+        // Texto de los PDF (facturas, constancias, avisos) para la cobranza; si no se puede, lo hará tu navegador.
+        if (!SIMULAR && (res.adjuntos_faltantes ?? []).length) {
+          const items = [];
+          for (const sha of res.adjuntos_faltantes) {
+            const a = utiles.find((x) => x.sha === sha);
+            const texto = a ? await textoPdf(a.contenido) : null;
+            if (texto != null) items.push({ sha, texto });
+          }
+          if (items.length) await api('POST', '/api/argos-mail/texto', { items }).catch((e) => log('  no se pudo enviar el texto de un PDF:', e.message));
         }
         r.enviados++;
       }
@@ -275,7 +314,17 @@ async function main() {
     console.log('Listo: la sesión quedó guardada solo en esta laptop.');
     return;
   }
-  const ctx = await chromium.launchPersistentContext(PERFIL, { headless: !args.has('--ver') });
+  // Si ya hay una lectura en curso (por ejemplo, la primera lectura completa cuando llega la de las 7:00), esta no hace nada.
+  let ctx;
+  try {
+    ctx = await chromium.launchPersistentContext(PERFIL, { headless: !args.has('--ver') });
+  } catch (e) {
+    if (/ProcessSingleton|already in use|user data directory is already|lockfile|Target page, context or browser has been closed/i.test(String(e?.message ?? e))) {
+      log('Ya hay una lectura de ARGOS Mail en curso en esta laptop: esta se omite.');
+      return;
+    }
+    throw e;
+  }
   let page = ctx.pages()[0] ?? (await ctx.newPage());
   await reportar('en_curso', { inicio: new Date().toISOString() });
   let final = 'ok';

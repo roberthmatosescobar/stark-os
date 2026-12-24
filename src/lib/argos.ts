@@ -69,6 +69,7 @@ export interface FichaArgos {
     igv: number;
     base: number;
     pdf: string | null;
+    cobro?: CobroFactura | null;
     notas: { id: string; fecha: string; base: number; total: number; pdf: string | null }[];
   }[];
   documentos: {
@@ -151,6 +152,97 @@ export function leerCsv(txt: string): Record<string, string>[] {
   }
   const [cab, ...resto] = filas.filter((f) => f.some((c) => c.trim()));
   return resto.map((f) => Object.fromEntries(cab.map((c, i) => [c.trim(), (f[i] ?? '').trim()])));
+}
+
+export type EstadoCobro = 'cobrada' | 'parcial' | 'por_confirmar' | 'programada' | 'vencida' | 'por_vencer' | 'sin_evidencia' | 'anulada';
+export type EvidenciaCobro = {
+  id: string;
+  tipo: 'detraccion' | 'pago' | 'programado' | 'manual';
+  monto: number | null;
+  moneda: string | null;
+  fecha: string | null;
+  referencia: string | null;
+  confianza: 'alta' | 'media';
+  estado: 'detectado' | 'confirmado' | 'descartado';
+  archivo_sha: string | null;
+  correo_id: string | null;
+  fuente: string;
+};
+export type CobroFactura = {
+  estado: EstadoCobro;
+  esperado: number;
+  cobrado: number;
+  falta: number;
+  dias: number | null;
+  vence: string | null;
+  detraccion: number | null;
+  forma_pago: string | null;
+  evidencias: EvidenciaCobro[];
+};
+export interface CobranzaArgos {
+  anio: number | null;
+  anios: number[];
+  hoy: string;
+  totales: { facturado: number; cobrado: number; por_confirmar: number; vencido: number; por_vencer: number; sin_fecha: number; programado: number };
+  facturas: Partial<Record<EstadoCobro, number>>;
+  organizaciones: { grupo: string; nombre: string; vencido: number; por_vencer: number; sin_fecha: number; por_confirmar: number; facturas: number; dias_max: number | null }[];
+  por_confirmar: (EvidenciaCobro & { comprobante_id: string; nombre: string; grupo: string; total: number; moneda_factura: string })[];
+  vencidas: { id: string; grupo: string; nombre: string; fecha: string; vence: string; dias: number; falta: number; moneda: string; estado: EstadoCobro }[];
+  documentos: { por_leer: number; leidos: Record<string, number> };
+}
+
+/** Texto de un PDF, línea por línea (pdf.js, solo al usarlo). Un PDF escaneado devuelve texto vacío. */
+async function textoDePdf(bytes: Uint8Array): Promise<string> {
+  const pdfjs = await import('pdfjs-dist');
+  pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
+  const { lineasDePagina } = await import('./pdf');
+  const doc = await pdfjs.getDocument({ data: bytes, isEvalSupported: false, disableFontFace: true }).promise;
+  try {
+    const out: string[] = [];
+    for (let i = 1; i <= Math.min(doc.numPages, 15); i++) {
+      const pag = await doc.getPage(i);
+      const tc = await pag.getTextContent();
+      const items = (tc.items as { str?: string; transform?: number[]; width?: number; height?: number }[])
+        .filter((it) => it.str && it.transform)
+        .map((it) => ({ s: it.str!, x: it.transform![4], y: it.transform![5], alto: Math.hypot(it.transform![2], it.transform![3]) || it.height || 10, ancho: it.width ?? 0 }));
+      out.push(lineasDePagina(items).map((l) => l.texto).join('\n'));
+      pag.cleanup();
+    }
+    return out.join('\n').slice(0, 20000);
+  } finally {
+    void doc.destroy();
+  }
+}
+
+/**
+ * Lee en tu navegador los PDF guardados que aún no se han leído (facturas y adjuntos de correo) y manda solo su texto.
+ * De ahí salen la forma de pago, el vencimiento, la detracción y las evidencias de cobro.
+ */
+export async function leerDocumentos(avance: (hechos: number, total: number) => void, seguir: () => boolean = () => true) {
+  let hechos = 0;
+  let total = 0;
+  for (let vuelta = 0; vuelta < 200 && seguir(); vuelta++) {
+    const p = await api.get<{ pendientes: { sha: string; nombre: string }[]; total: number }>('/api/private/argos/textos/pendientes');
+    if (!total) total = p.total;
+    if (!p.pendientes.length) break;
+    for (let i = 0; i < p.pendientes.length && seguir(); i += 5) {
+      const lote: { sha: string; texto: string }[] = [];
+      for (const d of p.pendientes.slice(i, i + 5)) {
+        let texto = '';
+        try {
+          const r = await fetch(`/api/private/argos/archivo/${d.sha}`, { credentials: 'same-origin' });
+          if (r.ok) texto = await textoDePdf(new Uint8Array(await r.arrayBuffer()));
+        } catch {
+          texto = ''; // dañado o protegido: queda leído (sin texto) para no repetirlo
+        }
+        lote.push({ sha: d.sha, texto });
+      }
+      await api.post('/api/private/argos/textos', { items: lote });
+      hechos += lote.length;
+      avance(hechos, Math.max(total, hechos));
+    }
+  }
+  return hechos;
 }
 
 export type Contacto = {
