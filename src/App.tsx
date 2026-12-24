@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
+import { VisorArchivos } from './components/VisorArchivos';
 import { useEnLinea } from './lib/offline';
 import { useRouter } from './lib/router';
 import { Hoy } from './pages/Hoy';
@@ -85,6 +86,7 @@ export function App() {
         </Suspense>
       </main>
       <BottomNav />
+      <VisorArchivos />
     </>
   );
 }
