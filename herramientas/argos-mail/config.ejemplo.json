@@ -4,7 +4,7 @@
   "siteId": "EL-siteId-DE-TU-SITE-TOOLS",
   "pausaMs": 300,
   "buzones": [
-    { "correo": "persona1@caene.org.pe", "responsable": "Persona 1" },
+    { "correo": "persona1@caene.org.pe", "responsable": "Persona 1", "excluir": ["Carpeta personal", "Otra carpeta personal"] },
     { "correo": "persona2@caene.org.pe", "responsable": "Persona 2" }
   ]
 }

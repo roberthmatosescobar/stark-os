@@ -34,8 +34,10 @@ export function etiquetas(texto) {
   return ETIQUETAS.filter(([, re]) => re.test(texto)).map(([k]) => k);
 }
 
-const ADJUNTO_UTIL = /\.(pdf|docx?|xlsx?|png|jpe?g)$/i;
-export const adjuntoUtil = (a) => ADJUNTO_UTIL.test(a.nombre ?? '') && a.bytes > 0 && a.bytes <= 25 * 1024 * 1024 && !a.enLinea;
+// Solo PDF (facturas, OC, HES, contratos, constancias): ni fotos, ni videos, ni otros archivos.
+const ADJUNTO_UTIL = /\.pdf$/i;
+const esPdf = (c) => !c || (c.length > 4 && c[0] === 0x25 && c[1] === 0x50 && c[2] === 0x44 && c[3] === 0x46); // «%PDF»
+export const adjuntoUtil = (a) => ADJUNTO_UTIL.test(a.nombre ?? '') && esPdf(a.contenido) && a.bytes > 0 && a.bytes <= 25 * 1024 * 1024 && !a.enLinea;
 
 /**
  * m: { carpeta, env, de, para[], cc[], asunto, texto, adjuntos[{nombre,bytes,enLinea}], cabeceras{} }
