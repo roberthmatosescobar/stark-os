@@ -20,6 +20,7 @@ import { rutasReactor } from './reactor';
 import { rutasArgos } from './argos';
 import { rutasArgosMail } from './argos-mail';
 import { motorArgosBot, rutaArgosTelegram } from './argos-bot';
+import { moverAlAlmacen } from './argos-almacen';
 import { pregenerarAudios, rutasIngles, sincronizarIngles } from './ingles';
 import { avisosIngles, resumenSemanalAuto } from './ingles-extra';
 import { resumenChronosAuto, rutasChronos, sincronizarChronos } from './chronos';
@@ -129,6 +130,7 @@ export default {
         ejecutarMotor(env)
           .then(() => avisosIngles(env))
           .then(() => motorArgosBot(env))
+          .then(() => moverAlAlmacen(env))
           .then(() => undefined)
           .catch((err) =>
             console.error(JSON.stringify({ level: 'error', evento: 'motor_avisos', detalle: err instanceof Error ? err.message : 'error' })),

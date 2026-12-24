@@ -1,5 +1,10 @@
 export interface Env {
   DB: D1Database;
+  /** Almacenes de PDF de ARGOS (bases D1 aparte de 500 MB cada una). */
+  ARCHIVOS_1?: D1Database;
+  ARCHIVOS_2?: D1Database;
+  ARCHIVOS_3?: D1Database;
+  ARCHIVOS_4?: D1Database;
   ASSETS: Fetcher;
   APP_VERSION: string;
   RP_NAME: string;

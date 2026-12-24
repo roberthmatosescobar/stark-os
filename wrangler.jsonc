@@ -21,12 +21,40 @@
       // El workflow de despliegue reemplaza este valor con el identificador real de la base.
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
+    },
+    {
+      // Almacén 1 de los PDF de ARGOS (base D1 gratuita aparte). El despliegue la crea y fija su identificador.
+      "binding": "ARCHIVOS_1",
+      "database_name": "stark-os-archivos-1",
+      "database_id": "00000000-0000-0000-0000-000000000001",
+      "migrations_dir": "migrations-archivos"
+    },
+    {
+      // Almacén 2 de los PDF de ARGOS (base D1 gratuita aparte). El despliegue la crea y fija su identificador.
+      "binding": "ARCHIVOS_2",
+      "database_name": "stark-os-archivos-2",
+      "database_id": "00000000-0000-0000-0000-000000000002",
+      "migrations_dir": "migrations-archivos"
+    },
+    {
+      // Almacén 3 de los PDF de ARGOS (base D1 gratuita aparte). El despliegue la crea y fija su identificador.
+      "binding": "ARCHIVOS_3",
+      "database_name": "stark-os-archivos-3",
+      "database_id": "00000000-0000-0000-0000-000000000003",
+      "migrations_dir": "migrations-archivos"
+    },
+    {
+      // Almacén 4 de los PDF de ARGOS (base D1 gratuita aparte). El despliegue la crea y fija su identificador.
+      "binding": "ARCHIVOS_4",
+      "database_name": "stark-os-archivos-4",
+      "database_id": "00000000-0000-0000-0000-000000000004",
+      "migrations_dir": "migrations-archivos"
     }
   ],
   // Workers AI (laboratorio de voz): transcripción con Whisper dentro de la cuenta, en la asignación gratuita diaria.
   "ai": { "binding": "AI" },
   "vars": {
-    "APP_VERSION": "0.37.0",
+    "APP_VERSION": "0.38.0",
     "RP_NAME": "STARK OS",
     "EDICION_URL": "https://raw.githubusercontent.com/roberthmatosescobar/stark-os/main/ediciones/ultima.json",
     "GITHUB_REPO": "roberthmatosescobar/stark-os",
