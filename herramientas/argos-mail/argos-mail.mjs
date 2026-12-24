@@ -146,7 +146,14 @@ const fuente = (frame, carpeta, uid) =>
   reintentar(() => frame.evaluate(
     async ({ carpeta, uid }) => {
       const r = await fetch(`${location.pathname}?_task=mail&_action=viewsource&_uid=${uid}&_mbox=${encodeURIComponent(carpeta)}&_extwin=1`, { credentials: 'same-origin' });
-      return r.ok ? await r.text() : null;
+      if (!r.ok) return null;
+      // Un correo enorme (videos, decenas de MB) tumba la pestaña: se anota y no se descarga.
+      const largo = Number(r.headers.get('content-length') || 0);
+      if (largo > 25 * 1024 * 1024) {
+        await r.body?.cancel().catch(() => {});
+        return { grande: largo };
+      }
+      return await r.text();
     },
     { carpeta, uid },
   ));
@@ -175,6 +182,7 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
     const hechos = new Set(st[carpeta] ?? []);
     const conocidos = await api('POST', '/api/argos-mail/conocidos', { buzon: correo, carpeta });
     for (const u of conocidos.uids ?? []) hechos.add(u);
+    if (args.has('--detalle')) log(`  leyendo ${nombreCarpeta(carpeta)}…`);
     const p1 = await listar(frame, carpeta, 1);
     const todos = new Set(p1.uids);
     for (let p = 2; p <= p1.paginas; p++) {
@@ -188,7 +196,7 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
       const raw = await fuente(frame, carpeta, uid);
       await pausa(CONF.pausaMs ?? 300);
       if (raw == null) continue;
-      if (raw.length > 40 * 1024 * 1024) {
+      if (typeof raw !== 'string' || raw.length > 25 * 1024 * 1024) {
         r.omitidos_grandes++;
         hechos.add(uid);
         continue;
@@ -268,15 +276,27 @@ async function main() {
     return;
   }
   const ctx = await chromium.launchPersistentContext(PERFIL, { headless: !args.has('--ver') });
-  const page = ctx.pages()[0] ?? (await ctx.newPage());
+  let page = ctx.pages()[0] ?? (await ctx.newPage());
   await reportar('en_curso', { inicio: new Date().toISOString() });
   let final = 'ok';
   try {
-    for (const b of CONF.buzones) {
+    // --solo=a@caene.org.pe,b@caene.org.pe limita la corrida a esos buzones (para repetir los que fallaron).
+    const solo = [...args].find((a) => a.startsWith('--solo='))?.slice(7).split(',').map((x) => x.trim().toLowerCase());
+    for (const b of CONF.buzones.filter((x) => !solo || solo.includes(x.correo.toLowerCase()))) {
       let e;
       try {
-        e = await procesarBuzon(page, b);
+        try {
+          e = await procesarBuzon(page, b);
+        } catch (err) {
+          // Si la pestaña se cayó (memoria), se abre una nueva y se reintenta ese buzón una vez.
+          if (!/crash|Target closed|has been closed/i.test(String(err?.message ?? err))) throw err;
+          log(`${b.correo}: la pestaña se cayó; abro otra y reintento`);
+          await page.close().catch(() => {});
+          page = await ctx.newPage();
+          e = await procesarBuzon(page, b);
+        }
       } catch (err) {
+        if (page.isClosed() || /crash/i.test(String(err?.message ?? err))) page = await ctx.newPage().catch(() => page);
         // Un fallo técnico en un buzón no frena a los demás; queda anotado y la corrida termina como «error».
         const m = String(err?.message ?? err).slice(0, 300);
         log(`${b.correo}: no se pudo terminar (${m}); sigo con el siguiente buzón`);
