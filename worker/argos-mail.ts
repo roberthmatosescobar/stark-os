@@ -4,7 +4,7 @@
 import type { Env } from './env';
 import { error, json } from './http/headers';
 import { guardarArchivo } from './argos';
-import { claveHilo, dominioEmpresa } from './argos-seguimiento';
+import { claveHilo, datosDeFirma, dominioEmpresa } from './argos-seguimiento';
 import { avisarArgos } from './argos-bot';
 
 const iso = () => new Date().toISOString();
@@ -26,6 +26,32 @@ export async function grupoDeDominio(env: Env, dominio: string | null): Promise<
   if (!dominio) return null;
   const r = await env.DB.prepare('SELECT grupo FROM ar_dominio WHERE dominio = ?').bind(dominio).first<{ grupo: string }>();
   return r?.grupo ?? null;
+}
+
+const fechaCorta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+/**
+ * Cargo y teléfono del remitente desde la firma (la firma no se guarda). Se queda con el correo más reciente y nunca
+ * cambia lo que el dueño escribió a mano. Si el remitente es de una empresa conocida y no estaba, se agrega con su fuente.
+ */
+async function contactoDesdeFirma(env: Env, d: { correo: string; nombre: string | null; firma: string | null; fecha: string; grupo: string | null }) {
+  const { cargo, telefono } = datosDeFirma(d.firma, d.nombre);
+  const fecha = new Date(d.fecha).toISOString();
+  const fuente = `firma del correo del ${fechaCorta(fecha)}`;
+  const ya = await env.DB.prepare('SELECT id, cargo_fecha, cargo_manual FROM ar_contacto WHERE lower(correo) = ? LIMIT 1').bind(d.correo).first<{ id: string; cargo_fecha: string | null; cargo_manual: number }>();
+  if (ya) {
+    if (ya.cargo_manual || !(cargo || telefono) || (ya.cargo_fecha && ya.cargo_fecha >= fecha)) return;
+    await env.DB.prepare('UPDATE ar_contacto SET cargo = COALESCE(?, cargo), telefono = COALESCE(?, telefono), cargo_fuente = ?, cargo_fecha = ? WHERE id = ?')
+      .bind(cargo, telefono, fuente, fecha, ya.id)
+      .run();
+    return;
+  }
+  if (!d.grupo || !d.nombre || d.nombre.includes('@')) return;
+  await env.DB.prepare(
+    'INSERT INTO ar_contacto (id, grupo, nombre, cargo, correo, telefono, fuente, cargo_fuente, cargo_fecha, creado) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',
+  )
+    .bind(`auto-${d.correo}`.slice(0, 60), d.grupo, d.nombre, cargo, d.correo, telefono, `Remitente de correos de la empresa (desde el ${fechaCorta(fecha)})`, cargo || telefono ? fuente : null, cargo || telefono ? fecha : null, new Date().toISOString())
+    .run();
 }
 
 async function guardarMensaje(env: Env, b: Record<string, unknown>) {
@@ -84,6 +110,7 @@ async function guardarMensaje(env: Env, b: Record<string, unknown>) {
       ),
     );
   await env.DB.batch(stmts);
+  if (direccion === 'entrante' && b.masivo !== true && deCorreo) await contactoDesdeFirma(env, { correo: deCorreo, nombre: t(b.de_nombre, 120), firma: t(b.firma, 800), fecha, grupo });
   const shas = validos.map((a) => String(a.sha));
   const ya = shas.length
     ? new Set(

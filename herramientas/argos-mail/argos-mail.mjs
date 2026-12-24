@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { simpleParser } from 'mailparser';
-import { adjuntoUtil, carpetasPermitidas, clasificar, extracto } from './clasificar.mjs';
+import { adjuntoUtil, carpetasPermitidas, clasificar, extracto, firma } from './clasificar.mjs';
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const CONF = JSON.parse(readFileSync(join(DIR, 'config.json'), 'utf8'));
@@ -26,7 +26,10 @@ const SIMULAR = args.has('--simular');
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...x) => console.log(new Date().toISOString().slice(11, 19), ...x);
 const estado = existsSync(ESTADO_F) ? JSON.parse(readFileSync(ESTADO_F, 'utf8')) : {};
-const guardarEstado = () => writeFileSync(ESTADO_F, JSON.stringify(estado));
+// La simulación nunca guarda estado: si no, la lectura real se saltaría lo que solo se simuló.
+const guardarEstado = () => (SIMULAR ? undefined : writeFileSync(ESTADO_F, JSON.stringify(estado)));
+// En simulación basta una muestra: los 40 más recientes de Entrada y Enviados, y 5 de cada carpeta de empresa.
+const muestra = (carpeta, env) => (carpeta === 'INBOX' || carpeta === env.sent_mailbox ? 40 : 5);
 const TOOLS = `https://tools.siteground.com/email?siteId=${CONF.siteId}`;
 
 async function api(metodo, ruta, cuerpo, tipo = 'application/json') {
@@ -80,9 +83,10 @@ async function abrirBuzon(page, correo) {
       return null;
     };
   });
-  const tarjeta = page.locator('div', { has: page.getByText(correo, { exact: true }) }).filter({ has: page.locator('button') }).last();
-  await tarjeta.scrollIntoViewIfNeeded();
-  await tarjeta.locator('button').last().click();
+  // Cada buzón es una fila de la tabla: su correo en un título y el menú «⋮» (Acciones) en la misma fila.
+  const fila = page.locator('tr', { has: page.getByText(correo, { exact: true }) }).first();
+  await fila.scrollIntoViewIfNeeded();
+  await fila.locator('[data-e2e="table-actions"], [aria-label="Acciones"], [aria-label="Actions"]').first().click();
   await page.getByText(/acceder a (un correo web|webmail)|log in to webmail/i).first().click();
   await page.waitForURL(/siteground\.biz\/webmail/, { timeout: 60_000 });
   const frame = await (async () => {
@@ -154,8 +158,9 @@ async function procesarBuzon(page, { correo, responsable }) {
       (await listar(frame, carpeta, p)).uids.forEach((u) => todos.add(u));
       await pausa(CONF.pausaMs ?? 300);
     }
-    const nuevos = [...todos].filter((u) => !hechos.has(u)).sort((a, b) => a - b);
-    log(`  ${carpeta}: ${todos.size} correos, ${nuevos.length} nuevos`);
+    let nuevos = [...todos].filter((u) => !hechos.has(u)).sort((a, b) => a - b);
+    log(`  ${carpeta}: ${todos.size} correos, ${nuevos.length} nuevos${SIMULAR && nuevos.length > muestra(carpeta, env) ? ` (simulación: muestra de los ${muestra(carpeta, env)} más recientes)` : ''}`);
+    if (SIMULAR) nuevos = nuevos.slice(-muestra(carpeta, env));
     for (const uid of nuevos) {
       const raw = await fuente(frame, carpeta, uid);
       await pausa(CONF.pausaMs ?? 300);
@@ -191,6 +196,7 @@ async function procesarBuzon(page, { correo, responsable }) {
           para: [...para, ...cc],
           asunto: m.subject ?? '',
           extracto: extracto(m.text),
+          firma: c.direccion === 'entrante' && !c.masivo ? firma(m.text) : null,
           etiquetas: c.etiquetas,
           masivo: c.masivo,
           adjuntos: utiles.map(({ nombre, bytes, mime, sha }) => ({ nombre, bytes, mime, sha })),
@@ -247,12 +253,14 @@ async function main() {
       const e = await procesarBuzon(page, b);
       if (e !== 'ok') {
         final = e;
+        log(`${b.correo}: ${e}`, corrida.buzones[b.correo]?.alerta ?? '');
         break; // sesión vencida o alerta de lectura: no se toca ningún buzón más
       }
     }
   } catch (err) {
     final = 'error';
     corrida.error = String(err?.message ?? err).slice(0, 500);
+    log('Error:', corrida.error);
   } finally {
     await ctx.close().catch(() => {});
   }

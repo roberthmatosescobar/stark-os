@@ -482,7 +482,7 @@ async function guardarExpediente(env: Env, b: Record<string, unknown>) {
     stmts.push(
       env.DB.prepare(
         `INSERT INTO ar_contacto (id, grupo, nombre, cargo, correo, telefono, fuente, notas, creado) VALUES (?,?,?,?,?,?,?,?,?)
-         ON CONFLICT(id) DO UPDATE SET nombre=excluded.nombre, cargo=excluded.cargo, correo=excluded.correo, telefono=excluded.telefono, fuente=excluded.fuente, notas=excluded.notas`,
+         ON CONFLICT(id) DO UPDATE SET nombre=excluded.nombre, cargo=CASE WHEN cargo_manual = 1 THEN cargo ELSE COALESCE(excluded.cargo, cargo) END, correo=excluded.correo, telefono=CASE WHEN cargo_manual = 1 THEN telefono ELSE COALESCE(excluded.telefono, telefono) END, fuente=excluded.fuente, notas=excluded.notas`,
       ).bind(id, grupo, nombre, texto(d.cargo, 120), texto(d.correo, 160), texto(d.telefono, 40), fuente, texto(d.notas, 600), ahora),
     );
     conts++;
@@ -529,6 +529,19 @@ export async function rutasArgos(request: Request, env: Env, path: string): Prom
     return 'error' in r ? error(400, 'invalid', 'private', String(r.error)) : ok(r);
   }
   if (sub === '/seguimiento' && m === 'GET') return ok(await seguimiento(env));
+  if (sub === '/contacto' && m === 'POST') {
+    // Cargo y teléfono escritos por el dueño: mandan sobre las firmas de los correos.
+    const b = await cuerpo();
+    const id = texto(b.id, 60);
+    if (!id) return error(400, 'invalid', 'private', 'Falta el contacto.');
+    const hoy = hoyLima();
+    const r = await env.DB.prepare(
+      "UPDATE ar_contacto SET cargo = ?, telefono = ?, cargo_manual = 1, cargo_fuente = ?, cargo_fecha = ? WHERE id = ?",
+    )
+      .bind(texto(b.cargo, 120), texto(b.telefono, 40), `ingresado por ti el ${hoy.slice(8, 10)}/${hoy.slice(5, 7)}/${hoy.slice(0, 4)}`, new Date().toISOString(), id)
+      .run();
+    return r.meta.changes ? ok({ id }) : error(404, 'not_found', 'private', 'Ese contacto no está en ARGOS.');
+  }
   if (sub === '/revision' && m === 'GET') {
     const r = await env.DB.prepare('SELECT id, momento, documento, motivo, resuelto FROM ar_revision ORDER BY resuelto, momento DESC LIMIT 200').all();
     return ok({ revision: r.results });

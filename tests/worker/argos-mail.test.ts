@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto';
 // @ts-expect-error módulo JS de pruebas
 import { startServer, TEST_ARGOS_MAIL_TOKEN, TEST_ARGOS_BOT_TOKEN, TEST_ARGOS_CHAT } from '../server.mjs';
 // @ts-expect-error módulo JS del lector
-import { carpetasPermitidas, clasificar, etiquetas } from '../../herramientas/argos-mail/clasificar.mjs';
-import { asuntoBase, diasHabiles, nivel, sinRespuesta, tocaAvisar } from '../../worker/argos-seguimiento';
+import { carpetasPermitidas, clasificar, etiquetas, firma } from '../../herramientas/argos-mail/clasificar.mjs';
+import { asuntoBase, datosDeFirma, diasHabiles, nivel, sinRespuesta, tocaAvisar } from '../../worker/argos-seguimiento';
 
 describe('Seguimiento (puro)', () => {
   it('días hábiles, niveles escalonados y cuándo avisar', () => {
@@ -43,6 +43,21 @@ describe('Seguimiento (puro)', () => {
       '2026-12-23',
     );
     expect(r.map((x) => [x.hilo, x.responsables.sort(), x.dias_habiles])).toEqual([['b', ['Socio Dos', 'Socio Tres'], 6]]);
+  });
+});
+
+describe('Cargos desde la firma (puro)', () => {
+  it('toma la línea bajo el nombre como cargo y el teléfono; corta la respuesta citada', () => {
+    const texto = 'Estimados, adjunto la OC.\n\nSaludos,\nAna María Sintética\nJefa de Compras\nEmpresa Sintética S.A.\nCel. +51 900 000 001\n\nEl lun, 1 dic 2026, Socio Dos escribió:\n> Hola Ana\n> Socio Dos\n> Director';
+    const f = firma(texto);
+    expect(f).toContain('Jefa de Compras');
+    expect(f).not.toContain('Director');
+    expect(datosDeFirma(f, 'Ana María Sintética')).toEqual({ cargo: 'Jefa de Compras', telefono: '+51 900 000 001' });
+  });
+  it('si no está seguro, no inventa', () => {
+    expect(datosDeFirma('Saludos\nAna Sintética\nav. Siempre Viva 123', 'Ana Sintética').cargo).toBeNull();
+    expect(datosDeFirma('Gracias\nEquipo de ventas', 'Ana Sintética')).toEqual({ cargo: null, telefono: null });
+    expect(datosDeFirma(null, 'Ana Sintética')).toEqual({ cargo: null, telefono: null });
   });
 });
 
@@ -152,6 +167,29 @@ describe('ARGOS Mail (API del lector)', () => {
       body: JSON.stringify({ buzon: 'socio.dos@caene.org.pe', responsable: 'Socio Dos', carpeta: 'INBOX.Sent', uid: 7, message_id: '<r1@caene>', direccion: 'saliente', fecha: '2026-12-02T15:00:00Z', de_correo: 'socio.dos@caene.org.pe', para: ['ana@empresa.test'], asunto: 'RE: Orden de compra 4600000001' }),
     });
     expect((await priv('/api/private/argos/seguimiento')).sin_respuesta).toEqual([]);
+  });
+
+  it('cargos: la firma llena el cargo, el más reciente gana, lo que escribes a mano manda y re-importar no lo borra', async () => {
+    const base = { buzon: 'socio.dos@caene.org.pe', responsable: 'Socio Dos', carpeta: 'INBOX', direccion: 'entrante', de_correo: 'ana@empresa.test', de_nombre: 'Ana Sintética', para: ['socio.dos@caene.org.pe'], asunto: 'Consulta' };
+    const enviar = (uid: number, fecha: string, cargo: string) =>
+      mail('/api/argos-mail/mensaje', { method: 'POST', body: JSON.stringify({ ...base, uid, message_id: `<c${uid}@empresa.test>`, fecha, firma: `Saludos\nAna Sintética\n${cargo}` }) });
+    const ana = async () => (await priv('/api/private/argos/org/G1')).contactos.find((c: any) => c.id === 'g1-ana');
+    await enviar(60, '2026-11-01T10:00:00Z', 'Analista de Compras');
+    expect(await ana()).toMatchObject({ cargo: 'Analista de Compras', cargo_fuente: 'firma del correo del 01/11/2026' });
+    await enviar(61, '2026-12-05T10:00:00Z', 'Jefa de Compras');
+    await enviar(62, '2026-10-01T10:00:00Z', 'Practicante'); // más antiguo: no pisa
+    expect((await ana()).cargo).toBe('Jefa de Compras');
+    // Un remitente nuevo de la misma empresa entra como contacto con su fuente.
+    await mail('/api/argos-mail/mensaje', { method: 'POST', body: JSON.stringify({ ...base, uid: 63, message_id: '<c63@empresa.test>', fecha: '2026-12-06T10:00:00Z', de_correo: 'luis@empresa.test', de_nombre: 'Luis Sintético', firma: 'Luis Sintético\nGerente General' }) });
+    const nuevo = (await priv('/api/private/argos/org/G1')).contactos.find((c: any) => c.correo === 'luis@empresa.test');
+    expect(nuevo).toMatchObject({ nombre: 'Luis Sintético', cargo: 'Gerente General', fuente: 'Remitente de correos de la empresa (desde el 06/12/2026)' });
+    // A mano: manda sobre las firmas y sobre una re-importación.
+    expect((await priv('/api/private/argos/contacto', { method: 'POST', body: JSON.stringify({ id: 'g1-ana', cargo: 'Gerenta de Logística', telefono: null }) })).id).toBe('g1-ana');
+    await enviar(64, '2026-12-20T10:00:00Z', 'Otro Cargo');
+    await priv('/api/private/argos/expediente', { method: 'POST', body: JSON.stringify({ grupo: 'G1', contactos: [{ id: 'g1-ana', nombre: 'Ana Sintética', correo: 'ana@empresa.test', fuente: 'Prueba' }] }) });
+    expect(await ana()).toMatchObject({ cargo: 'Gerenta de Logística', cargo_manual: 1 });
+    expect((await ana()).cargo_fuente).toMatch(/^ingresado por ti el \d\d\/\d\d\/\d{4}$/);
+    expect((await priv('/api/private/argos/contacto', { method: 'POST', body: JSON.stringify({ id: 'no-existe', cargo: 'x' }) })).error).toBeTruthy();
   });
 
   it('una alerta de lectura o sesión vencida avisa por el bot de ARGOS', async () => {
