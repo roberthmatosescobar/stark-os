@@ -1,13 +1,14 @@
 // ARGOS 0.35.1 · CAENE → ARGOS. Memoria comercial, contractual y documental de CAENE (privado, solo tu passkey).
 // Todo lo que se ve es facturación electrónica neta de notas de crédito: nunca se presenta como cobranza sin evidencia.
-import { useCallback, useEffect, useMemo, useState, type ReactNode, type SVGProps } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SVGProps } from 'react';
 import { api, ApiError } from '../lib/api';
 import { Link, useRouter } from '../lib/router';
-import { dinero, fechaCorta, importarPaquete, leerPaquete, type Contacto, type FichaArgos, type OrgLista, type Paquete, type ResumenArgos, type SeguimientoArgos } from '../lib/argos';
+import { dinero, fechaCorta, importarPaquete, leerDocumentos, leerPaquete, type CobranzaArgos, type CobroFactura, type Contacto, type EstadoCobro, type FichaArgos, type OrgLista, type Paquete, type ResumenArgos, type SeguimientoArgos } from '../lib/argos';
 
-type Vista = 'resumen' | 'organizaciones' | 'importar';
+type Vista = 'resumen' | 'cobranza' | 'organizaciones' | 'importar';
 const VISTAS: { id: Vista; nombre: string }[] = [
   { id: 'resumen', nombre: 'Resumen' },
+  { id: 'cobranza', nombre: 'Cobranza' },
   { id: 'organizaciones', nombre: 'Organizaciones' },
   { id: 'importar', nombre: 'Importar' },
 ];
@@ -497,6 +498,285 @@ function Organizaciones({ anio }: { anio: number | undefined }) {
   );
 }
 
+const ESTADO_COBRO: Record<EstadoCobro, string> = {
+  cobrada: 'Cobrada',
+  parcial: 'Cobro parcial',
+  por_confirmar: 'Por confirmar',
+  programada: 'Pago programado',
+  vencida: 'Vencida sin evidencia de cobro',
+  por_vencer: 'Por vencer',
+  sin_evidencia: 'Sin evidencia de cobro',
+  anulada: 'Anulada por nota de crédito',
+};
+const TIPO_EVIDENCIA: Record<string, string> = { detraccion: 'Detracción depositada', pago: 'Pago del cliente', programado: 'Pago programado', manual: 'Cobro registrado por ti' };
+
+/** Lee en segundo plano los PDF que faltan (mientras la pantalla esté abierta). */
+function LectorDocumentos({ porLeer, alTerminar }: { porLeer: number; alTerminar: () => void }) {
+  const [av, setAv] = useState<{ h: number; t: number } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const vivo = useRef(true);
+  useEffect(() => {
+    vivo.current = true;
+    if (!porLeer) return;
+    setAv({ h: 0, t: porLeer });
+    leerDocumentos(
+      (h, t) => setAv({ h, t }),
+      () => vivo.current,
+    )
+      .then(() => vivo.current && alTerminar())
+      .catch(() => setErr('Se detuvo la lectura de documentos; se retoma al volver a abrir Cobranza.'));
+    return () => {
+      vivo.current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (err) return <p className={`${tarjeta} mt-3 text-[14px] text-muted`}>{err}</p>;
+  if (!av) return null;
+  return (
+    <div role="status" className={`${tarjeta} mt-3`}>
+      <p className="text-[14px]">
+        Leyendo documentos en tu equipo: {av.h} de {av.t}
+      </p>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+        <div className="h-full bg-accent" style={{ width: `${Math.min(100, (av.h / Math.max(av.t, 1)) * 100)}%` }} />
+      </div>
+      <p className="mt-2 text-[12px] text-muted">Facturas, constancias de detracción y avisos de pago. Solo se envía el texto; puedes seguir usando la app.</p>
+    </div>
+  );
+}
+
+function Cobranza() {
+  const [anio, setAnio] = useState<number | null>(new Date().getFullYear());
+  const [c, setC] = useState<CobranzaArgos | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [vez, setVez] = useState(0);
+  useEffect(() => {
+    setErr(null);
+    void api
+      .get<CobranzaArgos>(`/api/private/argos/cobranza${anio ? `?anio=${anio}` : ''}`)
+      .then((d) => {
+        setC(d);
+        if (anio && d.anios.length && !d.anios.includes(anio)) setAnio(d.anios.at(-1)!);
+      })
+      .catch((e) => setErr(e instanceof ApiError ? e.message : 'No se pudo cargar la cobranza.'));
+  }, [anio, vez]);
+  if (err) return <p className={`${tarjeta} mt-4 text-muted`}>{err}</p>;
+  if (!c)
+    return (
+      <p role="status" className="mt-8 text-center text-muted">
+        Cargando cobranza…
+      </p>
+    );
+  const t = c.totales;
+  const S = (v: number) => dinero(v, 'PEN', false);
+  return (
+    <div className="mt-4 space-y-4">
+      <LectorDocumentos porLeer={c.documentos.por_leer} alTerminar={() => setVez((v) => v + 1)} />
+      <div role="group" aria-label="Año" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        {[...c.anios].reverse().map((a) => (
+          <button key={a} type="button" aria-pressed={anio === a} onClick={() => setAnio(a)} className={chip(anio === a)}>
+            {a}
+          </button>
+        ))}
+        <button type="button" aria-pressed={anio === null} onClick={() => setAnio(null)} className={chip(anio === null)}>
+          Todos
+        </button>
+      </div>
+      <section className={tarjeta} aria-labelledby="t-cob">
+        <h2 id="t-cob" className="font-semibold">
+          Cobranza {c.anio ?? '(todos los años)'}
+        </h2>
+        <p className="mt-1 text-[13px] text-muted">
+          Solo cuenta como cobrado lo que tiene evidencia: constancia de detracción, aviso de pago del cliente o un cobro que registres tú. «Sin evidencia» no quiere decir que no se pagó.
+        </p>
+        <dl className="mt-3 grid grid-cols-2 gap-3">
+          {(
+            [
+              ['Facturado (neto de notas)', t.facturado],
+              ['Cobrado con evidencia', t.cobrado],
+              ['Vencido sin evidencia', t.vencido],
+              ['Por vencer', t.por_vencer],
+              ['Por confirmar', t.por_confirmar],
+              ['Sin fecha de vencimiento', t.sin_fecha],
+            ] as const
+          ).map(([k, v]) => (
+            <div key={k}>
+              <dt className="text-[12px] text-muted">{k}</dt>
+              <dd className="font-display text-[20px] font-semibold tabular-nums">{S(v)}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-2 text-[12px] text-muted">Montos con IGV, en soles (dólares al TC del informe). Documentos leídos: {Object.values(c.documentos.leidos).reduce((a, b) => a + b, 0)}.</p>
+      </section>
+
+      {c.por_confirmar.length ? (
+        <section className={tarjeta} aria-labelledby="t-pc">
+          <h2 id="t-pc" className="font-semibold">
+            Por confirmar ({c.por_confirmar.length})
+          </h2>
+          <p className="mt-1 text-[13px] text-muted">Avisos que citan una factura pero sin un monto que calce. Tú decides.</p>
+          <ul className="mt-1 divide-y divide-white/10">
+            {c.por_confirmar.map((e) => (
+              <li key={e.id} className="py-3">
+                <Link to={`/argos?org=${encodeURIComponent(e.grupo)}`} className="font-medium text-accent">
+                  {e.nombre}
+                </Link>
+                <p className="text-[13px] text-muted">
+                  {e.comprobante_id} · {dinero(e.total, e.moneda_factura)} · {e.fuente}
+                </p>
+                <DecidirEvidencia e={e} moneda={e.moneda_factura} alCambiar={() => setVez((v) => v + 1)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <section className={tarjeta} aria-labelledby="t-deu">
+        <h2 id="t-deu" className="font-semibold">
+          Por empresa
+        </h2>
+        {c.organizaciones.length ? (
+          <ul className="mt-1 divide-y divide-white/10">
+            {c.organizaciones.map((o) => (
+              <li key={o.grupo} className="py-2">
+                <Link to={`/argos?org=${encodeURIComponent(o.grupo)}`} className="flex min-h-11 items-center justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{o.nombre}</span>
+                    <span className="block text-[12px] text-muted">
+                      {o.facturas} {o.facturas === 1 ? 'factura' : 'facturas'} sin cobro completo
+                      {o.dias_max ? ` · la más antigua vencida hace ${o.dias_max} días` : ''}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right tabular-nums">
+                    {o.vencido ? <span className="block text-[15px] font-semibold">{S(o.vencido)} vencido</span> : null}
+                    {o.por_vencer ? <span className="block text-[12px] text-muted">{S(o.por_vencer)} por vencer</span> : null}
+                    {o.por_confirmar ? <span className="block text-[12px] text-muted">{S(o.por_confirmar)} por confirmar</span> : null}
+                    {o.sin_fecha ? <span className="block text-[12px] text-muted">{S(o.sin_fecha)} sin fecha</span> : null}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1 text-[14px] text-muted">Todas las facturas de este periodo tienen evidencia de cobro.</p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function DecidirEvidencia({ e, moneda, alCambiar }: { e: { id: string; monto: number | null }; moneda: string; alCambiar: () => void }) {
+  const [monto, setMonto] = useState(e.monto != null ? String(e.monto) : '');
+  const [msg, setMsg] = useState<string | null>(null);
+  const enviar = async (accion: 'confirmar' | 'descartar') => {
+    setMsg(null);
+    try {
+      await api.post('/api/private/argos/cobro', { accion, id: e.id, monto: accion === 'confirmar' && monto ? Number(monto.replace(/,/g, '')) : null });
+      alCambiar();
+    } catch (x) {
+      setMsg(x instanceof ApiError ? x.message : 'No se pudo guardar.');
+    }
+  };
+  return (
+    <div className="mt-2 flex flex-wrap items-end gap-2">
+      <label className="text-[12px] text-muted">
+        Monto cobrado ({moneda === 'USD' ? 'US$' : 'S/'})
+        <input value={monto} onChange={(x) => setMonto(x.target.value)} inputMode="decimal" className="mt-1 block min-h-11 w-32 rounded-lg border border-white/15 bg-black/20 px-3 text-[15px]" />
+      </label>
+      <button type="button" onClick={() => void enviar('confirmar')} className="min-h-11 rounded-lg bg-accent px-4 font-medium text-bg">
+        Confirmar
+      </button>
+      <button type="button" onClick={() => void enviar('descartar')} className="min-h-11 rounded-lg border border-white/15 px-4">
+        Descartar
+      </button>
+      {msg ? <p className="w-full text-[13px] text-red-300">{msg}</p> : null}
+    </div>
+  );
+}
+
+function CobroDeFactura({ id, moneda, cobro, alCambiar }: { id: string; moneda: string; cobro: CobroFactura; alCambiar: () => void }) {
+  const [registrar, setRegistrar] = useState(false);
+  const [monto, setMonto] = useState('');
+  const [fecha, setFecha] = useState('');
+  const [nota, setNota] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const bien = cobro.estado === 'cobrada' || cobro.estado === 'anulada';
+  const guardar = async () => {
+    setMsg(null);
+    try {
+      await api.post('/api/private/argos/cobro', { accion: 'registrar', comprobante_id: id, monto: Number(monto.replace(/,/g, '')), fecha: fecha || null, nota });
+      setRegistrar(false);
+      alCambiar();
+    } catch (x) {
+      setMsg(x instanceof ApiError ? x.message : 'No se pudo guardar.');
+    }
+  };
+  const campo = 'mt-1 block min-h-11 w-full rounded-lg border border-white/15 bg-black/20 px-3 text-[15px]';
+  return (
+    <div className="mt-2 border-t border-white/10 pt-2">
+      <p className="flex flex-wrap items-center gap-2 text-[13px]">
+        <Estado fuerte={bien}>{ESTADO_COBRO[cobro.estado]}</Estado>
+        {cobro.estado === 'vencida' && cobro.dias ? <span className="text-muted">hace {cobro.dias} días</span> : null}
+        {cobro.vence && cobro.estado !== 'cobrada' && cobro.estado !== 'vencida' ? <span className="text-muted">vence {fechaCorta(cobro.vence)}</span> : null}
+        {cobro.falta > 0 && cobro.estado !== 'anulada' ? <span className="text-muted">falta {dinero(cobro.falta, moneda)}</span> : null}
+      </p>
+      {cobro.detraccion != null ? <p className="mt-1 text-[12px] text-muted">Detracción según la factura: {dinero(cobro.detraccion)}</p> : null}
+      {cobro.evidencias.length ? (
+        <ul className="mt-1 space-y-1">
+          {cobro.evidencias.map((e) => (
+            <li key={e.id} className={`text-[13px] ${e.estado === 'descartado' ? 'text-muted line-through' : ''}`}>
+              {TIPO_EVIDENCIA[e.tipo] ?? e.tipo}
+              {e.monto != null ? `: ${dinero(e.monto, e.moneda ?? 'PEN')}` : ''}
+              {e.fecha ? ` · ${fechaCorta(e.fecha)}` : ''}
+              {e.referencia ? ` · n.° ${e.referencia}` : ''}
+              <span className="block text-[12px] text-muted">{e.fuente}</span>
+              {e.archivo_sha ? (
+                <a href={`/api/private/argos/archivo/${e.archivo_sha}`} className="inline-flex min-h-11 items-center text-[13px] text-accent" aria-label={`Ver evidencia de ${id}`}>
+                  Ver evidencia
+                </a>
+              ) : null}
+              {e.estado === 'detectado' && (e.confianza === 'media' || e.monto == null) ? <DecidirEvidencia e={e} moneda={moneda} alCambiar={alCambiar} /> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {!bien ? (
+        registrar ? (
+          <div className="mt-2 space-y-2">
+            <div className="flex gap-2">
+              <label className="flex-1 text-[12px] text-muted">
+                Monto ({moneda === 'USD' ? 'US$' : 'S/'})
+                <input className={campo} value={monto} onChange={(x) => setMonto(x.target.value)} inputMode="decimal" />
+              </label>
+              <label className="flex-1 text-[12px] text-muted">
+                Fecha
+                <input className={campo} type="date" value={fecha} onChange={(x) => setFecha(x.target.value)} />
+              </label>
+            </div>
+            <label className="block text-[12px] text-muted">
+              ¿De dónde sale?
+              <input className={campo} value={nota} onChange={(x) => setNota(x.target.value)} maxLength={200} placeholder="Estado de cuenta BCP, abono del 05/11" />
+            </label>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => void guardar()} className="min-h-11 rounded-lg bg-accent px-4 font-medium text-bg">
+                Guardar cobro
+              </button>
+              <button type="button" onClick={() => setRegistrar(false)} className="min-h-11 rounded-lg border border-white/15 px-4">
+                Cancelar
+              </button>
+            </div>
+            {msg ? <p className="text-[13px] text-red-300">{msg}</p> : null}
+          </div>
+        ) : (
+          <button type="button" onClick={() => setRegistrar(true)} className="mt-1 inline-flex min-h-11 items-center text-[14px] text-accent" aria-label={`Registrar cobro de ${id}`}>
+            Registrar cobro
+          </button>
+        )
+      ) : null}
+    </div>
+  );
+}
+
 function FilaContacto({ c: inicial }: { c: Contacto }) {
   const [c, setC] = useState(inicial);
   const [editando, setEditando] = useState(false);
@@ -562,14 +842,15 @@ function FilaContacto({ c: inicial }: { c: Contacto }) {
 function Ficha({ grupo }: { grupo: string }) {
   const [f, setF] = useState<FichaArgos | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [vez, setVez] = useState(0);
   useEffect(() => {
-    setF(null);
+    if (!vez) setF(null);
     setErr(null);
     void api
       .get<FichaArgos>(`/api/private/argos/org/${encodeURIComponent(grupo)}`)
       .then(setF)
       .catch((e) => setErr(e instanceof ApiError ? e.message : 'No se pudo abrir la ficha.'));
-  }, [grupo]);
+  }, [grupo, vez]);
   if (err) return <p className={`${tarjeta} mt-4 text-muted`}>{err}</p>;
   if (!f)
     return (
@@ -742,6 +1023,7 @@ function Ficha({ grupo }: { grupo: string }) {
               ) : (
                 <p className="mt-1 text-[12px] text-muted">PDF no cargado.</p>
               )}
+              {c.cobro ? <CobroDeFactura id={c.id} moneda={c.moneda} cobro={c.cobro} alCambiar={() => setVez((v) => v + 1)} /> : null}
             </li>
           ))}
         </ul>
@@ -912,6 +1194,7 @@ export function Argos() {
         </div>
       ) : null}
       {vistaReal === 'resumen' ? <Resumen r={r} cambiarVista={cambiarVista} /> : null}
+      {vistaReal === 'cobranza' ? <Cobranza /> : null}
       {vistaReal === 'organizaciones' ? <Organizaciones anio={r.cartera?.anio} /> : null}
       {vistaReal === 'importar' ? <Importar alTerminar={() => void cargar()} /> : null}
     </Marco>

@@ -3,7 +3,8 @@
 // El lector ya filtró lo personal: aquí llegan encabezados, un extracto corto y adjuntos empresariales.
 import type { Env } from './env';
 import { error, json } from './http/headers';
-import { guardarArchivo } from './argos';
+import { guardarArchivo, recibirTextos } from './argos';
+import { procesarCuerpo } from './argos-cobranza-db';
 import { claveHilo, datosDeFirma, dominioEmpresa } from './argos-seguimiento';
 import { avisarArgos } from './argos-bot';
 
@@ -111,6 +112,11 @@ async function guardarMensaje(env: Env, b: Record<string, unknown>) {
     );
   await env.DB.batch(stmts);
   if (direccion === 'entrante' && b.masivo !== true && deCorreo) await contactoDesdeFirma(env, { correo: deCorreo, nombre: t(b.de_nombre, 120), firma: t(b.firma, 800), fecha, grupo });
+  // Aviso de pago escrito en el cuerpo del correo (sin PDF): se lee con las mismas reglas conservadoras.
+  if (direccion === 'entrante' && etiquetas.includes('pago')) {
+    const cuerpo = t(b.cuerpo, 4000) ?? t(b.extracto, 600);
+    if (cuerpo) await procesarCuerpo(env, { id, grupo, fecha: new Date(fecha).toISOString(), asunto }, cuerpo);
+  }
   const shas = validos.map((a) => String(a.sha));
   const ya = shas.length
     ? new Set(
@@ -140,6 +146,7 @@ export async function rutasArgosMail(request: Request, env: Env, path: string): 
     const r = await guardarArchivo(env, arch[1], request, 'correo');
     return r instanceof Response ? r : ok(r);
   }
+  if (sub === '/texto' && request.method === 'POST') return ok(await recibirTextos(env, await body()));
   if (sub === '/conocidos' && request.method === 'POST') {
     // Para reanudar sin duplicar: qué uid de esta carpeta ya están en ARGOS.
     const b = await body();

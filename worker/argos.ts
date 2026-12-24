@@ -17,6 +17,7 @@ import {
   type Emisor,
 } from './argos-calculo';
 import { dominioEmpresa, nivel, sinRespuesta, type CorreoHilo } from './argos-seguimiento';
+import { cobranza, cobroDeGrupo, decidirCobro, procesarTexto, textosPendientes } from './argos-cobranza-db';
 
 const iso = () => new Date().toISOString();
 const PARTE = 1_500_000; // bytes por fila de D1
@@ -223,6 +224,7 @@ async function ficha(env: Env, grupo: string) {
     (await env.DB.prepare('SELECT sha FROM ar_archivo WHERE completo = 1').all<{ sha: string }>()).results.map((a) => a.sha),
   );
   const notas = filas.filter((f) => f.tipo === 'NC');
+  const cobro = await cobroDeGrupo(env, grupo, hoyLima());
   const comprobantes = filas
     .filter((f) => f.tipo === 'FE')
     .reverse()
@@ -237,6 +239,7 @@ async function ficha(env: Env, grupo: string) {
       igv: f.igv_c / 100,
       base: (f.total_c - f.igv_c) / 100,
       pdf: f.archivo_sha && archivos.has(f.archivo_sha) ? f.archivo_sha : null,
+      cobro: cobro.get(f.id) ?? null,
       notas: notas
         .filter((n) => n.referencia === f.id)
         .map((n) => ({ id: n.id, fecha: n.fecha, base: (n.total_c - n.igv_c) / 100, total: n.total_c / 100, pdf: n.archivo_sha && archivos.has(n.archivo_sha) ? n.archivo_sha : null })),
@@ -498,6 +501,20 @@ async function guardarExpediente(env: Env, b: Record<string, unknown>) {
   return { grupo, documentos: docs, obligaciones: obls, contactos: conts };
 }
 
+/** Textos de PDF leídos en tu navegador o en la laptop (de a pocos: el Worker tiene poco tiempo por pedido). */
+export async function recibirTextos(env: Env, b: Record<string, unknown>) {
+  const items = (Array.isArray(b.items) ? b.items : []).slice(0, 10) as Record<string, unknown>[];
+  const hechos: { sha: string; clase: string; cambios: number }[] = [];
+  for (const it of items) {
+    const sha = typeof it.sha === 'string' && /^[0-9a-f]{64}$/.test(it.sha) ? it.sha : null;
+    if (!sha || typeof it.texto !== 'string') continue;
+    const existe = await env.DB.prepare('SELECT 1 FROM ar_archivo WHERE sha = ? AND completo = 1').bind(sha).first();
+    if (!existe) continue;
+    hechos.push({ sha, ...(await procesarTexto(env, sha, it.texto)) });
+  }
+  return { procesados: hechos.length, detalle: hechos };
+}
+
 export async function rutasArgos(request: Request, env: Env, path: string): Promise<Response | null> {
   if (path !== '/api/private/argos' && !path.startsWith('/api/private/argos/')) return null;
   if (request.method !== 'GET' && !sameOrigin(request)) return error(403, 'forbidden_origin', 'private', 'Origen no permitido.');
@@ -529,6 +546,16 @@ export async function rutasArgos(request: Request, env: Env, path: string): Prom
     return 'error' in r ? error(400, 'invalid', 'private', String(r.error)) : ok(r);
   }
   if (sub === '/seguimiento' && m === 'GET') return ok(await seguimiento(env));
+  if (sub === '/cobranza' && m === 'GET') {
+    const a = Number(url.searchParams.get('anio'));
+    return ok(await cobranza(env, Number.isInteger(a) && a > 2000 ? a : null, hoyLima()));
+  }
+  if (sub === '/cobro' && m === 'POST') {
+    const r = await decidirCobro(env, await cuerpo(), hoyLima());
+    return 'error' in r ? error(400, 'invalid', 'private', String(r.error)) : ok(r);
+  }
+  if (sub === '/textos/pendientes' && m === 'GET') return ok(await textosPendientes(env));
+  if (sub === '/textos' && m === 'POST') return ok(await recibirTextos(env, await cuerpo()));
   if (sub === '/contacto' && m === 'POST') {
     // Cargo y teléfono escritos por el dueño: mandan sobre las firmas de los correos.
     const b = await cuerpo();
