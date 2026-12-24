@@ -4,6 +4,7 @@
 import type { Env } from './env';
 import { error, json } from './http/headers';
 import { guardarArchivo, recibirTextos, servirArchivo } from './argos';
+import { guardarTrozo, PARTE } from './argos-almacen';
 import { procesarCuerpo } from './argos-cobranza-db';
 import { marcarRevisada, propuestasPendientes, reemplazarPropuesta } from './argos-propuestas';
 import { claveHilo, datosDeFirma, dominioEmpresa } from './argos-seguimiento';
@@ -117,6 +118,8 @@ async function guardarMensaje(env: Env, b: Record<string, unknown>) {
         Number.isFinite(Number(a.bytes)) ? Number(a.bytes) : null,
       ),
     );
+  // Si el correo se vuelve a leer (le faltaba un PDF), se quitan los adjuntos que nunca llegaron completos y se anotan los de ahora.
+  stmts.splice(1, 0, env.DB.prepare('DELETE FROM ar_correo_adjunto WHERE correo_id = ? AND sha NOT IN (SELECT sha FROM ar_archivo WHERE completo = 1)').bind(id));
   await env.DB.batch(stmts);
   if (direccion === 'entrante' && b.masivo !== true && deCorreo) await contactoDesdeFirma(env, { correo: deCorreo, nombre: t(b.de_nombre, 120), firma: t(b.firma, 800), fecha, grupo });
   // Aviso de pago escrito en el cuerpo del correo (sin PDF): se lee con las mismas reglas conservadoras.
@@ -165,6 +168,43 @@ export async function rutasArgosMail(request: Request, env: Env, path: string): 
   if (sub === '/mensaje' && request.method === 'POST') {
     const r = await guardarMensaje(env, await body());
     return 'error' in r ? error(400, 'invalid', 'private', String(r.error)) : ok(r);
+  }
+  // Trozo de un archivo grande: /archivo/<huella>/parte/<n> (X-Partes = total de trozos).
+  const trozo = sub.match(/^\/archivo\/([0-9a-f]{64})\/parte\/(\d{1,3})$/);
+  if (trozo && request.method === 'PUT') {
+    const n = Number(trozo[2]),
+      total = Number(request.headers.get('X-Partes'));
+    const datos = new Uint8Array(await request.arrayBuffer());
+    if (!Number.isInteger(total) || total < 1 || total > 20 || n >= total || !datos.length || datos.length > PARTE)
+      return error(400, 'invalid', 'private', 'Trozo no válido.');
+    const so = request.headers.get('X-Sha-Original');
+    const shaOriginal = so && /^[0-9a-f]{64}$/.test(so) ? so : null;
+    const nombre = (decodeURIComponent(request.headers.get('X-Nombre') ?? '') || `${trozo[1].slice(0, 12)}.pdf`).replace(/[^\p{L}\p{N} ._()-]/gu, '').slice(0, 120);
+    const r = await guardarTrozo(env, {
+      sha: trozo[1],
+      n,
+      total,
+      datos,
+      nombre,
+      mime: 'application/pdf',
+      origen: 'correo',
+      shaOriginal,
+      bytesOriginal: shaOriginal ? Number(request.headers.get('X-Bytes-Original')) || null : null,
+    });
+    return ok(r);
+  }
+  // Correos guardados a los que les falta algún PDF (por un error al subirlo): la laptop los vuelve a leer.
+  if (sub === '/faltantes' && request.method === 'POST') {
+    const b = await body();
+    const buzon = typeof b.buzon === 'string' ? b.buzon.toLowerCase().slice(0, 120) : '';
+    const r = await env.DB.prepare(
+      `SELECT DISTINCT c.carpeta, c.uid FROM ar_correo_adjunto a JOIN ar_correo c ON c.id = a.correo_id
+       LEFT JOIN ar_archivo f ON f.sha = a.sha AND f.completo = 1
+       WHERE c.buzon = ? AND f.sha IS NULL LIMIT 300`,
+    )
+      .bind(buzon)
+      .all<{ carpeta: string; uid: number }>();
+    return ok({ correos: r.results });
   }
   const arch = sub.match(/^\/archivo\/([0-9a-f]{64})$/);
   if (arch && request.method === 'PUT') {
