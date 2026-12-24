@@ -104,9 +104,30 @@ async function abrirBuzon(page, correo) {
   return frame;
 }
 
+/** Un corte de red momentáneo («Failed to fetch») no debe tumbar la corrida: reintenta 3 veces con pausa. */
+async function reintentar(fn) {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (i >= 3 || !/Failed to fetch|NetworkError|ECONNRESET|Timeout/i.test(String(e?.message ?? e))) throw e;
+      log(`  corte de red, reintento ${i} de 2…`);
+      await new Promise((r) => setTimeout(r, 5000 * i));
+    }
+  }
+}
+
+const utf16 = (x) => Buffer.from(x.subarray(0, x.length - (x.length % 2))).swap16().toString('utf16le');
+
+/** Nombre de carpeta IMAP (UTF-7 modificado, «L'Or&AOk-al») en texto legible, solo para mostrar. */
+export const nombreCarpeta = (c) =>
+  String(c)
+    .replace(/^INBOX\./, '')
+    .replace(/&([^-]*)-/g, (_, b) => (b === '' ? '&' : utf16(Buffer.from(b.replace(/,/g, '/'), 'base64'))));
+
 /** Lista una página de una carpeta (sin cambiar orden ni preferencias del usuario). */
 const listar = (frame, carpeta, pagina) =>
-  frame.evaluate(
+  reintentar(() => frame.evaluate(
     async ({ carpeta, pagina }) => {
       const rc = window.rcmail;
       const r = await fetch(`${location.pathname}?_task=mail&_action=list&_mbox=${encodeURIComponent(carpeta)}&_page=${pagina}&_remote=1&_=${Date.now()}`, {
@@ -118,17 +139,17 @@ const listar = (frame, carpeta, pagina) =>
       return { uids, paginas: j.env?.pagecount ?? 1, total: j.env?.messagecount ?? 0, sinLeer };
     },
     { carpeta, pagina },
-  );
+  ));
 
 /** Correo completo por la vía que no lo marca como leído. */
 const fuente = (frame, carpeta, uid) =>
-  frame.evaluate(
+  reintentar(() => frame.evaluate(
     async ({ carpeta, uid }) => {
       const r = await fetch(`${location.pathname}?_task=mail&_action=viewsource&_uid=${uid}&_mbox=${encodeURIComponent(carpeta)}&_extwin=1`, { credentials: 'same-origin' });
       return r.ok ? await r.text() : null;
     },
     { carpeta, uid },
-  );
+  ));
 
 async function sinLeerPorCarpeta(frame, carpetas) {
   const out = {};
@@ -159,7 +180,7 @@ async function procesarBuzon(page, { correo, responsable }) {
       await pausa(CONF.pausaMs ?? 300);
     }
     let nuevos = [...todos].filter((u) => !hechos.has(u)).sort((a, b) => a - b);
-    log(`  ${carpeta}: ${todos.size} correos, ${nuevos.length} nuevos${SIMULAR && nuevos.length > muestra(carpeta, env) ? ` (simulación: muestra de los ${muestra(carpeta, env)} más recientes)` : ''}`);
+    log(`  ${nombreCarpeta(carpeta)}: ${todos.size} correos, ${nuevos.length} nuevos${SIMULAR && nuevos.length > muestra(carpeta, env) ? ` (simulación: muestra de los ${muestra(carpeta, env)} más recientes)` : ''}`);
     if (SIMULAR) nuevos = nuevos.slice(-muestra(carpeta, env));
     for (const uid of nuevos) {
       const raw = await fuente(frame, carpeta, uid);
@@ -250,7 +271,18 @@ async function main() {
   let final = 'ok';
   try {
     for (const b of CONF.buzones) {
-      const e = await procesarBuzon(page, b);
+      let e;
+      try {
+        e = await procesarBuzon(page, b);
+      } catch (err) {
+        // Un fallo técnico en un buzón no frena a los demás; queda anotado y la corrida termina como «error».
+        const m = String(err?.message ?? err).slice(0, 300);
+        log(`${b.correo}: no se pudo terminar (${m}); sigo con el siguiente buzón`);
+        (corrida.fallidos ??= []).push({ correo: b.correo, error: m });
+        final = 'error';
+        corrida.error = `Buzones con fallo: ${corrida.fallidos.map((f) => f.correo).join(', ')}`;
+        continue;
+      }
       if (e !== 'ok') {
         final = e;
         log(`${b.correo}: ${e}`, corrida.buzones[b.correo]?.alerta ?? '');
