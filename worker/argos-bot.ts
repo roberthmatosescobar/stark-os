@@ -82,7 +82,7 @@ export async function textoAtrasados(env: Env, hoy = hoyLima()) {
   return { texto: lineas.join('\n'), botones };
 }
 
-async function fichaTexto(env: Env, grupo: string) {
+export async function fichaTexto(env: Env, grupo: string, anio?: number) {
   const filas = (
     await env.DB.prepare('SELECT id, emisor, tipo, fecha, ruc, cliente, grupo, clase, moneda, total_c, igv_c, referencia FROM ar_comprobante WHERE grupo = ? ORDER BY fecha').bind(grupo).all<any>()
   ).results;
@@ -100,6 +100,8 @@ async function fichaTexto(env: Env, grupo: string) {
   if (g) {
     l.push(`Facturado sin IGV histórico: <b>${S(soles(g.total_mc))}</b> (${g.facturas} facturas)`);
     if (ult) l.push(`En ${ult.anio}: ${S(soles(ult.eq_mc))} · última factura ${f(g.ultima)}/${g.ultima.slice(0, 4)}`);
+    const pedido = anio && anio !== ult?.anio ? c.anios.find((a) => a.anio === anio) : null;
+    if (anio && anio !== ult?.anio) l.push(pedido ? `En ${anio}: ${S(soles(pedido.eq_mc))} sin IGV (${pedido.facturas} facturas)` : `En ${anio}: sin facturas.`);
     const cobro = [...(await cobroDeGrupo(env, grupo, hoyLima())).values()];
     const conEv = cobro.filter((x) => x.cobrado > 0).length;
     const venc = cobro.filter((x) => x.estado === 'vencida' || (x.estado === 'parcial' && (x.dias ?? 0) > 0));
@@ -122,7 +124,7 @@ const norm = (s: string) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 
-async function buscar(env: Env, q: string) {
+export async function buscar(env: Env, q: string) {
   const rows = (
     await env.DB.prepare('SELECT grupo, cliente, ruc, MAX(fecha) u FROM ar_comprobante GROUP BY grupo, cliente, ruc ORDER BY u DESC').all<{ grupo: string; cliente: string; ruc: string }>()
   ).results;
@@ -134,7 +136,7 @@ async function buscar(env: Env, q: string) {
   return [...mapa.entries()];
 }
 
-async function resumenTexto(env: Env) {
+export async function resumenTexto(env: Env) {
   const filas = (await env.DB.prepare('SELECT id, emisor, tipo, fecha, ruc, cliente, grupo, clase, moneda, total_c, igv_c, referencia FROM ar_comprobante').all<any>()).results;
   if (!filas.length) return 'ARGOS aún no tiene comprobantes importados.';
   const c = calcular(filas);

@@ -1,10 +1,11 @@
 // 0.5 JARVIS (modo híbrido). Responde sobre el contenido PÚBLICO de las ediciones con el nivel gratuito de Gemini,
 // citando las notas. Si no hay clave o se agota la cuota, el «motor esencial» responde con la búsqueda del archivo.
-// Nunca envía a Gemini la memoria, el perfil, los seguimientos ni nada de CAENE.
+// Nunca envía a Gemini la memoria, el perfil, los seguimientos ni nada de CAENE: lo de CAENE lo responde ARGOS (argos-jarvis.ts).
 import type { Env } from './env';
 import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
 import { COLUMNAS, tarjeta, type FilaArticulo } from './inteligencia';
+import { responderArgos } from './argos-jarvis';
 
 export const MODELO = 'gemini-flash-lite-latest';
 export const LIMITE_DIARIO = 150;
@@ -195,6 +196,14 @@ export async function rutasJarvis(request: Request, env: Env, path: string): Pro
     const pregunta = typeof d?.pregunta === 'string' ? d.pregunta.trim().slice(0, MAX_PREGUNTA) : '';
     const articuloId = typeof d?.articuloId === 'string' && /^[a-f0-9]{8,32}$/.test(d.articuloId) ? d.articuloId : null;
     if (pregunta.length < 3) return error(400, 'pregunta', 'private', 'Escribe tu pregunta.');
+    // Preguntas sobre CAENE: responde ARGOS con tus datos, sin IA externa (nada de CAENE sale a Gemini).
+    if (!articuloId) {
+      const a = await responderArgos(env, pregunta);
+      if (a) {
+        await guardarConversacion(env, 'pregunta', pregunta, a.respuesta, 'argos', [], null);
+        return json({ ok: true, respuesta: a.respuesta, motor: 'argos', aviso: null, fuentes: [], notas: [], enlaces: a.enlaces }, { surface: 'private' });
+      }
+    }
     const filas = await contexto(env, pregunta, articuloId);
     const fuentes: Fuente[] = filas.map((f, i) => ({
       n: i + 1,

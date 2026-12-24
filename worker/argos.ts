@@ -370,7 +370,7 @@ export async function guardarArchivo(env: Env, sha: string, request: Request, or
   return { sha, guardado: true, bytes: buf.length };
 }
 
-async function servirArchivo(env: Env, sha: string, descargar: boolean): Promise<Response> {
+export async function servirArchivo(env: Env, sha: string, descargar: boolean): Promise<Response> {
   const a = await env.DB.prepare('SELECT nombre, mime, bytes, partes FROM ar_archivo WHERE sha = ? AND completo = 1').bind(sha).first<{ nombre: string; mime: string; bytes: number; partes: number }>();
   if (!a) return error(404, 'not_found', 'private', 'Ese documento no está en ARGOS.');
   const partes = await env.DB.prepare('SELECT datos FROM ar_archivo_parte WHERE sha = ? ORDER BY n').bind(sha).all<{ datos: ArrayBuffer }>();

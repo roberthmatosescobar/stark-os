@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { simpleParser } from 'mailparser';
 import { adjuntoUtil, carpetasPermitidas, clasificar, extracto, firma } from './clasificar.mjs';
+import { carpetaDrive, hacerRespaldo, nuevaClave, restaurar, tocaRespaldo } from './respaldo.mjs';
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const CONF = JSON.parse(readFileSync(join(DIR, 'config.json'), 'utf8'));
@@ -302,8 +303,55 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
   return 'ok';
 }
 
+/** La clave del respaldo vive solo en config.json de esta laptop. Si no existe, se crea una vez. */
+function claveRespaldo() {
+  if (CONF.clave_respaldo) return CONF.clave_respaldo;
+  const crudo = readFileSync(join(DIR, 'config.json'), 'utf8').replace(/^\uFEFF/, '');
+  const c = JSON.parse(crudo);
+  c.clave_respaldo = nuevaClave();
+  writeFileSync(join(DIR, 'config.json'), JSON.stringify(c, null, 2));
+  CONF.clave_respaldo = c.clave_respaldo;
+  log('Se creó tu clave de respaldo. Guárdala en un lugar seguro con «5 - VER CLAVE DE RESPALDO».');
+  return CONF.clave_respaldo;
+}
+
+async function respaldar(forzar = false) {
+  const carpeta = carpetaDrive(CONF);
+  if (!carpeta) {
+    log('Respaldo: no encontré Google Drive para escritorio en esta laptop (G:\\Mi unidad). Pon la carpeta en config.json → "respaldo": { "carpeta": "..." }.');
+    return;
+  }
+  if (!forzar && !tocaRespaldo(carpeta)) return;
+  try {
+    await hacerRespaldo({
+      api: (ruta, cuerpo) => api('POST', ruta, cuerpo),
+      bajar: async (sha) => {
+        const r = await fetch(`${CONF.app}/api/argos-mail/archivo/${sha}`, { headers: { Authorization: `Bearer ${CONF.token}` }, signal: AbortSignal.timeout(120_000) });
+        return r.ok ? Buffer.from(await r.arrayBuffer()) : null;
+      },
+      carpeta,
+      claveB64: claveRespaldo(),
+      log,
+    });
+  } catch (e) {
+    log('Respaldo: no se pudo completar:', e?.message ?? e);
+  }
+}
+
 async function main() {
   mkdirSync(PERFIL, { recursive: true });
+  if (args.has('--ver-clave')) {
+    console.log(`\nTu clave de respaldo de ARGOS (cópiala en tu gestor de contraseñas; sin ella no se pueden abrir los respaldos):\n\n${claveRespaldo()}\n`);
+    return;
+  }
+  if (args.has('--restaurar')) {
+    const carpeta = carpetaDrive(CONF);
+    if (!carpeta) throw new Error('No encontré la carpeta del respaldo en Google Drive.');
+    const r = restaurar({ carpeta, claveB64: claveRespaldo(), destino: join(DIR, 'restaurado') });
+    log(`Restaurado ${r.respaldo} en la carpeta «restaurado»: ${r.pdf} PDF y ${Object.values(r.tablas).reduce((a, b) => a + b, 0)} filas.`);
+    return;
+  }
+  if (args.has('--respaldo')) return respaldar(true);
   if (args.has('--iniciar-sesion')) {
     const ctx = await chromium.launchPersistentContext(PERFIL, { headless: false });
     const page = ctx.pages()[0] ?? (await ctx.newPage());
@@ -369,6 +417,7 @@ async function main() {
   }
   await reportar(final, corrida);
   log('Fin:', final, SIMULAR ? '(simulación: no se envió nada)' : '');
+  if (!SIMULAR) await respaldar(); // una vez por semana, después de leer
   process.exitCode = final === 'ok' ? 0 : 1;
 }
 

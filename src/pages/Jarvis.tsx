@@ -8,7 +8,7 @@ import { armarPrompt, traspasar, type Destino } from '../lib/traspaso';
 import type { Articulo } from '../lib/noticias';
 
 type Fuente = { n: number; id: string; titulo: string; medio: string; url: string };
-type Respuesta = { respuesta: string; motor: 'gemini' | 'esencial'; aviso: string | null; fuentes: Fuente[]; notas: Articulo[] };
+type Respuesta = { respuesta: string; motor: 'gemini' | 'esencial' | 'argos'; aviso: string | null; fuentes: Fuente[]; notas: Articulo[]; enlaces?: { texto: string; url: string }[] };
 type Conversacion = { id: number; creado: string; tipo: string; pregunta: string; respuesta: string; motor: string; fuentes: Fuente[] };
 type Memoria = { id: number; creado: string; texto: string };
 
@@ -245,11 +245,20 @@ export function Jarvis() {
           {resp && (
             <section aria-label="Respuesta de JARVIS" className="glow-border mt-2 rounded-2xl bg-card/80 p-5">
               <p className="text-[13px] text-muted">{resp.pregunta}</p>
-              <p className="mt-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">{resp.motor === 'gemini' ? 'JARVIS · Gemini gratis' : 'JARVIS · motor esencial'}</p>
+              <p className="mt-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">{resp.motor === 'gemini' ? 'JARVIS · Gemini gratis' : resp.motor === 'argos' ? 'JARVIS · ARGOS (tus datos, sin IA externa)' : 'JARVIS · motor esencial'}</p>
               {resp.aviso && <p className="mt-1 text-[13px] text-amber-200">{resp.aviso}</p>}
               <div className="mt-2">
                 <ConCitas texto={resp.respuesta} fuentes={resp.fuentes} />
               </div>
+              {resp.enlaces?.length ? (
+                <p className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
+                  {resp.enlaces.map((e) => (
+                    <Link key={e.url} to={e.url} className="inline-flex min-h-11 items-center rounded-full border border-white/15 px-4 text-[14px] text-accent">
+                      {e.texto}
+                    </Link>
+                  ))}
+                </p>
+              ) : null}
               {resp.fuentes.length > 0 && (
                 <ol className="mt-3 space-y-1 border-t border-white/10 pt-3 text-[13px] text-muted">
                   {resp.fuentes.map((f) => (
@@ -334,7 +343,7 @@ export function Jarvis() {
                 {historial.map((c) => (
                   <li key={c.id} className="border-t border-white/10 pt-3">
                     <p className="text-[12px] text-muted">
-                      {fechaHora.format(new Date(c.creado))} · {c.tipo === 'linkedin' ? 'LinkedIn' : c.motor === 'gemini' ? 'Gemini' : 'Motor esencial'}
+                      {fechaHora.format(new Date(c.creado))} · {c.tipo === 'linkedin' ? 'LinkedIn' : c.motor === 'gemini' ? 'Gemini' : c.motor === 'argos' ? 'ARGOS' : 'Motor esencial'}
                     </p>
                     <p className="font-medium">{c.pregunta}</p>
                     <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-[14px] text-muted">{c.respuesta}</p>
