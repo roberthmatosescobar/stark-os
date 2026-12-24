@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { simpleParser } from 'mailparser';
 import { adjuntoUtil, carpetasPermitidas, clasificar, extracto, firma } from './clasificar.mjs';
-import { aligerarPdf, esPropuesta } from './optimizar.mjs';
+import { aligerarPdf, seAligera } from './optimizar.mjs';
 import { carpetaDrive, hacerRespaldo, nuevaClave, restaurar, tocaRespaldo } from './respaldo.mjs';
 
 const DIR = dirname(fileURLToPath(import.meta.url));
@@ -255,8 +255,8 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
           const utiles = [];
           for (const a of adjuntos.filter(adjuntoUtil)) {
             const sha = createHash('sha256').update(a.contenido).digest('hex');
-            // Propuesta comercial que CAENE envió: se guarda su versión liviana (el original sigue en «Enviados»).
-            const liviano = c.direccion === 'saliente' && esPropuesta(a.nombre, m.subject ?? '') ? await aligerarPdf(a.contenido) : null;
+            // Propuesta enviada, brochure o estudio de CAENE Data: se guarda su versión liviana (el original sigue en el correo).
+            const liviano = seAligera(a.nombre, m.subject ?? '', c.direccion) ? await Promise.race([aligerarPdf(a.contenido), pausa(90_000).then(() => null)]) : null;
             if (liviano) {
               r.aligeradas = (r.aligeradas ?? 0) + 1;
               utiles.push({ ...a, contenido: liviano, bytes: liviano.length, sha: createHash('sha256').update(liviano).digest('hex'), sha_original: sha, bytes_original: a.contenido.length });
