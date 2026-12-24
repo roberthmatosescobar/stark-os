@@ -358,6 +358,9 @@ export async function guardarArchivo(env: Env, sha: string, request: Request, or
   const nombre = (decodeURIComponent(request.headers.get('X-Nombre') ?? '') || `${sha.slice(0, 12)}.pdf`).replace(/[^\p{L}\p{N} ._()-]/gu, '').slice(0, 120);
   const origen = origenFijo ?? de(['paquete', 'manual'] as const, request.headers.get('X-Origen')) ?? 'manual';
   const partes = Math.ceil(buf.length / PARTE);
+  // Propuesta comercial aligerada en la laptop: se anota de qué original viene y cuánto pesaba.
+  const shaOriginal = /^[0-9a-f]{64}$/.test(request.headers.get('X-Sha-Original') ?? '') ? request.headers.get('X-Sha-Original') : null;
+  const bytesOriginal = shaOriginal ? Number(request.headers.get('X-Bytes-Original')) || null : null;
   // Datos del archivo en la base principal; los trozos, en un almacén aparte (la base principal tiene tope de 500 MB).
   await env.DB.prepare(
     'INSERT INTO ar_archivo (sha, nombre, mime, bytes, partes, completo, origen, creado) VALUES (?,?,?,?,?,0,?,?) ON CONFLICT(sha) DO UPDATE SET partes = excluded.partes',
@@ -365,7 +368,9 @@ export async function guardarArchivo(env: Env, sha: string, request: Request, or
     .bind(sha, nombre, mime, buf.length, partes, origen, iso())
     .run();
   const almacen = await guardarPartes(env, sha, buf);
-  await env.DB.prepare('UPDATE ar_archivo SET completo = 1, almacen = ? WHERE sha = ?').bind(almacen, sha).run();
+  await env.DB.prepare('UPDATE ar_archivo SET completo = 1, almacen = ?, sha_original = ?, bytes_original = ?, optimizado = ? WHERE sha = ?')
+    .bind(almacen, shaOriginal, bytesOriginal, shaOriginal ? 1 : null, sha)
+    .run();
   return { sha, guardado: true, bytes: buf.length };
 }
 

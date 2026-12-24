@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { simpleParser } from 'mailparser';
 import { adjuntoUtil, carpetasPermitidas, clasificar, extracto, firma } from './clasificar.mjs';
+import { aligerarPdf, esPropuesta } from './optimizar.mjs';
 import { carpetaDrive, hacerRespaldo, nuevaClave, restaurar, tocaRespaldo } from './respaldo.mjs';
 
 const DIR = dirname(fileURLToPath(import.meta.url));
@@ -25,6 +26,7 @@ const PERFIL = join(DIR, 'perfil-navegador');
 const args = new Set(process.argv.slice(2));
 const SIMULAR = args.has('--simular');
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+const MAX_POR_CORREO = 4 * 60_000;
 const log = (...x) => console.log(new Date().toISOString().slice(11, 19), ...x);
 const estado = existsSync(ESTADO_F) ? JSON.parse(readFileSync(ESTADO_F, 'utf8')) : {};
 // La simulación nunca guarda estado: si no, la lectura real se saltaría lo que solo se simuló.
@@ -225,71 +227,97 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
     let nuevos = [...todos].filter((u) => !hechos.has(u)).sort((a, b) => a - b);
     log(`  ${nombreCarpeta(carpeta)}: ${todos.size} correos, ${nuevos.length} nuevos${SIMULAR && nuevos.length > muestra(carpeta, env) ? ` (simulación: muestra de los ${muestra(carpeta, env)} más recientes)` : ''}`);
     if (SIMULAR) nuevos = nuevos.slice(-muestra(carpeta, env));
-    for (const uid of nuevos) {
-      const raw = await fuente(frame, carpeta, uid);
-      await pausa(CONF.pausaMs ?? 300);
-      if (raw == null) continue;
-      if (typeof raw !== 'string' || raw.length > 25 * 1024 * 1024) {
-        r.omitidos_grandes++;
-        hechos.add(uid);
-        continue;
-      }
-      const m = await simpleParser(Buffer.from(raw, 'utf8'), { skipHtmlToText: false, skipTextLinks: true });
-      const adjuntos = (m.attachments ?? []).map((a) => ({ nombre: a.filename ?? '', bytes: a.size, mime: a.contentType, enLinea: a.contentDisposition === 'inline' && !a.filename, contenido: a.content }));
-      const de = m.from?.value?.[0]?.address ?? '';
-      const para = (m.to?.value ?? []).map((x) => x.address).filter(Boolean);
-      const cc = (m.cc?.value ?? []).map((x) => x.address).filter(Boolean);
-      const cab = Object.fromEntries([...(m.headers ?? new Map())].map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]));
-      const c = clasificar({ carpeta, env, de, para, cc, asunto: m.subject ?? '', texto: m.text ?? '', adjuntos, cabeceras: cab });
-      r.revisados++;
-      if (!c.relevante) {
-        r.personales++;
-      } else {
-        const utiles = adjuntos.filter(adjuntoUtil).map((a) => ({ ...a, sha: createHash('sha256').update(a.contenido).digest('hex') }));
-        const res = await api('POST', '/api/argos-mail/mensaje', {
-          buzon: correo,
-          responsable,
-          carpeta,
-          uid,
-          message_id: m.messageId ?? null,
-          in_reply_to: m.inReplyTo ?? null,
-          direccion: c.direccion,
-          fecha: (m.date ?? new Date()).toISOString(),
-          de_nombre: m.from?.value?.[0]?.name ?? null,
-          de_correo: de,
-          para: [...para, ...cc],
-          asunto: m.subject ?? '',
-          extracto: extracto(m.text),
-          // Para leer avisos de pago escritos en el correo (las reglas son conservadoras: si no calza, queda por confirmar).
-          cuerpo: c.direccion === 'entrante' && c.etiquetas.includes('pago') ? String(m.text ?? '').slice(0, 4000) : null,
-          firma: c.direccion === 'entrante' && !c.masivo ? firma(m.text) : null,
-          etiquetas: c.etiquetas,
-          masivo: c.masivo,
-          adjuntos: utiles.map(({ nombre, bytes, mime, sha }) => ({ nombre, bytes, mime, sha })),
-        });
-        for (const sha of res.adjuntos_faltantes ?? []) {
-          const a = utiles.find((x) => x.sha === sha);
-          if (!a) continue;
-          await fetch(`${CONF.app}/api/argos-mail/archivo/${sha}`, {
-            method: 'PUT',
-            headers: { Authorization: `Bearer ${CONF.token}`, 'Content-Type': a.mime || 'application/octet-stream', 'X-Nombre': encodeURIComponent(a.nombre) },
-            body: a.contenido,
-          });
-          r.adjuntos++;
+    const uno = async (uid) => {
+        const raw = await fuente(frame, carpeta, uid);
+        await pausa(CONF.pausaMs ?? 300);
+        if (raw == null) return;
+        if (typeof raw !== 'string' || raw.length > 25 * 1024 * 1024) {
+          r.omitidos_grandes++;
+          hechos.add(uid);
+          return;
         }
-        // Texto de los PDF (facturas, constancias, avisos) para la cobranza; si no se puede, lo hará tu navegador.
-        if (!SIMULAR && (res.adjuntos_faltantes ?? []).length) {
-          const items = [];
-          for (const sha of res.adjuntos_faltantes) {
-            const a = utiles.find((x) => x.sha === sha);
-            const texto = a ? await textoPdf(a.contenido) : null;
-            if (texto != null) items.push({ sha, texto });
+        const m = await simpleParser(Buffer.from(raw, 'utf8'), { skipHtmlToText: false, skipTextLinks: true });
+        const adjuntos = (m.attachments ?? []).map((a) => ({ nombre: a.filename ?? '', bytes: a.size, mime: a.contentType, enLinea: a.contentDisposition === 'inline' && !a.filename, contenido: a.content }));
+        const de = m.from?.value?.[0]?.address ?? '';
+        const para = (m.to?.value ?? []).map((x) => x.address).filter(Boolean);
+        const cc = (m.cc?.value ?? []).map((x) => x.address).filter(Boolean);
+        const cab = Object.fromEntries([...(m.headers ?? new Map())].map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]));
+        const c = clasificar({ carpeta, env, de, para, cc, asunto: m.subject ?? '', texto: m.text ?? '', adjuntos, cabeceras: cab });
+        r.revisados++;
+        if (!c.relevante) {
+          r.personales++;
+        } else {
+          const utiles = [];
+          for (const a of adjuntos.filter(adjuntoUtil)) {
+            const sha = createHash('sha256').update(a.contenido).digest('hex');
+            // Propuesta comercial que CAENE envió: se guarda su versión liviana (el original sigue en «Enviados»).
+            const liviano = c.direccion === 'saliente' && esPropuesta(a.nombre, m.subject ?? '') ? await aligerarPdf(a.contenido) : null;
+            if (liviano) {
+              r.aligeradas = (r.aligeradas ?? 0) + 1;
+              utiles.push({ ...a, contenido: liviano, bytes: liviano.length, sha: createHash('sha256').update(liviano).digest('hex'), sha_original: sha, bytes_original: a.contenido.length });
+            } else utiles.push({ ...a, sha });
           }
-          if (items.length) await api('POST', '/api/argos-mail/texto', { items }).catch((e) => log('  no se pudo enviar el texto de un PDF:', e.message));
+          const res = await api('POST', '/api/argos-mail/mensaje', {
+            buzon: correo,
+            responsable,
+            carpeta,
+            uid,
+            message_id: m.messageId ?? null,
+            in_reply_to: m.inReplyTo ?? null,
+            direccion: c.direccion,
+            fecha: (m.date ?? new Date()).toISOString(),
+            de_nombre: m.from?.value?.[0]?.name ?? null,
+            de_correo: de,
+            para: [...para, ...cc],
+            asunto: m.subject ?? '',
+            extracto: extracto(m.text),
+            // Para leer avisos de pago escritos en el correo (las reglas son conservadoras: si no calza, queda por confirmar).
+            cuerpo: c.direccion === 'entrante' && c.etiquetas.includes('pago') ? String(m.text ?? '').slice(0, 4000) : null,
+            firma: c.direccion === 'entrante' && !c.masivo ? firma(m.text) : null,
+            etiquetas: c.etiquetas,
+            masivo: c.masivo,
+            adjuntos: utiles.map(({ nombre, bytes, mime, sha, sha_original }) => ({ nombre, bytes, mime, sha, sha_original })),
+          });
+          for (const sha of res.adjuntos_faltantes ?? []) {
+            const a = utiles.find((x) => x.sha === sha);
+            if (!a) continue;
+            await fetch(`${CONF.app}/api/argos-mail/archivo/${sha}`, {
+              method: 'PUT',
+              headers: {
+                Authorization: `Bearer ${CONF.token}`,
+                'Content-Type': a.mime || 'application/octet-stream',
+                'X-Nombre': encodeURIComponent(a.nombre),
+                ...(a.sha_original ? { 'X-Sha-Original': a.sha_original, 'X-Bytes-Original': String(a.bytes_original) } : {}),
+              },
+              body: a.contenido,
+              signal: AbortSignal.timeout(120_000),
+            }).then((x) => {
+              if (!x.ok) log(`  no se pudo guardar el PDF «${a.nombre}» (HTTP ${x.status})`);
+            });
+            r.adjuntos++;
+          }
+          // Texto de los PDF (facturas, constancias, avisos) para la cobranza; si no se puede, lo hará tu navegador.
+          if (!SIMULAR && (res.adjuntos_faltantes ?? []).length) {
+            const items = [];
+            for (const sha of res.adjuntos_faltantes) {
+              const a = utiles.find((x) => x.sha === sha);
+              const texto = a ? await Promise.race([textoPdf(a.contenido), pausa(30_000).then(() => null)]) : null;
+              if (texto != null) items.push({ sha, texto });
+            }
+            if (items.length) await api('POST', '/api/argos-mail/texto', { items }).catch((e) => log('  no se pudo enviar el texto de un PDF:', e.message));
+          }
+          r.enviados++;
         }
-        r.enviados++;
+        hechos.add(uid);
+    };
+    for (const uid of nuevos) {
+      // Un correo que se traba (enorme o dañado) no puede frenar todo: a los 4 minutos se salta en esta corrida
+      // (no se marca como hecho: se reintenta en la próxima) y queda anotado. Los errores siguen deteniendo el buzón.
+      const fin = await Promise.race([uno(uid).then(() => 'ok'), pausa(MAX_POR_CORREO).then(() => 'tiempo')]);
+      if (fin !== 'ok') {
+        log(`  ${nombreCarpeta(carpeta)} #${uid}: tardó más de 4 minutos; lo salto por ahora y sigo`);
+        (r.saltados ??= []).push(`${nombreCarpeta(carpeta)} #${uid}`);
       }
-      hechos.add(uid);
       st[carpeta] = [...hechos];
       if (r.revisados % 20 === 0) guardarEstado();
     }
@@ -304,7 +332,7 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
     return 'alerta_lectura';
   }
   corrida.buzones[correo] = r;
-  log(`${correo}: revisados ${r.revisados}, empresariales ${r.enviados}, personales descartados ${r.personales}, adjuntos ${r.adjuntos}`);
+  log(`${correo}: revisados ${r.revisados}, empresariales ${r.enviados}, personales descartados ${r.personales}, adjuntos ${r.adjuntos}${r.aligeradas ? `, propuestas aligeradas ${r.aligeradas}` : ""}${r.saltados?.length ? `, saltados ${r.saltados.length}` : ""}`);
   return 'ok';
 }
 
@@ -343,6 +371,40 @@ async function respaldar(forzar = false) {
   }
 }
 
+/** Propuestas ya guardadas antes de esta función: se bajan, se aligeran y la versión liviana reemplaza a la original. */
+async function aligerarAntiguas() {
+  let hechas = 0,
+    ahorro = 0;
+  for (let vuelta = 0; vuelta < 50; vuelta++) {
+    const { propuestas } = await api('POST', '/api/argos-mail/propuestas/pendientes', {});
+    if (!propuestas?.length) break;
+    for (const p of propuestas) {
+      const r = await fetch(`${CONF.app}/api/argos-mail/archivo/${p.sha}`, { headers: { Authorization: `Bearer ${CONF.token}` }, signal: AbortSignal.timeout(120_000) });
+      const original = r.ok ? Buffer.from(await r.arrayBuffer()) : null;
+      const liviano = original ? await Promise.race([aligerarPdf(original), pausa(120_000).then(() => null)]) : null;
+      if (!liviano) {
+        await api('POST', '/api/argos-mail/propuestas/revisada', { sha: p.sha });
+        continue;
+      }
+      const nuevo = createHash('sha256').update(liviano).digest('hex');
+      const put = await fetch(`${CONF.app}/api/argos-mail/archivo/${nuevo}`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${CONF.token}`, 'Content-Type': 'application/pdf', 'X-Nombre': encodeURIComponent(p.nombre), 'X-Sha-Original': p.sha, 'X-Bytes-Original': String(original.length) },
+        body: liviano,
+        signal: AbortSignal.timeout(120_000),
+      });
+      if (!put.ok) {
+        log(`  no se pudo guardar la versión liviana de «${p.nombre}» (HTTP ${put.status})`);
+        continue;
+      }
+      await api('POST', '/api/argos-mail/propuestas/reemplazar', { viejo: p.sha, nuevo });
+      hechas++;
+      ahorro += original.length - liviano.length;
+    }
+  }
+  if (hechas) log(`Propuestas aligeradas: ${hechas} (${Math.round(ahorro / 1048576)} MB menos).`);
+}
+
 async function main() {
   mkdirSync(PERFIL, { recursive: true });
   if (args.has('--ver-clave')) {
@@ -357,6 +419,7 @@ async function main() {
     return;
   }
   if (args.has('--respaldo')) return respaldar(true);
+  if (args.has('--aligerar')) return aligerarAntiguas();
   if (args.has('--iniciar-sesion')) {
     const ctx = await chromium.launchPersistentContext(PERFIL, { headless: false });
     const page = ctx.pages()[0] ?? (await ctx.newPage());
@@ -422,7 +485,10 @@ async function main() {
   }
   await reportar(final, corrida);
   log('Fin:', final, SIMULAR ? '(simulación: no se envió nada)' : '');
-  if (!SIMULAR) await respaldar(); // una vez por semana, después de leer
+  if (!SIMULAR) {
+    await aligerarAntiguas().catch((e) => log('Propuestas: no se pudo terminar de aligerar:', e?.message ?? e));
+    await respaldar(); // una vez por semana, después de leer
+  }
   process.exitCode = final === 'ok' ? 0 : 1;
 }
 

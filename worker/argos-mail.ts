@@ -5,6 +5,7 @@ import type { Env } from './env';
 import { error, json } from './http/headers';
 import { guardarArchivo, recibirTextos, servirArchivo } from './argos';
 import { procesarCuerpo } from './argos-cobranza-db';
+import { marcarRevisada, propuestasPendientes, reemplazarPropuesta } from './argos-propuestas';
 import { claveHilo, datosDeFirma, dominioEmpresa } from './argos-seguimiento';
 import { avisarArgos } from './argos-bot';
 
@@ -100,6 +101,12 @@ async function guardarMensaje(env: Env, b: Record<string, unknown>) {
     ),
   ];
   const validos = adjuntos.filter((a) => typeof a.sha === 'string' && /^[0-9a-f]{64}$/.test(a.sha) && t(a.nombre, 200));
+  // Propuesta aligerada: si esa misma propuesta (por su huella original) ya está guardada, se reutiliza (no se duplica).
+  for (const a of validos) {
+    if (typeof a.sha_original !== 'string' || !/^[0-9a-f]{64}$/.test(a.sha_original)) continue;
+    const ya = await env.DB.prepare('SELECT sha FROM ar_archivo WHERE sha_original = ? AND completo = 1 LIMIT 1').bind(a.sha_original).first<{ sha: string }>();
+    if (ya) a.sha = ya.sha;
+  }
   for (const a of validos)
     stmts.push(
       env.DB.prepare('INSERT INTO ar_correo_adjunto (correo_id, sha, nombre, mime, bytes) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING').bind(
@@ -182,6 +189,21 @@ export async function rutasArgosMail(request: Request, env: Env, path: string): 
     return ok({ archivos: r.results, siguiente: r.results.length === 500 ? r.results.at(-1)!.sha : null });
   }
   if (arch && request.method === 'GET') return servirArchivo(env, arch[1], false);
+  if (sub === '/propuestas/pendientes' && request.method === 'POST') return ok({ propuestas: await propuestasPendientes(env) });
+  if (sub === '/propuestas/reemplazar' && request.method === 'POST') {
+    const b = await body();
+    const hex = (x: unknown) => (typeof x === 'string' && /^[0-9a-f]{64}$/.test(x) ? x : null);
+    const v = hex(b.viejo),
+      n = hex(b.nuevo);
+    if (!v || !n || v === n) return error(400, 'invalid', 'private', 'Huellas no válidas.');
+    const r = await reemplazarPropuesta(env, v, n);
+    return 'error' in r ? error(400, 'invalid', 'private', String(r.error)) : ok(r);
+  }
+  if (sub === '/propuestas/revisada' && request.method === 'POST') {
+    const b = await body();
+    if (typeof b.sha === 'string' && /^[0-9a-f]{64}$/.test(b.sha)) await marcarRevisada(env, b.sha);
+    return ok({});
+  }
   if (sub === '/texto' && request.method === 'POST') return ok(await recibirTextos(env, await body()));
   if (sub === '/conocidos' && request.method === 'POST') {
     // Para reanudar sin duplicar: qué uid de esta carpeta ya están en ARGOS.
