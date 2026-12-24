@@ -157,15 +157,17 @@ async function sinLeerPorCarpeta(frame, carpetas) {
   return out;
 }
 
-async function procesarBuzon(page, { correo, responsable }) {
+async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
   const frame = await abrirBuzon(page, correo);
   if (!frame) return 'sesion_vencida';
   const env = await frame.evaluate(() => {
     const e = window.rcmail.env;
     return { carpetas: Object.keys(e.mailboxes || {}), sent_mailbox: e.sent_mailbox, junk_mailbox: e.junk_mailbox, trash_mailbox: e.trash_mailbox, drafts_mailbox: e.drafts_mailbox };
   });
-  const carpetas = carpetasPermitidas(env.carpetas, env);
-  log(`${correo}: ${carpetas.length} carpetas permitidas de ${env.carpetas.length}`);
+  // Carpetas personales que el dueño pidió no leer (en config.json, por nombre legible: «Pasajes», «Usil - Personal»…).
+  const fuera = new Set(excluir.map((x) => String(x).trim().toLowerCase()));
+  const carpetas = carpetasPermitidas(env.carpetas, env).filter((c) => !fuera.has(nombreCarpeta(c).toLowerCase()) && !fuera.has(c.toLowerCase()));
+  log(`${correo}: ${carpetas.length} carpetas permitidas de ${env.carpetas.length}${fuera.size ? ` (excluidas por ti: ${[...fuera].length})` : ''}`);
   const antes = await sinLeerPorCarpeta(frame, carpetas);
   const st = (estado[correo] ??= {});
   const r = { carpetas: carpetas.length, revisados: 0, enviados: 0, personales: 0, adjuntos: 0, omitidos_grandes: 0 };
