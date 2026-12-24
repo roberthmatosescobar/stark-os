@@ -3,7 +3,7 @@
 // El lector ya filtró lo personal: aquí llegan encabezados, un extracto corto y adjuntos empresariales.
 import type { Env } from './env';
 import { error, json } from './http/headers';
-import { guardarArchivo, recibirTextos } from './argos';
+import { guardarArchivo, recibirTextos, servirArchivo } from './argos';
 import { procesarCuerpo } from './argos-cobranza-db';
 import { claveHilo, datosDeFirma, dominioEmpresa } from './argos-seguimiento';
 import { avisarArgos } from './argos-bot';
@@ -130,6 +130,24 @@ async function guardarMensaje(env: Env, b: Record<string, unknown>) {
   return { id, grupo, adjuntos_faltantes: shas.filter((s) => !ya.has(s)) };
 }
 
+/** Lo que entra en el respaldo (nunca otras tablas de STARK OS). Los PDF van aparte, uno por archivo. */
+export const TABLAS_RESPALDO = [
+  'ar_comprobante',
+  'ar_importacion',
+  'ar_revision',
+  'ar_org',
+  'ar_documento',
+  'ar_obligacion',
+  'ar_contacto',
+  'ar_dominio',
+  'ar_correo',
+  'ar_correo_adjunto',
+  'ar_mail_corrida',
+  'ar_cobro',
+  'ar_archivo',
+  'ar_archivo_texto',
+] as const;
+
 export async function rutasArgosMail(request: Request, env: Env, path: string): Promise<Response | null> {
   if (!path.startsWith('/api/argos-mail/')) return null;
   if (!(await tokenValido(request, env))) return error(401, 'unauthorized', 'private', 'Token de ARGOS Mail no válido.');
@@ -146,6 +164,24 @@ export async function rutasArgosMail(request: Request, env: Env, path: string): 
     const r = await guardarArchivo(env, arch[1], request, 'correo');
     return r instanceof Response ? r : ok(r);
   }
+  // Respaldo cifrado (lo cifra la laptop antes de dejarlo en tu Google Drive): lectura por páginas, solo tablas de ARGOS.
+  if (sub === '/respaldo' && request.method === 'POST') {
+    const b = await body();
+    const tabla = TABLAS_RESPALDO.find((x) => x === b.tabla);
+    if (!tabla) return error(400, 'invalid', 'private', 'Tabla no válida.');
+    const desde = Number.isInteger(b.desde) ? Number(b.desde) : 0;
+    const limite = Math.min(Math.max(Number(b.limite) || 500, 1), tabla === 'ar_archivo_texto' ? 200 : 1000);
+    const r = await env.DB.prepare(`SELECT rowid AS _fila, * FROM ${tabla} WHERE rowid > ? ORDER BY rowid LIMIT ?`).bind(desde, limite).all<Record<string, unknown>>();
+    const filas = r.results.map(({ _fila, ...x }) => x);
+    return ok({ tabla, filas, siguiente: r.results.length === limite ? Number(r.results.at(-1)!._fila) : null });
+  }
+  if (sub === '/respaldo/archivos' && request.method === 'POST') {
+    const b = await body();
+    const desde = typeof b.desde === 'string' && /^[0-9a-f]{0,64}$/.test(b.desde) ? b.desde : '';
+    const r = await env.DB.prepare('SELECT sha, bytes FROM ar_archivo WHERE completo = 1 AND sha > ? ORDER BY sha LIMIT 500').bind(desde).all<{ sha: string; bytes: number }>();
+    return ok({ archivos: r.results, siguiente: r.results.length === 500 ? r.results.at(-1)!.sha : null });
+  }
+  if (arch && request.method === 'GET') return servirArchivo(env, arch[1], false);
   if (sub === '/texto' && request.method === 'POST') return ok(await recibirTextos(env, await body()));
   if (sub === '/conocidos' && request.method === 'POST') {
     // Para reanudar sin duplicar: qué uid de esta carpeta ya están en ARGOS.

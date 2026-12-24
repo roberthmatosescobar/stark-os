@@ -18,3 +18,13 @@ Lee cada día, **en solo lectura**, los buzones corporativos de CAENE en SiteGro
 4. `npm run iniciar-sesion`, luego `npm run simular`, luego `npm run leer`.
 
 Queda programado todos los días a las 7:00. Si SiteGround cierra la sesión, el bot de ARGOS te avisa: repite `npm run iniciar-sesion`.
+
+## Respaldo cifrado en Google Drive (semanal)
+
+- Después de cada lectura, una vez por semana, el lector guarda en tu carpeta de **Google Drive para escritorio**
+  (`G:\Mi unidad\ARGOS-respaldo`, o la que pongas en `config.json` → `"respaldo": { "carpeta": "..." }`):
+  - `datos-AAAA-MM-DD.argos`: todas las tablas de ARGOS (se guardan las 8 últimas semanas).
+  - `archivos\<huella>.argos`: cada PDF, una sola vez.
+- Todo va **cifrado en la laptop** (AES-256-GCM). La clave se crea sola en `config.json` (`clave_respaldo`) y **nunca** sale de la laptop.
+  Guárdala en tu gestor de contraseñas: sin ella no se pueden abrir los respaldos.
+- Comandos: `node argos-mail.mjs --ver-clave` (muestra la clave), `--respaldo` (respalda ahora), `--restaurar` (descifra el último respaldo en `restaurado\`).
