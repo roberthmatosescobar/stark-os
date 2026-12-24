@@ -25,6 +25,7 @@ const PERFIL = join(DIR, 'perfil-navegador');
 const args = new Set(process.argv.slice(2));
 const SIMULAR = args.has('--simular');
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+const MAX_POR_CORREO = 4 * 60_000;
 const log = (...x) => console.log(new Date().toISOString().slice(11, 19), ...x);
 const estado = existsSync(ESTADO_F) ? JSON.parse(readFileSync(ESTADO_F, 'utf8')) : {};
 // La simulación nunca guarda estado: si no, la lectura real se saltaría lo que solo se simuló.
@@ -225,71 +226,83 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
     let nuevos = [...todos].filter((u) => !hechos.has(u)).sort((a, b) => a - b);
     log(`  ${nombreCarpeta(carpeta)}: ${todos.size} correos, ${nuevos.length} nuevos${SIMULAR && nuevos.length > muestra(carpeta, env) ? ` (simulación: muestra de los ${muestra(carpeta, env)} más recientes)` : ''}`);
     if (SIMULAR) nuevos = nuevos.slice(-muestra(carpeta, env));
-    for (const uid of nuevos) {
-      const raw = await fuente(frame, carpeta, uid);
-      await pausa(CONF.pausaMs ?? 300);
-      if (raw == null) continue;
-      if (typeof raw !== 'string' || raw.length > 25 * 1024 * 1024) {
-        r.omitidos_grandes++;
-        hechos.add(uid);
-        continue;
-      }
-      const m = await simpleParser(Buffer.from(raw, 'utf8'), { skipHtmlToText: false, skipTextLinks: true });
-      const adjuntos = (m.attachments ?? []).map((a) => ({ nombre: a.filename ?? '', bytes: a.size, mime: a.contentType, enLinea: a.contentDisposition === 'inline' && !a.filename, contenido: a.content }));
-      const de = m.from?.value?.[0]?.address ?? '';
-      const para = (m.to?.value ?? []).map((x) => x.address).filter(Boolean);
-      const cc = (m.cc?.value ?? []).map((x) => x.address).filter(Boolean);
-      const cab = Object.fromEntries([...(m.headers ?? new Map())].map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]));
-      const c = clasificar({ carpeta, env, de, para, cc, asunto: m.subject ?? '', texto: m.text ?? '', adjuntos, cabeceras: cab });
-      r.revisados++;
-      if (!c.relevante) {
-        r.personales++;
-      } else {
-        const utiles = adjuntos.filter(adjuntoUtil).map((a) => ({ ...a, sha: createHash('sha256').update(a.contenido).digest('hex') }));
-        const res = await api('POST', '/api/argos-mail/mensaje', {
-          buzon: correo,
-          responsable,
-          carpeta,
-          uid,
-          message_id: m.messageId ?? null,
-          in_reply_to: m.inReplyTo ?? null,
-          direccion: c.direccion,
-          fecha: (m.date ?? new Date()).toISOString(),
-          de_nombre: m.from?.value?.[0]?.name ?? null,
-          de_correo: de,
-          para: [...para, ...cc],
-          asunto: m.subject ?? '',
-          extracto: extracto(m.text),
-          // Para leer avisos de pago escritos en el correo (las reglas son conservadoras: si no calza, queda por confirmar).
-          cuerpo: c.direccion === 'entrante' && c.etiquetas.includes('pago') ? String(m.text ?? '').slice(0, 4000) : null,
-          firma: c.direccion === 'entrante' && !c.masivo ? firma(m.text) : null,
-          etiquetas: c.etiquetas,
-          masivo: c.masivo,
-          adjuntos: utiles.map(({ nombre, bytes, mime, sha }) => ({ nombre, bytes, mime, sha })),
-        });
-        for (const sha of res.adjuntos_faltantes ?? []) {
-          const a = utiles.find((x) => x.sha === sha);
-          if (!a) continue;
-          await fetch(`${CONF.app}/api/argos-mail/archivo/${sha}`, {
-            method: 'PUT',
-            headers: { Authorization: `Bearer ${CONF.token}`, 'Content-Type': a.mime || 'application/octet-stream', 'X-Nombre': encodeURIComponent(a.nombre) },
-            body: a.contenido,
+    const uno = async (uid) => {
+        const raw = await fuente(frame, carpeta, uid);
+        await pausa(CONF.pausaMs ?? 300);
+        if (raw == null) return;
+        if (typeof raw !== 'string' || raw.length > 25 * 1024 * 1024) {
+          r.omitidos_grandes++;
+          hechos.add(uid);
+          return;
+        }
+        const m = await simpleParser(Buffer.from(raw, 'utf8'), { skipHtmlToText: false, skipTextLinks: true });
+        const adjuntos = (m.attachments ?? []).map((a) => ({ nombre: a.filename ?? '', bytes: a.size, mime: a.contentType, enLinea: a.contentDisposition === 'inline' && !a.filename, contenido: a.content }));
+        const de = m.from?.value?.[0]?.address ?? '';
+        const para = (m.to?.value ?? []).map((x) => x.address).filter(Boolean);
+        const cc = (m.cc?.value ?? []).map((x) => x.address).filter(Boolean);
+        const cab = Object.fromEntries([...(m.headers ?? new Map())].map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]));
+        const c = clasificar({ carpeta, env, de, para, cc, asunto: m.subject ?? '', texto: m.text ?? '', adjuntos, cabeceras: cab });
+        r.revisados++;
+        if (!c.relevante) {
+          r.personales++;
+        } else {
+          const utiles = adjuntos.filter(adjuntoUtil).map((a) => ({ ...a, sha: createHash('sha256').update(a.contenido).digest('hex') }));
+          const res = await api('POST', '/api/argos-mail/mensaje', {
+            buzon: correo,
+            responsable,
+            carpeta,
+            uid,
+            message_id: m.messageId ?? null,
+            in_reply_to: m.inReplyTo ?? null,
+            direccion: c.direccion,
+            fecha: (m.date ?? new Date()).toISOString(),
+            de_nombre: m.from?.value?.[0]?.name ?? null,
+            de_correo: de,
+            para: [...para, ...cc],
+            asunto: m.subject ?? '',
+            extracto: extracto(m.text),
+            // Para leer avisos de pago escritos en el correo (las reglas son conservadoras: si no calza, queda por confirmar).
+            cuerpo: c.direccion === 'entrante' && c.etiquetas.includes('pago') ? String(m.text ?? '').slice(0, 4000) : null,
+            firma: c.direccion === 'entrante' && !c.masivo ? firma(m.text) : null,
+            etiquetas: c.etiquetas,
+            masivo: c.masivo,
+            adjuntos: utiles.map(({ nombre, bytes, mime, sha }) => ({ nombre, bytes, mime, sha })),
           });
-          r.adjuntos++;
-        }
-        // Texto de los PDF (facturas, constancias, avisos) para la cobranza; si no se puede, lo hará tu navegador.
-        if (!SIMULAR && (res.adjuntos_faltantes ?? []).length) {
-          const items = [];
-          for (const sha of res.adjuntos_faltantes) {
+          for (const sha of res.adjuntos_faltantes ?? []) {
             const a = utiles.find((x) => x.sha === sha);
-            const texto = a ? await textoPdf(a.contenido) : null;
-            if (texto != null) items.push({ sha, texto });
+            if (!a) continue;
+            await fetch(`${CONF.app}/api/argos-mail/archivo/${sha}`, {
+              method: 'PUT',
+              headers: { Authorization: `Bearer ${CONF.token}`, 'Content-Type': a.mime || 'application/octet-stream', 'X-Nombre': encodeURIComponent(a.nombre) },
+              body: a.contenido,
+              signal: AbortSignal.timeout(120_000),
+            }).then((x) => {
+              if (!x.ok) log(`  no se pudo guardar el PDF «${a.nombre}» (HTTP ${x.status})`);
+            });
+            r.adjuntos++;
           }
-          if (items.length) await api('POST', '/api/argos-mail/texto', { items }).catch((e) => log('  no se pudo enviar el texto de un PDF:', e.message));
+          // Texto de los PDF (facturas, constancias, avisos) para la cobranza; si no se puede, lo hará tu navegador.
+          if (!SIMULAR && (res.adjuntos_faltantes ?? []).length) {
+            const items = [];
+            for (const sha of res.adjuntos_faltantes) {
+              const a = utiles.find((x) => x.sha === sha);
+              const texto = a ? await Promise.race([textoPdf(a.contenido), pausa(30_000).then(() => null)]) : null;
+              if (texto != null) items.push({ sha, texto });
+            }
+            if (items.length) await api('POST', '/api/argos-mail/texto', { items }).catch((e) => log('  no se pudo enviar el texto de un PDF:', e.message));
+          }
+          r.enviados++;
         }
-        r.enviados++;
+        hechos.add(uid);
+    };
+    for (const uid of nuevos) {
+      // Un correo que se traba (enorme o dañado) no puede frenar todo: a los 4 minutos se salta en esta corrida
+      // (no se marca como hecho: se reintenta en la próxima) y queda anotado. Los errores siguen deteniendo el buzón.
+      const fin = await Promise.race([uno(uid).then(() => 'ok'), pausa(MAX_POR_CORREO).then(() => 'tiempo')]);
+      if (fin !== 'ok') {
+        log(`  ${nombreCarpeta(carpeta)} #${uid}: tardó más de 4 minutos; lo salto por ahora y sigo`);
+        (r.saltados ??= []).push(`${nombreCarpeta(carpeta)} #${uid}`);
       }
-      hechos.add(uid);
       st[carpeta] = [...hechos];
       if (r.revisados % 20 === 0) guardarEstado();
     }
