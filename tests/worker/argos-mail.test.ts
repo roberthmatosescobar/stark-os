@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 // @ts-expect-error módulo JS de pruebas
 import { startServer, TEST_ARGOS_MAIL_TOKEN, TEST_ARGOS_BOT_TOKEN, TEST_ARGOS_CHAT } from '../server.mjs';
 // @ts-expect-error módulo JS del lector
-import { carpetasPermitidas, clasificar, etiquetas, firma } from '../../herramientas/argos-mail/clasificar.mjs';
+import { adjuntoUtil, carpetasPermitidas, clasificar, etiquetas, firma } from '../../herramientas/argos-mail/clasificar.mjs';
 import { asuntoBase, datosDeFirma, diasHabiles, nivel, sinRespuesta, tocaAvisar } from '../../worker/argos-seguimiento';
 
 describe('Seguimiento (puro)', () => {
@@ -80,6 +80,12 @@ describe('Clasificador del lector (puro)', () => {
       direccion: 'saliente',
     });
     expect(clasificar({ ...base, carpeta: 'INBOX.AAP - Empresa', de: 'amigo@gmail.com', asunto: 'hola' }).relevante).toBe(true);
+    // Solo PDF de verdad: ni fotos, ni videos, ni un .exe renombrado a .pdf.
+    const pdf = new TextEncoder().encode('%PDF-1.4 x');
+    expect(adjuntoUtil({ nombre: 'OC.pdf', bytes: 10, contenido: pdf })).toBe(true);
+    expect(adjuntoUtil({ nombre: 'foto.jpg', bytes: 10 })).toBe(false);
+    expect(adjuntoUtil({ nombre: 'video.mp4', bytes: 10 })).toBe(false);
+    expect(adjuntoUtil({ nombre: 'falso.pdf', bytes: 10, contenido: new TextEncoder().encode('MZ....') })).toBe(false);
     expect(etiquetas('Adjunto la HES 1011000001 y la orden de compra')).toEqual(['oc', 'hes']);
   });
 });
