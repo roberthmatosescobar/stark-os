@@ -12,7 +12,7 @@ export const baseDe = (env: Env, almacen: number | null | undefined): D1Database
   (almacen ? ((env as unknown as Record<string, D1Database>)[`ARCHIVOS_${almacen}`] ?? env.DB) : env.DB);
 
 /** Orden de almacenes para un archivo: primero el que le toca por su huella, luego los demás (por si uno se llena). */
-function orden(env: Env, sha: string): number[] {
+export function orden(env: Env, sha: string): number[] {
   const a = almacenes(env);
   if (!a.length) return [];
   const k = parseInt(sha.slice(0, 2), 16) % a.length;
@@ -76,4 +76,36 @@ export async function moverAlAlmacen(env: Env, max = 8): Promise<number> {
     movidos++;
   }
   return movidos;
+}
+
+/**
+ * Subida por partes (archivos grandes desde la laptop): cada pedido trae un trozo de hasta 1,5 MB, así ningún pedido
+ * supera el poco tiempo de cálculo del plan gratuito. Cuando llegan todos, el archivo queda completo.
+ */
+export async function guardarTrozo(
+  env: Env,
+  d: { sha: string; n: number; total: number; datos: Uint8Array; nombre: string; mime: string; origen: string; shaOriginal: string | null; bytesOriginal: number | null },
+): Promise<{ completo: boolean; recibidos: number }> {
+  if (d.n === 0) {
+    const destino = orden(env, d.sha)[0] ?? null;
+    await env.DB.prepare(
+      `INSERT INTO ar_archivo (sha, nombre, mime, bytes, partes, completo, origen, creado, almacen, sha_original, bytes_original, optimizado)
+       VALUES (?,?,?,0,?,0,?,?,?,?,?,?)
+       ON CONFLICT(sha) DO UPDATE SET partes = excluded.partes, almacen = excluded.almacen WHERE ar_archivo.completo = 0`,
+    )
+      .bind(d.sha, d.nombre, d.mime, d.total, d.origen, new Date().toISOString(), destino, d.shaOriginal, d.bytesOriginal, d.shaOriginal ? 1 : null)
+      .run();
+  }
+  const meta = await env.DB.prepare('SELECT almacen, partes, completo FROM ar_archivo WHERE sha = ?').bind(d.sha).first<{ almacen: number | null; partes: number; completo: number }>();
+  if (!meta) throw new Error('Falta el primer trozo.');
+  if (meta.completo) return { completo: true, recibidos: meta.partes };
+  const db = baseDe(env, meta.almacen);
+  await db.prepare('INSERT INTO ar_archivo_parte (sha, n, datos) VALUES (?,?,?) ON CONFLICT(sha, n) DO UPDATE SET datos = excluded.datos').bind(d.sha, d.n, d.datos).run();
+  const c = await db.prepare('SELECT COUNT(*) n, SUM(length(datos)) b FROM ar_archivo_parte WHERE sha = ?').bind(d.sha).first<{ n: number; b: number }>();
+  const recibidos = c?.n ?? 0;
+  if (recibidos >= meta.partes) {
+    await env.DB.prepare('UPDATE ar_archivo SET completo = 1, bytes = ? WHERE sha = ?').bind(c?.b ?? 0, d.sha).run();
+    return { completo: true, recibidos };
+  }
+  return { completo: false, recibidos };
 }

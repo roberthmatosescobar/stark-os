@@ -5,20 +5,25 @@ import { deflateSync } from 'node:zlib';
 // @ts-expect-error módulo JS de pruebas
 import { startServer, TEST_ARGOS_MAIL_TOKEN } from '../server.mjs';
 // @ts-expect-error módulo JS del lector
-import { aligerarPdf, esPropuesta as reglaLaptop } from '../../herramientas/argos-mail/optimizar.mjs';
-import { esPropuesta } from '../../worker/argos-propuestas';
+import { aligerarPdf, seAligera as reglaLaptop } from '../../herramientas/argos-mail/optimizar.mjs';
+import { seAligera } from '../../worker/argos-propuestas';
 
-const casos: [string, string, boolean][] = [
-  ['Propuesta CAENE - Auspicio ELE 2027.pdf', 'Auspicio', true],
-  ['Cotizacion programa ejecutivo.pdf', '', true],
-  ['CAENE_Brochure.pdf', 'Propuesta de auspicio XII ELE', true],
-  ['E001-313.pdf', 'Propuesta y factura', false],
-  ['Factura propuesta.pdf', '', false],
-  ['Contrato propuesta firmada.pdf', '', false],
-  ['Constancia de detraccion.pdf', '', false],
-  ['OC 4500123.pdf', 'Propuesta aprobada', false],
-  ['Propuesta.docx', 'Propuesta', false],
-  ['Agenda.pdf', 'Reunión', false],
+const casos: [string, string, string, boolean][] = [
+  ['Propuesta CAENE - Auspicio ELE 2027.pdf', 'Auspicio', 'saliente', true],
+  ['Propuesta CAENE - Auspicio ELE 2027.pdf', 'Auspicio', 'entrante', false],
+  ['Cotizacion programa ejecutivo.pdf', '', 'saliente', true],
+  ['CAENE_Brochure.pdf', 'Propuesta de auspicio XII ELE', 'saliente', true],
+  ['BROCHURE ELE24 - CAENE.pdf', '', 'entrante', true],
+  ['ESTUDIO NACIONAL - CAENE DATA.pdf', '', 'entrante', true],
+  ['Informe general.pdf', 'Informe CAENE Data 2025', 'saliente', true],
+  ['Estudio de mercado.pdf', 'Estudio del cliente', 'entrante', false],
+  ['E001-313.pdf', 'Propuesta y factura', 'saliente', false],
+  ['Factura propuesta.pdf', '', 'saliente', false],
+  ['Contrato propuesta firmada.pdf', '', 'saliente', false],
+  ['Constancia de detraccion.pdf', '', 'entrante', false],
+  ['OC 4500123.pdf', 'Propuesta aprobada', 'saliente', false],
+  ['Propuesta.docx', 'Propuesta', 'saliente', false],
+  ['Agenda.pdf', 'Reunión', 'saliente', false],
 ];
 const huella = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 
@@ -60,10 +65,10 @@ function pdfPesado(): Buffer {
 }
 
 describe('Propuestas (puro)', () => {
-  it('solo propuestas o cotizaciones en PDF; nunca facturas, OC, contratos ni constancias; misma regla en laptop y servidor', () => {
-    for (const [n, a, esperado] of casos) {
-      expect(esPropuesta(n, a), n).toBe(esperado);
-      expect(reglaLaptop(n, a), n).toBe(esperado);
+  it('propuestas enviadas, brochures y estudios de CAENE Data; nunca facturas, OC, contratos ni constancias; misma regla en laptop y servidor', () => {
+    for (const [n, a, d, esperado] of casos) {
+      expect(seAligera(n, a, d), `${n} ${d}`).toBe(esperado);
+      expect(reglaLaptop(n, a, d), `${n} ${d}`).toBe(esperado);
     }
   });
   it('aligera un PDF pesado (y devuelve null si no vale la pena)', async () => {
