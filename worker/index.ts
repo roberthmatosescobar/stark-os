@@ -126,11 +126,16 @@ export default {
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     relojDePruebas(env);
     if (controller.cron === CRON_MOTOR) {
+      // La mudanza de PDF corre aparte: si la base principal está llena, los otros pasos fallan, y justo esta libera espacio.
+      ctx.waitUntil(
+        moverAlAlmacen(env).catch((err) =>
+          console.error(JSON.stringify({ level: 'error', evento: 'mudanza_pdf', detalle: err instanceof Error ? err.message : 'error' })),
+        ),
+      );
       ctx.waitUntil(
         ejecutarMotor(env)
           .then(() => avisosIngles(env))
           .then(() => motorArgosBot(env))
-          .then(() => moverAlAlmacen(env))
           .then(() => undefined)
           .catch((err) =>
             console.error(JSON.stringify({ level: 'error', evento: 'motor_avisos', detalle: err instanceof Error ? err.message : 'error' })),
