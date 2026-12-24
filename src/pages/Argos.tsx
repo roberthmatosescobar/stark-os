@@ -93,7 +93,7 @@ function Marco({ children, volver }: { children: ReactNode; volver?: { a: string
 function BotonesArchivo({ sha, nombre }: { sha: string; nombre: string }) {
   return (
     <span className="flex gap-2">
-      <a href={`/api/private/argos/archivo/${sha}`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/15 px-3 text-[13px]" aria-label={`Ver ${nombre}`}>
+      <a href={`/api/private/argos/archivo/${sha}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/15 px-3 text-[13px]" aria-label={`Ver ${nombre}`}>
         <IconoVer /> Ver
       </a>
       <a href={`/api/private/argos/archivo/${sha}?descargar=1`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/15 px-3 text-[13px]" aria-label={`Descargar ${nombre}`}>

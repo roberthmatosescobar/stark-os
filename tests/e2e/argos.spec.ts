@@ -93,12 +93,26 @@ const ficha = {
   contactos: [{ id: 'c1', nombre: 'Persona Sintética', cargo: null, correo: 'persona@ejemplo.test', telefono: null, fuente: 'Destinataria de la propuesta', notas: null }],
 };
 
+const PDF_MINIMO = (() => {
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>'];
+  let cuerpo = '%PDF-1.4\n';
+  const pos: number[] = [];
+  objs.forEach((o, i) => {
+    pos.push(cuerpo.length);
+    cuerpo += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xref = cuerpo.length;
+  cuerpo += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${pos.map((p) => `${String(p).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return cuerpo;
+})();
+
 test('ARGOS: resumen, organizaciones y ficha con expediente (estados del documento en palabras)', async ({ page }) => {
   await page.route('**/api/private/argos', (r) => r.fulfill({ json: resumen }));
   await page.route('**/api/private/argos/organizaciones*', (r) =>
     r.fulfill({ json: { ok: true, anio: 2026, total: 1, organizaciones: [{ grupo: '20000000001', nombre: 'Empresa Sintética Uno S.A.', rucs: ['20000000001'], clase: 'organizacion', total: 110000, anios: {}, facturas: 2, primera: '2022-10-03', ultima: '2026-12-10', estado: 'continúa', categoria: null }] } }),
   );
   await page.route('**/api/private/argos/org/20000000001', (r) => r.fulfill({ json: ficha }));
+  await page.route(`**/api/private/argos/archivo/${'a'.repeat(64)}`, (r) => r.fulfill({ body: PDF_MINIMO, contentType: 'application/pdf' }));
   let editado: any = null;
   await page.route('**/api/private/argos/contacto', (r) => {
     editado = r.request().postDataJSON();
@@ -139,6 +153,17 @@ test('ARGOS: resumen, organizaciones y ficha con expediente (estados del documen
   await expect(page.getByText(/sin renovación automática/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Descargar CC-E001-9' })).toHaveAttribute('href', `/api/private/argos/archivo/${'a'.repeat(64)}?descargar=1`);
   await expect(page.getByText('Fuente: Destinataria de la propuesta')).toBeVisible();
+  // El PDF se ve dentro de la app, con «Volver» (en el iPhone no había cómo regresar).
+  await page.getByRole('link', { name: 'Ver CC-E001-9' }).click();
+  const visor = page.getByRole('dialog', { name: 'CC-E001-9' });
+  await expect(visor.getByRole('img', { name: 'Página 1 de 1' })).toBeVisible();
+  await visor.getByRole('button', { name: 'Volver' }).click();
+  await expect(visor).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Sintética Uno' })).toBeVisible();
+  await page.getByRole('link', { name: 'Ver CC-E001-9' }).click();
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Sintética Uno' })).toBeVisible();
   await page.getByRole('button', { name: 'Editar cargo de Persona Sintética' }).click();
   await page.getByLabel('Cargo').fill('Jefa de Compras');
   await page.getByRole('button', { name: 'Guardar' }).click();
