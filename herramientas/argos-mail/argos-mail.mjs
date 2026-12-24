@@ -48,6 +48,7 @@ async function api(metodo, ruta, cuerpo, tipo = 'application/json') {
       if (r.status === 401) throw new Error('STARK OS rechazó el token de ARGOS Mail (revisa config.json y el secreto ARGOS_MAIL_TOKEN).');
       if (r.ok) return j;
       if (r.status < 500) throw new Error(j.message ?? `HTTP ${r.status}`);
+      log(`  STARK OS respondió ${r.status} en ${ruta.split('/').slice(0, 3).join('/')}; reintento ${i} de 3…`);
       ultimo = new Error(`STARK OS no pudo guardar (HTTP ${r.status}${j.message ? `: ${j.message}` : ''}). Si se repite, puede que el almacenamiento esté lleno.`);
     } catch (e) {
       if (i === 4 || /token/.test(String(e.message))) throw e;

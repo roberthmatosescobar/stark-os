@@ -56,7 +56,7 @@ export async function leerPartes(env: Env, sha: string, almacen: number | null, 
  * Mueve, de a pocos, los PDF que aún están en la base principal a los almacenes (corre cada minuto, sin hacer nada si
  * ya no queda ninguno). Primero copia y comprueba; recién entonces borra de la base principal. Así libera espacio.
  */
-export async function moverAlAlmacen(env: Env, max = 4): Promise<number> {
+export async function moverAlAlmacen(env: Env, max = 8): Promise<number> {
   if (!almacenes(env).length) return 0;
   const pendientes = (
     await env.DB.prepare('SELECT sha, bytes, partes FROM ar_archivo WHERE almacen IS NULL AND completo = 1 LIMIT ?').bind(max).all<{ sha: string; bytes: number; partes: number }>()
@@ -68,9 +68,10 @@ export async function moverAlAlmacen(env: Env, max = 4): Promise<number> {
     if (destino == null) break;
     const n = await baseDe(env, destino).prepare('SELECT COUNT(*) n FROM ar_archivo_parte WHERE sha = ?').bind(a.sha).first<{ n: number }>();
     if ((n?.n ?? 0) !== a.partes) continue; // no se borra nada si la copia no está completa
+    // Primero se borra (libera espacio) y luego se anota el almacén, en una sola transacción: si la base está llena, igual entra.
     await env.DB.batch([
-      env.DB.prepare('UPDATE ar_archivo SET almacen = ? WHERE sha = ?').bind(destino, a.sha),
       env.DB.prepare('DELETE FROM ar_archivo_parte WHERE sha = ?').bind(a.sha),
+      env.DB.prepare('UPDATE ar_archivo SET almacen = ? WHERE sha = ?').bind(destino, a.sha),
     ]);
     movidos++;
   }
