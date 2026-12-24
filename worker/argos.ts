@@ -17,10 +17,10 @@ import {
   type Emisor,
 } from './argos-calculo';
 import { dominioEmpresa, nivel, sinRespuesta, type CorreoHilo } from './argos-seguimiento';
+import { guardarPartes, leerPartes, PARTE } from './argos-almacen';
 import { cobranza, cobroDeGrupo, decidirCobro, procesarTexto, textosPendientes } from './argos-cobranza-db';
 
 const iso = () => new Date().toISOString();
-const PARTE = 1_500_000; // bytes por fila de D1
 const MAX_ARCHIVO = 25 * 1024 * 1024;
 const MAX_FILAS = 2000;
 const texto = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
@@ -358,29 +358,21 @@ export async function guardarArchivo(env: Env, sha: string, request: Request, or
   const nombre = (decodeURIComponent(request.headers.get('X-Nombre') ?? '') || `${sha.slice(0, 12)}.pdf`).replace(/[^\p{L}\p{N} ._()-]/gu, '').slice(0, 120);
   const origen = origenFijo ?? de(['paquete', 'manual'] as const, request.headers.get('X-Origen')) ?? 'manual';
   const partes = Math.ceil(buf.length / PARTE);
-  const stmts = [
-    env.DB.prepare('DELETE FROM ar_archivo_parte WHERE sha = ?').bind(sha),
-    env.DB.prepare(
-      'INSERT INTO ar_archivo (sha, nombre, mime, bytes, partes, completo, origen, creado) VALUES (?,?,?,?,?,0,?,?) ON CONFLICT(sha) DO UPDATE SET partes = excluded.partes',
-    ).bind(sha, nombre, mime, buf.length, partes, origen, iso()),
-  ];
-  for (let i = 0; i < partes; i++) stmts.push(env.DB.prepare('INSERT INTO ar_archivo_parte (sha, n, datos) VALUES (?,?,?)').bind(sha, i, buf.slice(i * PARTE, (i + 1) * PARTE)));
-  stmts.push(env.DB.prepare('UPDATE ar_archivo SET completo = 1 WHERE sha = ?').bind(sha));
-  await env.DB.batch(stmts);
+  // Datos del archivo en la base principal; los trozos, en un almacén aparte (la base principal tiene tope de 500 MB).
+  await env.DB.prepare(
+    'INSERT INTO ar_archivo (sha, nombre, mime, bytes, partes, completo, origen, creado) VALUES (?,?,?,?,?,0,?,?) ON CONFLICT(sha) DO UPDATE SET partes = excluded.partes',
+  )
+    .bind(sha, nombre, mime, buf.length, partes, origen, iso())
+    .run();
+  const almacen = await guardarPartes(env, sha, buf);
+  await env.DB.prepare('UPDATE ar_archivo SET completo = 1, almacen = ? WHERE sha = ?').bind(almacen, sha).run();
   return { sha, guardado: true, bytes: buf.length };
 }
 
 export async function servirArchivo(env: Env, sha: string, descargar: boolean): Promise<Response> {
-  const a = await env.DB.prepare('SELECT nombre, mime, bytes, partes FROM ar_archivo WHERE sha = ? AND completo = 1').bind(sha).first<{ nombre: string; mime: string; bytes: number; partes: number }>();
+  const a = await env.DB.prepare('SELECT nombre, mime, bytes, almacen FROM ar_archivo WHERE sha = ? AND completo = 1').bind(sha).first<{ nombre: string; mime: string; bytes: number; almacen: number | null }>();
   if (!a) return error(404, 'not_found', 'private', 'Ese documento no está en ARGOS.');
-  const partes = await env.DB.prepare('SELECT datos FROM ar_archivo_parte WHERE sha = ? ORDER BY n').bind(sha).all<{ datos: ArrayBuffer }>();
-  const out = new Uint8Array(a.bytes);
-  let o = 0;
-  for (const p of partes.results) {
-    const b = new Uint8Array(p.datos);
-    out.set(b, o);
-    o += b.length;
-  }
+  const out = await leerPartes(env, sha, a.almacen, a.bytes);
   return new Response(out, {
     headers: {
       'Content-Type': a.mime,

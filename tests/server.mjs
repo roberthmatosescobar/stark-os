@@ -377,11 +377,12 @@ export async function startServer(port) {
       .filter((l) => !/^\s*"ai":/.test(l))
       .join('\n'),
   );
-  execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'stark-os-db', '--local', '--persist-to', persist, '-c', config], {
-    cwd: root,
-    env,
-    stdio: 'ignore',
-  });
+  for (const base of ['stark-os-db', 'stark-os-archivos-1', 'stark-os-archivos-2', 'stark-os-archivos-3', 'stark-os-archivos-4'])
+    execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', base, '--local', '--persist-to', persist, '-c', config], {
+      cwd: root,
+      env,
+      stdio: 'ignore',
+    });
   const child = spawn(
     'npx',
     [
@@ -466,10 +467,10 @@ export async function startServer(port) {
   }
 
   /** Ejecuta SQL en el D1 local (solo pruebas: por ejemplo, mover una hora hacia atrás). */
-  function sql(comando) {
+  function sql(comando, base = 'stark-os-db') {
     const salida = execFileSync(
       'npx',
-      ['wrangler', 'd1', 'execute', 'stark-os-db', '--local', '--persist-to', persist, '-c', config, '--json', '--command', comando],
+      ['wrangler', 'd1', 'execute', base, '--local', '--persist-to', persist, '-c', config, '--json', '--command', comando],
       { cwd: root, encoding: 'utf8' },
     );
     return JSON.parse(salida)[0]?.results ?? [];

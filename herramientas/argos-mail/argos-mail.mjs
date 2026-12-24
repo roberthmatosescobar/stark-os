@@ -35,6 +35,7 @@ const TOOLS = `https://tools.siteground.com/email?siteId=${CONF.siteId}`;
 
 async function api(metodo, ruta, cuerpo, tipo = 'application/json') {
   if (SIMULAR) return { ok: true, simulado: true, adjuntos_faltantes: [] };
+  let ultimo = null;
   for (let i = 1; i <= 4; i++) {
     try {
       const r = await fetch(CONF.app + ruta, {
@@ -47,11 +48,14 @@ async function api(metodo, ruta, cuerpo, tipo = 'application/json') {
       if (r.status === 401) throw new Error('STARK OS rechazó el token de ARGOS Mail (revisa config.json y el secreto ARGOS_MAIL_TOKEN).');
       if (r.ok) return j;
       if (r.status < 500) throw new Error(j.message ?? `HTTP ${r.status}`);
+      ultimo = new Error(`STARK OS no pudo guardar (HTTP ${r.status}${j.message ? `: ${j.message}` : ''}). Si se repite, puede que el almacenamiento esté lleno.`);
     } catch (e) {
       if (i === 4 || /token/.test(String(e.message))) throw e;
+      ultimo = e;
     }
     await pausa(3000 * i);
   }
+  throw ultimo ?? new Error('STARK OS no respondió.');
 }
 
 const corrida = { id: randomUUID(), buzones: {} };
