@@ -89,7 +89,7 @@ export interface FichaArgos {
     notas: string | null;
   }[];
   obligaciones: { id: string; parte: string; tipo: string; descripcion: string; fecha: string | null; monto: number | null; moneda: string | null; estado: string; evidencia: string | null }[];
-  contactos: { id: string; nombre: string; cargo: string | null; correo: string | null; telefono: string | null; fuente: string; notas: string | null }[];
+  contactos: Contacto[];
   correos?: {
     id: string;
     buzon: string;
@@ -152,6 +152,19 @@ export function leerCsv(txt: string): Record<string, string>[] {
   const [cab, ...resto] = filas.filter((f) => f.some((c) => c.trim()));
   return resto.map((f) => Object.fromEntries(cab.map((c, i) => [c.trim(), (f[i] ?? '').trim()])));
 }
+
+export type Contacto = {
+  id: string;
+  nombre: string;
+  cargo: string | null;
+  correo: string | null;
+  telefono: string | null;
+  fuente: string;
+  notas: string | null;
+  /** De dónde salió el cargo: «firma del correo del dd/mm/aaaa» o «ingresado por ti el dd/mm/aaaa». */
+  cargo_fuente?: string | null;
+  cargo_manual?: number;
+};
 
 export async function huella(datos: Uint8Array): Promise<string> {
   const d = await crypto.subtle.digest('SHA-256', datos as unknown as ArrayBuffer);

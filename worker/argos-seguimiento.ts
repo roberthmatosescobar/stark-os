@@ -109,3 +109,45 @@ export function dominioEmpresa(correo: string | null | undefined): string | null
   if (!d || LIBRES.has(d) || d === 'caene.org.pe' || d.endsWith('.caene.org.pe')) return null;
   return d;
 }
+
+const sinTildes = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+const TELEFONO = /(\+?51[\s.-]?)?9\d{2}[\s.-]?\d{3}[\s.-]?\d{3}\b|\(?0?1\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/;
+
+/**
+ * Cargo y teléfono desde la firma de un correo: la línea que sigue al nombre del remitente es el cargo si parece uno
+ * (sin correo, web ni números). Si no hay certeza, null: nunca se adivina.
+ */
+export function datosDeFirma(firma: string | null | undefined, nombre: string | null | undefined): { cargo: string | null; telefono: string | null } {
+  const L = String(firma ?? '')
+    .split(/\r?\n/)
+    .map((l) => l.replace(/[*_|•·]+/g, ' ').trim())
+    .filter(Boolean);
+  const n = sinTildes(String(nombre ?? '').replace(/["']/g, ''));
+  const partes = n.split(' ').filter((p) => p.length > 1);
+  if (!L.length || partes.length < 2) return { cargo: null, telefono: null };
+  const clave = partes.slice(0, 2).join(' ');
+  const i = L.findIndex((l) => {
+    const x = sinTildes(l);
+    return x.length <= 70 && (x.includes(clave) || (x.includes(partes[0]) && x.includes(partes.at(-1)!)));
+  });
+  if (i < 0) return { cargo: null, telefono: null };
+  const c = L[i + 1];
+  const esCargo =
+    !!c &&
+    c.length >= 3 &&
+    c.length <= 90 &&
+    /[a-záéíóúñ]/i.test(c) &&
+    !/@|https?:|www\.|\d{3}/i.test(c) &&
+    !/^(tel|telf|cel|celular|movil|móvil|phone|t\.|m\.|anexo|direcci|av\.|calle|jr\.)/i.test(c) &&
+    !/^(saludos|atentamente|gracias|cordialmente|best|regards)/i.test(c);
+  const tel = L.slice(i, i + 8)
+    .map((l) => l.match(TELEFONO)?.[0])
+    .find(Boolean);
+  return { cargo: esCargo ? c : null, telefono: tel ? tel.trim() : null };
+}

@@ -99,6 +99,11 @@ test('ARGOS: resumen, organizaciones y ficha con expediente (estados del documen
     r.fulfill({ json: { ok: true, anio: 2026, total: 1, organizaciones: [{ grupo: '20000000001', nombre: 'Empresa Sintética Uno S.A.', rucs: ['20000000001'], clase: 'organizacion', total: 110000, anios: {}, facturas: 2, primera: '2022-10-03', ultima: '2026-12-10', estado: 'continúa', categoria: null }] } }),
   );
   await page.route('**/api/private/argos/org/20000000001', (r) => r.fulfill({ json: ficha }));
+  let editado: any = null;
+  await page.route('**/api/private/argos/contacto', (r) => {
+    editado = r.request().postDataJSON();
+    return r.fulfill({ json: { ok: true, id: 'c1' } });
+  });
   await page.route('**/api/private/argos/seguimiento', (r) =>
     r.fulfill({
       json: {
@@ -134,6 +139,12 @@ test('ARGOS: resumen, organizaciones y ficha con expediente (estados del documen
   await expect(page.getByText(/sin renovación automática/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Descargar CC-E001-9' })).toHaveAttribute('href', `/api/private/argos/archivo/${'a'.repeat(64)}?descargar=1`);
   await expect(page.getByText('Fuente: Destinataria de la propuesta')).toBeVisible();
+  await page.getByRole('button', { name: 'Editar cargo de Persona Sintética' }).click();
+  await page.getByLabel('Cargo').fill('Jefa de Compras');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText(/^Jefa de Compras/)).toBeVisible();
+  await expect(page.getByText(/^Cargo: ingresado por ti el/)).toBeVisible();
+  expect(editado).toEqual({ id: 'c1', cargo: 'Jefa de Compras', telefono: null });
   if (shots) await page.screenshot({ path: `${shots}/argos-ficha.png`, fullPage: true });
 });
 

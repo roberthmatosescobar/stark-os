@@ -1,9 +1,9 @@
-// ARGOS 0.34 · CAENE → ARGOS. Memoria comercial, contractual y documental de CAENE (privado, solo tu passkey).
+// ARGOS 0.35.1 · CAENE → ARGOS. Memoria comercial, contractual y documental de CAENE (privado, solo tu passkey).
 // Todo lo que se ve es facturación electrónica neta de notas de crédito: nunca se presenta como cobranza sin evidencia.
 import { useCallback, useEffect, useMemo, useState, type ReactNode, type SVGProps } from 'react';
 import { api, ApiError } from '../lib/api';
 import { Link, useRouter } from '../lib/router';
-import { dinero, fechaCorta, importarPaquete, leerPaquete, type FichaArgos, type OrgLista, type Paquete, type ResumenArgos, type SeguimientoArgos } from '../lib/argos';
+import { dinero, fechaCorta, importarPaquete, leerPaquete, type Contacto, type FichaArgos, type OrgLista, type Paquete, type ResumenArgos, type SeguimientoArgos } from '../lib/argos';
 
 type Vista = 'resumen' | 'organizaciones' | 'importar';
 const VISTAS: { id: Vista; nombre: string }[] = [
@@ -497,6 +497,68 @@ function Organizaciones({ anio }: { anio: number | undefined }) {
   );
 }
 
+function FilaContacto({ c: inicial }: { c: Contacto }) {
+  const [c, setC] = useState(inicial);
+  const [editando, setEditando] = useState(false);
+  const [cargo, setCargo] = useState(c.cargo ?? '');
+  const [tel, setTel] = useState(c.telefono ?? '');
+  const [msg, setMsg] = useState<string | null>(null);
+  const guardar = async () => {
+    setMsg(null);
+    try {
+      await api.post('/api/private/argos/contacto', { id: c.id, cargo: cargo.trim() || null, telefono: tel.trim() || null });
+      const hoy = new Date().toLocaleDateString('es-PE', { timeZone: 'America/Lima', day: '2-digit', month: '2-digit', year: 'numeric' });
+      setC({ ...c, cargo: cargo.trim() || null, telefono: tel.trim() || null, cargo_manual: 1, cargo_fuente: `ingresado por ti el ${hoy}` });
+      setEditando(false);
+    } catch (e) {
+      setMsg(e instanceof ApiError ? e.message : 'No se pudo guardar.');
+    }
+  };
+  const campo = 'mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-black/20 px-3 text-[15px]';
+  return (
+    <li className="py-2">
+      <p className="font-medium">{c.nombre}</p>
+      {editando ? (
+        <div className="mt-1 space-y-2">
+          <label className="block text-[13px] text-muted">
+            Cargo
+            <input className={campo} value={cargo} onChange={(e) => setCargo(e.target.value)} maxLength={120} />
+          </label>
+          <label className="block text-[13px] text-muted">
+            Teléfono
+            <input className={campo} value={tel} onChange={(e) => setTel(e.target.value)} maxLength={40} inputMode="tel" />
+          </label>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => void guardar()} className="min-h-11 rounded-lg bg-accent px-4 font-medium text-black">
+              Guardar
+            </button>
+            <button type="button" onClick={() => setEditando(false)} className="min-h-11 rounded-lg border border-white/15 px-4">
+              Cancelar
+            </button>
+          </div>
+          {msg ? <p className="text-[13px] text-red-300">{msg}</p> : null}
+        </div>
+      ) : (
+        <>
+          <p className="text-[13px] text-muted">
+            {[c.cargo, c.telefono].filter(Boolean).join(' · ') || 'Cargo por confirmar'}
+            <button type="button" onClick={() => setEditando(true)} className="ml-2 inline-flex min-h-11 items-center text-accent" aria-label={`Editar cargo de ${c.nombre}`}>
+              Editar
+            </button>
+          </p>
+          {c.cargo && c.cargo_fuente ? <p className="text-[12px] text-muted">Cargo: {c.cargo_fuente}</p> : null}
+        </>
+      )}
+      {c.correo ? (
+        <a href={`mailto:${c.correo}`} className="inline-flex min-h-11 items-center text-[14px] text-accent">
+          {c.correo}
+        </a>
+      ) : null}
+      <p className="text-[12px] text-muted">Fuente: {c.fuente}</p>
+    </li>
+  );
+}
+
 function Ficha({ grupo }: { grupo: string }) {
   const [f, setF] = useState<FichaArgos | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -615,16 +677,7 @@ function Ficha({ grupo }: { grupo: string }) {
           </h2>
           <ul className="mt-1 divide-y divide-white/10">
             {f.contactos.map((c) => (
-              <li key={c.id} className="py-2">
-                <p className="font-medium">{c.nombre}</p>
-                <p className="text-[13px] text-muted">{[c.cargo, c.telefono].filter(Boolean).join(' · ') || 'Cargo por confirmar'}</p>
-                {c.correo ? (
-                  <a href={`mailto:${c.correo}`} className="inline-flex min-h-11 items-center text-[14px] text-accent">
-                    {c.correo}
-                  </a>
-                ) : null}
-                <p className="text-[12px] text-muted">Fuente: {c.fuente}</p>
-              </li>
+              <FilaContacto key={c.id} c={c} />
             ))}
           </ul>
         </section>

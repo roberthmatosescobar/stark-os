@@ -58,3 +58,17 @@ export function clasificar(m) {
 
 /** Texto corto para ARGOS (sin firmas largas ni espacios). */
 export const extracto = (t) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 600);
+
+/** Firma del remitente: las últimas líneas propias del mensaje, antes de la cita del correo anterior. */
+export function firma(texto) {
+  const lineas = String(texto ?? '').split(/\r?\n/);
+  const corte = lineas.findIndex(
+    (l) =>
+      /^\s*>/.test(l) ||
+      /^(El|On)\s.+(escribi[oó]|wrote):?\s*$/i.test(l.trim()) ||
+      /^\s*(De|From|Enviado el|Sent):\s/i.test(l) ||
+      /^-{2,}\s*(Mensaje original|Original Message|Forwarded)/i.test(l.trim()),
+  );
+  const propias = (corte >= 0 ? lineas.slice(0, corte) : lineas).map((l) => l.trim()).filter(Boolean);
+  return propias.slice(-12).join('\n').slice(0, 800);
+}
