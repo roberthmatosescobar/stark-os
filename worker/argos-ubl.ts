@@ -94,11 +94,46 @@ export function leerUbl(texto: string): Ubl | string {
   };
 }
 
+/**
+ * ¿Este nombre de archivo es el de ese comprobante? SUNAT nombra los PDF como «FACTURAE001-3410000000001» (serie y
+ * número pegados al RUC del emisor) o «PDF-DOC-E001-323…»: tras el número solo puede venir un no-dígito o el RUC.
+ */
+export function nombreEs(nombre: string, u: Pick<Ubl, 'serie' | 'numero'>, rucEmisor?: string): boolean {
+  const n = nombre.toUpperCase();
+  const fin = rucEmisor ? `(?:\\D|${rucEmisor}|$)` : '(?:\\D|$)';
+  return new RegExp(`${u.serie}[^A-Z0-9]*0*${u.numero}${fin}`).test(n);
+}
+
 /** El PDF del mismo correo: el que lleva la serie y el número en el nombre, o el único que haya. */
-export function pdfDe(u: Pick<Ubl, 'serie' | 'numero'>, pdfs: { sha: string; nombre: string }[]): string | null {
+export function pdfDe(u: Pick<Ubl, 'serie' | 'numero'>, pdfs: { sha: string; nombre: string }[], rucEmisor?: string): string | null {
   const validos = pdfs.filter((p) => /^[0-9a-f]{64}$/.test(p.sha));
-  const clave = new RegExp(`${u.serie}[^A-Z0-9]*0*${u.numero}(?!\\d)`);
-  return validos.find((p) => clave.test(p.nombre.toUpperCase()))?.sha ?? (validos.length === 1 ? validos[0].sha : null);
+  return validos.find((p) => nombreEs(p.nombre, u, rucEmisor))?.sha ?? (validos.length === 1 ? validos[0].sha : null);
+}
+
+/**
+ * SUNAT a veces envía el ZIP y el PDF en correos separados: los comprobantes que entraron desde el correo sin PDF
+ * lo buscan entre los adjuntos ya guardados (por serie, número y RUC en el nombre). Solo enlaza si hay uno solo.
+ */
+export async function enlazarPdfs(env: Env): Promise<number> {
+  const sin = (
+    await env.DB.prepare("SELECT id, emisor FROM ar_comprobante WHERE fuente = 'correo' AND archivo_sha IS NULL ORDER BY fecha DESC LIMIT 50").all<{ id: string; emisor: Emisor }>()
+  ).results;
+  let enlazados = 0;
+  for (const c of sin) {
+    const m = /^[A-Z]+-(?:NC-)?([A-Z0-9]{4})-(\d+)$/.exec(c.id);
+    if (!m) continue;
+    const u = { serie: m[1], numero: Number(m[2]) };
+    const candidatos = (
+      await env.DB.prepare("SELECT DISTINCT a.sha, a.nombre FROM ar_correo_adjunto a JOIN ar_archivo f ON f.sha = a.sha AND f.completo = 1 WHERE a.nombre LIKE ?1 LIMIT 20")
+        .bind(`%${u.serie}%${u.numero}%`)
+        .all<{ sha: string; nombre: string }>()
+    ).results.filter((p) => nombreEs(p.nombre, u, EMISORES[c.emisor]?.ruc));
+    const unicos = [...new Set(candidatos.map((p) => p.sha))];
+    if (unicos.length !== 1) continue;
+    await env.DB.prepare('UPDATE ar_comprobante SET archivo_sha = ?2 WHERE id = ?1 AND archivo_sha IS NULL').bind(c.id, unicos[0]).run();
+    enlazados++;
+  }
+  return enlazados;
 }
 
 /**
@@ -143,11 +178,11 @@ export async function comprobantesDeCorreo(env: Env, b: Record<string, unknown>)
       total: u.total,
       igv: u.igv,
       referencia: nc && u.referencia ? `${emisor}-${u.referencia}` : null,
-      sha256: pdfDe(u, pdfs),
+      sha256: pdfDe(u, pdfs, u.emisorRuc),
     });
   }
-  if (!filas.length) return { nuevos: 0, repetidos: 0, conflictos: 0, omitidos };
+  if (!filas.length) return { nuevos: 0, repetidos: 0, conflictos: 0, omitidos, pdf_enlazados: await enlazarPdfs(env) };
   const r = await importar(env, { filas, fuente: 'correo' });
   if ('error' in r) return { nuevos: 0, repetidos: 0, conflictos: 0, omitidos, error: r.error };
-  return { ...r, omitidos };
+  return { ...r, omitidos, pdf_enlazados: await enlazarPdfs(env) };
 }

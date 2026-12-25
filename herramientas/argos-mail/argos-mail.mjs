@@ -342,6 +342,8 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
     return 'alerta_lectura';
   }
   corrida.buzones[correo] = r;
+  // SUNAT a veces manda el ZIP y el PDF en correos separados: al final se enlazan los que quedaron sin PDF.
+  if (!SIMULAR && (r.adjuntos || r.comprobantes)) await api('POST', '/api/argos-mail/comprobantes', { items: [] }).catch(() => null);
   log(`${correo}: revisados ${r.revisados}, empresariales ${r.enviados}, personales descartados ${r.personales}, adjuntos ${r.adjuntos}${r.aligeradas ? `, propuestas aligeradas ${r.aligeradas}` : ""}${r.comprobantes ? `, comprobantes desde XML ${r.comprobantes}` : ""}${r.saltados?.length ? `, saltados ${r.saltados.length}` : ""}`);
   return 'ok';
 }

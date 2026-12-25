@@ -5,7 +5,8 @@ import { zipSync, strToU8 } from 'fflate';
 // @ts-expect-error módulo JS de pruebas
 import { startServer, TEST_ARGOS_MAIL_TOKEN } from '../server.mjs';
 import { EMISORES } from '../../worker/argos-calculo';
-import { leerUbl, pdfDe } from '../../worker/argos-ubl';
+import { leerUbl, nombreEs, pdfDe } from '../../worker/argos-ubl';
+import { createHash } from 'node:crypto';
 // @ts-expect-error módulo JS de la herramienta de la laptop
 import { xmlsDeComprobantes } from '../../herramientas/argos-mail/xml-comprobantes.mjs';
 
@@ -68,6 +69,13 @@ describe('lectura del XML (funciones puras)', () => {
     expect(pdfDe({ serie: 'E001', numero: 325 }, [{ sha: a, nombre: 'factura.pdf' }])).toBe(a);
     expect(pdfDe({ serie: 'E001', numero: 32 }, [{ sha: a, nombre: 'E001-325.pdf' }, { sha: b, nombre: 'otro.pdf' }])).toBeNull();
   });
+  it('reconoce los nombres de PDF de SUNAT, con el número pegado al RUC', () => {
+    const u = { serie: 'E001', numero: 34 };
+    expect(nombreEs('FACTURAE001-3410000000001.pdf', u, '10000000001')).toBe(true);
+    expect(nombreEs('FACTURAE001-3410000000001.pdf', { serie: 'E001', numero: 341 }, '10000000001')).toBe(false);
+    expect(nombreEs('PDF-DOC-E001-323.pdf', { serie: 'E001', numero: 323 })).toBe(true);
+    expect(nombreEs('E001-3230.pdf', { serie: 'E001', numero: 323 })).toBe(false);
+  });
   it('en la laptop: saca los XML del ZIP y descarta lo demás', () => {
     const zip = zipSync({ 'E001-325.xml': strToU8(factura()), 'leeme.txt': strToU8('hola'), 'otro.xml': strToU8('<Pedido/>') });
     const xmls = xmlsDeComprobantes([
@@ -115,6 +123,21 @@ describe('POST /api/argos-mail/comprobantes', () => {
     const distinta = await mail('/api/argos-mail/comprobantes', { items: [{ xml: factura({ total: '6000.00' }), pdfs: [] }] });
     expect(distinta.body).toMatchObject({ nuevos: 0, conflictos: 1 });
     expect(server.sql("SELECT total_c FROM ar_comprobante WHERE id = 'CC-E001-325'")[0].total_c).toBe(590000);
+  });
+
+  it('si el PDF llega en otro correo, lo enlaza después', async () => {
+    const r = await mail('/api/argos-mail/comprobantes', { items: [{ xml: factura({ numero: '00000034', total: '1416.00', igv: '216.00' }), pdfs: [] }] });
+    expect(r.body.nuevos).toBe(1);
+    expect(server.sql("SELECT archivo_sha FROM ar_comprobante WHERE id = 'CC-E001-34'")[0].archivo_sha).toBeNull();
+    // Llega el correo de SUNAT solo con el PDF.
+    const pdf = new TextEncoder().encode('%PDF-1.4 factura sintetica 34 %%EOF');
+    const sha = createHash('sha256').update(pdf).digest('hex');
+    const msg = { buzon: 'socio.dos@caene.org.pe', responsable: 'Socio Dos', carpeta: 'INBOX', uid: 900, message_id: '<f34@sunat.test>', direccion: 'entrante', fecha: '2026-12-04T15:00:00Z', de_nombre: 'SUNAT', de_correo: 'webmaster@sunat.test', para: ['socio.dos@caene.org.pe'], asunto: 'Factura Electronica No. E001-34', extracto: 'Señor Contribuyente', etiquetas: ['factura'], adjuntos: [{ nombre: `FACTURAE001-34${RUC_CC}.pdf`, bytes: pdf.length, mime: 'application/pdf', sha }] };
+    await mail('/api/argos-mail/mensaje', msg);
+    await fetch(`${server.url}/api/argos-mail/archivo/${sha}`, { method: 'PUT', headers: { Authorization: `Bearer ${TEST_ARGOS_MAIL_TOKEN}`, 'Content-Type': 'application/pdf' }, body: pdf });
+    const fin = await mail('/api/argos-mail/comprobantes', { items: [] });
+    expect(fin.body.pdf_enlazados).toBe(1);
+    expect(server.sql("SELECT archivo_sha FROM ar_comprobante WHERE id = 'CC-E001-34'")[0].archivo_sha).toBe(sha);
   });
 
   it('sin el token de ARGOS Mail no entra', async () => {
