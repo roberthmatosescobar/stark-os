@@ -163,6 +163,9 @@ function Barras({ datos, resaltar }: { datos: { etiqueta: string; valor: number;
 }
 
 
+/** «Por hacer» para pagos y plazos; «Sin respuesta N días hábiles» para lo que una empresa espera de CAENE. */
+const etiquetaPendiente = (c: { motivo?: string; dias_habiles: number }) =>
+  c.motivo === 'accion' ? 'Por hacer (pago o plazo)' : `Sin respuesta ${c.dias_habiles} días hábiles`;
 const NIVEL: Record<string, string> = { critico: 'Crítico', atrasado: 'Atrasado', hoy: 'Vence hoy', por_vencer: 'Por vencer' };
 const LECTURA: Record<string, string> = { ok: 'al día', en_curso: 'leyendo ahora', sesion_vencida: 'sesión de SiteGround vencida', alerta_lectura: 'detenido por seguridad', error: 'con error' };
 
@@ -213,11 +216,11 @@ function Seguimiento() {
                     <li key={c.hilo} className="py-1">
                       {c.grupo ? (
                         <Link to={`/argos?org=${c.grupo}`} className="block">
-                          Sin respuesta {c.dias_habiles} días hábiles: «{c.asunto}» <span className="text-muted">— {c.nombre}</span>
+                          {etiquetaPendiente(c)}: «{c.asunto}» <span className="text-muted">— {c.nombre}</span>
                         </Link>
                       ) : (
                         <span>
-                          Sin respuesta {c.dias_habiles} días hábiles: «{c.asunto}» <span className="text-muted">— {c.nombre ?? c.de}</span>
+                          {etiquetaPendiente(c)}: «{c.asunto}» <span className="text-muted">— {c.nombre ?? c.de}</span>
                         </span>
                       )}
                     </li>

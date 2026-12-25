@@ -75,6 +75,7 @@ export interface SinRespuesta {
   desde: string;
   dias_habiles: number;
   nivel: Nivel;
+  motivo?: 'pedido' | 'accion';
 }
 
 /** Remitentes automáticos: nunca esperan respuesta. */
@@ -84,9 +85,13 @@ const ASUNTO_AUTOMATICO = /^\s*(respuesta autom[aá]tica|autom[aá]tica:|out of 
 const REACCION = /reacted to your message|reaccion[oó] a trav[eé]s de|^\s*\[like\]/i;
 const AVISO_SEGURIDAD = /🚨[^.]*\.[^.]*\.[^.]*\./;
 /** Cierre de conversación: «gracias», «recibido», «conforme», «nos vemos»… */
-const CIERRE = /^(hola[^.!]{0,40}[,.!]?\s*)?((muchas |mil )?gracias|recibido|conforme|perfecto|listo|ok\b|de acuerdo|excelente|genial|entendido|confirmamos la recepci[oó]n|hemos tomado nota|nos vemos|quedamos as[ií]|todo ok)/i;
+const CIERRE = /^((hola|estimad[oa]s?|buen(os|as) (d[ií]as|tardes|noches))[^.!]{0,40}[,.!:]?\s*)?((muchas |mil )?gracias|recibido|conforme|perfecto|listo|ok\b|de acuerdo|excelente|genial|entendido|confirmamos la recepci[oó]n|hemos tomado nota|nos vemos|quedamos as[ií]|todo ok)/i;
+/** Temas comerciales: auspicios, propuestas, convenios, contratos, cobros. Si la empresa escribe, la pelota está en CAENE. */
+const COMERCIAL = /auspici|patrocin|propuesta|convenio|alianza|cotizaci|contrato|factura|orden de (compra|servicio)|renovaci|membres[ií]a|\bpago|documentos|carterizaci|aportes?\b/i;
+/** Traspaso o próximos pasos: alguien nuevo va a coordinar con CAENE. */
+const SIGUIENTE = /te pongo en contacto|les? pongo en contacto|te presento|les presento|pongo en copia|estar[aá] coordinando|coordinar[aá] contigo|siguientes pasos|pr[oó]ximos pasos|quedo a la espera|quedamos a la espera|a la espera de/i;
 /** Entrega de lo que CAENE pidió: no espera respuesta salvo que además pida algo. */
-const ENTREGA = /(env[ií]o|adjunto|comparto|te paso|les paso|detallo|remito|se remite|he compartido).{0,50}(informaci[oó]n|datos|documento|constancia|contrato|material)|datos solicitados|informaci[oó]n solicitada/i;
+const ENTREGA = /(env[ií]o|adjunto|comparto|te paso|les paso|detallo|remito|se remite|he compartido).{0,50}(informaci[oó]n|datos|documento|constancia|contrato|material|tickets?|boletos?|pasajes?|reporte|informe|archivo)|datos solicitados|informaci[oó]n solicitada/i;
 /** Pedido explícito a CAENE. */
 const PIDE =
   /favor de|podr[ií]an|podr[ií]as|podr[aá]s|me ayudas|nos ayudas|quedo atent|quedamos atent|sin respuesta|sin tener respuesta|solicito|solicitamos|les solicit|te solicit|agradecer[eé]|agradeceremos|necesitamos|necesito|requerimos|requiero|pendiente de|recordatorio|confirmar(nos|me)?\b|cu[eé]ntame|cu[eé]ntenos|env[ií]en|env[ií]a(me|nos)|enviar(nos|me)|hacerme llegar|hacernos llegar|completar|firmar|revisar|comp[aá]rte(me|nos)/i;
@@ -103,39 +108,90 @@ export function esperaRespuesta(c: Pick<CorreoHilo, 'asunto' | 'extracto' | 'eti
   if (ASUNTO_AUTOMATICO.test(c.asunto ?? '') || REACCION.test(c.extracto ?? '')) return false;
   if (c.extracto == null) return true; // sin texto no se puede descartar
   const texto = textoPropio(c.extracto);
-  const pide = PIDE.test(texto);
+  const pide = PIDE.test(texto) || SIGUIENTE.test(texto);
   if (pide) return true;
+  // En un tema comercial, todo lo que no sea un cierre corto («gracias», «recibido») queda en manos de CAENE.
+  if (COMERCIAL.test(c.asunto ?? '') && !(CIERRE.test(texto) && texto.length < 200) && !ENTREGA.test(texto)) return true;
   // Una OC, OS, HES, contrato o acta que llega siempre pide una acción de CAENE (aceptar, facturar, firmar).
   if (/"(oc|os|hes|contrato|acta)"/.test(c.etiquetas ?? '') && !CIERRE.test(texto)) return true;
   if (CIERRE.test(texto) || ENTREGA.test(texto)) return false;
   return /[¿?]/.test(texto);
 }
 
-/** Hilos esperando respuesta de CAENE (el mismo correo puede haber llegado a varios buzones: todos sus dueños responden). */
+/** Algo que CAENE tiene que hacer aunque nadie espere una respuesta: un enlace o un plazo de pago. */
+const ACCION =
+  /enlace de pago|link de pago|payment link|realizar el pago|finalizar la emisi[oó]n|pendiente de pago|pago pendiente|pagar antes|fecha l[ií]mite (de pago|para)|vence(n)? (el|hoy|ma[nñ]ana)|vencimiento de (su |la )?(pago|factura|reserva)|caduca|expira/i;
+const PUBLICIDAD = /cobra a |cobra en|descubre|webinar|\bdemo\b|oferta|descuento|promoci|suscr[ií]bete|reg[ií]strate/i;
+const YA_PAGADO = /ha sido pagad|pago (realizado|confirmado|exitoso|recibido)|gracias por tu (pago|compra)|crea tu|evaluar tu viaje|c[oó]mo estuvo/i;
+/** Solo correos dirigidos (no masivos) y que no anuncien que ya se pagó. */
+export const esAccion = (c: Pick<CorreoHilo, 'asunto' | 'extracto' | 'masivo'>) => {
+  const t = `${c.asunto ?? ''} ${c.extracto ?? ''}`;
+  return !c.masivo && ACCION.test(t) && !YA_PAGADO.test(t) && !PUBLICIDAD.test(c.asunto ?? '');
+};
+
+const SEGUNDO_NIVEL = /^(com|org|edu|gob|net|co|ac|gov|mil|nom)$/;
+/** Dominio de la organización: mx.ey.com y pe.ey.com → ey.com; fca.unmsm.edu.pe → unmsm.edu.pe. */
+export function dominioBase(d: string | null | undefined): string | null {
+  const p = (d ?? '').toLowerCase().split('.').filter(Boolean);
+  if (p.length < 2) return null;
+  const n = p.length >= 3 && SEGUNDO_NIVEL.test(p.at(-2)!) && p.at(-1)!.length === 2 ? 3 : 2;
+  return p.slice(-n).join('.');
+}
+
+/**
+ * Pendientes de CAENE con empresas (el mismo correo puede haber llegado a varios buzones: todos sus dueños responden).
+ * - pedido: la empresa espera algo (pide, pregunta o envía una OC, contrato o acta) y nadie de CAENE le escribió
+ *   después, desde ningún buzón ni asunto.
+ * - accion: un enlace o un plazo de pago (pasajes, reservas, facturas), aunque venga de un sistema automático.
+ */
 export function sinRespuesta(correos: CorreoHilo[], hoy: string, minimo = 2): SinRespuesta[] {
   const por = new Map<string, CorreoHilo[]>();
   const salientes = correos.filter((c) => c.direccion === 'saliente');
-  for (const c of correos) (por.get(c.hilo) ?? por.set(c.hilo, []).get(c.hilo)!).push(c);
+  // Organizaciones conocidas por su dominio base: si pe.ey.com es de una organización de ARGOS, mx.ey.com también.
+  const grupoBase = new Map<string, string>();
+  // Empresas con las que hay temas de CAENE (su nombre aparece en algún correo con ellas): lo demás es personal.
+  const conCaene = new Set<string>();
+  for (const c of correos) {
+    const b = dominioBase(c.dominio);
+    if (c.dominio && /caene/i.test(`${c.asunto ?? ''} ${c.extracto ?? ''}`)) conCaene.add(c.dominio);
+    if (b && c.grupo && !grupoBase.has(b)) grupoBase.set(b, c.grupo);
+    (por.get(c.hilo) ?? por.set(c.hilo, []).get(c.hilo)!).push(c);
+  }
   const out: SinRespuesta[] = [];
   for (const [hilo, lista] of por) {
     lista.sort((a, b) => a.fecha.localeCompare(b.fecha));
     const ultimo = lista.at(-1)!;
-    if (ultimo.direccion !== 'entrante' || ultimo.masivo) continue;
-    if (AUTOMATICO.test(ultimo.de_correo ?? '')) continue;
-    // Solo seguimiento con empresas: organizaciones de ARGOS (clientes y auspiciadores, con comprobantes) o una
-    // conversación real con una empresa en la que CAENE ya escribió. Boletines, publicidad, avisos de pago o de
-    // mesa de partes y correos internos no son pendientes.
-    const conEmpresa = !!ultimo.grupo || (!!ultimo.dominio && lista.some((c) => c.direccion === 'saliente'));
-    if (!conEmpresa) continue;
-    if (!esperaRespuesta(ultimo)) continue;
+    if (ultimo.direccion !== 'entrante') continue;
+    const base = dominioBase(ultimo.dominio);
+    const grupo = ultimo.grupo ?? (base ? grupoBase.get(base) ?? null : null);
+    // Solo pagos y plazos de CAENE (pasajes, auspicios, facturas): nunca los personales de nadie (estudios, compras).
+    const deCaene = !!grupo || (!!ultimo.dominio && conCaene.has(ultimo.dominio));
+    const accion = deCaene && esAccion(ultimo) && !REACCION.test(ultimo.extracto ?? '');
+    let motivo: 'pedido' | 'accion';
+    if (accion) motivo = 'accion';
+    else {
+      if (ultimo.masivo || AUTOMATICO.test(ultimo.de_correo ?? '')) continue;
+      // Solo empresas: una organización de ARGOS (también por su dominio base), una conversación en la que CAENE ya
+      // escribió, o un pedido dirigido a CAENE por su nombre en el asunto (por ejemplo, la evaluación de proveedor de EY).
+      const aCaene =
+        /caene/i.test(ultimo.asunto ?? '') &&
+        /solicitud|documento|proveedor|factura|orden de|contrato|convenio|cotizaci|pago|carta|requerimiento|estado de cuenta|confirmaci|fne\b|negociable/i.test(ultimo.asunto ?? '') &&
+        PIDE.test(textoPropio(ultimo.extracto));
+      const conEmpresa = !!grupo || lista.some((c) => c.direccion === 'saliente') || aCaene;
+      if (!conEmpresa || !esperaRespuesta(ultimo)) continue;
+      motivo = 'pedido';
+    }
     // Cruce entre buzones y asuntos: si cualquier socio le escribió a esa empresa después, la conversación sigue viva.
     const dom = ultimo.dominio;
+    const de = (ultimo.de_correo ?? '').toLowerCase();
     const contestado = salientes.some(
-      (c) => c.fecha > ultimo.fecha && ((!!dom && (c.dominio === dom || (c.para ?? '').includes(`@${dom}`))) || (!!ultimo.grupo && c.grupo === ultimo.grupo)),
+      (c) =>
+        c.fecha > ultimo.fecha &&
+        ((!!dom && (c.dominio === dom || (c.para ?? '').includes(`@${dom}`))) || (!!de && (c.para ?? '').toLowerCase().includes(de)) || (!!grupo && c.grupo === grupo) || c.hilo === hilo),
     );
     if (contestado) continue;
     const dh = diasHabiles(ultimo.fecha, hoy);
-    if (dh < minimo) continue;
+    if (motivo === 'pedido' && dh < minimo) continue;
     // Todas las copias del último mensaje (mismo minuto) llegan a sus buzones: esos dueños son los responsables.
     const responsables = [...new Set(lista.filter((c) => c.direccion === 'entrante' && c.fecha.slice(0, 16) === ultimo.fecha.slice(0, 16)).map((c) => c.responsable ?? '—'))];
     out.push({
@@ -143,14 +199,15 @@ export function sinRespuesta(correos: CorreoHilo[], hoy: string, minimo = 2): Si
       asunto: ultimo.asunto,
       de: ultimo.de_correo,
       dominio: ultimo.dominio,
-      grupo: ultimo.grupo,
+      grupo,
       responsables,
       desde: ultimo.fecha,
       dias_habiles: dh,
-      nivel: dh >= 7 ? 'critico' : 'atrasado',
+      nivel: motivo === 'accion' || dh >= 7 ? 'critico' : 'atrasado',
+      motivo,
     });
   }
-  return out.sort((a, b) => b.dias_habiles - a.dias_habiles);
+  return out.sort((a, b) => (a.motivo === b.motivo ? b.dias_habiles - a.dias_habiles : a.motivo === 'accion' ? -1 : 1));
 }
 
 const LIBRES = new Set(['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'yahoo.es', 'live.com', 'icloud.com', 'msn.com', 'hotmail.es', 'outlook.es', 'protonmail.com', 'gmail.es']);

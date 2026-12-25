@@ -72,7 +72,7 @@ export async function textoAtrasados(env: Env, hoy = hoyLima()) {
     const r = s.sin_respuesta.filter((x) => x.responsables.includes(n));
     lineas.push(`\n<b>${esc(n)}</b>`);
     for (const x of c) lineas.push(`• ${NIVEL[x.nivel!]}: ${esc(x.descripcion)} — ${esc(x.nombre)} (${f(x.fecha)})`);
-    for (const x of r.slice(0, 8)) lineas.push(`• Sin respuesta ${x.dias_habiles} días hábiles: «${esc(x.asunto)}» — ${esc(x.nombre ?? x.dominio)}`);
+    for (const x of r.slice(0, 8)) lineas.push(`• ${x.motivo === 'accion' ? 'Por hacer (pago o plazo)' : `Sin respuesta ${x.dias_habiles} días hábiles`}: «${esc(x.asunto)}» — ${esc(x.nombre ?? x.dominio)}`);
     if (r.length > 8) lineas.push(`• y ${r.length - 8} correos más sin respuesta`);
     const items = [...c.map((x) => `${x.descripcion} (${x.nombre}, ${f(x.fecha)})`), ...r.slice(0, 5).map((x) => `responder «${x.asunto}» de ${x.nombre ?? x.dominio}`)];
     if (items.length && !/^roberth/i.test(n)) botones.push([{ text: `Recordar a ${n}`, url: whatsapp(n, items) }]);
