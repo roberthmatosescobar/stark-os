@@ -57,7 +57,7 @@ test('Mi espacio tiene una sola entrada a Chronos, entre Formación y Finanzas, 
   await page.goto('/explorar');
   await expect(page.getByRole('heading', { name: 'Mi espacio' })).toBeVisible();
   const grupos = await page.locator('main section h2').allTextContents();
-  expect(grupos.map((g) => g.toLowerCase())).toEqual(['productividad', 'formación', 'lecturas', 'finanzas', 'criterio propio']);
+  expect(grupos.map((g) => g.toLowerCase())).toEqual(['productividad', 'formación', 'lecturas', 'tu semana', 'finanzas', 'criterio propio']);
   await expect(page.getByRole('link', { name: /Chronos/ })).toHaveCount(1);
   await expect(page.getByText('Mis libros')).toHaveCount(0);
   // El catálogo de herramientas de IA ahora vive en Formación.
