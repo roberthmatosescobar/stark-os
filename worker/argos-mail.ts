@@ -156,6 +156,7 @@ export const TABLAS_RESPALDO = [
   'ar_cobro',
   'ar_archivo',
   'ar_archivo_texto',
+  'ar_atendido',
 ] as const;
 
 export async function rutasArgosMail(request: Request, env: Env, path: string): Promise<Response | null> {

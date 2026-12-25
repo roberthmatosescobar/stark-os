@@ -112,6 +112,7 @@ export interface SeguimientoArgos {
   sin_respuesta: { hilo: string; asunto: string | null; de: string | null; nombre: string | null; grupo: string | null; responsables: string[]; desde: string; dias_habiles: number; nivel: string; motivo?: 'pedido' | 'accion' }[];
   por_responsable: Record<string, { atrasados: number; criticos: number; por_vencer: number; sin_respuesta: number }>;
   corrida: { inicio: string; fin: string | null; estado: string } | null;
+  atendidos?: { hilo: string; desde: string; nota: string; asunto: string | null; grupo: string | null; creado: string }[];
 }
 
 const nf = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

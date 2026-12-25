@@ -172,12 +172,13 @@ const LECTURA: Record<string, string> = { ok: 'al día', en_curso: 'leyendo ahor
 /** Quién está atrasado y en qué (compromisos escalonados y correos de empresas sin respuesta). */
 function Seguimiento() {
   const [s, setS] = useState<SeguimientoArgos | null>(null);
-  useEffect(() => {
+  const cargar = useCallback(() => {
     void api
       .get<SeguimientoArgos>('/api/private/argos/seguimiento')
       .then(setS)
       .catch(() => setS(null));
   }, []);
+  useEffect(cargar, [cargar]);
   if (!s) return null;
   const nombres = Object.keys(s.por_responsable).sort();
   return (
@@ -223,6 +224,7 @@ function Seguimiento() {
                           {etiquetaPendiente(c)}: «{c.asunto}» <span className="text-muted">— {c.nombre ?? c.de}</span>
                         </span>
                       )}
+                      <MarcarAtendido p={c} alCambiar={cargar} />
                     </li>
                   ))}
                 </ul>
@@ -233,7 +235,75 @@ function Seguimiento() {
       ) : (
         <p className="mt-2 text-[14px]">Todo al día: sin compromisos por vencer ni correos de empresas sin respuesta.</p>
       )}
+      {s.atendidos?.length ? (
+        <details className="mt-2 border-t border-white/10 pt-1">
+          <summary className="flex min-h-11 cursor-pointer items-center text-[14px] text-muted">Atendidos fuera del correo ({s.atendidos.length})</summary>
+          <ul className="pb-2 text-[13px]">
+            {s.atendidos.map((a) => (
+              <li key={a.hilo} className="flex items-start justify-between gap-2 py-1">
+                <span>
+                  «{a.asunto ?? 'sin asunto'}»<span className="block text-muted">{a.nota} · {fechaCorta(a.creado.slice(0, 10))}</span>
+                </span>
+                <button
+                  type="button"
+                  className="min-h-11 shrink-0 px-2 text-accent"
+                  aria-label={`Deshacer atendido: ${a.asunto ?? ''}`}
+                  onClick={() => void api.post('/api/private/argos/seguimiento/atendido', { hilo: a.hilo, deshacer: true }).then(cargar)}
+                >
+                  Deshacer
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </section>
+  );
+}
+
+/** Un pendiente que se resolvió por WhatsApp, teléfono o en persona: sale de la lista con una nota. */
+function MarcarAtendido({ p, alCambiar }: { p: SeguimientoArgos['sin_respuesta'][number]; alCambiar: () => void }) {
+  const [abierto, setAbierto] = useState(false);
+  const [nota, setNota] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const guardar = async () => {
+    setMsg(null);
+    try {
+      await api.post('/api/private/argos/seguimiento/atendido', { hilo: p.hilo, desde: p.desde, nota, asunto: p.asunto, grupo: p.grupo });
+      setAbierto(false);
+      alCambiar();
+    } catch (x) {
+      setMsg(x instanceof ApiError ? x.message : 'No se pudo guardar.');
+    }
+  };
+  if (!abierto)
+    return (
+      <button type="button" onClick={() => setAbierto(true)} className="inline-flex min-h-11 items-center text-[13px] text-accent" aria-label={`Atendido fuera del correo: ${p.asunto ?? ''}`}>
+        Atendido fuera del correo
+      </button>
+    );
+  return (
+    <div className="mt-1 space-y-2">
+      <label className="block text-[12px] text-muted">
+        ¿Cómo se atendió?
+        <input
+          className="mt-1 block min-h-11 w-full rounded-lg border border-white/15 bg-black/20 px-3 text-[15px]"
+          value={nota}
+          onChange={(x) => setNota(x.target.value)}
+          maxLength={200}
+          placeholder="Confirmado por WhatsApp"
+        />
+      </label>
+      <div className="flex gap-2">
+        <button type="button" onClick={() => void guardar()} className="min-h-11 rounded-lg bg-accent px-4 font-medium text-bg">
+          Guardar
+        </button>
+        <button type="button" onClick={() => setAbierto(false)} className="min-h-11 rounded-lg border border-white/15 px-4">
+          Cancelar
+        </button>
+      </div>
+      {msg ? <p className="text-[13px] text-red-300">{msg}</p> : null}
+    </div>
   );
 }
 
