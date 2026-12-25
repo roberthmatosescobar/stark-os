@@ -17,7 +17,7 @@ Lee cada día, **en solo lectura**, los buzones corporativos de CAENE en SiteGro
 3. Completa `config.json` (token, siteId y buzones). **No compartas este archivo ni lo subas a ningún repositorio.**
 4. `npm run iniciar-sesion`, luego `npm run simular`, luego `npm run leer`.
 
-Queda programado todos los días a las 7:00. Si SiteGround cierra la sesión, el bot de ARGOS te avisa: repite `npm run iniciar-sesion`.
+Queda programado todos los días a las 13:00 y a las 18:00 (si la laptop estaba apagada, corre apenas se encienda). Si SiteGround cierra la sesión, el bot de ARGOS te avisa: repite `npm run iniciar-sesion`.
 
 ## Respaldo cifrado en Google Drive (semanal)
 
