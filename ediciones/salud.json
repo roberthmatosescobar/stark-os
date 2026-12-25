@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-25T16:53:16.746Z",
+ "generado": "2026-12-25T20:22:49.737Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -22,7 +22,7 @@
    "nombre": "gob.pe · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 4,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -30,7 +30,7 @@
    "nombre": "El Peruano · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 3,
+   "vigentes": 2,
    "error": null
   },
   {
@@ -38,14 +38,14 @@
    "nombre": "El Comercio",
    "ok": true,
    "notas": 100,
-   "vigentes": 14,
+   "vigentes": 10,
    "error": null
   },
   {
    "id": "elcomercio-tec",
    "nombre": "El Comercio Tecnología",
    "ok": true,
-   "notas": 14,
+   "notas": 15,
    "vigentes": 3,
    "error": null
   },
@@ -61,8 +61,8 @@
    "id": "gestion-economia",
    "nombre": "Gestión Economía",
    "ok": true,
-   "notas": 57,
-   "vigentes": 25,
+   "notas": 53,
+   "vigentes": 23,
    "error": null
   },
   {
@@ -70,7 +70,7 @@
    "nombre": "Infobae Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 7,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -94,7 +94,7 @@
    "nombre": "El Comercio · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 21,
+   "vigentes": 18,
    "error": null
   },
   {
@@ -102,7 +102,7 @@
    "nombre": "Gestión · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 9,
+   "vigentes": 10,
    "error": null
   },
   {
@@ -110,7 +110,7 @@
    "nombre": "La República (portada)",
    "ok": true,
    "notas": 200,
-   "vigentes": 4,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -142,7 +142,7 @@
    "nombre": "Bloomberg Línea",
    "ok": true,
    "notas": 100,
-   "vigentes": 63,
+   "vigentes": 62,
    "error": null
   },
   {
@@ -150,7 +150,7 @@
    "nombre": "El País América",
    "ok": true,
    "notas": 108,
-   "vigentes": 20,
+   "vigentes": 21,
    "error": null
   },
   {
@@ -166,7 +166,7 @@
    "nombre": "Infobae Tecno",
    "ok": true,
    "notas": 100,
-   "vigentes": 95,
+   "vigentes": 96,
    "error": null
   },
   {
@@ -206,7 +206,7 @@
    "nombre": "CEPAL",
    "ok": true,
    "notas": 100,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -222,7 +222,7 @@
    "nombre": "Prensa latinoamericana · regulación de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 9,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -238,7 +238,7 @@
    "nombre": "Financial Times",
    "ok": true,
    "notas": 25,
-   "vigentes": 20,
+   "vigentes": 19,
    "error": null
   },
   {
@@ -294,7 +294,7 @@
    "nombre": "Nikkei Asia",
    "ok": true,
    "notas": 100,
-   "vigentes": 24,
+   "vigentes": 23,
    "error": null
   },
   {
@@ -302,7 +302,7 @@
    "nombre": "VentureBeat",
    "ok": true,
    "notas": 100,
-   "vigentes": 12,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -318,7 +318,7 @@
    "nombre": "Sifted",
    "ok": true,
    "notas": 100,
-   "vigentes": 3,
+   "vigentes": 2,
    "error": null
   },
   {
@@ -342,7 +342,7 @@
    "nombre": "Wired en español",
    "ok": true,
    "notas": 50,
-   "vigentes": 31,
+   "vigentes": 28,
    "error": null
   },
   {
@@ -358,7 +358,7 @@
    "nombre": "Ars Technica",
    "ok": true,
    "notas": 20,
-   "vigentes": 6,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -446,7 +446,7 @@
    "nombre": "Meta AI",
    "ok": true,
    "notas": 8,
-   "vigentes": 2,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -454,7 +454,7 @@
    "nombre": "Microsoft AI",
    "ok": true,
    "notas": 100,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -478,7 +478,7 @@
    "nombre": "DeepSeek",
    "ok": true,
    "notas": 100,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -526,7 +526,7 @@
    "nombre": "Stanford HAI",
    "ok": true,
    "notas": 100,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -534,7 +534,7 @@
    "nombre": "Latent Space",
    "ok": true,
    "notas": 20,
-   "vigentes": 7,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -542,7 +542,7 @@
    "nombre": "Simon Willison",
    "ok": true,
    "notas": 30,
-   "vigentes": 20,
+   "vigentes": 17,
    "error": null
   },
   {
@@ -614,7 +614,7 @@
    "nombre": "gob.pe · MEF, PRODUCE, SUNAT, INEI",
    "ok": true,
    "notas": 100,
-   "vigentes": 8,
+   "vigentes": 10,
    "error": null
   },
   {
@@ -622,7 +622,7 @@
    "nombre": "Indecopi",
    "ok": true,
    "notas": 100,
-   "vigentes": 7,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -653,8 +653,8 @@
    "id": "larepublica-economia",
    "nombre": "La República · Economía",
    "ok": true,
-   "notas": 8,
-   "vigentes": 5,
+   "notas": 10,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -662,7 +662,7 @@
    "nombre": "Andina · Economía",
    "ok": true,
    "notas": 8,
-   "vigentes": 4,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -670,7 +670,7 @@
    "nombre": "Forbes Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 6,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -678,7 +678,7 @@
    "nombre": "Expansión (México)",
    "ok": true,
    "notas": 44,
-   "vigentes": 18,
+   "vigentes": 19,
    "error": null
   },
   {
@@ -686,7 +686,7 @@
    "nombre": "La República (Colombia)",
    "ok": true,
    "notas": 60,
-   "vigentes": 23,
+   "vigentes": 24,
    "error": null
   },
   {
@@ -694,7 +694,7 @@
    "nombre": "Diario Financiero (Chile)",
    "ok": true,
    "notas": 100,
-   "vigentes": 23,
+   "vigentes": 21,
    "error": null
   },
   {
@@ -710,7 +710,7 @@
    "nombre": "LatamList",
    "ok": true,
    "notas": 10,
-   "vigentes": 7,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -718,7 +718,7 @@
    "nombre": "CAF · Banco de Desarrollo de América Latina",
    "ok": true,
    "notas": 100,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -726,7 +726,7 @@
    "nombre": "Exame",
    "ok": true,
    "notas": 25,
-   "vigentes": 3,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -734,7 +734,7 @@
    "nombre": "InfoMoney",
    "ok": true,
    "notas": 10,
-   "vigentes": 4,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -742,7 +742,7 @@
    "nombre": "StartSe",
    "ok": true,
    "notas": 100,
-   "vigentes": 15,
+   "vigentes": 14,
    "error": null
   },
   {
@@ -806,7 +806,7 @@
    "nombre": "Fortune",
    "ok": true,
    "notas": 10,
-   "vigentes": 5,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -870,7 +870,7 @@
    "nombre": "Stratechery",
    "ok": true,
    "notas": 10,
-   "vigentes": 3,
+   "vigentes": 2,
    "error": null
   },
   {
@@ -885,8 +885,8 @@
    "id": "import-ai",
    "nombre": "Import AI (Jack Clark)",
    "ok": true,
-   "notas": 41,
-   "vigentes": 0,
+   "notas": 43,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -916,10 +916,10 @@
   {
    "id": "the-decoder",
    "nombre": "The Decoder",
-   "ok": true,
-   "notas": 10,
-   "vigentes": 10,
-   "error": null
+   "ok": false,
+   "notas": 0,
+   "vigentes": 0,
+   "error": "fetch failed"
   },
   {
    "id": "github-ai",
@@ -934,7 +934,7 @@
    "nombre": "AWS Machine Learning Blog",
    "ok": true,
    "notas": 20,
-   "vigentes": 20,
+   "vigentes": 18,
    "error": null
   },
   {
@@ -974,7 +974,7 @@
    "nombre": "IEEE Spectrum · Robótica",
    "ok": true,
    "notas": 30,
-   "vigentes": 3,
+   "vigentes": 2,
    "error": null
   },
   {
