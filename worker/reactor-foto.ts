@@ -36,6 +36,11 @@ interface Borrador {
   nota?: string | null;
   /** Etiqueta de REACTOR nombrada en el texto de la foto (p. ej. Benji). */
   etiqueta_id?: string | null;
+  /** 'rapida': ficha corta con atajos de un toque (por defecto). 'detalle': todos los controles. */
+  modo?: 'rapida' | 'detalle';
+  /** Atajos y etiquetas tal como se mostraron (índice → dato), igual que cuentas y categorías. */
+  atajos?: { nombre: string; categoria_id: string }[];
+  etiquetas?: string[];
 }
 
 interface Fila {
@@ -196,7 +201,7 @@ function faltantes(b: Borrador): string[] {
   return f;
 }
 
-async function ficha(env: Env, id: string, b: Borrador, nota?: string) {
+async function fichaDetalle(env: Env, id: string, b: Borrador, nota?: string) {
   const { cuentas, categorias } = await opciones(env);
   const etiquetasNombres = new Map(
     b.etiqueta_id ? (await env.DB.prepare('SELECT id, nombre FROM reactor_etiqueta WHERE id = ?1').bind(b.etiqueta_id).all<{ id: string; nombre: string }>()).results.map((e) => [e.id, e.nombre]) : [],
@@ -235,6 +240,60 @@ async function ficha(env: Env, id: string, b: Borrador, nota?: string) {
   if (!b.fecha) filas.push([boton('📅 Fue hoy', `h:${id}:0`), boton('📅 Fue ayer', `h:${id}:1`)]);
   filas.push([boton(b.duplicado ? '✅ Guardar de todos modos' : '✅ Guardar', `s:${id}`), boton('🗑 Descartar', `d:${id}`)]);
   return { text: lineas.join('\n'), reply_markup: { inline_keyboard: filas } };
+}
+
+async function leerAtajos(env: Env, categorias: { id: string }[]) {
+  const f = await env.DB.prepare("SELECT valor FROM reactor_config WHERE clave = 'atajos'").first<{ valor: string }>();
+  try {
+    const a = f ? (JSON.parse(f.valor) as { nombre: string; categoria_id: string }[]) : [];
+    return Array.isArray(a) ? a.filter((x) => x?.nombre && categorias.some((c) => c.id === x.categoria_id)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Lo que falta y no se puede resolver con un toque: obliga a la ficha completa. */
+const necesitaDetalle = (b: Borrador) => !b.monto || !b.fecha || !b.cuenta_id || b.lectura.moneda === 'USD' || !b.lectura.comprobante;
+
+/**
+ * Ficha rápida: lo leído en tres líneas y, debajo, tus atajos de REACTOR. Un toque en un atajo pone su categoría y
+ * guarda. Si la categoría ya está propuesta, «✅ Guardar» basta. Lo demás, en «✏️ Cambiar algo».
+ */
+async function fichaRapida(env: Env, id: string, b: Borrador, nota?: string) {
+  const { cuentas, categorias } = await opciones(env);
+  const atajos = (await leerAtajos(env, categorias)).slice(0, 6);
+  const etiquetas = (await env.DB.prepare('SELECT id, nombre FROM reactor_etiqueta WHERE archivada = 0 ORDER BY creado').all<{ id: string; nombre: string }>()).results.slice(0, 3);
+  const nombre = (lista: { id: string; nombre: string }[], x: string | null | undefined) => lista.find((c) => c.id === x)?.nombre ?? null;
+  b.cuentas = cuentas.slice(0, MAX_CUENTAS).map((c) => c.id);
+  b.categorias = categorias.slice(0, MAX_CATEGORIAS).map((c) => c.id);
+  b.atajos = atajos;
+  b.etiquetas = etiquetas.map((e) => e.id);
+  const cat = nombre(categorias, b.categoria_id);
+  const lineas = [
+    `🧾 ${soles(b.monto!)} · ${b.medio ? NOMBRE_MEDIO[b.medio] : 'Pago'} · ${fechaCorta(b.fecha!)}`,
+    b.concepto ?? '',
+    `🏦 ${nombre(cuentas, b.cuenta_id)}${b.tipo === 'gasto' ? `  ·  🗂 ${cat ?? '¿en qué fue?'}` : '  ·  💰 Ingreso'}${b.etiqueta_id ? `  ·  🏷 ${nombre(etiquetas, b.etiqueta_id) ?? ''}` : ''}`,
+  ].filter(Boolean);
+  if (b.duplicado) lineas.push('', '⚠️ Ya guardaste un comprobante con este mismo número de operación.');
+  if (nota) lineas.push('', nota);
+  if (b.tipo === 'gasto' && !cat) lineas.push('', 'Toca en qué fue y queda guardado:');
+
+  const filas: ReturnType<typeof boton>[][] = [];
+  if (b.tipo === 'ingreso' || cat) filas.push([boton(`✅ Guardar${cat ? ` en ${cat}` : ''}`.slice(0, 40), `s:${id}`)]);
+  if (b.tipo === 'gasto') {
+    // Tus atajos de REACTOR (los mismos de la app); si no tienes, tus categorías.
+    const rapidos = atajos.length
+      ? atajos.map((a, i) => boton(`⚡ ${a.nombre}`.slice(0, 30), `a:${id}:${i}`))
+      : categorias.slice(0, 6).map((c, i) => boton(`⚡ ${c.nombre}`.slice(0, 30), `g:${id}:${i}:1`));
+    for (let i = 0; i < rapidos.length; i += 3) filas.push(rapidos.slice(i, i + 3));
+    if (etiquetas.length) filas.push(etiquetas.map((e, i) => boton(`${e.id === b.etiqueta_id ? '✓ ' : ''}🏷 ${e.nombre}`.slice(0, 30), `k:${id}:${i}`)));
+  }
+  filas.push([boton('✏️ Cambiar algo', `m:${id}`), boton('🗑', `d:${id}`)]);
+  return { text: lineas.join('\n'), reply_markup: { inline_keyboard: filas } };
+}
+
+function ficha(env: Env, id: string, b: Borrador, nota?: string) {
+  return b.modo === 'detalle' || necesitaDetalle(b) ? fichaDetalle(env, id, b, nota) : fichaRapida(env, id, b, nota);
 }
 
 async function mostrar(env: Env, chatId: number, id: string, b: Borrador, esperando: Esperando, nota?: string, nuevo = false) {
@@ -319,6 +378,20 @@ export async function atenderFoto(env: Env, chatId: number, msg: any): Promise<v
   const etiquetas = (await env.DB.prepare('SELECT id, nombre FROM reactor_etiqueta WHERE archivada = 0').all<{ id: string; nombre: string }>()).results;
   const etiqueta = nota && tipo === 'gasto' ? (etiquetas.find((e) => palabras(e.nombre).some((p) => palabras(nota).some((w) => parecidas(w, p))))?.id ?? null) : null;
   const activa = (id: string | null | undefined) => (id && cuentas.some((c) => c.id === id) ? id : null);
+  // Cuenta: la de tu último pago con el mismo medio (Yape → tu cuenta de Yape); si no, como en la app: la de tu
+  // último gasto, o la primera cuenta para gastar. Con tarjeta de crédito, tu tarjeta si tienes una sola.
+  const porMedio = lectura.medio
+    ? await env.DB.prepare("SELECT cuenta_id FROM reactor_movimiento WHERE origen = 'foto' AND medio = ?1 ORDER BY creado DESC LIMIT 1").bind(lectura.medio).first<{ cuenta_id: string }>()
+    : null;
+  const ultimoGasto = await env.DB.prepare("SELECT cuenta_id FROM reactor_movimiento WHERE tipo = 'gasto' ORDER BY creado DESC LIMIT 1").first<{ cuenta_id: string }>();
+  const tarjetas = cuentas.filter((c) => c.tipo === 'credito');
+  const cuentaPorDefecto =
+    unaCuenta ??
+    (lectura.medio === 'credito' && tarjetas.length === 1 ? tarjetas[0].id : null) ??
+    activa(porMedio?.cuenta_id) ??
+    activa(ultimoGasto?.cuenta_id) ??
+    cuentas.find((c) => c.tipo !== 'ahorro' && c.tipo !== 'credito')?.id ??
+    null;
   const b: Borrador = {
     lectura,
     tipo,
@@ -326,7 +399,7 @@ export async function atenderFoto(env: Env, chatId: number, msg: any): Promise<v
     fecha: lectura.fecha,
     concepto,
     medio: lectura.medio,
-    cuenta_id: activa(previo?.cuenta_id) ?? unaCuenta,
+    cuenta_id: activa(previo?.cuenta_id) ?? cuentaPorDefecto,
     // Orden: lo que escribiste > lo aprendido de pagos anteriores > lo que sugiere el comprobante.
     categoria_id: tipo === 'gasto' ? (porNota ?? previo?.categoria_id ?? sugerida ?? null) : null,
     etiqueta_id: etiqueta,
@@ -336,6 +409,8 @@ export async function atenderFoto(env: Env, chatId: number, msg: any): Promise<v
     duplicado,
     nota,
   };
+  // Si falta algo que no se resuelve con un toque, se abre directo la ficha completa (y se queda así).
+  b.modo = necesitaDetalle(b) ? 'detalle' : 'rapida';
   const id = crypto.randomUUID();
   const ahora = iso();
   await env.DB.prepare("INSERT INTO reactor_foto (id, creado, actualizado, estado, datos, esperando, movimiento_id) VALUES (?1, ?2, ?2, 'borrador', ?3, NULL, NULL)").bind(id, ahora, JSON.stringify(b)).run();
@@ -352,6 +427,54 @@ export async function atenderFoto(env: Env, chatId: number, msg: any): Promise<v
 
 // ── Botones (r:…) ─────────────────────────────────────────────────────────────────
 
+async function guardar(env: Env, chatId: number, id: string, b: Borrador, responder: (t?: string) => Promise<unknown>): Promise<void> {
+  const falta = faltantes(b);
+  if (falta.length) return void (await responder(`Falta ${falta.join(', ').replace(/, ([^,]*)$/, ' y $1')}.`));
+  const salida = await env.DB.prepare("SELECT (SELECT valor FROM reactor_config WHERE clave = 'salida') AS salida, (SELECT valor FROM reactor_config WHERE clave = 'salida_fecha') AS fecha").first<{ salida: string | null; fecha: string | null }>();
+  const r = await registrarMovimiento(env, {
+    cliente_id: `foto-${id}`,
+    fecha: b.fecha,
+    tipo: b.tipo,
+    monto: b.monto,
+    cuenta_id: b.cuenta_id,
+    categoria_id: b.tipo === 'gasto' ? b.categoria_id : null,
+    concepto: b.concepto ?? (b.tipo === 'gasto' ? 'Pago registrado con foto' : 'Cobro registrado con foto'),
+    medio: b.medio === 'otro' ? 'otro' : b.medio,
+    origen: 'foto',
+    // El modo salida etiqueta lo que registras hoy, igual que en la app.
+    etiqueta_id: b.etiqueta_id ?? (salida?.salida && salida.fecha === hoyLima() ? salida.salida : null),
+  });
+  if (typeof r === 'string') return void (await responder(r));
+  const movimiento = (r.fila as { id: string }).id;
+  await guardarBorrador(env, id, b, null, 'guardado', movimiento);
+  await responder('Guardado en REACTOR.');
+  const { cuentas, categorias } = await opciones(env);
+  const nombre = (lista: { id: string; nombre: string }[], x: string | null | undefined) => lista.find((c) => c.id === x)?.nombre ?? '';
+  const texto = [
+    '✅ Guardado en REACTOR',
+    `${soles(b.monto!)} · ${b.tipo === 'gasto' ? nombre(categorias, b.categoria_id) : 'Ingreso'} · ${nombre(cuentas, b.cuenta_id)} · ${fechaCorta(b.fecha!)}`,
+    b.concepto ?? '',
+  ].filter(Boolean).join('\n');
+  await llamar(env, 'editMessageText', {
+    chat_id: chatId,
+    message_id: b.mensaje_id,
+    text: texto,
+    reply_markup: { inline_keyboard: [[boton('↩️ Deshacer', `u:${id}`)]] },
+  });
+}
+
+/** «↩️ Deshacer» en las 24 h siguientes: borra el movimiento que creó esta foto (solo ese, y solo si vino de una foto). */
+async function deshacer(env: Env, chatId: number, f: (Fila & { b: Borrador }) | null, cq: any, responder: (t?: string) => Promise<unknown>): Promise<void> {
+  if (!f || f.estado !== 'guardado' || !f.movimiento_id) return void (await responder('No hay nada que deshacer.'));
+  if (Date.now() - Date.parse(f.creado) > CADUCA_MS) return void (await responder('Ya pasaron 24 horas: bórralo desde la app, en Movimientos.'));
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM reactor_movimiento WHERE id = ?1 AND origen = 'foto' AND cliente_id = ?2").bind(f.movimiento_id, `foto-${f.id}`),
+    env.DB.prepare("UPDATE reactor_foto SET estado = 'descartado', actualizado = ?2 WHERE id = ?1").bind(f.id, iso()),
+  ]);
+  await responder('Deshecho.');
+  await llamar(env, 'editMessageText', { chat_id: chatId, message_id: cq.message.message_id, text: '↩️ Deshecho: ese pago ya no está en REACTOR. Puedes volver a enviar la foto.' });
+}
+
 const PREGUNTA: Record<Exclude<Esperando, null>, string> = {
   monto: '✏️ Escríbeme el monto en soles, por ejemplo 25.50',
   fecha: '📅 Escríbeme la fecha, por ejemplo 24/12/2026, «hoy» o «ayer»',
@@ -361,10 +484,11 @@ const PREGUNTA: Record<Exclude<Esperando, null>, string> = {
 export async function callbackFoto(env: Env, cq: any): Promise<void> {
   const chatId = cq.message.chat.id;
   const responder = (text?: string) => llamar(env, 'answerCallbackQuery', { callback_query_id: cq.id, ...(text ? { text } : {}) });
-  const m = /^r:([tcgehsd]):([0-9a-f-]{36})(?::([a-z0-9]+))?$/.exec(String(cq.data ?? ''));
+  const m = /^r:([tcgehsdakmu]):([0-9a-f-]{36})(?::([a-z0-9]+))?(?::(1))?$/.exec(String(cq.data ?? ''));
   if (!m) return void (await responder());
-  const [, accion, id, arg] = m;
+  const [, accion, id, arg, alToque] = m;
   const f = await leer(env, id);
+  if (accion === 'u') return deshacer(env, chatId, f, cq, responder);
   if (!f || f.estado !== 'borrador') return void (await responder(f?.estado === 'guardado' ? 'Este comprobante ya está guardado.' : 'Este comprobante ya no está en curso.'));
   if (Date.now() - Date.parse(f.creado) > CADUCA_MS) {
     await guardarBorrador(env, id, f.b, null, 'descartado');
@@ -389,6 +513,7 @@ export async function callbackFoto(env: Env, cq: any): Promise<void> {
     if (!elegido) return void (await responder('Esa opción ya no está disponible.'));
     if (accion === 'c') b.cuenta_id = elegido;
     else b.categoria_id = elegido;
+    if (accion === 'g' && alToque) return guardar(env, chatId, id, b, responder);
   } else if (accion === 'h') {
     b.fecha = sumarDias(hoyLima(), arg === '1' ? -1 : 0);
   } else if (accion === 'e') {
@@ -399,31 +524,21 @@ export async function callbackFoto(env: Env, cq: any): Promise<void> {
     const actual = campo === 'concepto' && b.concepto ? `Ahora dice: «${b.concepto}».\n` : '';
     await enviar(env, chatId, actual + PREGUNTA[campo]);
     return;
+  } else if (accion === 'k') {
+    const e = b.etiquetas?.[Number(arg)];
+    if (!e) return void (await responder('Esa etiqueta ya no está disponible.'));
+    b.etiqueta_id = b.etiqueta_id === e ? null : e;
+  } else if (accion === 'm') {
+    b.modo = 'detalle';
+  } else if (accion === 'a') {
+    // Atajo: su categoría y, si no escribiste nada junto a la foto, su nombre en el concepto. Y se guarda.
+    const a = b.atajos?.[Number(arg)];
+    if (!a) return void (await responder('Ese atajo ya no está disponible.'));
+    b.categoria_id = a.categoria_id;
+    if (!b.nota) b.concepto = [a.nombre, b.lectura.contraparte].filter(Boolean).join(' · ').slice(0, 80);
+    return guardar(env, chatId, id, b, responder);
   } else if (accion === 's') {
-    const falta = faltantes(b);
-    if (falta.length) return void (await responder(`Falta ${falta.join(', ').replace(/, ([^,]*)$/, ' y $1')}.`));
-    const salida = await env.DB.prepare("SELECT (SELECT valor FROM reactor_config WHERE clave = 'salida') AS salida, (SELECT valor FROM reactor_config WHERE clave = 'salida_fecha') AS fecha").first<{ salida: string | null; fecha: string | null }>();
-    const r = await registrarMovimiento(env, {
-      cliente_id: `foto-${id}`,
-      fecha: b.fecha,
-      tipo: b.tipo,
-      monto: b.monto,
-      cuenta_id: b.cuenta_id,
-      categoria_id: b.tipo === 'gasto' ? b.categoria_id : null,
-      concepto: b.concepto ?? (b.tipo === 'gasto' ? 'Pago registrado con foto' : 'Cobro registrado con foto'),
-      medio: b.medio === 'otro' ? 'otro' : b.medio,
-      origen: 'foto',
-      // El modo salida etiqueta lo que registras hoy, igual que en la app.
-      etiqueta_id: b.etiqueta_id ?? (salida?.salida && salida.fecha === hoyLima() ? salida.salida : null),
-    });
-    if (typeof r === 'string') return void (await responder(r));
-    const movimiento = (r.fila as { id: string }).id;
-    await guardarBorrador(env, id, b, null, 'guardado', movimiento);
-    await responder('Guardado en REACTOR.');
-    const vista = await ficha(env, id, b);
-    const texto = vista.text.replace('🧾 Comprobante leído · revísalo antes de guardar', '✅ Guardado en REACTOR').replace(/\n\n(Todo listo\..*)$/s, '');
-    await llamar(env, 'editMessageText', { chat_id: chatId, message_id: b.mensaje_id, text: `${texto}\n\nPuedes editarlo o borrarlo en la app, en Movimientos.` });
-    return;
+    return guardar(env, chatId, id, b, responder);
   }
   await responder();
   await mostrar(env, chatId, id, b, null);
@@ -469,19 +584,17 @@ export async function textoFoto(env: Env, chatId: number, texto: string): Promis
 
 const AYUDA_REACTOR = `🧾 Soy el bot de REACTOR, tus finanzas personales en STARK OS.
 
-📷 Envíame la foto o captura de un pago: Yape, Plin, transferencia, tarjeta o boleta.
-🗂 La categoría sale, en este orden, de: lo que escribes junto a la foto (una de tus categorías o atajos), lo que elegiste la última vez para esa misma empresa o texto, y lo que dice el comprobante (p. ej. una farmacia o una recarga del Metropolitano). Siempre puedes cambiarla antes de guardar.
-✍️ Junto a la foto escribe para qué fue (en el campo de texto antes de enviarla), por ejemplo «colectivo», «pasaje» o «almuerzo Benji» (si nombras una etiqueta como Benji, también la pongo). Eso será el concepto y me ayuda a elegir la categoría; la próxima vez que escribas lo mismo, recuerdo la cuenta y la categoría.
+Registrar un pago toma dos toques:
+1️⃣ Envíame la captura del pago (Yape, Plin, transferencia, tarjeta o boleta).
+2️⃣ Toca ⚡ en qué fue (tus atajos de REACTOR, como Pasajes o Almuerzos) o ✅ Guardar si ya te propuse la categoría. Listo.
 
-Leo el monto, la fecha, a quién pagaste, qué pagaste y el número de operación, y te muestro una ficha.
+Para que acierte solo:
+✍️ Escribe junto a la foto para qué fue: «colectivo», «pasaje», «almuerzo Benji». Si nombras una etiqueta como Benji, también la pongo.
+🧠 Lo que eliges se recuerda: la próxima vez, con el mismo texto o la misma empresa, te propongo la misma categoría y cuenta.
+🏦 La cuenta sale sola: la de tu último pago con ese medio (Yape, Plin, tarjeta).
 
-Antes de guardar puedes:
-• cambiar gasto ↔ ingreso, la cuenta y la categoría;
-• corregir el monto, la fecha o el concepto;
-• añadir un detalle al concepto empezando con + (por ejemplo «+ recibo de noviembre»).
-
-Nada se registra hasta que tocas ✅ Guardar. La foto no se guarda: solo los datos que confirmas.
-Si ya pagaste antes a la misma empresa o persona, te propongo la misma cuenta y categoría.`;
+↩️ Si te equivocas, toca Deshacer en las 24 horas siguientes. Para cambiar el monto, la fecha, la cuenta o el concepto, toca ✏️ Cambiar algo.
+La foto no se guarda: solo los datos que confirmas.`;
 
 export async function claveReactorBot(token: string): Promise<string> {
   const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`stark-os:reactor-telegram:${token}`));

@@ -127,7 +127,8 @@ describe('bot de pagos con foto', () => {
     // Todo lo envía el bot de REACTOR, nunca el de ARC.
     expect(tg().slice(antesBot).every((t: any) => t.url.includes(TEST_REACTOR_BOT_TOKEN))).toBe(true);
     expect(f0.text).toContain('fecha sin leer');
-    expect(f0.text).toMatch(/Falta la fecha, la cuenta y la categoría/);
+    expect(f0.text).toMatch(/Falta la fecha y la categoría/);
+    expect(f0.text).toContain('Cuenta: Banco Prueba'); // como en la app: la primera cuenta para gastar
 
     // Guardar antes de completar: no registra nada.
     await webhook(toque(3, botonCon('Guardar')));
@@ -183,32 +184,51 @@ describe('bot de pagos con foto', () => {
     expect(ficha().text).toContain('S/ 37.40');
   });
 
-  it('lo escrito junto a la foto es el concepto, elige la categoría y se recuerda la próxima vez', async () => {
+  it('ficha rápida: lo escrito junto a la foto es el concepto, un toque guarda y se recuerda la próxima vez', async () => {
     server.ediciones.visionTexto = '{"es_comprobante":true,"monto":"S/ 8","moneda":"PEN","fecha":"23 dic. 2026","contraparte":"Persona Ejemplo","medio":"Yape","sentido":"pago","operacion":"B0001","detalle":""}';
     await webhook(foto(20, 'pasaje'));
     let f = ficha();
+    expect(f.text).toContain('S/ 8.00 · Yape · 23/12/2026');
     expect(f.text).toContain('Pasaje · Persona Ejemplo');
-    expect(f.text).toContain('Categoría: Pasajes');
+    expect(f.text).toContain('🗂 Pasajes');
     expect(f.text).toContain('Elegí la categoría por lo que escribiste');
-    // «colectivo» no es una categoría: no se adivina; se elige a mano y queda aprendido.
-    server.ediciones.visionTexto = server.ediciones.visionTexto.replace('B0001', 'B0002');
+    await webhook(toque(19, botonCon('Guardar en Pasajes')));
+    expect(borrador().estado).toBe('guardado');
+    expect(tg().at(-1)!.cuerpo.text).toContain('✅ Guardado en REACTOR');
+    expect(botonCon('Deshacer')).toBeTruthy();
+    server.ediciones.visionTexto = server.ediciones.visionTexto.replace('B0001', 'B0002').replace('Persona Ejemplo', 'Otra Persona');
     await webhook(foto(21, 'colectivo'));
     f = ficha();
-    expect(f.text).toContain('Colectivo · Persona Ejemplo');
-    expect(f.text).toContain('Categoría: elige abajo');
-    await webhook(toque(22, botonCon('Pasajes')));
-    await webhook(toque(23, botonCon('Banco Prueba')));
-    await webhook(toque(24, botonCon('Guardar')));
+    expect(f.text).toContain('Colectivo · Otra Persona');
+    expect(f.text).toContain('¿en qué fue?');
+    await webhook(toque(22, botonCon('⚡ Pasajes')));
     expect(borrador().estado).toBe('guardado');
-    server.ediciones.visionTexto = server.ediciones.visionTexto.replace('B0002', 'B0003');
+    server.ediciones.visionTexto = server.ediciones.visionTexto.replace('B0002', 'B0003').replace('Otra Persona', 'Tercera Persona');
     await webhook(foto(25, 'Colectivo'));
     f = ficha();
-    expect(f.text).toContain('Categoría: Pasajes');
+    expect(f.text).toContain('🗂 Pasajes');
     expect(f.text).toContain('la última vez que escribiste');
-    // Sin texto y sin detalle, sugiere escribir para qué fue.
-    server.ediciones.visionTexto = server.ediciones.visionTexto.replace('B0003', 'B0004');
+    await webhook(toque(27, botonCon('🗑')));
+    server.ediciones.visionTexto = server.ediciones.visionTexto.replace('B0003', 'B0004').replace('Tercera Persona', 'Cuarta Persona');
     await webhook(foto(26));
     expect(ficha().text).toContain('escribe junto a la foto para qué fue');
+    await webhook(toque(28, botonCon('🗑')));
+  });
+
+  it('tus atajos de REACTOR guardan con un toque, y «Deshacer» borra el movimiento', async () => {
+    const cat = server.sql("SELECT id FROM reactor_categoria WHERE nombre = 'Pasajes'")[0].id;
+    server.sql(`INSERT INTO reactor_config (clave, valor) VALUES ('atajos', '[{"nombre":"Taxis","categoria_id":"${cat}"}]') ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor`);
+    server.ediciones.visionTexto = '{"es_comprobante":true,"monto":"S/ 12","moneda":"PEN","fecha":"22 dic. 2026","contraparte":"Conductor Ejemplo","medio":"Yape","sentido":"pago","operacion":"T0001","detalle":""}';
+    await webhook(foto(40));
+    await webhook(toque(41, botonCon('⚡ Taxis')));
+    const b = borrador();
+    expect(b.estado).toBe('guardado');
+    expect(server.sql(`SELECT concepto, categoria_id FROM reactor_movimiento WHERE cliente_id = 'foto-${b.id}'`)[0]).toEqual({ concepto: 'Taxis · Conductor Ejemplo', categoria_id: cat });
+    await webhook(toque(42, `r:u:${b.id}`));
+    expect(server.sql(`SELECT COUNT(*) AS n FROM reactor_movimiento WHERE cliente_id = 'foto-${b.id}'`)[0].n).toBe(0);
+    expect(borrador().estado).toBe('descartado');
+    expect(tg().at(-1)!.cuerpo.text).toContain('Deshecho');
+    server.sql("DELETE FROM reactor_config WHERE clave = 'atajos'");
   });
 
   it('sugiere la categoría solo de tu lista, y pone la etiqueta que nombras', async () => {
@@ -216,24 +236,23 @@ describe('bot de pagos con foto', () => {
     await webhook(foto(30));
     let f = ficha();
     expect(server.ediciones.vision.at(-1).prompt).toContain('"Alimentos", "Pasajes"');
-    expect(f.text).toContain('Categoría: Alimentos');
+    expect(f.text).toContain('🗂 Alimentos');
     expect(f.text).toContain('Categoría sugerida por el comprobante');
-    // Una categoría que no existe en REACTOR no se usa.
+    await webhook(toque(36, botonCon('🗑')));
     server.ediciones.visionTexto = server.ediciones.visionTexto.replace('C0001', 'C0002').replace('"Alimentos"}', '"Salud"}');
     await webhook(foto(31));
     f = ficha();
-    expect(f.text).toContain('Categoría: elige abajo');
+    expect(f.text).toContain('¿en qué fue?');
     expect(f.text).not.toContain('sugerida');
-    // La etiqueta nombrada en el texto (Benji) se pone sola y se guarda con el movimiento.
+    await webhook(toque(37, botonCon('🗑')));
     const eid = crypto.randomUUID();
     server.sql(`INSERT INTO reactor_etiqueta (id, nombre, archivada, creado) VALUES ('${eid}', 'Benji', 0, '2026-12-01T00:00:00Z')`);
     server.ediciones.visionTexto = server.ediciones.visionTexto.replace('C0002', 'C0003');
     await webhook(foto(32, 'almuerzo Benji'));
     f = ficha();
-    expect(f.text).toContain('Etiqueta: Benji');
-    await webhook(toque(33, botonCon('Alimentos')));
-    await webhook(toque(34, botonCon('Banco Prueba')));
-    await webhook(toque(35, botonCon('Guardar')));
+    expect(f.text).toContain('🏷 Benji');
+    expect(botonCon('✓ 🏷 Benji')).toBeTruthy();
+    await webhook(toque(35, botonCon('⚡ Alimentos')));
     expect(server.sql(`SELECT etiqueta_id FROM reactor_movimiento WHERE cliente_id = 'foto-${borrador().id}'`)[0].etiqueta_id).toBe(eid);
   });
 
