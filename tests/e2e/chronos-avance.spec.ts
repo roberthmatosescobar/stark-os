@@ -81,6 +81,8 @@ test('barra «Seguir leyendo» con el porcentaje y animación de pasar página',
   await barra.click();
   const lector = page.getByRole('dialog', { name: 'Leer Libro de avance' });
   await expect(lector.getByText('Capítulo uno')).toBeVisible();
+  // El toque solo pasa página cuando el capítulo ya está paginado (en la CI a veces llegaba antes de medirlo).
+  await expect(page.getByTestId('pagina-lector')).not.toHaveAttribute('data-paginas', '1');
   await page.mouse.click(415, 470);
   await expect(lector).toHaveAttribute('data-giros', '1'); // la hoja se dobló
   await expect(page.getByTestId('pagina-lector')).toHaveAttribute('data-pag', '1');

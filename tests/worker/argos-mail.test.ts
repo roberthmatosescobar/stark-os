@@ -44,6 +44,21 @@ describe('Seguimiento (puro)', () => {
     );
     expect(r.map((x) => [x.hilo, x.responsables.sort(), x.dias_habiles])).toEqual([['b', ['Socio Dos', 'Socio Tres'], 6]]);
   });
+  it('solo cuenta seguimiento con empresas: ni publicidad, ni avisos automáticos, ni correos internos', () => {
+    const base = { direccion: 'entrante', fecha: '2026-12-10T10:00:00Z', masivo: 0, responsable: 'Socio Dos', asunto: 'x' };
+    const r = sinRespuesta(
+      [
+        { ...base, hilo: 'cliente', grupo: 'G1', de_correo: 'ana@empresa.test', dominio: 'empresa.test' }, // organización de ARGOS
+        { ...base, hilo: 'publicidad', grupo: null, de_correo: 'ofertas@tienda.test', dominio: 'tienda.test' }, // nunca le escribimos
+        { ...base, hilo: 'prospecto', grupo: null, de_correo: 'luis@prospecto.test', dominio: 'prospecto.test', fecha: '2026-12-11T10:00:00Z' },
+        { ...base, hilo: 'prospecto', grupo: null, de_correo: 'socio@caene.test', dominio: 'prospecto.test', direccion: 'saliente', fecha: '2026-12-10T09:00:00Z' }, // CAENE ya escribió
+        { ...base, hilo: 'aviso', grupo: 'G1', de_correo: 'no-reply@empresa.test', dominio: 'empresa.test' }, // automático
+        { ...base, hilo: 'interno', grupo: null, de_correo: 'socio@caene.test', dominio: null }, // entre socios
+      ] as any,
+      '2026-12-23',
+    );
+    expect(r.map((x) => x.hilo).sort()).toEqual(['cliente', 'prospecto']);
+  });
 });
 
 describe('Cargos desde la firma (puro)', () => {

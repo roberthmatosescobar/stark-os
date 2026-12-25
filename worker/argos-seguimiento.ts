@@ -74,6 +74,9 @@ export interface SinRespuesta {
   nivel: Nivel;
 }
 
+/** Remitentes automáticos: nunca esperan respuesta. */
+const AUTOMATICO = /(^|[._-])(no-?reply|do-?not-?reply|noresponder|no-?responder|notificaciones?|notifications?|mailer-daemon|postmaster|alertas?|newsletter|boletin)([._-]|@)/i;
+
 /** Hilos esperando respuesta de CAENE (el mismo correo puede haber llegado a varios buzones: todos sus dueños responden). */
 export function sinRespuesta(correos: CorreoHilo[], hoy: string, minimo = 2): SinRespuesta[] {
   const por = new Map<string, CorreoHilo[]>();
@@ -83,6 +86,12 @@ export function sinRespuesta(correos: CorreoHilo[], hoy: string, minimo = 2): Si
     lista.sort((a, b) => a.fecha.localeCompare(b.fecha));
     const ultimo = lista.at(-1)!;
     if (ultimo.direccion !== 'entrante' || ultimo.masivo) continue;
+    if (AUTOMATICO.test(ultimo.de_correo ?? '')) continue;
+    // Solo seguimiento con empresas: organizaciones de ARGOS (clientes y auspiciadores, con comprobantes) o una
+    // conversación real con una empresa en la que CAENE ya escribió. Boletines, publicidad, avisos de pago o de
+    // mesa de partes y correos internos no son pendientes.
+    const conEmpresa = !!ultimo.grupo || (!!ultimo.dominio && lista.some((c) => c.direccion === 'saliente'));
+    if (!conEmpresa) continue;
     const dh = diasHabiles(ultimo.fecha, hoy);
     if (dh < minimo) continue;
     // Todas las copias del último mensaje (mismo minuto) llegan a sus buzones: esos dueños son los responsables.
