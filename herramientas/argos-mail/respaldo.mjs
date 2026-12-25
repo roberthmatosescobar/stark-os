@@ -9,6 +9,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 
 const MAGIA = Buffer.from('ARGOS1\n');
 export const TABLAS = ['ar_comprobante', 'ar_importacion', 'ar_revision', 'ar_org', 'ar_documento', 'ar_obligacion', 'ar_contacto', 'ar_dominio', 'ar_correo', 'ar_correo_adjunto', 'ar_mail_corrida', 'ar_cobro', 'ar_archivo', 'ar_archivo_texto'];
+const PENDIENTE = 'pendiente.txt'; // marca de un respaldo con PDF por bajar
 const CONSERVAR = 8; // copias semanales de los datos que se guardan (unos dos meses)
 
 export const nuevaClave = () => randomBytes(32).toString('base64');
@@ -49,6 +50,8 @@ export function tocaRespaldo(carpeta, ahora = Date.now()) {
   if (!carpeta || !existsSync(carpeta)) return true;
   const copias = readdirSync(carpeta).filter((n) => /^datos-\d{4}-\d{2}-\d{2}\.argos$/.test(n));
   if (!copias.length) return true;
+  // Si el último respaldo dejó PDF sin bajar (un corte de red o del servidor), se completa en la próxima lectura.
+  if (existsSync(join(carpeta, PENDIENTE))) return true;
   const ultima = copias.sort().at(-1).slice(6, 16);
   return ahora - Date.parse(ultima) >= 6.5 * 864e5;
 }
@@ -77,13 +80,19 @@ export async function hacerRespaldo({ api, bajar, carpeta, claveB64, log = () =>
   // PDF: solo los que faltan en Drive.
   const ya = new Set(readdirSync(join(carpeta, 'archivos')).map((n) => n.replace(/\.argos$/, '')));
   let nuevos = 0,
+    fallidos = 0,
     desde = '';
   for (let vuelta = 0; vuelta < 1000; vuelta++) {
     const r = await api('/api/argos-mail/respaldo/archivos', { desde });
     for (const a of r.archivos) {
       if (ya.has(a.sha)) continue;
-      const b = await bajar(a.sha);
-      if (!b) continue;
+      // Un PDF que no baja (corte de red o del servidor) no detiene el respaldo: se anota y se reintenta después.
+      let b = null;
+      for (let i = 1; i <= 2 && !b; i++) b = await bajar(a.sha).catch(() => null);
+      if (!b) {
+        fallidos++;
+        continue;
+      }
       writeFileSync(join(carpeta, 'archivos', `${a.sha}.argos`), cifrar(b, claveB64));
       nuevos++;
     }
@@ -95,9 +104,11 @@ export async function hacerRespaldo({ api, bajar, carpeta, claveB64, log = () =>
     .filter((n) => /^datos-\d{4}-\d{2}-\d{2}\.argos$/.test(n))
     .sort();
   for (const viejo of copias.slice(0, Math.max(0, copias.length - CONSERVAR))) rmSync(join(carpeta, viejo));
+  if (fallidos) writeFileSync(join(carpeta, PENDIENTE), `${fallidos} PDF por bajar (${new Date().toISOString()})\n`);
+  else rmSync(join(carpeta, PENDIENTE), { force: true });
   const filas = Object.fromEntries(Object.entries(tablas).map(([k, v]) => [k, v.length]));
-  log(`Respaldo cifrado en ${carpeta}: ${nombre} (${Math.round(statSync(join(carpeta, nombre)).size / 1024)} KB), ${nuevos} PDF nuevos.`);
-  return { nombre, filas, pdf_nuevos: nuevos };
+  log(`Respaldo cifrado en ${carpeta}: ${nombre} (${Math.round(statSync(join(carpeta, nombre)).size / 1024)} KB), ${nuevos} PDF nuevos${fallidos ? `, ${fallidos} por bajar (se completan en la próxima lectura)` : ''}.`);
+  return { nombre, filas, pdf_nuevos: nuevos, pdf_pendientes: fallidos };
 }
 
 /** Restaura un respaldo en una carpeta local (descifrado): datos.json y los PDF con su nombre original. */

@@ -66,7 +66,14 @@ describe('Respaldo (API del lector)', () => {
     const api = async (ruta: string, cuerpo: unknown) => (await mail(ruta, cuerpo)).body;
     const bajar = async (s: string) => Buffer.from(await (await fetch(`${server.url}/api/argos-mail/archivo/${s}`, { headers: { Authorization: `Bearer ${TEST_ARGOS_MAIL_TOKEN}` } })).arrayBuffer());
     expect(tocaRespaldo(carpeta)).toBe(true);
+    // Un corte al bajar un PDF («terminated») no tumba el respaldo: guarda los datos, anota lo pendiente y la próxima lectura lo completa.
+    const roto = await hacerRespaldo({ api, bajar: async () => { throw new TypeError('terminated'); }, carpeta, claveB64: k });
+    expect(roto).toMatchObject({ pdf_nuevos: 0, pdf_pendientes: 1 });
+    expect(readdirSync(carpeta).some((n) => n.startsWith('datos-'))).toBe(true);
+    expect(tocaRespaldo(carpeta)).toBe(true);
     const r1 = await hacerRespaldo({ api, bajar, carpeta, claveB64: k });
+    expect(r1.pdf_pendientes).toBe(0);
+    expect(readdirSync(carpeta)).not.toContain('pendiente.txt');
     expect(r1.filas.ar_comprobante).toBe(2);
     expect(r1.pdf_nuevos).toBe(1);
     expect(tocaRespaldo(carpeta)).toBe(false);
