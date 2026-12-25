@@ -109,7 +109,7 @@ export interface FichaArgos {
 export interface SeguimientoArgos {
   hoy: string;
   compromisos: { id: string; grupo: string; nombre: string; descripcion: string; fecha: string; monto: number | null; moneda: string | null; responsable: string; nivel: string }[];
-  sin_respuesta: { hilo: string; asunto: string | null; de: string | null; nombre: string | null; grupo: string | null; responsables: string[]; desde: string; dias_habiles: number; nivel: string }[];
+  sin_respuesta: { hilo: string; asunto: string | null; de: string | null; nombre: string | null; grupo: string | null; responsables: string[]; desde: string; dias_habiles: number; nivel: string; motivo?: 'pedido' | 'accion' }[];
   por_responsable: Record<string, { atrasados: number; criticos: number; por_vencer: number; sin_respuesta: number }>;
   corrida: { inicio: string; fin: string | null; estado: string } | null;
 }

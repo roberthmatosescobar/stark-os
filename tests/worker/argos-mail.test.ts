@@ -83,6 +83,35 @@ describe('Seguimiento cruzado (puro)', () => {
   });
 });
 
+describe('Seguimiento: lo que CAENE no puede olvidar (puro)', () => {
+  const e = (x: Record<string, unknown>) => ({ direccion: 'entrante', masivo: 0, responsable: 'Socio Dos', grupo: null, fecha: '2026-12-21T10:00:00Z', ...x });
+  it('un pedido dirigido a CAENE por su nombre, aunque sea la primera vez que escriben (evaluación de proveedor)', () => {
+    const r = sinRespuesta([e({ hilo: 'ev', asunto: 'RE: Solicitud documentos CORPORACION CAENE S.A.C.', de_correo: 'ana@mx.empresa.test', dominio: 'mx.empresa.test', extracto: 'Estimado proveedor, ¿nos podrían confirmar si revisaron los formatos y avanzar con la documentación?' })] as any, '2026-12-24');
+    expect(r.map((x) => [x.hilo, x.motivo])).toEqual([['ev', 'pedido']]);
+  });
+  it('un enlace de pago reenviado sale el mismo día como «por hacer»; la publicidad de enlaces de pago no', () => {
+    const r = sinRespuesta(
+      [
+        e({ hilo: 'pago', fecha: '2026-12-24T14:00:00Z', asunto: 'Fwd: Enlace de pago disponible para la compra de boletos', de_correo: 'agente@agencia.test', dominio: 'agencia.test', extracto: 'Hola, el link de pago para que tengas visibilidad.' }),
+        e({ hilo: 'publi', asunto: '¡Crea tu primer link de pago!', de_correo: 'info@pagos.test', dominio: 'pagos.test', extracto: 'Descubre cómo cobrar con un link de pago.', masivo: 1 }),
+      ] as any,
+      '2026-12-24',
+    );
+    expect(r.map((x) => [x.hilo, x.motivo, x.nivel])).toEqual([['pago', 'accion', 'critico']]);
+  });
+  it('en un auspicio, el traspaso a otra persona queda en manos de CAENE; un «gracias, recibido» no', () => {
+    const base = { grupo: 'G9', de_correo: 'gerente@instituto.test', dominio: 'instituto.test' };
+    const r = sinRespuesta(
+      [
+        e({ ...base, hilo: 'auspicio', asunto: 'RE: Coordinación de auspicio', extracto: 'Estimado Roberth, muchas gracias por tu comunicación, te pongo en contacto con Claudio, que estará coordinando los siguientes pasos.' }),
+        e({ ...base, hilo: 'recibido', asunto: 'RE: Propuesta 2027', extracto: 'Estimado Roberth, muchas gracias, recibido.' }),
+      ] as any,
+      '2026-12-24',
+    );
+    expect(r.map((x) => x.hilo)).toEqual(['auspicio']);
+  });
+});
+
 describe('Cargos desde la firma (puro)', () => {
   it('toma la línea bajo el nombre como cargo y el teléfono; corta la respuesta citada', () => {
     const texto = 'Estimados, adjunto la OC.\n\nSaludos,\nAna María Sintética\nJefa de Compras\nEmpresa Sintética S.A.\nCel. +51 900 000 001\n\nEl lun, 1 dic 2026, Socio Dos escribió:\n> Hola Ana\n> Socio Dos\n> Director';
