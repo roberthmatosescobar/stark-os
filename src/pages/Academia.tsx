@@ -114,6 +114,15 @@ export function Explorar() {
         </Link>
       </Grupo>
 
+      <Grupo titulo="Tu semana">
+        <Link to="/revision" className="block rounded-2xl border border-accent/40 bg-card/70 p-5 hover:border-accent">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">REVISIÓN SEMANAL</p>
+          <h3 className="mt-1 font-display text-[22px] font-semibold leading-snug">Tu semana en una sola vista</h3>
+          <p className="mt-2 text-[15px] text-muted">Cobros y pendientes de CAENE, tus gastos, tus horas de estudio y lo que hiciste, solo con cifras medidas.</p>
+          <p className="mt-3 text-[15px] font-semibold text-accent">Abrir revisión →</p>
+        </Link>
+      </Grupo>
+
       <Grupo titulo="Finanzas">
         <Link to="/reactor" className="block rounded-2xl border border-accent/40 bg-card/70 p-5 hover:border-accent">
           <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">REACTOR</p>

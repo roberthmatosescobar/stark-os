@@ -102,6 +102,18 @@ describe('Seguimiento: lo que CAENE no puede olvidar (puro)', () => {
     expect(r.filter((x) => x.motivo === 'accion').map((x) => [x.hilo, x.nivel])).toEqual([['pago', 'critico']]); // la cuota personal no aparece
     expect(r.map((x) => x.hilo)).not.toContain('personal');
   });
+  it('orden: pagos y plazos primero; luego del más reciente al más antiguo', () => {
+    const base = { grupo: 'G9', de_correo: 'ana@empresa.test', dominio: 'empresa.test', asunto: 'RE: Propuesta', extracto: '¿Podrían confirmarnos?' };
+    const r = sinRespuesta(
+      [
+        e({ ...base, hilo: 'viejo', fecha: '2026-11-02T10:00:00Z', asunto: 'RE: Propuesta vieja' }),
+        e({ ...base, hilo: 'nuevo', fecha: '2026-12-18T10:00:00Z', asunto: 'RE: Propuesta nueva' }),
+        e({ ...base, hilo: 'pago', fecha: '2026-12-01T10:00:00Z', asunto: 'Enlace de pago de la inscripción CAENE', extracto: 'Link de pago disponible.' }),
+      ] as any,
+      '2026-12-24',
+    );
+    expect(r.map((x) => x.hilo)).toEqual(['pago', 'nuevo', 'viejo']);
+  });
   it('en un auspicio, el traspaso a otra persona queda en manos de CAENE; un «gracias, recibido» no', () => {
     const base = { grupo: 'G9', de_correo: 'gerente@instituto.test', dominio: 'instituto.test' };
     const r = sinRespuesta(

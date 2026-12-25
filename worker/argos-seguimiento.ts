@@ -207,7 +207,8 @@ export function sinRespuesta(correos: CorreoHilo[], hoy: string, minimo = 2): Si
       motivo,
     });
   }
-  return out.sort((a, b) => (a.motivo === b.motivo ? b.dias_habiles - a.dias_habiles : a.motivo === 'accion' ? -1 : 1));
+  // Pagos y plazos primero; dentro de cada grupo, del más reciente al más antiguo.
+  return out.sort((a, b) => (a.motivo === b.motivo ? b.desde.localeCompare(a.desde) : a.motivo === 'accion' ? -1 : 1));
 }
 
 const LIBRES = new Set(['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'yahoo.es', 'live.com', 'icloud.com', 'msn.com', 'hotmail.es', 'outlook.es', 'protonmail.com', 'gmail.es']);

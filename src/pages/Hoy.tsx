@@ -181,6 +181,21 @@ function ClaseDeHoy({ p, r }: { p: Programa; r: Resumen }) {
 }
 
 /** REACTOR (0.20): cuánto puedes gastar hoy. Fuera de REACTOR los montos empiezan ocultos: se ven con un toque. */
+/** Domingo y lunes: acceso a la revisión de la semana. */
+function RevisionDeHoy() {
+  const dia = new Date(Date.now() - 5 * 3_600_000).getUTCDay();
+  if (dia !== 0 && dia !== 1) return null;
+  return (
+    <Link to="/revision" className="mt-4 flex min-h-12 items-center justify-between rounded-2xl border border-accent/40 bg-surface px-4 py-3">
+      <span>
+        <span className="block text-[12px] font-semibold uppercase tracking-[0.14em] text-accent">Revisión semanal</span>
+        <span className="block text-[15px]">{dia === 0 ? 'Tu semana en una sola vista' : 'Revisa cómo te fue la semana pasada'}</span>
+      </span>
+      <span className="text-accent">→</span>
+    </Link>
+  );
+}
+
 /** Quien usa STARK OS: sus pendientes de CAENE van primero; los del equipo, en una línea. */
 const DUENO = 'Roberth';
 
@@ -338,6 +353,7 @@ export function Hoy() {
         <h1 className="mt-1 font-display text-[44px] font-semibold leading-none">Hoy</h1>
         <p className="mt-2 text-[16px] text-muted">{saludo(horaDeLima())}. Esto es lo que te toca.</p>
       </header>
+      <RevisionDeHoy />
       <Pendientes />
       <CaeneDeHoy />
       <ClasesDeHoy />
