@@ -64,6 +64,29 @@ function vistaAnios(calc: Calculo) {
 /** Fecha de hoy en Lima (UTC−5, sin horario de verano). */
 export const hoyLima = (ms = Date.now()) => new Date(ms - 5 * 3600e3).toISOString().slice(0, 10);
 
+type Atendido = { hilo: string; desde: string; nota: string; asunto: string | null; grupo: string | null; creado: string };
+
+/** Marcar un pendiente como atendido fuera del correo (con nota), o deshacerlo. */
+async function atender(env: Env, b: Record<string, unknown>) {
+  const hilo = typeof b.hilo === 'string' ? b.hilo.slice(0, 400) : '';
+  if (!hilo) return { error: 'Falta el hilo.' };
+  if (b.deshacer === true) {
+    await env.DB.prepare('DELETE FROM ar_atendido WHERE hilo = ?').bind(hilo).run();
+    return { ok: true };
+  }
+  const nota = typeof b.nota === 'string' ? b.nota.trim().slice(0, 200) : '';
+  const desde = typeof b.desde === 'string' && !Number.isNaN(Date.parse(b.desde)) ? new Date(b.desde).toISOString() : '';
+  if (nota.length < 3) return { error: 'Escribe una nota corta: cómo se atendió (por ejemplo, «confirmado por WhatsApp»).' };
+  if (!desde) return { error: 'Falta la fecha del correo.' };
+  await env.DB.prepare(
+    `INSERT INTO ar_atendido (hilo, desde, nota, asunto, grupo, creado) VALUES (?,?,?,?,?,?)
+     ON CONFLICT(hilo) DO UPDATE SET desde = excluded.desde, nota = excluded.nota, asunto = excluded.asunto, grupo = excluded.grupo, creado = excluded.creado`,
+  )
+    .bind(hilo, desde, nota, typeof b.asunto === 'string' ? b.asunto.slice(0, 300) : null, typeof b.grupo === 'string' ? b.grupo.slice(0, 40) : null, new Date().toISOString())
+    .run();
+  return { ok: true };
+}
+
 /** Quién está atrasado y en qué: compromisos escalonados y correos de empresas sin respuesta. */
 export async function seguimiento(env: Env, hoy = hoyLima()) {
   const [filas, obl, correos, corrida] = await Promise.all([
@@ -76,6 +99,8 @@ export async function seguimiento(env: Env, hoy = hoyLima()) {
       .all<CorreoHilo>(),
     env.DB.prepare('SELECT inicio, fin, estado, detalle FROM ar_mail_corrida ORDER BY inicio DESC LIMIT 1').first<Record<string, unknown>>(),
   ]);
+  const atendidos = (await env.DB.prepare('SELECT hilo, desde, nota, asunto, grupo, creado FROM ar_atendido ORDER BY creado DESC').all<Atendido>()).results;
+  const cerrado = new Map(atendidos.map((a) => [a.hilo, a.desde]));
   const nombres = new Map(calcular(filas).grupos.map((g) => [g.grupo, g.nombre]));
   const compromisos = obl.results
     .map((o) => ({
@@ -93,7 +118,10 @@ export async function seguimiento(env: Env, hoy = hoyLima()) {
     }))
     .filter((o) => o.nivel)
     .sort((a, b) => a.fecha.localeCompare(b.fecha));
-  const pendientes = sinRespuesta(correos.results, hoy).map((p) => ({ ...p, nombre: p.grupo ? (nombres.get(p.grupo) ?? p.grupo) : p.dominio }));
+  // Lo atendido fuera del correo no vuelve, salvo que la empresa escriba algo más nuevo.
+  const pendientes = sinRespuesta(correos.results, hoy)
+    .filter((p) => !(cerrado.get(p.hilo) && cerrado.get(p.hilo)! >= p.desde))
+    .map((p) => ({ ...p, nombre: p.grupo ? (nombres.get(p.grupo) ?? p.grupo) : p.dominio }));
   const por: Record<string, { atrasados: number; criticos: number; por_vencer: number; sin_respuesta: number }> = {};
   const de = (n: string) => (por[n] ??= { atrasados: 0, criticos: 0, por_vencer: 0, sin_respuesta: 0 });
   for (const c of compromisos) {
@@ -103,7 +131,7 @@ export async function seguimiento(env: Env, hoy = hoyLima()) {
     else x.por_vencer++;
   }
   for (const p of pendientes) for (const r of p.responsables) de(r).sin_respuesta++;
-  return { hoy, compromisos, sin_respuesta: pendientes, por_responsable: por, corrida: corrida ?? null };
+  return { hoy, compromisos, sin_respuesta: pendientes, por_responsable: por, corrida: corrida ?? null, atendidos: atendidos.slice(0, 20) };
 }
 
 async function resumen(env: Env) {
@@ -543,6 +571,10 @@ export async function rutasArgos(request: Request, env: Env, path: string): Prom
     return 'error' in r ? error(400, 'invalid', 'private', String(r.error)) : ok(r);
   }
   if (sub === '/seguimiento' && m === 'GET') return ok(await seguimiento(env));
+  if (sub === '/seguimiento/atendido' && m === 'POST') {
+    const r = await atender(env, await cuerpo());
+    return 'error' in r ? error(400, 'invalid', 'private', String(r.error)) : ok(r);
+  }
   if (sub === '/cobranza' && m === 'GET') {
     const a = Number(url.searchParams.get('anio'));
     return ok(await cobranza(env, Number.isInteger(a) && a > 2000 ? a : null, hoyLima()));

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
 const MAGIA = Buffer.from('ARGOS1\n');
-export const TABLAS = ['ar_comprobante', 'ar_importacion', 'ar_revision', 'ar_org', 'ar_documento', 'ar_obligacion', 'ar_contacto', 'ar_dominio', 'ar_correo', 'ar_correo_adjunto', 'ar_mail_corrida', 'ar_cobro', 'ar_archivo', 'ar_archivo_texto'];
+export const TABLAS = ['ar_comprobante', 'ar_importacion', 'ar_revision', 'ar_org', 'ar_documento', 'ar_obligacion', 'ar_contacto', 'ar_dominio', 'ar_correo', 'ar_correo_adjunto', 'ar_mail_corrida', 'ar_cobro', 'ar_archivo', 'ar_archivo_texto', 'ar_atendido'];
 const PENDIENTE = 'pendiente.txt'; // marca de un respaldo con PDF por bajar
 const CONSERVAR = 8; // copias semanales de los datos que se guardan (unos dos meses)
 

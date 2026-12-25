@@ -236,6 +236,18 @@ describe('ARGOS Mail (API del lector)', () => {
     expect(s.sin_respuesta.map((x: any) => [x.asunto, x.responsables, x.nombre])).toEqual([['Orden de compra 4600000001', ['Socio Dos'], 'Empresa Sintética S.A.']]);
     expect(s.compromisos.map((x: any) => [x.descripcion, x.responsable, x.nivel])).toEqual([['Pedir la OC sintética', 'Socio Dos', 'critico']]);
     expect(s.por_responsable['Socio Dos']).toEqual({ atrasados: 0, criticos: 1, por_vencer: 0, sin_respuesta: 1 });
+    // Atendido fuera del correo (WhatsApp): pide una nota, sale de la lista y queda registrado; se puede deshacer.
+    const p = s.sin_respuesta[0];
+    const marcar = (b: unknown) => fetch(`${server.url}/api/private/argos/seguimiento/atendido`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: server.url, Cookie: cookie }, body: JSON.stringify(b) });
+    expect((await marcar({ hilo: p.hilo, desde: p.desde, nota: '' })).status).toBe(400);
+    expect((await marcar({ hilo: p.hilo, desde: p.desde, nota: 'Confirmado por WhatsApp', asunto: p.asunto, grupo: p.grupo })).status).toBe(200);
+    let s2 = await priv('/api/private/argos/seguimiento');
+    expect(s2.sin_respuesta).toEqual([]);
+    expect(s2.atendidos.map((a: any) => [a.asunto, a.nota])).toEqual([['Orden de compra 4600000001', 'Confirmado por WhatsApp']]);
+    await marcar({ hilo: p.hilo, deshacer: true });
+    s2 = await priv('/api/private/argos/seguimiento');
+    expect(s2.sin_respuesta).toHaveLength(1);
+    expect(s2.atendidos).toEqual([]);
     // Una respuesta desde CAENE cierra el hilo.
     await mail('/api/argos-mail/mensaje', {
       method: 'POST',
