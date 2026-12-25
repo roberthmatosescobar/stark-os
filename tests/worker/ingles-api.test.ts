@@ -60,6 +60,14 @@ describe('Lecciones', () => {
     expect(analizarLeccion(JSON.stringify(mal2))).toMatch(/respuesta correcta/);
     expect(analizarLeccion('{nope')).toMatch(/JSON/);
   });
+  it('2.0: los tips y datos se aceptan; un dato sin enlace https se rechaza', () => {
+    const l: any = leccionPrueba();
+    l.datos = [{ texto: 'Dato sintético', fuente: 'Fuente sintética', url: 'https://example.org' }];
+    l.tips = [{ texto: 'Tip sin fuente' }];
+    expect(typeof analizarLeccion(JSON.stringify(l))).toBe('object');
+    l.datos = [{ texto: 'Dato sintético', fuente: 'Fuente sintética', url: 'ftp://example.org' }];
+    expect(analizarLeccion(JSON.stringify(l))).toMatch(/fuente verificable/);
+  });
 
   it('sincroniza desde el repositorio privado y solo vuelve a descargar lo que cambió', async () => {
     server.ediciones.ingles.push({ path: 'academia/ingles/ENG-A1-900.json', sha: 'a1', contenido: JSON.stringify(leccionPrueba()) });

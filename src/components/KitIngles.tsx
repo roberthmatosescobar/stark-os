@@ -23,7 +23,7 @@ export function EscucharMini({ id, texto }: { id: string; texto: string }) {
 
 export function KitClase({ l, abierto = true }: { l: Leccion; abierto?: boolean }) {
   usePrecargarAudio(l.tarjetas.map((t) => t.en[0]));
-  if (!l.kit && !l.errores_tipicos?.length) return null;
+  if (!l.kit && !l.errores_tipicos?.length && !l.tips?.length && !l.datos?.length) return null;
   return (
     <details open={abierto} aria-label="Kit de la clase" className={`${caja} group`} data-testid="ingles-kit">
       <summary className="cursor-pointer list-none">
@@ -95,6 +95,25 @@ export function KitClase({ l, abierto = true }: { l: Leccion; abierto?: boolean 
           </div>
         </div>
       )}
+
+      {[...(l.tips ?? []).map((t) => ({ ...t, clase: 'tip' as const })), ...(l.datos ?? []).map((t) => ({ ...t, clase: 'dato' as const }))].map((t, i) => (
+        <div key={i} className={`mt-2 rounded-xl p-3 ${t.clase === 'tip' ? 'bg-amber-400/10' : 'bg-teal-400/10'}`}>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em]">{t.clase === 'tip' ? '💡 Tip' : '📊 Dato'}</p>
+          <p className="mt-1 text-[15px]">{t.texto}</p>
+          {t.fuente && (
+            <p className="mt-1 text-[12px] text-muted">
+              Fuente:{' '}
+              {t.url && /^https:\/\//.test(t.url) ? (
+                <a href={t.url} target="_blank" rel="noopener noreferrer" className="text-accent underline">
+                  {t.fuente}
+                </a>
+              ) : (
+                t.fuente
+              )}
+            </p>
+          )}
+        </div>
+      ))}
 
       {!!l.errores_tipicos?.length && (
         <>

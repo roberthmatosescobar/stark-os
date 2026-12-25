@@ -12,6 +12,7 @@ import { informesDominicales, rutasCaene, rutasCaenePublicas } from './caene';
 import { ejecutarMotor, estadoMotor, rutasAvisos } from './avisos';
 import { rutasPomodoro } from './pomodoro';
 import { rutasExecutive } from './executive';
+import { rutasAula } from './aula';
 import { sincronizarClases } from './executive-sync';
 import { rutaTelegram } from './telegram';
 import { rutasVoz } from './voz';
@@ -60,6 +61,7 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
     (await rutasAvisos(request, env, path)) ??
     (await rutasPomodoro(request, env, path)) ??
     (await rutasExecutive(request, env, path)) ??
+    (await rutasAula(request, env, path)) ??
     (await rutasVoz(request, env, path)) ??
     (await rutasIaLab(request, env, path)) ??
     (await rutasReactor(request, env, path)) ??
