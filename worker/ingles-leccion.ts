@@ -77,6 +77,17 @@ export interface ErrorTipico {
   bien: string;
   por_que: string;
 }
+/** 2.0: tips de experto (fuente opcional) y datos (fuente y enlace https obligatorios). */
+export interface TipIngles {
+  texto: string;
+  fuente?: string;
+  url?: string;
+}
+export interface DatoIngles {
+  texto: string;
+  fuente: string;
+  url: string;
+}
 export interface RecursoInmersion {
   tipo: 'video' | 'audio' | 'lectura' | 'cancion';
   titulo: string;
@@ -107,6 +118,8 @@ export interface Leccion {
   kit?: Kit;
   errores_tipicos?: ErrorTipico[];
   inmersion?: RecursoInmersion[];
+  tips?: TipIngles[];
+  datos?: DatoIngles[];
 }
 
 export const PATRON_LECCION = /^ENG-(A1|A2|B1|B2|C1|C2)-\d{3}$/;
@@ -184,6 +197,20 @@ export function analizarLeccion(crudo: string): Leccion | string {
     for (const v of d.kit.verbos) if (!texto(v.verbo) || !lista(v.formas) || !texto(v.ejemplo) || !texto(v.es)) return `Verbo del kit inválido: ${v.verbo ?? '?'}.`;
   }
   for (const e of d.errores_tipicos ?? []) if (!texto(e.mal) || !texto(e.bien) || !texto(e.por_que)) return 'Error típico incompleto.';
+  const https = (u: unknown) => {
+    try {
+      return typeof u === 'string' && new URL(u).protocol === 'https:';
+    } catch {
+      return false;
+    }
+  };
+  if (d.tips !== undefined && !Array.isArray(d.tips)) return 'Los tips deben ser una lista.';
+  for (const t of d.tips ?? []) {
+    if (!texto(t.texto)) return 'Tip vacío.';
+    if (t.url !== undefined && (!https(t.url) || !texto(t.fuente))) return 'Un tip con enlace necesita fuente y url https.';
+  }
+  if (d.datos !== undefined && !Array.isArray(d.datos)) return 'Los datos deben ser una lista.';
+  for (const x of d.datos ?? []) if (!texto(x.texto) || !texto(x.fuente) || !https(x.url)) return `Dato sin fuente verificable: ${String(x.texto ?? '?').slice(0, 40)}.`;
   for (const r of d.inmersion ?? []) {
     if (!['video', 'audio', 'lectura', 'cancion'].includes(r.tipo) || !texto(r.titulo) || !texto(r.fuente) || !texto(r.tarea)) return `Recurso de inmersión incompleto: ${r.titulo ?? '?'}.`;
     if (!Number.isInteger(r.minutos) || r.minutos < 1 || r.minutos > 120) return `Recurso «${r.titulo}»: minutos entre 1 y 120.`;

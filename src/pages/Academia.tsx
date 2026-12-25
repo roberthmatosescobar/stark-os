@@ -57,6 +57,10 @@ export function Explorar() {
       </Grupo>
 
       <Grupo titulo="Formación">
+        <Link to="/explorar/repaso" className={`${tarjeta} mb-4 border-violet-400/40`}>
+          <h3 className="font-display text-[20px] font-semibold leading-snug">🗂️ Repaso diario</h3>
+          <p className="mt-1 text-[14px] text-muted">Executive, IA e inglés en una sola cola, más las tarjetas de tus libros.</p>
+        </Link>
         <Link to="/explorar/ia" className="block rounded-2xl border border-accent/40 bg-card/70 p-5 hover:border-accent">
           <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">STARK Academy · Programa 2027</p>
           <h3 className="mt-1 font-display text-[22px] font-semibold leading-snug">Líder en estrategia y transformación con IA</h3>

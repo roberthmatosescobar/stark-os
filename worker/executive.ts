@@ -8,6 +8,7 @@ import { sameOrigin } from './auth/guards';
 import { estadoSync, sincronizarClases } from './executive-sync';
 import { MINUTOS_SQL } from './pomodoro';
 import { PATRON_CLASE } from './programas';
+import { esFormato2, validarFormato2, type Resumen2 } from './clase2';
 
 const MAX_BYTES = 512 * 1024;
 const iso = () => new Date().toISOString();
@@ -18,9 +19,11 @@ export interface Vista {
   titulo: string;
   semana: number | null;
   duracion: number;
-  agenda: { unidad: string; minutos: number }[];
+  agenda: { unidad: string; minutos: number; tipo?: string }[];
   secciones: string[];
   advertencias: string[];
+  formato: '1' | '2.0';
+  resumen2?: Resumen2;
 }
 
 /** Lee la cabecera y la agenda de una clase. Devuelve un error legible si el archivo no es una clase válida. */
@@ -44,7 +47,7 @@ export function analizarClase(md: string): Vista | string {
   const semana = semanaTxt ? Number(semanaTxt) : /^SEA-00[1-8]$|^SAI-00[1-7]$/.test(id) ? 1 : null;
 
   // Agenda: la tabla que sigue a «Agenda académica», con columnas Unidad | Minutos.
-  const agenda: { unidad: string; minutos: number }[] = [];
+  const agenda: { unidad: string; minutos: number; tipo?: string }[] = [];
   let declarado: number | null = null;
   const bloque = /^#{2,3}\s+Agenda académica\s*$([\s\S]*?)(?=^#{1,3}\s|\n---\n|$(?![\s\S]))/m.exec(md)?.[1] ?? '';
   for (const fila of bloque.split('\n').filter((l) => l.trim().startsWith('|'))) {
@@ -53,7 +56,7 @@ export function analizarClase(md: string): Vista | string {
     const m = Number(celdas[1].replace(/[^\d]/g, ''));
     if (!celdas[1] || Number.isNaN(m)) continue;
     if (/^total$/i.test(celdas[0].replace(/\*/g, ''))) declarado = m;
-    else agenda.push({ unidad: celdas[0].replace(/\*/g, ''), minutos: m });
+    else agenda.push({ unidad: celdas[0].replace(/\*/g, ''), minutos: m, ...(celdas[3] ? { tipo: celdas[3].replace(/\*/g, '') } : {}) });
   }
   const suma = agenda.reduce((a, b) => a + b.minutos, 0);
   if (!agenda.length) advertencias.push('No encontré la tabla «Agenda académica» (Unidad | Minutos).');
@@ -65,14 +68,34 @@ export function analizarClase(md: string): Vista | string {
   const secciones = [...md.matchAll(/^#\s+(.+)$/gm)].map((m) => m[1].trim());
   if (secciones.length < 3) advertencias.push('La clase tiene muy pocas secciones de primer nivel («# …»).');
   if (/<script/i.test(md)) advertencias.push('El archivo contiene etiquetas <script>: se mostrarán como texto y nunca se ejecutarán.');
-  return { id, version, titulo, semana, duracion, agenda, secciones, advertencias };
+  if (!esFormato2(md)) return { id, version, titulo, semana, duracion, agenda, secciones, advertencias, formato: '1' };
+  // Formato 2.0: los bloques interactivos deben estar completos y todo dato debe traer su fuente; si no, no se importa.
+  const resumen2 = validarFormato2(md);
+  if (typeof resumen2 === 'string') return resumen2;
+  // Con columna «Tipo» (Teoría | Práctica | Descanso) se usa esa; si no, se reconoce por el nombre de la unidad.
+  const clase = (a: { unidad: string; tipo?: string }) =>
+    /descanso|intermedio/i.test(a.tipo ?? a.unidad) ? 'descanso' : /pr[aá]ctica|ejercicio|laboratorio|lab\b|taller|diagn[oó]stico/i.test(a.tipo ?? a.unidad) ? 'practica' : 'teoria';
+  const minutos = (t: string) => agenda.filter((a) => clase(a) === t).reduce((x, y) => x + y.minutos, 0);
+  const practica = minutos('practica');
+  const teoria = minutos('teoria');
+  if (practica > 60) advertencias.push(`La práctica suma ${practica} min en la agenda; el estándar 2.0 es de 60 como máximo.`);
+  if (teoria < 120) advertencias.push(`La teoría suma ${teoria} min en la agenda; el estándar 2.0 es de 120 como mínimo.`);
+  return { id, version, titulo, semana, duracion, agenda, secciones, advertencias, formato: '2.0', resumen2 };
 }
 
-const LIBRE = (env: Env) =>
-  env.DB.prepare(
+// Tras «empezar de cero» solo cuentan los Pomodoros desde el reinicio de cada academia (los anteriores siguen en el historial).
+const LIBRE = async (env: Env) => {
+  const f = await env.DB.prepare("SELECT valor FROM sistema_estado WHERE clave = 'aula_reinicio'").first<{ valor: string }>();
+  const r = f ? (JSON.parse(f.valor) as Record<string, string>) : {};
+  return env.DB.prepare(
     `SELECT clase_id, COUNT(*) AS pomodoros, COALESCE(SUM(${MINUTOS_SQL}), 0) AS minutos
-     FROM pomodoro WHERE clase_id IS NOT NULL AND tipo = 'enfoque' AND estado = 'completado' GROUP BY clase_id`,
-  ).all<{ clase_id: string; pomodoros: number; minutos: number }>();
+     FROM pomodoro WHERE clase_id IS NOT NULL AND tipo = 'enfoque' AND estado = 'completado'
+       AND NOT (clase_id LIKE 'SEA-%' AND inicio < ?1) AND NOT (clase_id LIKE 'SAI-%' AND inicio < ?2)
+     GROUP BY clase_id`,
+  )
+    .bind(r.SEA ?? '', r.SAI ?? '')
+    .all<{ clase_id: string; pomodoros: number; minutos: number }>();
+};
 
 export async function rutasExecutive(request: Request, env: Env, path: string): Promise<Response | null> {
   if (path !== '/api/private/executive' && !path.startsWith('/api/private/executive/')) return null;

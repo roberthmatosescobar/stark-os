@@ -8,6 +8,8 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { marked, type Token, type Tokens } from 'marked';
 import { claveDe } from '../lib/executive';
 import { Link } from '../lib/router';
+import { Bloque2 } from './Bloques2';
+import { LENGUAJES_2 } from '../../worker/clase2';
 
 export interface Contexto {
   claseId: string;
@@ -299,6 +301,8 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
     if (t.type === 'code') {
       const c = t as Tokens.Code;
       if (c.lang === 'mermaid') salida.push(<Diagrama key={k} codigo={c.text} />);
+      else if ((LENGUAJES_2 as readonly string[]).includes(c.lang ?? ''))
+        salida.push(<Bloque2 key={k} lang={c.lang as string} texto={c.text} ctx={ctx} />);
       else
         salida.push(
           <pre key={k} className="mt-3 overflow-x-auto rounded-xl bg-black/30 p-3 text-[13px]">
