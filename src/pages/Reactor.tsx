@@ -1830,7 +1830,7 @@ function HojaMovimiento({ ctx, cerrar, mov }: { ctx: Ctx; cerrar: () => void; mo
       <p className="mt-1 text-[13px] text-muted">
         {{ gasto: 'Gasto', ingreso: 'Ingreso', transferencia: 'Entre cuentas' }[mov.tipo]} · {ctx.e.cuentas.find((c) => c.id === mov.cuenta_id)?.nombre}
         {mov.medio ? ` · ${nombreMedio(mov.medio)}` : ''}
-        {mov.origen === 'sin_senal' ? ' · registrado sin señal' : ''}
+        {mov.origen === 'sin_senal' ? ' · registrado sin señal' : mov.origen === 'foto' ? ' · desde una foto' : ''}
       </p>
       {mov.compromiso_id && mov.periodo && (
         <p className="mt-1 text-[13px]" style={{ color: 'var(--arc-p1)' }}>

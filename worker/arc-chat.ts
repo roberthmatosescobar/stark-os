@@ -397,6 +397,8 @@ const AYUDA = `👋 Así funciono:
 /descanso · un descanso corto
 /reporte · tu tiempo de enfoque de hoy y de la semana
 
+🧾 REACTOR: envíame la foto de un voucher (Yape, Plin, transferencia o tarjeta) y te muestro monto, fecha y concepto para que lo confirmes antes de guardarlo.
+
 ⚙️ Otros:
 /nuevo · anotar paso a paso
 /cancelar · descartar lo que estabas anotando

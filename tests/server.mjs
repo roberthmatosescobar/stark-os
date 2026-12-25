@@ -41,6 +41,10 @@ function servirEdiciones(port) {
     geminiModo: 'ok',
     telegram: [],
     telegramModo: 'ok',
+    // Lectura de fotos de REACTOR (0.44): lo que "lee" el modelo de visión simulado.
+    vision: [],
+    visionTexto: '',
+    visionModo: 'ok',
     ntfy: [],
     clases: [],
     ingles: [],
@@ -197,7 +201,33 @@ function servirEdiciones(port) {
           if (estado.telegramModo === 'error') return res.writeHead(502).end('{}');
           res
             .writeHead(200, { 'Content-Type': 'application/json' })
-            .end(JSON.stringify({ ok: true, result: metodo === 'sendMessage' ? { message_id: estado.telegram.length } : true }));
+            .end(
+              JSON.stringify({
+                ok: true,
+                result:
+                  metodo === 'sendMessage'
+                    ? { message_id: estado.telegram.length }
+                    : metodo === 'getFile'
+                      ? { file_id: JSON.parse(cuerpo || '{}').file_id, file_path: 'photos/file_1.jpg', file_size: 4 }
+                      : true,
+              }),
+            );
+        });
+      return;
+    }
+    // Descarga de archivos de Telegram simulada: bytes de una imagen JPEG ficticia.
+    if (req.method === 'GET' && req.url?.startsWith('/file/bot')) {
+      return res.writeHead(200, { 'Content-Type': 'image/jpeg' }).end(Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+    }
+    // Modelo de visión simulado (REACTOR · pagos desde una foto).
+    if (req.method === 'POST' && req.url === '/vision') {
+      let cuerpo = '';
+      req
+        .on('data', (d) => (cuerpo += d))
+        .on('end', () => {
+          estado.vision.push(JSON.parse(cuerpo || '{}'));
+          if (estado.visionModo === 'cuota') return res.writeHead(429).end('{}');
+          res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ response: estado.visionTexto }));
         });
       return;
     }

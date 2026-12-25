@@ -1,0 +1,364 @@
+// REACTOR · pagos desde una foto por Telegram (0.44). PRIVADO.
+// Envías al bot la foto de un voucher (Yape, Plin, transferencia, tarjeta) y JARVIS la lee con el modelo de visión
+// de Workers AI, dentro de la asignación gratuita diaria. Nada se guarda sin tu ✅ Guardar:
+// - La foto no se almacena: se lee en memoria y se descarta. Solo queda lo que se leyó y lo que confirmaste.
+// - Lo que no se lee con claridad queda vacío y te lo pregunto; no se completa con suposiciones.
+// - La cuenta siempre la eliges tú (salvo que REACTOR tenga una sola).
+import type { Env } from './env';
+import { llamar } from './telegram';
+import { hoyLima, sumarDias } from './reactor-calculo';
+import { registrarMovimiento } from './reactor';
+import { MODELO_VISION, PROMPT_LECTURA, fechaISO, interpretarLectura, montoACentimos, type Lectura } from './reactor-foto-lectura';
+
+const MAX_BYTES = 4 * 1024 * 1024;
+const CADUCA_MS = 24 * 3_600_000;
+const MAX_CUENTAS = 6;
+const MAX_CATEGORIAS = 10;
+
+type Esperando = 'monto' | 'fecha' | 'concepto' | null;
+
+interface Borrador {
+  lectura: Lectura;
+  tipo: 'gasto' | 'ingreso';
+  monto: number | null;
+  fecha: string | null;
+  concepto: string | null;
+  medio: Lectura['medio'];
+  cuenta_id: string | null;
+  categoria_id: string | null;
+  /** Índice → id, fijado al dibujar la ficha: un botón viejo no apunta a otra cuenta. */
+  cuentas: string[];
+  categorias: string[];
+  mensaje_id: number | null;
+  duplicado: boolean;
+}
+
+interface Fila {
+  id: string;
+  creado: string;
+  estado: string;
+  datos: string;
+  esperando: Esperando;
+  movimiento_id: string | null;
+}
+
+const iso = () => new Date().toISOString();
+const soles = (c: number) => `S/ ${(c / 100).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fechaCorta = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`;
+const NOMBRE_MEDIO: Record<string, string> = { yape: 'Yape', plin: 'Plin', efectivo: 'Efectivo', transferencia: 'Transferencia', debito: 'Tarjeta de débito', credito: 'Tarjeta de crédito', otro: 'Otro' };
+const enviar = (env: Env, chatId: number, text: string, extra: Record<string, unknown> = {}) =>
+  llamar<{ message_id: number }>(env, 'sendMessage', { chat_id: chatId, text, link_preview_options: { is_disabled: true }, ...extra });
+
+// ── Lectura con el modelo de visión ───────────────────────────────────────────────
+
+type Resultado = { ok: true; texto: string } | { ok: false; motivo: 'cuota' | 'sin_servicio' | 'error' };
+
+async function leerImagen(env: Env, bytes: Uint8Array, mime: string): Promise<Resultado> {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  const imagen = `data:${mime};base64,${btoa(bin)}`;
+  const mensajes = [
+    { role: 'system', content: 'Extraes datos de comprobantes de pago. Respondes solo JSON. Nunca inventas datos.' },
+    { role: 'user', content: PROMPT_LECTURA },
+  ];
+  try {
+    if (env.WHISPER_API) {
+      // Pruebas: el servidor simulado responde como el modelo.
+      const r = await fetch(`${env.WHISPER_API}/vision`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modelo: MODELO_VISION, bytes: bytes.length, mime }) });
+      if (r.status === 429) return { ok: false, motivo: 'cuota' };
+      if (!r.ok) return { ok: false, motivo: 'error' };
+      const t = ((await r.json()) as { response?: string }).response;
+      return t ? { ok: true, texto: t } : { ok: false, motivo: 'error' };
+    }
+    if (!env.AI) return { ok: false, motivo: 'sin_servicio' };
+    const correr = () => env.AI!.run(MODELO_VISION as Parameters<Ai['run']>[0], { messages: mensajes, image: imagen, max_tokens: 300, temperature: 0 } as never) as Promise<{ response?: string }>;
+    let r: { response?: string };
+    try {
+      r = await correr();
+    } catch (e) {
+      // La primera vez, el modelo pide aceptar la licencia de Meta: se acepta una sola vez y se reintenta.
+      if (!/agree|licen|5016/i.test(String(e))) throw e;
+      await env.AI.run(MODELO_VISION as Parameters<Ai['run']>[0], { prompt: 'agree' } as never).catch(() => null);
+      r = await correr();
+    }
+    const t = r?.response?.trim();
+    return t ? { ok: true, texto: t } : { ok: false, motivo: 'error' };
+  } catch (e) {
+    return { ok: false, motivo: /4006|limit|quota|neuron/i.test(String(e)) ? 'cuota' : 'error' };
+  }
+}
+
+/** La foto más grande que no pase de 4 MB, o una imagen enviada como archivo. */
+function elegirArchivo(msg: any): { file_id: string; mime: string } | null {
+  if (Array.isArray(msg.photo) && msg.photo.length) {
+    const fotos = [...msg.photo].sort((a, b) => (b.file_size ?? 0) - (a.file_size ?? 0));
+    const f = fotos.find((p) => !p.file_size || p.file_size <= MAX_BYTES) ?? fotos.at(-1);
+    return f?.file_id ? { file_id: String(f.file_id), mime: 'image/jpeg' } : null;
+  }
+  const d = msg.document;
+  if (d?.file_id && /^image\/(jpeg|png|webp)$/.test(String(d.mime_type ?? '')) && (!d.file_size || d.file_size <= MAX_BYTES))
+    return { file_id: String(d.file_id), mime: String(d.mime_type) };
+  return null;
+}
+
+export const esFotoDePago = (msg: any) => Boolean((Array.isArray(msg?.photo) && msg.photo.length) || /^image\//.test(String(msg?.document?.mime_type ?? '')));
+
+async function descargar(env: Env, fileId: string): Promise<Uint8Array | null> {
+  const f = await llamar<{ file_path?: string; file_size?: number }>(env, 'getFile', { file_id: fileId });
+  if (!f?.file_path || (f.file_size ?? 0) > MAX_BYTES) return null;
+  try {
+    const r = await fetch(`${env.TELEGRAM_API ?? 'https://api.telegram.org'}/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.file_path}`);
+    if (!r.ok) return null;
+    const b = new Uint8Array(await r.arrayBuffer());
+    return b.length && b.length <= MAX_BYTES ? b : null;
+  } catch {
+    return null;
+  }
+}
+
+// ── Borradores en D1 ──────────────────────────────────────────────────────────────
+
+async function leer(env: Env, id: string): Promise<(Fila & { b: Borrador }) | null> {
+  const f = await env.DB.prepare('SELECT * FROM reactor_foto WHERE id = ?1').bind(id).first<Fila>();
+  if (!f) return null;
+  return { ...f, b: JSON.parse(f.datos) as Borrador };
+}
+
+const guardarBorrador = (env: Env, id: string, b: Borrador, esperando: Esperando, estado = 'borrador', movimiento: string | null = null) =>
+  env.DB.prepare('UPDATE reactor_foto SET datos = ?2, esperando = ?3, estado = ?4, movimiento_id = COALESCE(?5, movimiento_id), actualizado = ?6 WHERE id = ?1')
+    .bind(id, JSON.stringify(b), esperando, estado, movimiento, iso())
+    .run();
+
+async function opciones(env: Env) {
+  const cuentas = (await env.DB.prepare('SELECT id, nombre, tipo FROM reactor_cuenta WHERE archivada = 0 ORDER BY orden, creado').all<{ id: string; nombre: string; tipo: string }>()).results;
+  const categorias = (await env.DB.prepare('SELECT id, nombre FROM reactor_categoria WHERE archivada = 0 ORDER BY orden, creado').all<{ id: string; nombre: string }>()).results;
+  return { cuentas, categorias };
+}
+
+// ── Ficha y botones ───────────────────────────────────────────────────────────────
+
+const boton = (text: string, data: string) => ({ text, callback_data: `r:${data}` });
+
+function faltantes(b: Borrador): string[] {
+  const f: string[] = [];
+  if (!b.monto) f.push('el monto');
+  if (!b.fecha) f.push('la fecha');
+  if (!b.cuenta_id) f.push('la cuenta');
+  if (b.tipo === 'gasto' && !b.categoria_id) f.push('la categoría');
+  return f;
+}
+
+async function ficha(env: Env, id: string, b: Borrador, nota?: string) {
+  const { cuentas, categorias } = await opciones(env);
+  const nombre = (lista: { id: string; nombre: string }[], x: string | null) => lista.find((c) => c.id === x)?.nombre ?? null;
+  b.cuentas = cuentas.slice(0, MAX_CUENTAS).map((c) => c.id);
+  b.categorias = categorias.slice(0, MAX_CATEGORIAS).map((c) => c.id);
+  const lineas = [
+    '🧾 Comprobante leído · revísalo antes de guardar',
+    '',
+    `${b.tipo === 'gasto' ? '💸 Gasto' : '💰 Ingreso'} · ${b.monto ? soles(b.monto) : '❔ monto sin leer'}`,
+    `📅 ${b.fecha ? fechaCorta(b.fecha) : '❔ fecha sin leer'}`,
+    `📝 ${b.concepto ?? '❔ sin concepto'}`,
+    b.medio ? `💳 ${NOMBRE_MEDIO[b.medio]}` : '',
+    `🏦 Cuenta: ${nombre(cuentas, b.cuenta_id) ?? 'elige abajo'}`,
+    b.tipo === 'gasto' ? `🗂 Categoría: ${nombre(categorias, b.categoria_id) ?? 'elige abajo'}` : '',
+    b.lectura.operacion ? `#️⃣ Operación ${b.lectura.operacion}` : '',
+  ].filter((l) => l !== '');
+  if (b.lectura.moneda === 'USD') lineas.push('', '💵 El comprobante está en dólares. REACTOR registra en soles: toca ✏️ Monto y escribe el monto en soles que te cobraron.');
+  if (!b.lectura.comprobante) lineas.push('', '🤔 No parece un comprobante de pago. Si lo es, completa los datos a mano.');
+  if (b.duplicado) lineas.push('', '⚠️ Ya guardaste un comprobante con este mismo número de operación.');
+  const falta = faltantes(b);
+  lineas.push('', falta.length ? `Falta ${falta.join(', ').replace(/, ([^,]*)$/, ' y $1')}.` : 'Todo listo. Revisa y toca ✅ Guardar.');
+  if (nota) lineas.push('', nota);
+
+  const filas: ReturnType<typeof boton>[][] = [];
+  filas.push([boton(b.tipo === 'gasto' ? '↔ Es un ingreso' : '↔ Es un gasto', `t:${id}`)]);
+  const cBotones = cuentas.slice(0, MAX_CUENTAS).map((c, i) => boton(`${c.id === b.cuenta_id ? '✓ ' : ''}${c.nombre}`.slice(0, 30), `c:${id}:${i}`));
+  for (let i = 0; i < cBotones.length; i += 2) filas.push(cBotones.slice(i, i + 2));
+  if (b.tipo === 'gasto') {
+    const gBotones = categorias.slice(0, MAX_CATEGORIAS).map((c, i) => boton(`${c.id === b.categoria_id ? '✓ ' : ''}${c.nombre}`.slice(0, 30), `g:${id}:${i}`));
+    for (let i = 0; i < gBotones.length; i += 2) filas.push(gBotones.slice(i, i + 2));
+  }
+  filas.push([boton('✏️ Monto', `e:${id}:monto`), boton('📅 Fecha', `e:${id}:fecha`), boton('📝 Concepto', `e:${id}:concepto`)]);
+  if (!b.fecha) filas.push([boton('📅 Fue hoy', `h:${id}:0`), boton('📅 Fue ayer', `h:${id}:1`)]);
+  filas.push([boton(b.duplicado ? '✅ Guardar de todos modos' : '✅ Guardar', `s:${id}`), boton('🗑 Descartar', `d:${id}`)]);
+  return { text: lineas.join('\n'), reply_markup: { inline_keyboard: filas } };
+}
+
+async function mostrar(env: Env, chatId: number, id: string, b: Borrador, esperando: Esperando, nota?: string, nuevo = false) {
+  const vista = await ficha(env, id, b, nota);
+  if (!nuevo && b.mensaje_id) {
+    const r = await llamar(env, 'editMessageText', { chat_id: chatId, message_id: b.mensaje_id, ...vista, link_preview_options: { is_disabled: true } });
+    if (r) return guardarBorrador(env, id, b, esperando);
+  }
+  const m = await enviar(env, chatId, vista.text, { reply_markup: vista.reply_markup });
+  if (m) b.mensaje_id = m.message_id;
+  await guardarBorrador(env, id, b, esperando);
+}
+
+// ── Entrada: una foto ─────────────────────────────────────────────────────────────
+
+export async function atenderFoto(env: Env, chatId: number, msg: any): Promise<void> {
+  const archivo = elegirArchivo(msg);
+  if (!archivo) return void (await enviar(env, chatId, '📷 Envíame la foto como imagen (JPG o PNG, hasta 4 MB).'));
+  const { cuentas } = await opciones(env);
+  if (!cuentas.length) return void (await enviar(env, chatId, '⚙️ Primero configura REACTOR en la app (Mi espacio › REACTOR). Después podrás registrar pagos con una foto.'));
+
+  // Limpieza: los borradores que no se guardaron se borran a los 7 días.
+  await env.DB.prepare("DELETE FROM reactor_foto WHERE estado != 'guardado' AND actualizado < ?1").bind(new Date(Date.now() - 7 * 24 * 3_600_000).toISOString()).run();
+  const aviso = await enviar(env, chatId, '📷 Leyendo el comprobante…');
+  const bytes = await descargar(env, archivo.file_id);
+  const terminar = async (texto: string) => {
+    if (aviso) await llamar(env, 'editMessageText', { chat_id: chatId, message_id: aviso.message_id, text: texto });
+    else await enviar(env, chatId, texto);
+  };
+  if (!bytes) return terminar('No pude descargar la foto. Vuelve a enviarla, por favor.');
+  const r = await leerImagen(env, bytes, archivo.mime);
+  if (!r.ok)
+    return terminar(
+      r.motivo === 'cuota'
+        ? '⏳ Se agotó la lectura gratuita de fotos de hoy. Registra el pago en la app; mañana vuelve a funcionar.'
+        : r.motivo === 'sin_servicio'
+          ? 'La lectura de fotos no está disponible en este momento. Registra el pago en la app.'
+          : 'No pude leer la foto. Prueba con una captura más nítida o registra el pago en la app.',
+    );
+
+  const hoy = hoyLima();
+  const lectura = interpretarLectura(r.texto, hoy);
+  const duplicado = lectura.operacion
+    ? Boolean(await env.DB.prepare("SELECT 1 FROM reactor_foto WHERE estado = 'guardado' AND json_extract(datos, '$.lectura.operacion') = ?1").bind(lectura.operacion).first())
+    : false;
+  const unaCuenta = cuentas.length === 1 ? cuentas[0].id : null;
+  // Concepto: a quién se pagó (o quién pagó), con el medio si se leyó. Nada inventado.
+  const concepto = lectura.contraparte ? `${lectura.tipo === 'ingreso' ? 'De' : 'A'} ${lectura.contraparte}`.slice(0, 80) : null;
+  const b: Borrador = {
+    lectura,
+    tipo: lectura.tipo ?? 'gasto',
+    monto: lectura.monto,
+    fecha: lectura.fecha,
+    concepto,
+    medio: lectura.medio,
+    cuenta_id: unaCuenta,
+    categoria_id: null,
+    cuentas: [],
+    categorias: [],
+    mensaje_id: aviso?.message_id ?? null,
+    duplicado,
+  };
+  const id = crypto.randomUUID();
+  const ahora = iso();
+  await env.DB.prepare("INSERT INTO reactor_foto (id, creado, actualizado, estado, datos, esperando, movimiento_id) VALUES (?1, ?2, ?2, 'borrador', ?3, NULL, NULL)").bind(id, ahora, JSON.stringify(b)).run();
+  await mostrar(env, chatId, id, b, null, lectura.tipo ? undefined : 'No pude saber si pagaste o cobraste: lo dejé como gasto. Cámbialo si fue un ingreso.');
+}
+
+// ── Botones (r:…) ─────────────────────────────────────────────────────────────────
+
+const PREGUNTA: Record<Exclude<Esperando, null>, string> = {
+  monto: '✏️ Escríbeme el monto en soles, por ejemplo 25.50',
+  fecha: '📅 Escríbeme la fecha, por ejemplo 24/12/2026, «hoy» o «ayer»',
+  concepto: '📝 Escríbeme el concepto, por ejemplo «Almuerzo con el equipo»',
+};
+
+export async function callbackFoto(env: Env, cq: any): Promise<void> {
+  const chatId = cq.message.chat.id;
+  const responder = (text?: string) => llamar(env, 'answerCallbackQuery', { callback_query_id: cq.id, ...(text ? { text } : {}) });
+  const m = /^r:([tcgehsd]):([0-9a-f-]{36})(?::([a-z0-9]+))?$/.exec(String(cq.data ?? ''));
+  if (!m) return void (await responder());
+  const [, accion, id, arg] = m;
+  const f = await leer(env, id);
+  if (!f || f.estado !== 'borrador') return void (await responder(f?.estado === 'guardado' ? 'Este comprobante ya está guardado.' : 'Este comprobante ya no está en curso.'));
+  if (Date.now() - Date.parse(f.creado) > CADUCA_MS) {
+    await guardarBorrador(env, id, f.b, null, 'descartado');
+    return void (await responder('Este borrador caducó. Vuelve a enviar la foto.'));
+  }
+  const b = f.b;
+  b.mensaje_id = cq.message.message_id ?? b.mensaje_id;
+
+  if (accion === 'd') {
+    await guardarBorrador(env, id, b, null, 'descartado');
+    await responder('Descartado.');
+    await llamar(env, 'editMessageText', { chat_id: chatId, message_id: b.mensaje_id, text: '🗑 Comprobante descartado. No se registró nada.' });
+    return;
+  }
+  if (accion === 't') {
+    b.tipo = b.tipo === 'gasto' ? 'ingreso' : 'gasto';
+    if (b.tipo === 'ingreso') b.categoria_id = null;
+    if (b.concepto && b.lectura.contraparte) b.concepto = `${b.tipo === 'ingreso' ? 'De' : 'A'} ${b.lectura.contraparte}`.slice(0, 80);
+  } else if (accion === 'c' || accion === 'g') {
+    const lista = accion === 'c' ? b.cuentas : b.categorias;
+    const elegido = lista[Number(arg)];
+    if (!elegido) return void (await responder('Esa opción ya no está disponible.'));
+    if (accion === 'c') b.cuenta_id = elegido;
+    else b.categoria_id = elegido;
+  } else if (accion === 'h') {
+    b.fecha = sumarDias(hoyLima(), arg === '1' ? -1 : 0);
+  } else if (accion === 'e') {
+    const campo = arg as Exclude<Esperando, null>;
+    if (!(campo in PREGUNTA)) return void (await responder());
+    await guardarBorrador(env, id, b, campo);
+    await responder();
+    await enviar(env, chatId, PREGUNTA[campo]);
+    return;
+  } else if (accion === 's') {
+    const falta = faltantes(b);
+    if (falta.length) return void (await responder(`Falta ${falta.join(', ').replace(/, ([^,]*)$/, ' y $1')}.`));
+    const salida = await env.DB.prepare("SELECT (SELECT valor FROM reactor_config WHERE clave = 'salida') AS salida, (SELECT valor FROM reactor_config WHERE clave = 'salida_fecha') AS fecha").first<{ salida: string | null; fecha: string | null }>();
+    const r = await registrarMovimiento(env, {
+      cliente_id: `foto-${id}`,
+      fecha: b.fecha,
+      tipo: b.tipo,
+      monto: b.monto,
+      cuenta_id: b.cuenta_id,
+      categoria_id: b.tipo === 'gasto' ? b.categoria_id : null,
+      concepto: b.concepto ?? (b.tipo === 'gasto' ? 'Pago registrado con foto' : 'Cobro registrado con foto'),
+      medio: b.medio === 'otro' ? 'otro' : b.medio,
+      origen: 'foto',
+      // El modo salida etiqueta lo que registras hoy, igual que en la app.
+      etiqueta_id: salida?.salida && salida.fecha === hoyLima() ? salida.salida : null,
+    });
+    if (typeof r === 'string') return void (await responder(r));
+    const movimiento = (r.fila as { id: string }).id;
+    await guardarBorrador(env, id, b, null, 'guardado', movimiento);
+    await responder('Guardado en REACTOR.');
+    const vista = await ficha(env, id, b);
+    const texto = vista.text.replace('🧾 Comprobante leído · revísalo antes de guardar', '✅ Guardado en REACTOR').replace(/\n\n(Todo listo\..*)$/s, '');
+    await llamar(env, 'editMessageText', { chat_id: chatId, message_id: b.mensaje_id, text: `${texto}\n\nPuedes editarlo o borrarlo en la app, en Movimientos.` });
+    return;
+  }
+  await responder();
+  await mostrar(env, chatId, id, b, null);
+}
+
+// ── Respuestas de texto cuando un borrador espera un dato ──────────────────────────
+
+/** true si el texto era la respuesta a una pregunta del borrador (y ya se atendió). */
+export async function textoFoto(env: Env, chatId: number, texto: string): Promise<boolean> {
+  if (!texto || texto.startsWith('/')) return false;
+  const f = await env.DB.prepare("SELECT * FROM reactor_foto WHERE estado = 'borrador' AND esperando IS NOT NULL ORDER BY actualizado DESC LIMIT 1").first<Fila>();
+  if (!f || Date.now() - Date.parse(f.creado) > CADUCA_MS) return false;
+  const b = JSON.parse(f.datos) as Borrador;
+  const hoy = hoyLima();
+  if (f.esperando === 'monto') {
+    const c = montoACentimos(texto);
+    if (!c) {
+      await enviar(env, chatId, 'No entendí el monto. Escríbelo así: 25.50');
+      return true;
+    }
+    b.monto = c;
+  } else if (f.esperando === 'fecha') {
+    const t = texto.trim().toLowerCase();
+    const d = t === 'hoy' ? hoy : t === 'ayer' ? sumarDias(hoy, -1) : fechaISO(texto, hoy);
+    if (!d) {
+      await enviar(env, chatId, 'No entendí la fecha o es una fecha futura. Escríbela así: 24/12/2026');
+      return true;
+    }
+    b.fecha = d;
+  } else if (f.esperando === 'concepto') {
+    const c = texto.trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (!c) return true;
+    b.concepto = c;
+  }
+  // La ficha se vuelve a mostrar abajo, donde estás escribiendo.
+  await mostrar(env, chatId, f.id, b, null, undefined, true);
+  return true;
+}
