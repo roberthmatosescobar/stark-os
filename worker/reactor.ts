@@ -556,6 +556,7 @@ export async function rutasReactor(request: Request, env: Env, path: string): Pr
       env.DB.prepare('INSERT INTO reactor_copia (id, creado, motivo, datos) VALUES (?1, ?2, ?3, ?4)').bind(crypto.randomUUID(), iso(), 'antes de restaurar', JSON.stringify(actual)),
       env.DB.prepare('DELETE FROM reactor_copia WHERE id NOT IN (SELECT id FROM reactor_copia ORDER BY creado DESC LIMIT 3)'),
       env.DB.prepare('DELETE FROM reactor_movimiento'),
+      env.DB.prepare('DELETE FROM reactor_foto'),
       env.DB.prepare('DELETE FROM reactor_por_cobrar'),
       env.DB.prepare('DELETE FROM reactor_etiqueta'),
       env.DB.prepare('DELETE FROM reactor_compromiso'),
@@ -710,6 +711,9 @@ async function registrar(env: Env, b: Record<string, unknown>) {
   const fila = await env.DB.prepare('SELECT * FROM reactor_movimiento WHERE cliente_id = ?1').bind(cliente).first();
   return { fila, repetido: (fila as { id: string }).id !== id };
 }
+
+/** Para el bot de Telegram (pagos desde una foto): mismas validaciones y la misma protección contra duplicados. */
+export const registrarMovimiento = (env: Env, b: Record<string, unknown>) => registrar(env, b);
 
 function armarRespaldo(d: Datos) {
   return {
