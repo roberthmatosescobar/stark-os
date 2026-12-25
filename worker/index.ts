@@ -22,6 +22,7 @@ import { rutasArgos } from './argos';
 import { rutasArgosMail } from './argos-mail';
 import { motorArgosBot, rutaArgosTelegram } from './argos-bot';
 import { moverAlAlmacen } from './argos-almacen';
+import { avisoRevisionSemanal, rutasRevision } from './revision';
 import { pregenerarAudios, rutasIngles, sincronizarIngles } from './ingles';
 import { avisosIngles, resumenSemanalAuto } from './ingles-extra';
 import { resumenChronosAuto, rutasChronos, sincronizarChronos } from './chronos';
@@ -67,7 +68,8 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
     (await rutasReactor(request, env, path)) ??
     (await rutasIngles(request, env, path)) ??
     (await rutasChronos(request, env, path)) ??
-    (await rutasArgos(request, env, path));
+    (await rutasArgos(request, env, path)) ??
+    (await rutasRevision(request, env, path));
   if (seguimientos) return seguimientos;
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
   if (path === '/api/private/whoami') {
@@ -154,6 +156,7 @@ export default {
         ['chronos_resumen', () => resumenChronosAuto(env)],
         ['audios', () => pregenerarAudios(env)],
         ['resumen_semanal', () => resumenSemanalAuto(env)],
+        ['revision_semanal', () => avisoRevisionSemanal(env)],
       ];
       ctx.waitUntil(
         (async () => {

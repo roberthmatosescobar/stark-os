@@ -220,7 +220,7 @@ function Seguimiento() {
                           {etiquetaPendiente(c)}: «{c.asunto}» <span className="text-muted">— {c.nombre}</span>
                         </Link>
                       ) : (
-                        <span>
+                        <span className="block">
                           {etiquetaPendiente(c)}: «{c.asunto}» <span className="text-muted">— {c.nombre ?? c.de}</span>
                         </span>
                       )}
@@ -278,7 +278,7 @@ function MarcarAtendido({ p, alCambiar }: { p: SeguimientoArgos['sin_respuesta']
   };
   if (!abierto)
     return (
-      <button type="button" onClick={() => setAbierto(true)} className="inline-flex min-h-11 items-center text-[13px] text-accent" aria-label={`Atendido fuera del correo: ${p.asunto ?? ''}`}>
+      <button type="button" onClick={() => setAbierto(true)} className="flex min-h-11 items-center text-[13px] text-accent" aria-label={`Atendido fuera del correo: ${p.asunto ?? ''}`}>
         Atendido fuera del correo
       </button>
     );
