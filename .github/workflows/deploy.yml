@@ -246,6 +246,31 @@ jobs:
               console.log("Bot de ARGOS listo.");
             })();
           '
+      - name: Bot de Telegram de REACTOR (pagos con foto)
+        if: success()
+        env:
+          REACTOR_TELEGRAM_TOKEN: ${{ secrets.REACTOR_TELEGRAM_TOKEN }}
+          APP: ${{ steps.deploy.outputs.url }}
+        run: |
+          set -euo pipefail
+          if [ -z "$REACTOR_TELEGRAM_TOKEN" ]; then
+            echo "Sin bot de REACTOR: crea uno con @BotFather y guarda su token como secreto REACTOR_TELEGRAM_TOKEN (entorno produccion)."
+            exit 0
+          fi
+          printf '%s' "$REACTOR_TELEGRAM_TOKEN" | npx wrangler secret put REACTOR_TELEGRAM_TOKEN
+          CLAVE=$(node -e 'process.stdout.write(require("crypto").createHash("sha256").update("stark-os:reactor-telegram:"+process.env.REACTOR_TELEGRAM_TOKEN).digest("base64url"))')
+          echo "::add-mask::$CLAVE"
+          CLAVE="$CLAVE" node -e '
+            const api = (m, c) => fetch(`https://api.telegram.org/bot${process.env.REACTOR_TELEGRAM_TOKEN}/${m}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(c), signal: AbortSignal.timeout(20000) }).then((r) => r.json());
+            const reintentar = async (m, c) => { for (let i = 1; i <= 4; i++) { try { return await api(m, c); } catch { if (i < 4) await new Promise((ok) => setTimeout(ok, 10000 * i)); } } return null; };
+            (async () => {
+              const w = await reintentar("setWebhook", { url: process.env.APP + "/api/reactor-telegram", secret_token: process.env.CLAVE, allowed_updates: ["message", "callback_query"] });
+              if (w === null) { console.log("::warning::Telegram no respondió; el webhook de REACTOR se registrará en el próximo despliegue."); return; }
+              if (!w.ok) { console.error("Telegram no aceptó el webhook de REACTOR."); process.exit(1); }
+              await reintentar("setMyCommands", { commands: [{ command: "ayuda", description: "Cómo registrar un pago con una foto" }] });
+              console.log("Bot de REACTOR listo.");
+            })();
+          '
       - name: Avisar por ntfy que la nueva versión está publicada
         if: success()
         env:

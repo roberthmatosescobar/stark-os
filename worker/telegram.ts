@@ -8,7 +8,7 @@ import { error, json } from './http/headers';
 import { ACCIONES, responder, type Accion, type FilaAviso } from './avisos';
 import { cuando, detalleFicha, duracion, lista, type Modo } from './arc-vista';
 import { atenderCallbackBorrador, atenderMensaje } from './arc-chat';
-import { atenderFoto, callbackFoto, esFotoDePago, textoFoto } from './reactor-foto';
+import { esFotoDePago } from './reactor-foto';
 import { callbackPomodoro, mensajeFin } from './pomodoro';
 
 export const telegramListo = (env: Env) => Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID);
@@ -123,7 +123,6 @@ async function procesar(env: Env, update: any): Promise<void> {
     if (!esPropietario(env, chat)) return;
     const data = String(cq.data ?? '');
     if (data.startsWith('w:')) return atenderCallbackBorrador(env, cq);
-    if (data.startsWith('r:')) return callbackFoto(env, cq);
     if (data.startsWith('p:')) {
       const r = await callbackPomodoro(env, data);
       await llamar(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: r.aviso });
@@ -189,8 +188,8 @@ async function procesar(env: Env, update: any): Promise<void> {
     return;
   }
   if (!esPropietario(env, msg.chat)) return; // cualquier otro chat se ignora en silencio
-  if (esFotoDePago(msg)) return atenderFoto(env, msg.chat.id, msg);
-  if (await textoFoto(env, msg.chat.id, texto)) return;
+  // Las fotos de pagos son del bot de REACTOR, no de ARC.
+  if (esFotoDePago(msg)) return void (await llamar(env, 'sendMessage', { chat_id: msg.chat.id, text: '🧾 Las fotos de pagos van al bot de REACTOR, no a ARC. Envíasela allí y la registro en tus finanzas.' }));
   await atenderMensaje(env, msg.chat.id, texto);
 }
 
