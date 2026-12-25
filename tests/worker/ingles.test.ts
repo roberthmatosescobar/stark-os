@@ -81,19 +81,19 @@ describe('Tiempo y plan', () => {
   it('no cuenta dos veces el tiempo que se solapa', () => {
     expect(tiempoEfectivo([{ inicio: 0, fin: 10 }, { inicio: 5, fin: 15 }, { inicio: 20, fin: 25 }, { inicio: 30, fin: 30 }])).toBe(20);
   });
-  it('lunes a viernes 90+30+60, sábado 120+60+60, domingo 60+0+60 = 21 h por semana', () => {
-    expect(planDelDia('2026-12-21')).toEqual([90, 30, 60]);
-    expect(planDelDia('2026-12-26')).toEqual([120, 60, 60]);
-    expect(planDelDia('2026-12-27')).toEqual([60, 0, 60]);
+  it('lunes a viernes 90+30+60, sábado 120+60+60, domingo 60+30+60 (simulacro) = 21.5 h por semana', () => {
+    expect(planDelDia('2026-12-28')).toEqual([90, 30, 60]);
+    expect(planDelDia('2027-01-02')).toEqual([120, 60, 60]);
+    expect(planDelDia('2027-01-03')).toEqual([60, 30, 60]);
     let m = 0;
     for (let i = 0; i < 7; i++) m += planDelDia(`2026-12-${21 + i}`).reduce((a, b) => a + b, 0);
-    expect(m / 60).toBe(21);
+    expect(m / 60).toBe(21.5);
   });
-  it('del 21 dic. al 13 jun.: 25 semanas, 525 h guiadas y 175 h de inmersión', () => {
-    expect(resumenPlan()).toEqual({ dias: 175, semanas: 25, horas: 525, inmersion: 175 });
+  it('del 28 dic. al 13 jun.: 24 semanas, 516 h guiadas y 168 h de inmersión', () => {
+    expect(resumenPlan()).toEqual({ dias: 168, semanas: 24, horas: 516, inmersion: 168 });
   });
   it('semanas hasta el rango de un nivel según horas ya hechas', () => {
-    expect(semanasHasta('B2', 0)).toEqual({ desde: 24, hasta: 29 });
+    expect(semanasHasta('B2', 0)).toEqual({ desde: 24, hasta: 28 });
     expect(semanasHasta('A1', 500)).toEqual({ desde: 0, hasta: 0 });
   });
 });

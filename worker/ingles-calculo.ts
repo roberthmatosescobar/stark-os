@@ -153,14 +153,14 @@ export function tiempoEfectivo(intervalos: Intervalo[]): number {
 export function planDelDia(f: string): [number, number, number] {
   const dow = new Date(`${f}T00:00:00Z`).getUTCDay();
   if (dow === 6) return [120, 60, 60];
-  if (dow === 0) return [60, 0, 60]; // el domingo la escucha va integrada en los otros bloques
+  if (dow === 0) return [60, 30, 60]; // domingo de repaso: la escucha es el simulacro de la semana
   return [90, 30, 60];
 }
 
 export const PLAN = {
-  inicio: '2026-12-21', // decidido por Roberth el 18 dic. 2026
+  inicio: '2026-12-28', // reinicio de las tres academias decidido por Roberth el 24 dic. 2026 (antes: 21 dic.)
   metaEnglishIV: '2027-06-14', // referencia del bloque Express: sujeta a matrícula y horario
-  horasSemana: 21,
+  horasSemana: 21.5, // 5 × 180 min + sábado 240 + domingo 150
   inmersionSemana: 7,
 };
 
