@@ -1,11 +1,12 @@
-// REACTOR · pagos desde una foto por Telegram (0.44). PRIVADO.
+// REACTOR · pagos desde una foto, por el bot de Telegram propio de REACTOR (0.44). PRIVADO.
+// Es un bot aparte del de ARC (secreto REACTOR_TELEGRAM_TOKEN) y solo atiende tu chat privado (TELEGRAM_CHAT_ID).
 // Envías al bot la foto de un voucher (Yape, Plin, transferencia, tarjeta) y JARVIS la lee con el modelo de visión
 // de Workers AI, dentro de la asignación gratuita diaria. Nada se guarda sin tu ✅ Guardar:
 // - La foto no se almacena: se lee en memoria y se descarta. Solo queda lo que se leyó y lo que confirmaste.
 // - Lo que no se lee con claridad queda vacío y te lo pregunto; no se completa con suposiciones.
 // - La cuenta siempre la eliges tú (salvo que REACTOR tenga una sola).
 import type { Env } from './env';
-import { llamar } from './telegram';
+import { error, json } from './http/headers';
 import { hoyLima, sumarDias } from './reactor-calculo';
 import { registrarMovimiento } from './reactor';
 import { MODELO_VISION, PROMPT_LECTURA, fechaISO, interpretarLectura, montoACentimos, type Lectura } from './reactor-foto-lectura';
@@ -31,6 +32,8 @@ interface Borrador {
   categorias: string[];
   mensaje_id: number | null;
   duplicado: boolean;
+  /** Lo que escribiste junto a la foto (p. ej. «colectivo»): concepto y pista de categoría. */
+  nota?: string | null;
 }
 
 interface Fila {
@@ -42,12 +45,55 @@ interface Fila {
   movimiento_id: string | null;
 }
 
+/** Llamada a la API de Telegram con el bot de REACTOR (nunca con el de ARC). */
+export async function llamar<T = any>(env: Env, metodo: string, cuerpo: unknown): Promise<T | null> {
+  if (!env.REACTOR_TELEGRAM_TOKEN) return null;
+  try {
+    const r = await fetch(`${env.TELEGRAM_API ?? 'https://api.telegram.org'}/bot${env.REACTOR_TELEGRAM_TOKEN}/${metodo}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(cuerpo),
+    });
+    const d = (await r.json().catch(() => null)) as { ok?: boolean; result?: T } | null;
+    return r.ok && d?.ok ? (d.result ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
 const iso = () => new Date().toISOString();
 const soles = (c: number) => `S/ ${(c / 100).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const fechaCorta = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`;
 const NOMBRE_MEDIO: Record<string, string> = { yape: 'Yape', plin: 'Plin', efectivo: 'Efectivo', transferencia: 'Transferencia', debito: 'Tarjeta de débito', credito: 'Tarjeta de crédito', otro: 'Otro' };
 const enviar = (env: Env, chatId: number, text: string, extra: Record<string, unknown> = {}) =>
   llamar<{ message_id: number }>(env, 'sendMessage', { chat_id: chatId, text, link_preview_options: { is_disabled: true }, ...extra });
+
+/** Concepto propuesto: la contraparte y lo que se pagó, si el comprobante lo dice («Sedapal · Consumo de Agua»). */
+export function conceptoDe(l: Lectura, tipo: 'gasto' | 'ingreso'): string | null {
+  if (!l.contraparte && !l.detalle) return null;
+  const quien = l.contraparte ? (tipo === 'ingreso' ? `De ${l.contraparte}` : l.contraparte) : null;
+  return [quien, l.detalle].filter(Boolean).join(' · ').slice(0, 80);
+}
+
+const normal = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim();
+const palabras = (t: string) => normal(t).split(' ').filter((w) => w.length >= 3);
+/** Misma palabra o una con la otra como raíz («pasaje» ↔ «pasajes», «taxi» ↔ «taxis»). */
+const parecidas = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a)));
+
+/**
+ * Categoría a partir de lo que escribiste junto a la foto: primero el nombre de una categoría, luego un atajo de
+ * REACTOR (p. ej. «Taxis» → Pasajes). Si no coincide nada, null: no se adivina.
+ */
+export function categoriaPorNota(nota: string, categorias: { id: string; nombre: string }[], atajos: { nombre: string; categoria_id: string }[]): string | null {
+  const ws = palabras(nota);
+  const coincide = (nombre: string) => palabras(nombre).some((p) => ws.some((w) => parecidas(w, p)));
+  const cat = categorias.find((c) => coincide(c.nombre));
+  if (cat) return cat.id;
+  const at = atajos.find((a) => coincide(a.nombre) && categorias.some((c) => c.id === a.categoria_id));
+  return at?.categoria_id ?? null;
+}
+
+const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 // ── Lectura con el modelo de visión ───────────────────────────────────────────────
 
@@ -107,7 +153,7 @@ async function descargar(env: Env, fileId: string): Promise<Uint8Array | null> {
   const f = await llamar<{ file_path?: string; file_size?: number }>(env, 'getFile', { file_id: fileId });
   if (!f?.file_path || (f.file_size ?? 0) > MAX_BYTES) return null;
   try {
-    const r = await fetch(`${env.TELEGRAM_API ?? 'https://api.telegram.org'}/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.file_path}`);
+    const r = await fetch(`${env.TELEGRAM_API ?? 'https://api.telegram.org'}/file/bot${env.REACTOR_TELEGRAM_TOKEN}/${f.file_path}`);
     if (!r.ok) return null;
     const b = new Uint8Array(await r.arrayBuffer());
     return b.length && b.length <= MAX_BYTES ? b : null;
@@ -229,26 +275,66 @@ export async function atenderFoto(env: Env, chatId: number, msg: any): Promise<v
     ? Boolean(await env.DB.prepare("SELECT 1 FROM reactor_foto WHERE estado = 'guardado' AND json_extract(datos, '$.lectura.operacion') = ?1").bind(lectura.operacion).first())
     : false;
   const unaCuenta = cuentas.length === 1 ? cuentas[0].id : null;
-  // Concepto: a quién se pagó (o quién pagó), con el medio si se leyó. Nada inventado.
-  const concepto = lectura.contraparte ? `${lectura.tipo === 'ingreso' ? 'De' : 'A'} ${lectura.contraparte}`.slice(0, 80) : null;
+  const tipo = lectura.tipo ?? 'gasto';
+  // Lo que escribiste junto a la foto manda: es el concepto y la pista para la categoría.
+  const nota = typeof msg.caption === 'string' && msg.caption.trim() ? msg.caption.trim().replace(/\s+/g, ' ').slice(0, 60) : null;
+  const concepto = nota ? [mayuscula(nota), conceptoDe(lectura, tipo)].filter(Boolean).join(' · ').slice(0, 80) : conceptoDe(lectura, tipo);
+  const { categorias } = await opciones(env);
+  const atajosFila = await env.DB.prepare("SELECT valor FROM reactor_config WHERE clave = 'atajos'").first<{ valor: string }>();
+  let atajos: { nombre: string; categoria_id: string }[] = [];
+  try {
+    atajos = atajosFila ? JSON.parse(atajosFila.valor) : [];
+  } catch {
+    atajos = [];
+  }
+  const porNota = nota && tipo === 'gasto' ? categoriaPorNota(nota, categorias, atajos) : null;
+  // Lo aprendido: la última vez que escribiste lo mismo junto a una foto.
+  const previoNota = nota
+    ? await env.DB.prepare(
+        `SELECT m.cuenta_id, m.categoria_id FROM reactor_foto f JOIN reactor_movimiento m ON m.id = f.movimiento_id
+         WHERE f.estado = 'guardado' AND lower(json_extract(f.datos, '$.nota')) = lower(?1) AND m.tipo = ?2
+         ORDER BY f.actualizado DESC LIMIT 1`,
+      )
+        .bind(nota, tipo)
+        .first<{ cuenta_id: string; categoria_id: string | null }>()
+    : null;
+  // Si ya guardaste un pago a la misma contraparte, se proponen la misma cuenta y categoría (puedes cambiarlas).
+  const previo = previoNota ?? (lectura.contraparte
+    ? await env.DB.prepare(
+        `SELECT m.cuenta_id, m.categoria_id FROM reactor_foto f JOIN reactor_movimiento m ON m.id = f.movimiento_id
+         WHERE f.estado = 'guardado' AND lower(json_extract(f.datos, '$.lectura.contraparte')) = lower(?1) AND m.tipo = ?2
+         ORDER BY f.actualizado DESC LIMIT 1`,
+      )
+        .bind(lectura.contraparte, tipo)
+        .first<{ cuenta_id: string; categoria_id: string | null }>()
+    : null);
+  const activa = (id: string | null | undefined) => (id && cuentas.some((c) => c.id === id) ? id : null);
   const b: Borrador = {
     lectura,
-    tipo: lectura.tipo ?? 'gasto',
+    tipo,
     monto: lectura.monto,
     fecha: lectura.fecha,
     concepto,
     medio: lectura.medio,
-    cuenta_id: unaCuenta,
-    categoria_id: null,
+    cuenta_id: activa(previo?.cuenta_id) ?? unaCuenta,
+    categoria_id: tipo === 'gasto' ? (porNota ?? previo?.categoria_id ?? null) : null,
     cuentas: [],
     categorias: [],
     mensaje_id: aviso?.message_id ?? null,
     duplicado,
+    nota,
   };
   const id = crypto.randomUUID();
   const ahora = iso();
   await env.DB.prepare("INSERT INTO reactor_foto (id, creado, actualizado, estado, datos, esperando, movimiento_id) VALUES (?1, ?2, ?2, 'borrador', ?3, NULL, NULL)").bind(id, ahora, JSON.stringify(b)).run();
-  await mostrar(env, chatId, id, b, null, lectura.tipo ? undefined : 'No pude saber si pagaste o cobraste: lo dejé como gasto. Cámbialo si fue un ingreso.');
+  const notas = [
+    lectura.tipo ? '' : 'No pude saber si pagaste o cobraste: lo dejé como gasto. Cámbialo si fue un ingreso.',
+    porNota ? '🏷 Elegí la categoría por lo que escribiste junto a la foto.' : '',
+    previoNota && !porNota ? `↺ Propuse la cuenta y la categoría de la última vez que escribiste «${nota}».` : '',
+    previo && !previoNota ? '↺ Propuse la cuenta y la categoría de tu último pago a la misma contraparte.' : '',
+    !nota && lectura.contraparte && !lectura.detalle ? '💡 Para la próxima: escribe junto a la foto para qué fue (p. ej. «colectivo» o «pasaje»), y así queda el concepto y la categoría.' : '',
+  ].filter(Boolean);
+  await mostrar(env, chatId, id, b, null, notas.join('\n') || undefined);
 }
 
 // ── Botones (r:…) ─────────────────────────────────────────────────────────────────
@@ -256,7 +342,7 @@ export async function atenderFoto(env: Env, chatId: number, msg: any): Promise<v
 const PREGUNTA: Record<Exclude<Esperando, null>, string> = {
   monto: '✏️ Escríbeme el monto en soles, por ejemplo 25.50',
   fecha: '📅 Escríbeme la fecha, por ejemplo 24/12/2026, «hoy» o «ayer»',
-  concepto: '📝 Escríbeme el concepto, por ejemplo «Almuerzo con el equipo»',
+  concepto: '📝 Escríbeme el concepto nuevo, o empieza con + para añadir al actual (por ejemplo «+ recibo de noviembre»).',
 };
 
 export async function callbackFoto(env: Env, cq: any): Promise<void> {
@@ -283,7 +369,7 @@ export async function callbackFoto(env: Env, cq: any): Promise<void> {
   if (accion === 't') {
     b.tipo = b.tipo === 'gasto' ? 'ingreso' : 'gasto';
     if (b.tipo === 'ingreso') b.categoria_id = null;
-    if (b.concepto && b.lectura.contraparte) b.concepto = `${b.tipo === 'ingreso' ? 'De' : 'A'} ${b.lectura.contraparte}`.slice(0, 80);
+    if (b.concepto && b.concepto === conceptoDe(b.lectura, b.tipo === 'gasto' ? 'ingreso' : 'gasto')) b.concepto = conceptoDe(b.lectura, b.tipo);
   } else if (accion === 'c' || accion === 'g') {
     const lista = accion === 'c' ? b.cuentas : b.categorias;
     const elegido = lista[Number(arg)];
@@ -297,7 +383,8 @@ export async function callbackFoto(env: Env, cq: any): Promise<void> {
     if (!(campo in PREGUNTA)) return void (await responder());
     await guardarBorrador(env, id, b, campo);
     await responder();
-    await enviar(env, chatId, PREGUNTA[campo]);
+    const actual = campo === 'concepto' && b.concepto ? `Ahora dice: «${b.concepto}».\n` : '';
+    await enviar(env, chatId, actual + PREGUNTA[campo]);
     return;
   } else if (accion === 's') {
     const falta = faltantes(b);
@@ -354,11 +441,76 @@ export async function textoFoto(env: Env, chatId: number, texto: string): Promis
     }
     b.fecha = d;
   } else if (f.esperando === 'concepto') {
-    const c = texto.trim().replace(/\s+/g, ' ').slice(0, 80);
+    const t = texto.trim().replace(/\s+/g, ' ');
+    const añadir = t.startsWith('+');
+    const c = (añadir ? [b.concepto, t.slice(1).trim()].filter(Boolean).join(' · ') : t).slice(0, 80);
     if (!c) return true;
     b.concepto = c;
   }
   // La ficha se vuelve a mostrar abajo, donde estás escribiendo.
   await mostrar(env, chatId, f.id, b, null, undefined, true);
   return true;
+}
+
+// ── El bot de REACTOR: webhook propio ─────────────────────────────────────────────
+
+const AYUDA_REACTOR = `🧾 Soy el bot de REACTOR, tus finanzas personales en STARK OS.
+
+📷 Envíame la foto o captura de un pago: Yape, Plin, transferencia, tarjeta o boleta.
+✍️ Junto a la foto escribe para qué fue (en el campo de texto antes de enviarla), por ejemplo «colectivo», «pasaje» o «almuerzo Benji». Eso será el concepto y me ayuda a elegir la categoría; la próxima vez que escribas lo mismo, recuerdo la cuenta y la categoría.
+
+Leo el monto, la fecha, a quién pagaste, qué pagaste y el número de operación, y te muestro una ficha.
+
+Antes de guardar puedes:
+• cambiar gasto ↔ ingreso, la cuenta y la categoría;
+• corregir el monto, la fecha o el concepto;
+• añadir un detalle al concepto empezando con + (por ejemplo «+ recibo de noviembre»).
+
+Nada se registra hasta que tocas ✅ Guardar. La foto no se guarda: solo los datos que confirmas.
+Si ya pagaste antes a la misma empresa o persona, te propongo la misma cuenta y categoría.`;
+
+export async function claveReactorBot(token: string): Promise<string> {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`stark-os:reactor-telegram:${token}`));
+  return btoa(String.fromCharCode(...new Uint8Array(h)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+async function procesarReactor(env: Env, u: any): Promise<void> {
+  const propio = (chat: any) => Boolean(env.TELEGRAM_CHAT_ID && chat?.type === 'private' && String(chat.id) === String(env.TELEGRAM_CHAT_ID));
+  const cq = u?.callback_query;
+  if (cq) {
+    if (!propio(cq.message?.chat)) return;
+    if (String(cq.data ?? '').startsWith('r:')) return callbackFoto(env, cq);
+    await llamar(env, 'answerCallbackQuery', { callback_query_id: cq.id });
+    return;
+  }
+  const msg = u?.message;
+  if (!msg?.chat || msg.chat.type !== 'private') return;
+  const texto = String(msg.text ?? '').trim();
+  if (!env.TELEGRAM_CHAT_ID) {
+    if (texto.startsWith('/start')) await enviar(env, msg.chat.id, `Falta vincular este chat. Guarda este número como secreto TELEGRAM_CHAT_ID en GitHub (entorno produccion):\n\n${msg.chat.id}`);
+    return;
+  }
+  if (!propio(msg.chat)) return; // cualquier otro chat se ignora en silencio
+  if (esFotoDePago(msg)) return atenderFoto(env, msg.chat.id, msg);
+  if (await textoFoto(env, msg.chat.id, texto)) return;
+  await enviar(env, msg.chat.id, AYUDA_REACTOR);
+}
+
+/** POST /api/reactor-telegram: webhook del bot de REACTOR, con la clave derivada de su token. */
+export async function rutaReactorTelegram(request: Request, env: Env): Promise<Response> {
+  if (!env.REACTOR_TELEGRAM_TOKEN || request.method !== 'POST') return error(404, 'not_found', 'public', 'No encontrado.');
+  const clave = await claveReactorBot(env.REACTOR_TELEGRAM_TOKEN);
+  const llega = request.headers.get('X-Telegram-Bot-Api-Secret-Token') ?? '';
+  if (llega.length !== clave.length || [...llega].reduce((d, c, i) => d | (c.charCodeAt(0) ^ clave.charCodeAt(i)), 0) !== 0)
+    return error(401, 'unauthorized', 'public', 'No autorizado.');
+  const u = await request.json().catch(() => null);
+  try {
+    if (u) await procesarReactor(env, u);
+  } catch (err) {
+    console.error(JSON.stringify({ level: 'warn', evento: 'reactor-telegram', detalle: err instanceof Error ? err.message : 'error' }));
+  }
+  return json({ ok: true }, { surface: 'public' });
 }

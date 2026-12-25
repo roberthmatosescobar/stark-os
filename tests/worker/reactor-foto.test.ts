@@ -2,7 +2,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 // @ts-expect-error módulo JS de pruebas
-import { startServer, TEST_TELEGRAM_CHAT, TEST_TELEGRAM_TOKEN } from '../server.mjs';
+import { startServer, TEST_REACTOR_BOT_TOKEN, TEST_TELEGRAM_CHAT, TEST_TELEGRAM_TOKEN } from '../server.mjs';
+import { categoriaPorNota } from '../../worker/reactor-foto';
 import { extraerJson, fechaISO, interpretarLectura, medioDe, montoACentimos } from '../../worker/reactor-foto-lectura';
 
 describe('lectura del comprobante (funciones puras)', () => {
@@ -29,6 +30,14 @@ describe('lectura del comprobante (funciones puras)', () => {
     expect(fechaISO('24 dic.', hoy)).toBeNull();
     expect(fechaISO('31/02/2026', hoy)).toBeNull();
   });
+  it('elige la categoría por lo escrito junto a la foto, sin adivinar', () => {
+    const cats = [{ id: 'c1', nombre: 'Alimentos' }, { id: 'c2', nombre: 'Pasajes' }];
+    const atajos = [{ nombre: 'Taxis', categoria_id: 'c2' }];
+    expect(categoriaPorNota('pasaje al centro', cats, atajos)).toBe('c2');
+    expect(categoriaPorNota('Taxi', cats, atajos)).toBe('c2');
+    expect(categoriaPorNota('alimentos del día', cats, atajos)).toBe('c1');
+    expect(categoriaPorNota('colectivo', cats, atajos)).toBeNull();
+  });
   it('reconoce el medio y extrae el JSON aunque venga con texto alrededor', () => {
     expect(medioDe('Yape')).toBe('yape');
     expect(medioDe('PLIN')).toBe('plin');
@@ -39,22 +48,26 @@ describe('lectura del comprobante (funciones puras)', () => {
   });
   it('deja vacío lo que no se lee y no convierte dólares', () => {
     const l = interpretarLectura('{"es_comprobante":true,"monto":"25.00","moneda":"USD","fecha":"","contraparte":"Tienda Prueba","medio":"tarjeta de crédito","sentido":"pago","operacion":"00123"}', '2026-12-25');
-    expect(l).toMatchObject({ comprobante: true, monto: null, moneda: 'USD', fecha: null, contraparte: 'Tienda Prueba', medio: 'credito', tipo: 'gasto', operacion: '00123' });
+    expect(l).toMatchObject({ comprobante: true, monto: null, moneda: 'USD', fecha: null, contraparte: 'Tienda Prueba', medio: 'credito', tipo: 'gasto', operacion: '00123', detalle: null });
+    // Un comprobante de servicio como el de la captura de Yape: «S/ 91.1».
+    const y = interpretarLectura('{"es_comprobante":true,"monto":"S/ 91.1","moneda":"PEN","fecha":"25 dic. 2026","contraparte":"Empresa de Agua","medio":"Yape","sentido":"pago","operacion":"00000001","detalle":"Consumo de Agua"}', '2026-12-25');
+    expect(y).toMatchObject({ monto: 9110, fecha: '2026-12-25', medio: 'yape', tipo: 'gasto', detalle: 'Consumo de Agua' });
     expect(interpretarLectura('no pude', '2026-12-25')).toMatchObject({ monto: null, fecha: null, tipo: null });
   });
 });
 
 let server: any;
 let cookie = '';
-const clave = createHash('sha256').update(`stark-os:telegram:${TEST_TELEGRAM_TOKEN}`).digest('base64url');
-const webhook = (update: unknown) =>
-  fetch(`${server.url}/api/telegram`, {
+const clave = createHash('sha256').update(`stark-os:reactor-telegram:${TEST_REACTOR_BOT_TOKEN}`).digest('base64url');
+const claveArc = createHash('sha256').update(`stark-os:telegram:${TEST_TELEGRAM_TOKEN}`).digest('base64url');
+const webhook = (update: unknown, ruta = '/api/reactor-telegram', secreto = clave) =>
+  fetch(`${server.url}${ruta}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Telegram-Bot-Api-Secret-Token': clave },
+    headers: { 'Content-Type': 'application/json', 'X-Telegram-Bot-Api-Secret-Token': secreto },
     body: JSON.stringify(update),
   }).then((r) => r.status);
 const chat = { id: Number(TEST_TELEGRAM_CHAT), type: 'private' };
-const foto = (n: number) => ({ update_id: n, message: { message_id: n, chat, photo: [{ file_id: `f-${n}-s`, file_size: 2 }, { file_id: `f-${n}-l`, file_size: 4 }] } });
+const foto = (n: number, caption?: string) => ({ update_id: n, message: { message_id: n, chat, ...(caption ? { caption } : {}), photo: [{ file_id: `f-${n}-s`, file_size: 2 }, { file_id: `f-${n}-l`, file_size: 4 }] } });
 const texto = (n: number, t: string) => ({ update_id: n, message: { message_id: n, chat, text: t } });
 const toque = (n: number, data: string) => ({ update_id: n, callback_query: { id: `cb-${n}`, from: { id: chat.id }, data, message: { message_id: 900, chat } } });
 const llamar = (path: string, init: RequestInit = {}) =>
@@ -73,6 +86,17 @@ beforeAll(async () => {
 afterAll(() => server?.stop());
 
 describe('bot de pagos con foto', () => {
+  it('es un bot propio: exige su clave, y el bot de ARC no registra fotos', async () => {
+    expect(await webhook(foto(90), '/api/reactor-telegram', claveArc)).toBe(401);
+    const antes = tg().length;
+    expect(await webhook(foto(91), '/api/telegram', claveArc)).toBe(200);
+    const nuevos = tg().slice(antes);
+    expect(nuevos).toHaveLength(1);
+    expect(nuevos[0].cuerpo.text).toContain('bot de REACTOR');
+    expect((nuevos[0] as any).url).toContain(TEST_TELEGRAM_TOKEN);
+    expect(server.ediciones.vision).toHaveLength(0);
+  });
+
   it('sin REACTOR configurado pide configurarlo y no llama al modelo', async () => {
     expect(await webhook(foto(1))).toBe(200);
     expect(tg().at(-1)!.cuerpo.text).toContain('Primero configura REACTOR');
@@ -80,6 +104,7 @@ describe('bot de pagos con foto', () => {
   });
 
   it('lee la foto, pide lo que falta y guarda solo tras confirmar, una sola vez', async () => {
+    const antesBot = tg().length;
     const r = await llamar('/api/private/reactor/configurar', {
       method: 'POST',
       body: JSON.stringify({
@@ -91,14 +116,16 @@ describe('bot de pagos con foto', () => {
       }),
     });
     expect(r.status).toBe(201);
-    server.ediciones.visionTexto = 'Listo: {"es_comprobante":true,"monto":"S/ 38.90","moneda":"PEN","fecha":"","contraparte":"Bodega Ejemplo","medio":"Yape","sentido":"pago","operacion":"A0001"}';
+    server.ediciones.visionTexto = 'Listo: {"es_comprobante":true,"monto":"S/ 38.9","moneda":"PEN","fecha":"","contraparte":"Agua Ejemplo","medio":"Yape","sentido":"pago","operacion":"A0001","detalle":"Consumo de Agua"}';
     expect(await webhook(foto(2))).toBe(200);
     // Descargó la foto más grande y la mandó al modelo; la foto no queda guardada en la base.
     expect(tg().some((t) => t.metodo === 'getFile' && t.cuerpo.file_id === 'f-2-l')).toBe(true);
     expect(server.ediciones.vision).toHaveLength(1);
     const f0 = ficha();
     expect(f0.text).toContain('S/ 38.90');
-    expect(f0.text).toContain('A Bodega Ejemplo');
+    expect(f0.text).toContain('Agua Ejemplo · Consumo de Agua');
+    // Todo lo envía el bot de REACTOR, nunca el de ARC.
+    expect(tg().slice(antesBot).every((t: any) => t.url.includes(TEST_REACTOR_BOT_TOKEN))).toBe(true);
     expect(f0.text).toContain('fecha sin leer');
     expect(f0.text).toMatch(/Falta la fecha, la cuenta y la categoría/);
 
@@ -113,6 +140,9 @@ describe('bot de pagos con foto', () => {
     await webhook(texto(7, '31/12/2099')); // futura: se rechaza
     expect(tg().at(-1)!.cuerpo.text).toContain('No entendí la fecha');
     await webhook(texto(8, 'ayer'));
+    await webhook(toque(81, botonCon('Concepto')));
+    expect(tg().at(-1)!.cuerpo.text).toContain('Ahora dice: «Agua Ejemplo · Consumo de Agua»');
+    await webhook(texto(82, '+ recibo de noviembre'));
     expect(borrador().esperando).toBeNull();
     expect(ficha().text).toContain('Todo listo');
 
@@ -120,16 +150,23 @@ describe('bot de pagos con foto', () => {
     const b = borrador();
     expect(b.estado).toBe('guardado');
     const movs = server.sql("SELECT tipo, monto, concepto, medio, origen, cliente_id FROM reactor_movimiento WHERE origen = 'foto'");
-    expect(movs).toEqual([{ tipo: 'gasto', monto: 3890, concepto: 'A Bodega Ejemplo', medio: 'yape', origen: 'foto', cliente_id: `foto-${b.id}` }]);
+    expect(movs).toEqual([{ tipo: 'gasto', monto: 3890, concepto: 'Agua Ejemplo · Consumo de Agua · recibo de noviembre', medio: 'yape', origen: 'foto', cliente_id: `foto-${b.id}` }]);
     // Un toque repetido no duplica el movimiento.
     await webhook(toque(10, `r:s:${b.id}`));
     expect(server.sql("SELECT COUNT(*) AS n FROM reactor_movimiento WHERE origen = 'foto'")[0].n).toBe(1);
     expect(server.sql('SELECT * FROM reactor_foto')[0].datos).not.toContain('base64');
+    // Escribir al bot sin un borrador pendiente muestra la ayuda.
+    await webhook(texto(83, 'hola'));
+    expect(tg().at(-1)!.cuerpo.text).toContain('Soy el bot de REACTOR');
   });
 
-  it('avisa si el número de operación ya se guardó y permite descartar', async () => {
+  it('avisa si el número de operación ya se guardó, propone la cuenta y categoría de la última vez y permite descartar', async () => {
     expect(await webhook(foto(11))).toBe(200);
-    expect(ficha().text).toContain('mismo número de operación');
+    const f = ficha();
+    expect(f.text).toContain('mismo número de operación');
+    expect(f.text).toContain('Cuenta: Banco Prueba');
+    expect(f.text).toContain('Categoría: Alimentos');
+    expect(f.text).toContain('último pago a la misma contraparte');
     await webhook(toque(12, botonCon('Descartar')));
     expect(borrador().estado).toBe('descartado');
     expect(server.sql("SELECT COUNT(*) AS n FROM reactor_movimiento WHERE origen = 'foto'")[0].n).toBe(1);
@@ -144,6 +181,34 @@ describe('bot de pagos con foto', () => {
     await webhook(toque(14, botonCon('Monto')));
     await webhook(texto(15, '37,40'));
     expect(ficha().text).toContain('S/ 37.40');
+  });
+
+  it('lo escrito junto a la foto es el concepto, elige la categoría y se recuerda la próxima vez', async () => {
+    server.ediciones.visionTexto = '{"es_comprobante":true,"monto":"S/ 8","moneda":"PEN","fecha":"23 dic. 2026","contraparte":"Persona Ejemplo","medio":"Yape","sentido":"pago","operacion":"B0001","detalle":""}';
+    await webhook(foto(20, 'pasaje'));
+    let f = ficha();
+    expect(f.text).toContain('Pasaje · Persona Ejemplo');
+    expect(f.text).toContain('Categoría: Pasajes');
+    expect(f.text).toContain('Elegí la categoría por lo que escribiste');
+    // «colectivo» no es una categoría: no se adivina; se elige a mano y queda aprendido.
+    server.ediciones.visionTexto = server.ediciones.visionTexto.replace('B0001', 'B0002');
+    await webhook(foto(21, 'colectivo'));
+    f = ficha();
+    expect(f.text).toContain('Colectivo · Persona Ejemplo');
+    expect(f.text).toContain('Categoría: elige abajo');
+    await webhook(toque(22, botonCon('Pasajes')));
+    await webhook(toque(23, botonCon('Banco Prueba')));
+    await webhook(toque(24, botonCon('Guardar')));
+    expect(borrador().estado).toBe('guardado');
+    server.ediciones.visionTexto = server.ediciones.visionTexto.replace('B0002', 'B0003');
+    await webhook(foto(25, 'Colectivo'));
+    f = ficha();
+    expect(f.text).toContain('Categoría: Pasajes');
+    expect(f.text).toContain('la última vez que escribiste');
+    // Sin texto y sin detalle, sugiere escribir para qué fue.
+    server.ediciones.visionTexto = server.ediciones.visionTexto.replace('B0003', 'B0004');
+    await webhook(foto(26));
+    expect(ficha().text).toContain('escribe junto a la foto para qué fue');
   });
 
   it('si se agota la lectura gratuita lo dice y no crea borrador', async () => {

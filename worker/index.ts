@@ -21,6 +21,7 @@ import { rutasReactor } from './reactor';
 import { rutasArgos } from './argos';
 import { rutasArgosMail } from './argos-mail';
 import { motorArgosBot, rutaArgosTelegram } from './argos-bot';
+import { rutaReactorTelegram } from './reactor-foto';
 import { moverAlAlmacen } from './argos-almacen';
 import { avisoRevisionSemanal, rutasRevision } from './revision';
 import { pregenerarAudios, rutasIngles, sincronizarIngles } from './ingles';
@@ -110,6 +111,7 @@ export default {
       if (path.startsWith('/api/auth/')) return await handleAuth(request, env, path);
       if (path === '/api/telegram') return await rutaTelegram(request, env);
       if (path === '/api/argos-telegram') return await rutaArgosTelegram(request, env);
+      if (path === '/api/reactor-telegram') return await rutaReactorTelegram(request, env);
       if (path.startsWith('/api/argos-mail/')) return (await rutasArgosMail(request, env, path))!;
       if (path.startsWith('/api/')) return error(404, 'not_found', 'public', 'Ruta no encontrada.');
       return env.ASSETS.fetch(request);

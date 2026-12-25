@@ -16,14 +16,16 @@ export interface Lectura {
   medio: MedioFoto | null;
   tipo: 'gasto' | 'ingreso' | null;
   operacion: string | null;
+  /** Qué se pagó, si el comprobante lo dice (p. ej. «Consumo de Agua»). */
+  detalle: string | null;
 }
 
 export const MODELO_VISION = '@cf/meta/llama-3.2-11b-vision-instruct';
 
 export const PROMPT_LECTURA = `Lee esta imagen. Puede ser la captura de un pago de Yape o Plin, una constancia de transferencia bancaria, un voucher de tarjeta o una boleta, casi siempre del Perú.
 Responde SOLO con un objeto JSON, sin texto antes ni después, con estas claves:
-{"es_comprobante": true o false, "monto": "el importe tal como aparece, con su símbolo", "moneda": "PEN", "USD" o "", "fecha": "la fecha tal como aparece", "contraparte": "a quién se pagó o quién pagó, tal como aparece", "medio": "yape", "plin", "transferencia", "tarjeta", "efectivo", "otro" o "", "sentido": "pago" si la persona pagó o envió dinero, "cobro" si lo recibió, o "", "operacion": "el número de operación tal como aparece"}
-Reglas: copia los datos exactamente como se ven. Si un dato no se ve con claridad, deja la cadena vacía. No inventes ni calcules nada.`;
+{"es_comprobante": true o false, "monto": "el importe tal como aparece, con su símbolo", "moneda": "PEN", "USD" o "", "fecha": "la fecha tal como aparece", "contraparte": "a quién se pagó o quién pagó, tal como aparece", "medio": "yape", "plin", "transferencia", "tarjeta", "efectivo", "otro" o "", "sentido": "pago" si la persona pagó o envió dinero, "cobro" si lo recibió, o "", "operacion": "el número de operación tal como aparece", "detalle": "qué se pagó si el comprobante lo dice (servicio, producto, mensaje o descripción), por ejemplo Consumo de Agua"}
+Reglas: copia los datos exactamente como se ven. Si un dato no se ve con claridad, deja la cadena vacía. No inventes ni calcules nada. No copies nombres de titulares, DNI, códigos de cliente ni números de tarjeta o de cuenta.`;
 
 const MAX_CENTIMOS = 10_000_000; // S/ 100,000.00, el mismo tope que REACTOR
 
@@ -142,5 +144,6 @@ export function interpretarLectura(respuesta: string, hoy: string): Lectura {
     medio: medioDe(o.medio),
     tipo: /cobr|recib/.test(sentido) ? 'ingreso' : /pag|envi/.test(sentido) ? 'gasto' : null,
     operacion,
+    detalle: corto(o.detalle, 40),
   };
 }
