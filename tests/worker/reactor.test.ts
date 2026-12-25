@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startServer } from '../server.mjs';
 import { calendarioMes, estadoSobre, finDeMes, hoyLima, ocurrencias, semanasDelMes, sumarDias, type Compromiso } from '../../worker/reactor-calculo';
 
-let server: { url: string; stop: () => void; crearSesion: () => string };
+let server: { url: string; stop: () => void; crearSesion: () => string; ahora: () => number };
 let cookie = '';
 
 const llamar = (path: string, init: RequestInit = {}, conSesion = true) =>
@@ -16,11 +16,14 @@ const enviar = (path: string, method: string, body: unknown, extra: RequestInit 
 const estado = async () => (await llamar('/api/private/reactor')).body;
 const uid = () => crypto.randomUUID();
 
-const hoy = hoyLima();
+// Cerca de la medianoche de Lima el Worker de pruebas corre con el reloj atrasado (ver tests/server.mjs):
+// «hoy» se calcula con su misma hora en cuanto arranca.
+let hoy = hoyLima();
 let ids: Record<string, string> = {};
 
 beforeAll(async () => {
   server = await startServer(8805);
+  hoy = hoyLima(server.ahora());
   cookie = server.crearSesion();
 }, 120_000);
 afterAll(() => server?.stop());

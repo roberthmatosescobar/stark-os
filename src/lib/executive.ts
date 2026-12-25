@@ -111,21 +111,21 @@ export const SEMANA_1_IA: { id: string; titulo: string; nota?: string }[] = [
   { id: 'SAI-007', titulo: 'Consolidación de la semana 1', nota: 'Jornada de consolidación' },
 ];
 
-/** Malla de 6 meses aprobada el 12 de diciembre de 2026: 13 bloques de 2 semanas, 7 clases de 180 min por semana. */
+/** Malla de 6 meses aprobada el 12 de diciembre de 2026 y desplazada al reinicio del 28 de diciembre: 13 bloques de 2 semanas, 7 clases de 180 min por semana. */
 export const MALLA_IA: Bloque[] = [
-  ['14–27 dic', 'Diagnóstico e inducción'],
-  ['28 dic–10 ene', 'Fundamentos de IA'],
-  ['11–24 ene', 'IA generativa y LLM'],
-  ['25 ene–7 feb', 'Herramientas de IA'],
-  ['8–21 feb', 'Gobernanza y seguridad'],
-  ['22 feb–7 mar', 'Programación y arquitectura'],
-  ['8–21 mar', 'Agentes de IA y flujos'],
-  ['22 mar–4 abr', 'RAG y sistemas avanzados'],
-  ['5–18 abr', 'IA en la gestión'],
-  ['19 abr–2 may', 'Estrategia digital'],
-  ['3–16 may', 'Economía de la IA'],
-  ['17–30 may', 'Inteligencia estratégica'],
-  ['31 may–13 jun', 'Liderazgo y marca personal'],
+  ['28 dic–10 ene', 'Diagnóstico e inducción'],
+  ['11–24 ene', 'Fundamentos de IA'],
+  ['25 ene–7 feb', 'IA generativa y LLM'],
+  ['8–21 feb', 'Herramientas de IA'],
+  ['22 feb–7 mar', 'Gobernanza y seguridad'],
+  ['8–21 mar', 'Programación y arquitectura'],
+  ['22 mar–4 abr', 'Agentes de IA y flujos'],
+  ['5–18 abr', 'RAG y sistemas avanzados'],
+  ['19 abr–2 may', 'IA en la gestión'],
+  ['3–16 may', 'Estrategia digital'],
+  ['17–30 may', 'Economía de la IA'],
+  ['31 may–13 jun', 'Inteligencia estratégica'],
+  ['14–27 jun', 'Liderazgo y marca personal'],
 ].map(([etiqueta, titulo], i) => ({ n: i + 1, etiqueta, titulo }));
 
 export const PROGRAMAS: Record<'SEA' | 'SAI', Programa> = {
