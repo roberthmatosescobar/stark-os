@@ -1,4 +1,4 @@
-// 0.18 Hoy: la primera pantalla. Lo que toca hoy (ARC), las clases en curso, tu Disponible (REACTOR) y tres titulares.
+// 0.18 Hoy: la primera pantalla. Lo que toca hoy (ARC), lo urgente de CAENE (ARGOS), las clases en curso, tu Disponible (REACTOR) y tres titulares.
 // Las noticias completas están en Inteligencia; aquí solo un resumen para no empezar el día con ruido.
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useRouter } from '../lib/router';
@@ -10,6 +10,7 @@ import { usePublico } from '../components/EstadoEdicion';
 import type { RespuestaEdicion } from '../lib/noticias';
 import { api } from '../lib/api';
 import { BASE, diaMes, soles, useOculto, type Estado } from '../lib/reactor';
+import type { SeguimientoArgos } from '../lib/argos';
 
 type Carga<T> = { estado: 'cargando' | 'ok' | 'sin_sesion' | 'error'; datos: T | null };
 
@@ -180,6 +181,68 @@ function ClaseDeHoy({ p, r }: { p: Programa; r: Resumen }) {
 }
 
 /** REACTOR (0.20): cuánto puedes gastar hoy. Fuera de REACTOR los montos empiezan ocultos: se ven con un toque. */
+/** Quien usa STARK OS: sus pendientes de CAENE van primero; los del equipo, en una línea. */
+const DUENO = 'Roberth';
+
+/** CAENE hoy: pagos y plazos por hacer, lo que te toca responder y tus compromisos vencidos (ARGOS). */
+function CaeneDeHoy() {
+  const { estado, datos: s } = useCarga<SeguimientoArgos>(() => api.get<SeguimientoArgos>('/api/private/argos/seguimiento'));
+  if (estado !== 'ok' || !s) return null;
+  const porHacer = s.sin_respuesta.filter((p) => p.motivo === 'accion');
+  const tuyos = s.sin_respuesta.filter((p) => p.motivo !== 'accion' && p.responsables.includes(DUENO));
+  const compromisos = s.compromisos.filter((c) => c.responsable.startsWith(DUENO) && (c.nivel === 'critico' || c.nivel === 'atrasado' || c.nivel === 'hoy'));
+  const equipo = Object.entries(s.por_responsable)
+    .filter(([n]) => n !== DUENO)
+    .map(([n, x]) => [n, x.sin_respuesta + x.atrasados + x.criticos] as const)
+    .filter(([, k]) => k > 0);
+  const nada = !porHacer.length && !tuyos.length && !compromisos.length;
+  const destino = (grupo: string | null) => (grupo ? `/argos?org=${encodeURIComponent(grupo)}` : '/argos');
+  return (
+    <Tarjeta
+      titulo="CAENE · Seguimiento"
+      accion={
+        <Link to="/argos" className="text-[14px] font-medium text-accent">
+          Ver todo
+        </Link>
+      }
+    >
+      {nada ? <p className="mt-2 text-[15px] text-muted">Nada urgente de tu lado hoy.</p> : null}
+      <ul className="mt-1 divide-y divide-white/5">
+        {porHacer.map((p) => (
+          <li key={p.hilo}>
+            <Link to={destino(p.grupo)} className="block py-2">
+              <span className="block text-[12px] font-semibold uppercase tracking-wide" style={{ color: 'var(--arc-p3)' }}>
+                Por hacer · pago o plazo
+              </span>
+              <span className="block text-[15px] leading-snug">{p.asunto}</span>
+            </Link>
+          </li>
+        ))}
+        {compromisos.slice(0, 3).map((c) => (
+          <li key={c.id}>
+            <Link to={destino(c.grupo)} className="block py-2">
+              <span className="block text-[12px] text-muted">{c.nivel === 'hoy' ? 'Vence hoy' : 'Compromiso vencido'} · {c.nombre}</span>
+              <span className="block text-[15px] leading-snug">{c.descripcion}</span>
+            </Link>
+          </li>
+        ))}
+        {tuyos.slice(0, 3).map((p) => (
+          <li key={p.hilo}>
+            <Link to={destino(p.grupo)} className="block py-2">
+              <span className="block text-[12px] text-muted">
+                Te toca responder · {p.dias_habiles} {p.dias_habiles === 1 ? 'día hábil' : 'días hábiles'} · {p.nombre ?? p.de}
+              </span>
+              <span className="block text-[15px] leading-snug">{p.asunto}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {tuyos.length > 3 ? <p className="mt-1 text-[13px] text-muted">Y {tuyos.length - 3} más tuyos en ARGOS.</p> : null}
+      {equipo.length ? <p className="mt-2 text-[13px] text-muted">Equipo: {equipo.map(([n, k]) => `${n} ${k}`).join(' · ')}</p> : null}
+    </Tarjeta>
+  );
+}
+
 function DisponibleDeHoy() {
   const { estado, datos: e } = useCarga<Estado>(() => api.get<Estado>(BASE));
   const [oculto, alternar] = useOculto(true);
@@ -276,6 +339,7 @@ export function Hoy() {
         <p className="mt-2 text-[16px] text-muted">{saludo(horaDeLima())}. Esto es lo que te toca.</p>
       </header>
       <Pendientes />
+      <CaeneDeHoy />
       <ClasesDeHoy />
       <DisponibleDeHoy />
       <Titulares />
