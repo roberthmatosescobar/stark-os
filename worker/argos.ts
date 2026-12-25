@@ -71,7 +71,7 @@ export async function seguimiento(env: Env, hoy = hoyLima()) {
     env.DB.prepare("SELECT id, grupo, tipo, descripcion, fecha, monto_c, moneda, estado, responsable, parte FROM ar_obligacion WHERE estado IN ('pendiente','sin_verificar') AND fecha IS NOT NULL").all<
       Record<string, any>
     >(),
-    env.DB.prepare('SELECT hilo, direccion, fecha, masivo, responsable, grupo, asunto, de_correo, dominio FROM ar_correo WHERE fecha >= ?')
+    env.DB.prepare('SELECT hilo, direccion, fecha, masivo, responsable, grupo, asunto, de_correo, dominio, extracto, para, etiquetas FROM ar_correo WHERE fecha >= ?')
       .bind(new Date(Date.parse(hoy) - 120 * 864e5).toISOString())
       .all<CorreoHilo>(),
     env.DB.prepare('SELECT inicio, fin, estado, detalle FROM ar_mail_corrida ORDER BY inicio DESC LIMIT 1').first<Record<string, unknown>>(),

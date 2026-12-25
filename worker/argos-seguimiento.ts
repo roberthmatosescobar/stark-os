@@ -60,6 +60,9 @@ export interface CorreoHilo {
   asunto: string | null;
   de_correo: string | null;
   dominio: string | null;
+  extracto?: string | null;
+  para?: string | null;
+  etiquetas?: string | null;
 }
 
 export interface SinRespuesta {
@@ -77,9 +80,41 @@ export interface SinRespuesta {
 /** Remitentes automáticos: nunca esperan respuesta. */
 const AUTOMATICO = /(^|[._-])(no-?reply|do-?not-?reply|noresponder|no-?responder|notificaciones?|notifications?|mailer-daemon|postmaster|alertas?|newsletter|boletin)([._-]|@)/i;
 
+const ASUNTO_AUTOMATICO = /^\s*(respuesta autom[aá]tica|autom[aá]tica:|out of office|fuera de (la )?oficina|auto(matic)?[- ]?reply|sistema de recepci[oó]n|ebiz\b)|^invitaci[oó]n:.*@/i;
+const REACCION = /reacted to your message|reaccion[oó] a trav[eé]s de|^\s*\[like\]/i;
+const AVISO_SEGURIDAD = /🚨[^.]*\.[^.]*\.[^.]*\./;
+/** Cierre de conversación: «gracias», «recibido», «conforme», «nos vemos»… */
+const CIERRE = /^(hola[^.!]{0,40}[,.!]?\s*)?((muchas |mil )?gracias|recibido|conforme|perfecto|listo|ok\b|de acuerdo|excelente|genial|entendido|confirmamos la recepci[oó]n|hemos tomado nota|nos vemos|quedamos as[ií]|todo ok)/i;
+/** Entrega de lo que CAENE pidió: no espera respuesta salvo que además pida algo. */
+const ENTREGA = /(env[ií]o|adjunto|comparto|te paso|les paso|detallo|remito|se remite|he compartido).{0,50}(informaci[oó]n|datos|documento|constancia|contrato|material)|datos solicitados|informaci[oó]n solicitada/i;
+/** Pedido explícito a CAENE. */
+const PIDE =
+  /favor de|podr[ií]an|podr[ií]as|podr[aá]s|me ayudas|nos ayudas|quedo atent|quedamos atent|sin respuesta|sin tener respuesta|solicito|solicitamos|les solicit|te solicit|agradecer[eé]|agradeceremos|necesitamos|necesito|requerimos|requiero|pendiente de|recordatorio|confirmar(nos|me)?\b|cu[eé]ntame|cu[eé]ntenos|env[ií]en|env[ií]a(me|nos)|enviar(nos|me)|hacerme llegar|hacernos llegar|completar|firmar|revisar|comp[aá]rte(me|nos)/i;
+
+/** Lo que escribió el remitente, sin la cita del correo anterior ni la publicidad del celular. */
+export function textoPropio(t: string | null | undefined): string {
+  const s = String(t ?? '').replace(AVISO_SEGURIDAD, '');
+  const i = s.search(/(\bEl\s.{3,80}(escribi[oó]|wrote)|\bOn\s.{3,80}wrote|\bDe:\s|\bFrom:\s|_{8,}|-{3,}\s*(Mensaje original|Original Message|Forwarded)|Enviado desde mi|Obtener Outlook|Get Outlook)/i);
+  return (i >= 0 ? s.slice(0, i) : s).replace(/\s+/g, ' ').trim();
+}
+
+/** ¿El último correo de la empresa espera algo de CAENE? Los cierres, entregas, reacciones y respuestas automáticas no. */
+export function esperaRespuesta(c: Pick<CorreoHilo, 'asunto' | 'extracto' | 'etiquetas'>): boolean {
+  if (ASUNTO_AUTOMATICO.test(c.asunto ?? '') || REACCION.test(c.extracto ?? '')) return false;
+  if (c.extracto == null) return true; // sin texto no se puede descartar
+  const texto = textoPropio(c.extracto);
+  const pide = PIDE.test(texto);
+  if (pide) return true;
+  // Una OC, OS, HES, contrato o acta que llega siempre pide una acción de CAENE (aceptar, facturar, firmar).
+  if (/"(oc|os|hes|contrato|acta)"/.test(c.etiquetas ?? '') && !CIERRE.test(texto)) return true;
+  if (CIERRE.test(texto) || ENTREGA.test(texto)) return false;
+  return /[¿?]/.test(texto);
+}
+
 /** Hilos esperando respuesta de CAENE (el mismo correo puede haber llegado a varios buzones: todos sus dueños responden). */
 export function sinRespuesta(correos: CorreoHilo[], hoy: string, minimo = 2): SinRespuesta[] {
   const por = new Map<string, CorreoHilo[]>();
+  const salientes = correos.filter((c) => c.direccion === 'saliente');
   for (const c of correos) (por.get(c.hilo) ?? por.set(c.hilo, []).get(c.hilo)!).push(c);
   const out: SinRespuesta[] = [];
   for (const [hilo, lista] of por) {
@@ -92,6 +127,13 @@ export function sinRespuesta(correos: CorreoHilo[], hoy: string, minimo = 2): Si
     // mesa de partes y correos internos no son pendientes.
     const conEmpresa = !!ultimo.grupo || (!!ultimo.dominio && lista.some((c) => c.direccion === 'saliente'));
     if (!conEmpresa) continue;
+    if (!esperaRespuesta(ultimo)) continue;
+    // Cruce entre buzones y asuntos: si cualquier socio le escribió a esa empresa después, la conversación sigue viva.
+    const dom = ultimo.dominio;
+    const contestado = salientes.some(
+      (c) => c.fecha > ultimo.fecha && ((!!dom && (c.dominio === dom || (c.para ?? '').includes(`@${dom}`))) || (!!ultimo.grupo && c.grupo === ultimo.grupo)),
+    );
+    if (contestado) continue;
     const dh = diasHabiles(ultimo.fecha, hoy);
     if (dh < minimo) continue;
     // Todas las copias del último mensaje (mismo minuto) llegan a sus buzones: esos dueños son los responsables.
