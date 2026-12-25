@@ -94,10 +94,13 @@ describe('Seguimiento: lo que CAENE no puede olvidar (puro)', () => {
       [
         e({ hilo: 'pago', fecha: '2026-12-24T14:00:00Z', asunto: 'Fwd: Enlace de pago disponible para la compra de boletos', de_correo: 'agente@agencia.test', dominio: 'agencia.test', extracto: 'Hola, el link de pago para que tengas visibilidad.' }),
         e({ hilo: 'publi', asunto: '¡Crea tu primer link de pago!', de_correo: 'info@pagos.test', dominio: 'pagos.test', extracto: 'Descubre cómo cobrar con un link de pago.', masivo: 1 }),
+        e({ hilo: 'agencia', fecha: '2026-12-22T10:00:00Z', asunto: 'Re: Solicitud de pasajes CAENE', de_correo: 'agente@agencia.test', dominio: 'agencia.test', extracto: 'Te comparto los tickets.' }),
+        e({ hilo: 'personal', asunto: 'AVISO DE VENCIMIENTO DE CUOTA - programa de estudios', de_correo: 'pagos@universidad.test', dominio: 'universidad.test', extracto: 'Su cuota vence el 30 de diciembre.' }),
       ] as any,
       '2026-12-24',
     );
-    expect(r.map((x) => [x.hilo, x.motivo, x.nivel])).toEqual([['pago', 'accion', 'critico']]);
+    expect(r.filter((x) => x.motivo === 'accion').map((x) => [x.hilo, x.nivel])).toEqual([['pago', 'critico']]); // la cuota personal no aparece
+    expect(r.map((x) => x.hilo)).not.toContain('personal');
   });
   it('en un auspicio, el traspaso a otra persona queda en manos de CAENE; un «gracias, recibido» no', () => {
     const base = { grupo: 'G9', de_correo: 'gerente@instituto.test', dominio: 'instituto.test' };

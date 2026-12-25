@@ -149,8 +149,11 @@ export function sinRespuesta(correos: CorreoHilo[], hoy: string, minimo = 2): Si
   const salientes = correos.filter((c) => c.direccion === 'saliente');
   // Organizaciones conocidas por su dominio base: si pe.ey.com es de una organización de ARGOS, mx.ey.com también.
   const grupoBase = new Map<string, string>();
+  // Empresas con las que hay temas de CAENE (su nombre aparece en algún correo con ellas): lo demás es personal.
+  const conCaene = new Set<string>();
   for (const c of correos) {
     const b = dominioBase(c.dominio);
+    if (c.dominio && /caene/i.test(`${c.asunto ?? ''} ${c.extracto ?? ''}`)) conCaene.add(c.dominio);
     if (b && c.grupo && !grupoBase.has(b)) grupoBase.set(b, c.grupo);
     (por.get(c.hilo) ?? por.set(c.hilo, []).get(c.hilo)!).push(c);
   }
@@ -161,7 +164,9 @@ export function sinRespuesta(correos: CorreoHilo[], hoy: string, minimo = 2): Si
     if (ultimo.direccion !== 'entrante') continue;
     const base = dominioBase(ultimo.dominio);
     const grupo = ultimo.grupo ?? (base ? grupoBase.get(base) ?? null : null);
-    const accion = esAccion(ultimo) && !REACCION.test(ultimo.extracto ?? '');
+    // Solo pagos y plazos de CAENE (pasajes, auspicios, facturas): nunca los personales de nadie (estudios, compras).
+    const deCaene = !!grupo || (!!ultimo.dominio && conCaene.has(ultimo.dominio));
+    const accion = deCaene && esAccion(ultimo) && !REACCION.test(ultimo.extracto ?? '');
     let motivo: 'pedido' | 'accion';
     if (accion) motivo = 'accion';
     else {
