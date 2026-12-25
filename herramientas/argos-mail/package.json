@@ -13,7 +13,8 @@
     "mailparser": "^3.7.2",
     "playwright": "^1.49.1",
     "pdfjs-dist": "4.10.38",
-    "@okathira/ghostpdl-wasm": "1.1.0"
+    "@okathira/ghostpdl-wasm": "1.1.0",
+    "fflate": "^0.8.4"
   },
   "overrides": {
     "htmlparser2": "^12.0.0",

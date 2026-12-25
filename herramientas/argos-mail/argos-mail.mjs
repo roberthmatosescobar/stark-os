@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { simpleParser } from 'mailparser';
 import { adjuntoUtil, carpetasPermitidas, clasificar, extracto, firma } from './clasificar.mjs';
+import { xmlsDeComprobantes } from './xml-comprobantes.mjs';
 import { aligerarPdf, seAligera } from './optimizar.mjs';
 import { carpetaDrive, hacerRespaldo, nuevaClave, restaurar, tocaRespaldo } from './respaldo.mjs';
 
@@ -248,6 +249,9 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
         const cc = (m.cc?.value ?? []).map((x) => x.address).filter(Boolean);
         const cab = Object.fromEntries([...(m.headers ?? new Map())].map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]));
         const c = clasificar({ carpeta, env, de, para, cc, asunto: m.subject ?? '', texto: m.text ?? '', adjuntos, cabeceras: cab });
+        // Un correo con el XML de una factura o nota de crédito es empresarial aunque te lo envíes a ti mismo.
+        const xmls = xmlsDeComprobantes(adjuntos);
+        if (!c.relevante && xmls.length) Object.assign(c, { relevante: true, motivo: 'comprobante electrónico', etiquetas: [...new Set([...c.etiquetas, 'factura'])] });
         r.revisados++;
         if (!c.relevante) {
           r.personales++;
@@ -300,6 +304,18 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
             }
             if (items.length) await api('POST', '/api/argos-mail/texto', { items }).catch((e) => log('  no se pudo enviar el texto de un PDF:', e.message));
           }
+          // Facturas y notas de crédito: el XML oficial (suelto o dentro del ZIP) va a ARGOS con el PDF del mismo correo.
+          if (xmls.length && !SIMULAR) {
+            const pdfs = utiles.map(({ sha, nombre }) => ({ sha, nombre }));
+            const rc = await api('POST', '/api/argos-mail/comprobantes', { items: xmls.map((xml) => ({ xml, pdfs })) }).catch((e) => {
+              log('  no se pudo enviar el XML de un comprobante:', e.message);
+              return null;
+            });
+            if (rc) {
+              r.comprobantes = (r.comprobantes ?? 0) + (rc.nuevos ?? 0);
+              if (rc.conflictos) log(`  ${rc.conflictos} comprobante(s) con datos distintos a los de ARGOS: quedaron para revisión`);
+            }
+          } else if (xmls.length) r.comprobantes = (r.comprobantes ?? 0) + xmls.length;
           r.enviados++;
         }
         hechos.add(uid);
@@ -326,7 +342,7 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
     return 'alerta_lectura';
   }
   corrida.buzones[correo] = r;
-  log(`${correo}: revisados ${r.revisados}, empresariales ${r.enviados}, personales descartados ${r.personales}, adjuntos ${r.adjuntos}${r.aligeradas ? `, propuestas aligeradas ${r.aligeradas}` : ""}${r.saltados?.length ? `, saltados ${r.saltados.length}` : ""}`);
+  log(`${correo}: revisados ${r.revisados}, empresariales ${r.enviados}, personales descartados ${r.personales}, adjuntos ${r.adjuntos}${r.aligeradas ? `, propuestas aligeradas ${r.aligeradas}` : ""}${r.comprobantes ? `, comprobantes desde XML ${r.comprobantes}` : ""}${r.saltados?.length ? `, saltados ${r.saltados.length}` : ""}`);
   return 'ok';
 }
 
