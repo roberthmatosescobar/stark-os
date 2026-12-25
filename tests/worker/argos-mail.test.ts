@@ -61,6 +61,28 @@ describe('Seguimiento (puro)', () => {
   });
 });
 
+describe('Seguimiento cruzado (puro)', () => {
+  const base = { direccion: 'entrante', masivo: 0, responsable: 'Socio Dos', grupo: 'G1', de_correo: 'ana@empresa.test', dominio: 'empresa.test' };
+  it('no es pendiente si la empresa cierra, entrega lo pedido, reacciona o responde sola', () => {
+    const casos = [
+      ['cierre', 'Muchas gracias, Franco. Te aviso cualquier duda. Saludos.'],
+      ['entrega', 'Estimado: Detallo los datos solicitados: 1. DNI 00000000 2. Placa ABC-123'],
+      ['reaccion', '[like] Ana Sintética reacted to your message: ____'],
+      ['recibido', 'Recibido, muchas gracias. El lun, 1 dic 2026, Socio Dos escribió: > ¿Pueden confirmar?'],
+    ] as const;
+    const r = sinRespuesta(casos.map(([hilo, extracto]) => ({ ...base, hilo, fecha: '2026-12-01T10:00:00Z', asunto: hilo, extracto })) as any, '2026-12-23');
+    expect(r).toEqual([]);
+    expect(sinRespuesta([{ ...base, hilo: 'auto', fecha: '2026-12-01T10:00:00Z', asunto: 'Respuesta automática: Re: Auspicio', extracto: 'Me encuentro fuera de oficina' }] as any, '2026-12-23')).toEqual([]);
+  });
+  it('sí es pendiente si la empresa pide algo y nadie de CAENE le escribió después, desde ningún buzón ni asunto', () => {
+    const pide = { ...base, hilo: 'contrato', fecha: '2026-12-01T10:00:00Z', asunto: 'RE: Propuesta 2027', extracto: 'Adjunto el contrato firmado. Por favor, podrían coordinar el recojo del ejemplar.' };
+    expect(sinRespuesta([pide] as any, '2026-12-23').map((x) => x.hilo)).toEqual(['contrato']);
+    // Otro socio le escribió a la empresa después, con otro asunto: ya está atendido.
+    const otro = { ...base, hilo: 'otro', direccion: 'saliente', responsable: 'Socio Tres', fecha: '2026-12-03T10:00:00Z', asunto: 'Recojo del contrato', para: '["ana@empresa.test"]' };
+    expect(sinRespuesta([pide, otro] as any, '2026-12-23')).toEqual([]);
+  });
+});
+
 describe('Cargos desde la firma (puro)', () => {
   it('toma la línea bajo el nombre como cargo y el teléfono; corta la respuesta citada', () => {
     const texto = 'Estimados, adjunto la OC.\n\nSaludos,\nAna María Sintética\nJefa de Compras\nEmpresa Sintética S.A.\nCel. +51 900 000 001\n\nEl lun, 1 dic 2026, Socio Dos escribió:\n> Hola Ana\n> Socio Dos\n> Director';
