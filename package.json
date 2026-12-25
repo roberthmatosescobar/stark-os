@@ -27,7 +27,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261207.1",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@okathira/ghostpdl-wasm": "^1.1.0",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.3.5",
