@@ -211,6 +211,32 @@ describe('bot de pagos con foto', () => {
     expect(ficha().text).toContain('escribe junto a la foto para qué fue');
   });
 
+  it('sugiere la categoría solo de tu lista, y pone la etiqueta que nombras', async () => {
+    server.ediciones.visionTexto = '{"es_comprobante":true,"monto":"S/ 9.40","moneda":"PEN","fecha":"19 dic. 2026","contraparte":"Tienda de Embutidos","medio":"Yape","sentido":"pago","operacion":"C0001","detalle":"","categoria":"Alimentos"}';
+    await webhook(foto(30));
+    let f = ficha();
+    expect(server.ediciones.vision.at(-1).prompt).toContain('"Alimentos", "Pasajes"');
+    expect(f.text).toContain('Categoría: Alimentos');
+    expect(f.text).toContain('Categoría sugerida por el comprobante');
+    // Una categoría que no existe en REACTOR no se usa.
+    server.ediciones.visionTexto = server.ediciones.visionTexto.replace('C0001', 'C0002').replace('"Alimentos"}', '"Salud"}');
+    await webhook(foto(31));
+    f = ficha();
+    expect(f.text).toContain('Categoría: elige abajo');
+    expect(f.text).not.toContain('sugerida');
+    // La etiqueta nombrada en el texto (Benji) se pone sola y se guarda con el movimiento.
+    const eid = crypto.randomUUID();
+    server.sql(`INSERT INTO reactor_etiqueta (id, nombre, archivada, creado) VALUES ('${eid}', 'Benji', 0, '2026-12-01T00:00:00Z')`);
+    server.ediciones.visionTexto = server.ediciones.visionTexto.replace('C0002', 'C0003');
+    await webhook(foto(32, 'almuerzo Benji'));
+    f = ficha();
+    expect(f.text).toContain('Etiqueta: Benji');
+    await webhook(toque(33, botonCon('Alimentos')));
+    await webhook(toque(34, botonCon('Banco Prueba')));
+    await webhook(toque(35, botonCon('Guardar')));
+    expect(server.sql(`SELECT etiqueta_id FROM reactor_movimiento WHERE cliente_id = 'foto-${borrador().id}'`)[0].etiqueta_id).toBe(eid);
+  });
+
   it('si se agota la lectura gratuita lo dice y no crea borrador', async () => {
     const antes = server.sql('SELECT COUNT(*) AS n FROM reactor_foto')[0].n;
     server.ediciones.visionModo = 'cuota';

@@ -9,7 +9,7 @@ import type { Env } from './env';
 import { error, json } from './http/headers';
 import { hoyLima, sumarDias } from './reactor-calculo';
 import { registrarMovimiento } from './reactor';
-import { MODELO_VISION, PROMPT_LECTURA, fechaISO, interpretarLectura, montoACentimos, type Lectura } from './reactor-foto-lectura';
+import { MODELO_VISION, promptLectura, fechaISO, interpretarLectura, montoACentimos, type Lectura } from './reactor-foto-lectura';
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const CADUCA_MS = 24 * 3_600_000;
@@ -34,6 +34,8 @@ interface Borrador {
   duplicado: boolean;
   /** Lo que escribiste junto a la foto (p. ej. «colectivo»): concepto y pista de categoría. */
   nota?: string | null;
+  /** Etiqueta de REACTOR nombrada en el texto de la foto (p. ej. Benji). */
+  etiqueta_id?: string | null;
 }
 
 interface Fila {
@@ -99,18 +101,18 @@ const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 type Resultado = { ok: true; texto: string } | { ok: false; motivo: 'cuota' | 'sin_servicio' | 'error' };
 
-async function leerImagen(env: Env, bytes: Uint8Array, mime: string): Promise<Resultado> {
+async function leerImagen(env: Env, bytes: Uint8Array, mime: string, categorias: string[]): Promise<Resultado> {
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   const imagen = `data:${mime};base64,${btoa(bin)}`;
   const mensajes = [
     { role: 'system', content: 'Extraes datos de comprobantes de pago. Respondes solo JSON. Nunca inventas datos.' },
-    { role: 'user', content: PROMPT_LECTURA },
+    { role: 'user', content: promptLectura(categorias) },
   ];
   try {
     if (env.WHISPER_API) {
       // Pruebas: el servidor simulado responde como el modelo.
-      const r = await fetch(`${env.WHISPER_API}/vision`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modelo: MODELO_VISION, bytes: bytes.length, mime }) });
+      const r = await fetch(`${env.WHISPER_API}/vision`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modelo: MODELO_VISION, bytes: bytes.length, mime, prompt: promptLectura(categorias) }) });
       if (r.status === 429) return { ok: false, motivo: 'cuota' };
       if (!r.ok) return { ok: false, motivo: 'error' };
       const t = ((await r.json()) as { response?: string }).response;
@@ -196,6 +198,9 @@ function faltantes(b: Borrador): string[] {
 
 async function ficha(env: Env, id: string, b: Borrador, nota?: string) {
   const { cuentas, categorias } = await opciones(env);
+  const etiquetasNombres = new Map(
+    b.etiqueta_id ? (await env.DB.prepare('SELECT id, nombre FROM reactor_etiqueta WHERE id = ?1').bind(b.etiqueta_id).all<{ id: string; nombre: string }>()).results.map((e) => [e.id, e.nombre]) : [],
+  );
   const nombre = (lista: { id: string; nombre: string }[], x: string | null) => lista.find((c) => c.id === x)?.nombre ?? null;
   b.cuentas = cuentas.slice(0, MAX_CUENTAS).map((c) => c.id);
   b.categorias = categorias.slice(0, MAX_CATEGORIAS).map((c) => c.id);
@@ -208,6 +213,7 @@ async function ficha(env: Env, id: string, b: Borrador, nota?: string) {
     b.medio ? `💳 ${NOMBRE_MEDIO[b.medio]}` : '',
     `🏦 Cuenta: ${nombre(cuentas, b.cuenta_id) ?? 'elige abajo'}`,
     b.tipo === 'gasto' ? `🗂 Categoría: ${nombre(categorias, b.categoria_id) ?? 'elige abajo'}` : '',
+    b.etiqueta_id ? `🏷 Etiqueta: ${etiquetasNombres.get(b.etiqueta_id) ?? '—'}` : '',
     b.lectura.operacion ? `#️⃣ Operación ${b.lectura.operacion}` : '',
   ].filter((l) => l !== '');
   if (b.lectura.moneda === 'USD') lineas.push('', '💵 El comprobante está en dólares. REACTOR registra en soles: toca ✏️ Monto y escribe el monto en soles que te cobraron.');
@@ -247,7 +253,7 @@ async function mostrar(env: Env, chatId: number, id: string, b: Borrador, espera
 export async function atenderFoto(env: Env, chatId: number, msg: any): Promise<void> {
   const archivo = elegirArchivo(msg);
   if (!archivo) return void (await enviar(env, chatId, '📷 Envíame la foto como imagen (JPG o PNG, hasta 4 MB).'));
-  const { cuentas } = await opciones(env);
+  const { cuentas, categorias } = await opciones(env);
   if (!cuentas.length) return void (await enviar(env, chatId, '⚙️ Primero configura REACTOR en la app (Mi espacio › REACTOR). Después podrás registrar pagos con una foto.'));
 
   // Limpieza: los borradores que no se guardaron se borran a los 7 días.
@@ -259,7 +265,7 @@ export async function atenderFoto(env: Env, chatId: number, msg: any): Promise<v
     else await enviar(env, chatId, texto);
   };
   if (!bytes) return terminar('No pude descargar la foto. Vuelve a enviarla, por favor.');
-  const r = await leerImagen(env, bytes, archivo.mime);
+  const r = await leerImagen(env, bytes, archivo.mime, categorias.map((c) => c.nombre));
   if (!r.ok)
     return terminar(
       r.motivo === 'cuota'
@@ -279,7 +285,6 @@ export async function atenderFoto(env: Env, chatId: number, msg: any): Promise<v
   // Lo que escribiste junto a la foto manda: es el concepto y la pista para la categoría.
   const nota = typeof msg.caption === 'string' && msg.caption.trim() ? msg.caption.trim().replace(/\s+/g, ' ').slice(0, 60) : null;
   const concepto = nota ? [mayuscula(nota), conceptoDe(lectura, tipo)].filter(Boolean).join(' · ').slice(0, 80) : conceptoDe(lectura, tipo);
-  const { categorias } = await opciones(env);
   const atajosFila = await env.DB.prepare("SELECT valor FROM reactor_config WHERE clave = 'atajos'").first<{ valor: string }>();
   let atajos: { nombre: string; categoria_id: string }[] = [];
   try {
@@ -308,6 +313,11 @@ export async function atenderFoto(env: Env, chatId: number, msg: any): Promise<v
         .bind(lectura.contraparte, tipo)
         .first<{ cuenta_id: string; categoria_id: string | null }>()
     : null);
+  // La categoría que sugiere el modelo solo vale si es exactamente una de las tuyas.
+  const sugerida = lectura.categoria ? (categorias.find((c) => normal(c.nombre) === normal(lectura.categoria!))?.id ?? null) : null;
+  // Etiqueta (p. ej. Benji) si la nombras en el texto de la foto.
+  const etiquetas = (await env.DB.prepare('SELECT id, nombre FROM reactor_etiqueta WHERE archivada = 0').all<{ id: string; nombre: string }>()).results;
+  const etiqueta = nota && tipo === 'gasto' ? (etiquetas.find((e) => palabras(e.nombre).some((p) => palabras(nota).some((w) => parecidas(w, p))))?.id ?? null) : null;
   const activa = (id: string | null | undefined) => (id && cuentas.some((c) => c.id === id) ? id : null);
   const b: Borrador = {
     lectura,
@@ -317,7 +327,9 @@ export async function atenderFoto(env: Env, chatId: number, msg: any): Promise<v
     concepto,
     medio: lectura.medio,
     cuenta_id: activa(previo?.cuenta_id) ?? unaCuenta,
-    categoria_id: tipo === 'gasto' ? (porNota ?? previo?.categoria_id ?? null) : null,
+    // Orden: lo que escribiste > lo aprendido de pagos anteriores > lo que sugiere el comprobante.
+    categoria_id: tipo === 'gasto' ? (porNota ?? previo?.categoria_id ?? sugerida ?? null) : null,
+    etiqueta_id: etiqueta,
     cuentas: [],
     categorias: [],
     mensaje_id: aviso?.message_id ?? null,
@@ -331,6 +343,7 @@ export async function atenderFoto(env: Env, chatId: number, msg: any): Promise<v
     lectura.tipo ? '' : 'No pude saber si pagaste o cobraste: lo dejé como gasto. Cámbialo si fue un ingreso.',
     porNota ? '🏷 Elegí la categoría por lo que escribiste junto a la foto.' : '',
     previoNota && !porNota ? `↺ Propuse la cuenta y la categoría de la última vez que escribiste «${nota}».` : '',
+    sugerida && !porNota && !previo?.categoria_id && tipo === 'gasto' ? '🤖 Categoría sugerida por el comprobante: revísala antes de guardar.' : '',
     previo && !previoNota ? '↺ Propuse la cuenta y la categoría de tu último pago a la misma contraparte.' : '',
     !nota && lectura.contraparte && !lectura.detalle ? '💡 Para la próxima: escribe junto a la foto para qué fue (p. ej. «colectivo» o «pasaje»), y así queda el concepto y la categoría.' : '',
   ].filter(Boolean);
@@ -401,7 +414,7 @@ export async function callbackFoto(env: Env, cq: any): Promise<void> {
       medio: b.medio === 'otro' ? 'otro' : b.medio,
       origen: 'foto',
       // El modo salida etiqueta lo que registras hoy, igual que en la app.
-      etiqueta_id: salida?.salida && salida.fecha === hoyLima() ? salida.salida : null,
+      etiqueta_id: b.etiqueta_id ?? (salida?.salida && salida.fecha === hoyLima() ? salida.salida : null),
     });
     if (typeof r === 'string') return void (await responder(r));
     const movimiento = (r.fila as { id: string }).id;
@@ -457,7 +470,8 @@ export async function textoFoto(env: Env, chatId: number, texto: string): Promis
 const AYUDA_REACTOR = `🧾 Soy el bot de REACTOR, tus finanzas personales en STARK OS.
 
 📷 Envíame la foto o captura de un pago: Yape, Plin, transferencia, tarjeta o boleta.
-✍️ Junto a la foto escribe para qué fue (en el campo de texto antes de enviarla), por ejemplo «colectivo», «pasaje» o «almuerzo Benji». Eso será el concepto y me ayuda a elegir la categoría; la próxima vez que escribas lo mismo, recuerdo la cuenta y la categoría.
+🗂 La categoría sale, en este orden, de: lo que escribes junto a la foto (una de tus categorías o atajos), lo que elegiste la última vez para esa misma empresa o texto, y lo que dice el comprobante (p. ej. una farmacia o una recarga del Metropolitano). Siempre puedes cambiarla antes de guardar.
+✍️ Junto a la foto escribe para qué fue (en el campo de texto antes de enviarla), por ejemplo «colectivo», «pasaje» o «almuerzo Benji» (si nombras una etiqueta como Benji, también la pongo). Eso será el concepto y me ayuda a elegir la categoría; la próxima vez que escribas lo mismo, recuerdo la cuenta y la categoría.
 
 Leo el monto, la fecha, a quién pagaste, qué pagaste y el número de operación, y te muestro una ficha.
 
