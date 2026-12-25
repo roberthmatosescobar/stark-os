@@ -79,7 +79,7 @@ describe('Lecciones', () => {
     expect(r2.body.sync.cargados).toEqual([]);
     const res = (await llamar('/api/private/ingles')).body;
     expect(res.lecciones).toEqual([expect.objectContaining({ id: 'ENG-A1-900', minutos: 180, actividades: 4, hechas: 0 })]);
-    expect(res.plan).toMatchObject({ inicio: '2026-12-21', resumen: { horas: 525 } });
+    expect(res.plan).toMatchObject({ inicio: '2026-12-28', resumen: { horas: 516 } });
   });
 });
 

@@ -82,11 +82,11 @@ import { actividadVirtual, lunesDe, tocaAviso } from '../../worker/ingles-extra'
 describe('0.27: reglas puras', () => {
   it('recordatorios: desde su hora, una vez al día y desde el inicio del plan', () => {
     const a = { activo: true, estudio: '19:00', repasos: '21:00' };
-    expect(tocaAviso(a, '18:59', '2026-12-22', {})).toEqual([]);
-    expect(tocaAviso(a, '19:00', '2026-12-22', {})).toEqual(['estudio']);
-    expect(tocaAviso(a, '21:30', '2026-12-22', { estudio: '2026-12-22' })).toEqual(['repasos']);
-    expect(tocaAviso(a, '21:30', '2026-12-20', {})).toEqual([]);
-    expect(tocaAviso({ ...a, activo: false }, '21:30', '2026-12-22', {})).toEqual([]);
+    expect(tocaAviso(a, '18:59', '2026-12-29', {})).toEqual([]);
+    expect(tocaAviso(a, '19:00', '2026-12-29', {})).toEqual(['estudio']);
+    expect(tocaAviso(a, '21:30', '2026-12-29', { estudio: '2026-12-29' })).toEqual(['repasos']);
+    expect(tocaAviso(a, '21:30', '2026-12-27', {})).toEqual([]);
+    expect(tocaAviso({ ...a, activo: false }, '21:30', '2026-12-29', {})).toEqual([]);
   });
   it('lunes de la semana y actividades fuera de lección', () => {
     expect(lunesDe('2026-12-27')).toBe('2026-12-21');

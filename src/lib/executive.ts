@@ -154,7 +154,7 @@ export const PROGRAMAS: Record<'SEA' | 'SAI', Programa> = {
     textoSemana1: 'Del diagnóstico al uso responsable. La primera evaluación con rúbrica llega al cierre del bloque, en la semana 2.',
     malla: MALLA_IA,
     tituloMalla: 'Ruta de 6 meses · 13 bloques',
-    notaMalla: 'Cada bloque de 2 semanas tiene 12 clases, 1 de consolidación y 1 evaluación con rúbrica. Empieza el lunes 14 de diciembre de 2026.',
+    notaMalla: 'Cada bloque de 2 semanas tiene 12 clases, 1 de consolidación y 1 evaluación con rúbrica. Empieza el lunes 28 de diciembre de 2026, tras el reinicio con las clases 2.0.',
     laboratorio: { ruta: '/explorar/ia/laboratorio', titulo: '🧪 Laboratorio de IA', descripcion: 'Guarda tus prompts y las respuestas de cada modelo, y evalúalas con rúbrica.' },
   },
 };
