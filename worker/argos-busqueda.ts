@@ -20,7 +20,7 @@ const VACIAS = new Set(
     'favor porfa x informacion info datos dijo dice decia paso pasaron sabes saber necesito quiero queria conversacion trato trataron pedia pedian ' +
     'pidio pidieron solicitaba solicitaron otro otra anterior anteriores antes previo previa primer primero primera inicial original ' +
     'mapeo mapea mapear cadena hilo hilos historial cronologia cronologico linea tiempo timeline completo completa haz hazme arma armame ' +
-    'tenido sucesivamente estar tanto sirve luego ellos ellas flujo seguimiento'
+    'tenido sucesivamente estar tanto sirve luego ellos ellas flujo seguimiento pide piden pidan pidio donde mandan envian'
   ).split(/\s+/),
 );
 // Palabras de nombres de empresas o partes de dominio que no bastan para reconocer una organización.
@@ -92,7 +92,7 @@ async function entender(env: Env, consulta: string): Promise<Entendido> {
     env.DB.prepare('SELECT grupo, nombre_comercial nombre FROM ar_org WHERE nombre_comercial IS NOT NULL').all<{ grupo: string; nombre: string }>(),
     env.DB.prepare('SELECT grupo, cliente nombre FROM ar_comprobante GROUP BY grupo, cliente').all<{ grupo: string; nombre: string }>(),
     env.DB.prepare('SELECT dominio, grupo FROM ar_dominio').all<{ dominio: string; grupo: string }>(),
-    env.DB.prepare('SELECT dominio FROM ar_correo WHERE dominio IS NOT NULL GROUP BY dominio').all<{ dominio: string }>(),
+    env.DB.prepare('SELECT dominio FROM ar_dominio_visto').all<{ dominio: string }>(),
   ]);
   const nombres = [...orgs.results, ...clientes.results].filter((o) => o.grupo && o.nombre);
   const etiquetas = (d: string) =>
@@ -342,7 +342,8 @@ export async function buscarCorreos(env: Env, consulta: string, max = 5): Promis
   let unicos = [...vistos.values()];
   // «El correo anterior»: sin palabras que lo distingan, es el que vino antes del más reciente.
   if (e.anterior && !n && unicos.length > 1) unicos = unicos.slice(1);
-  const elegidos = unicos.slice(0, max);
+  // Con palabras clave, «Otros» muestra solo correos que también calzan (no cualquier correo de esa empresa).
+  const elegidos = (n && unicos[0]?.cz ? [unicos[0], ...unicos.slice(1).filter((f) => f.cz > 0)] : unicos).slice(0, max);
   // Solo de los que se muestran se trae el texto (así el Worker no procesa cientos de correos).
   const completas = elegidos.length ? await filas(env, [{ sql: `c.id IN (${elegidos.map(() => '?').join(',')})`, args: elegidos.map((f) => f.id) }], max) : [];
   const ordenadas = elegidos

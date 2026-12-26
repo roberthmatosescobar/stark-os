@@ -73,6 +73,16 @@ describe('Almacenes de PDF', () => {
     const v = await fetch(`${server.url}/api/private/argos/archivo/${sha}`, { headers: { Cookie: cookie } });
     expect(huella(new Uint8Array(await v.arrayBuffer()))).toBe(sha);
     expect(await faltantes()).toEqual([]);
+    // Descarga por trozos (respaldo de la laptop): cada trozo por separado y juntos dan el mismo archivo.
+    const t0 = await fetch(`${server.url}/api/argos-mail/archivo/${sha}/parte/0`, { headers: auth });
+    const partes = Number(t0.headers.get('X-Partes'));
+    expect(partes).toBe(total);
+    const trozos = [new Uint8Array(await t0.arrayBuffer())];
+    for (let n = 1; n < partes; n++) trozos.push(new Uint8Array(await (await fetch(`${server.url}/api/argos-mail/archivo/${sha}/parte/${n}`, { headers: auth })).arrayBuffer()));
+    const junto = new Uint8Array(trozos.reduce((t, x) => t + x.length, 0));
+    trozos.reduce((o, x) => (junto.set(x, o), o + x.length), 0);
+    expect(huella(junto)).toBe(sha);
+    expect((await fetch(`${server.url}/api/argos-mail/archivo/${sha}/parte/${partes}`, { headers: auth })).status).toBe(404);
     expect((await mensaje()).adjuntos_faltantes).toEqual([]); // al volver a leerlo, ya no falta nada
     const bad = await fetch(`${server.url}/api/argos-mail/archivo/${sha}/parte/0`, { method: 'PUT', body: new Uint8Array(1_600_000), headers: { ...auth, 'X-Partes': '3' } });
     expect(bad.status).toBe(400); // un trozo de más de 1,5 MB no se acepta

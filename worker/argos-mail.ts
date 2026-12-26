@@ -5,7 +5,7 @@ import { comprobantesDeCorreo } from './argos-ubl';
 import type { Env } from './env';
 import { error, json } from './http/headers';
 import { guardarArchivo, recibirTextos, servirArchivo } from './argos';
-import { guardarTrozo, PARTE } from './argos-almacen';
+import { guardarTrozo, leerParte, PARTE } from './argos-almacen';
 import { procesarCuerpo } from './argos-cobranza-db';
 import { marcarRevisada, propuestasPendientes, reemplazarPropuesta } from './argos-propuestas';
 import { claveHilo, datosDeFirma, dominioEmpresa } from './argos-seguimiento';
@@ -128,6 +128,7 @@ async function guardarMensaje(env: Env, b: Record<string, unknown>) {
       iso(),
     ),
   ];
+  if (dominio) stmts.push(env.DB.prepare('INSERT OR IGNORE INTO ar_dominio_visto (dominio) VALUES (?)').bind(dominio));
   const textoCorreo = filaTexto(id, b);
   if (textoCorreo) stmts.push(textoCorreo(env));
   const validos = adjuntos.filter((a) => typeof a.sha === 'string' && /^[0-9a-f]{64}$/.test(a.sha) && t(a.nombre, 200));
@@ -260,6 +261,14 @@ export async function rutasArgosMail(request: Request, env: Env, path: string): 
     return ok({ archivos: r.results, siguiente: r.results.length === 500 ? r.results.at(-1)!.sha : null });
   }
   if (arch && request.method === 'GET') return servirArchivo(env, arch[1], false);
+  // Descarga por trozos (respaldo y aligerado en la laptop): cada pedido lee una sola fila, así nunca se pasa del
+  // tiempo de cálculo del plan gratuito. X-Partes dice cuántos trozos tiene el archivo.
+  if (trozo && request.method === 'GET') {
+    const a = await env.DB.prepare('SELECT partes, almacen FROM ar_archivo WHERE sha = ? AND completo = 1').bind(trozo[1]).first<{ partes: number; almacen: number | null }>();
+    const datos = a ? await leerParte(env, trozo[1], a.almacen, Number(trozo[2])) : null;
+    if (!a || !datos) return error(404, 'not_found', 'private', 'Ese trozo no está en ARGOS.');
+    return new Response(datos, { headers: { 'Content-Type': 'application/octet-stream', 'X-Partes': String(a.partes), 'Cache-Control': 'private, no-store' } });
+  }
   if (sub === '/propuestas/pendientes' && request.method === 'POST') return ok({ propuestas: await propuestasPendientes(env) });
   if (sub === '/propuestas/reemplazar' && request.method === 'POST') {
     const b = await body();
