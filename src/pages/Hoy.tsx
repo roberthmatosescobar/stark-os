@@ -11,6 +11,7 @@ import type { RespuestaEdicion } from '../lib/noticias';
 import { api } from '../lib/api';
 import { BASE, diaMes, soles, useOculto, type Estado } from '../lib/reactor';
 import type { SeguimientoArgos } from '../lib/argos';
+import { RitmoDeHoy } from '../components/RitmoDeHoy';
 
 type Carga<T> = { estado: 'cargando' | 'ok' | 'sin_sesion' | 'error'; datos: T | null };
 
@@ -391,6 +392,7 @@ export function Hoy() {
         <p className="mt-2 text-[16px] text-muted">{saludo(horaDeLima())}. Esto es lo que te toca.</p>
       </header>
       <LoQueCambio />
+      <RitmoDeHoy />
       <RevisionDeHoy />
       <Pendientes />
       <CaeneDeHoy />
