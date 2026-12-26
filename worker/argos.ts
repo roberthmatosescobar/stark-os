@@ -17,7 +17,7 @@ import {
   type Emisor,
 } from './argos-calculo';
 import { dominioEmpresa, nivel, sinRespuesta, type CorreoHilo } from './argos-seguimiento';
-import { guardarPartes, leerPartes, PARTE } from './argos-almacen';
+import { guardarPartes, leerParte, leerPartes, PARTE } from './argos-almacen';
 import { cobranza, cobroDeGrupo, decidirCobro, procesarTexto, textosPendientes } from './argos-cobranza-db';
 
 const iso = () => new Date().toISOString();
@@ -405,10 +405,24 @@ export async function guardarArchivo(env: Env, sha: string, request: Request, or
 export async function servirArchivo(env: Env, sha: string, descargar: boolean): Promise<Response> {
   const a = await env.DB.prepare('SELECT nombre, mime, bytes, almacen FROM ar_archivo WHERE sha = ? AND completo = 1').bind(sha).first<{ nombre: string; mime: string; bytes: number; almacen: number | null }>();
   if (!a) return error(404, 'not_found', 'private', 'Ese documento no está en ARGOS.');
-  const out = await leerPartes(env, sha, a.almacen, a.bytes);
+  // Se envía trozo por trozo (cada uno, una lectura): un archivo grande no se junta entero en memoria.
+  const partes = (await env.DB.prepare('SELECT partes FROM ar_archivo WHERE sha = ?').bind(sha).first<{ partes: number }>())?.partes ?? 1;
+  let n = 0;
+  const out =
+    partes <= 1
+      ? await leerPartes(env, sha, a.almacen, a.bytes)
+      : new ReadableStream<Uint8Array>({
+          async pull(c) {
+            if (n >= partes) return c.close();
+            const t = await leerParte(env, sha, a.almacen, n++);
+            if (t) c.enqueue(t);
+            else c.close();
+          },
+        });
   return new Response(out, {
     headers: {
       'Content-Type': a.mime,
+      'Content-Length': String(a.bytes),
       'Content-Disposition': `${descargar ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(a.nombre)}`,
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',

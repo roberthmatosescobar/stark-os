@@ -430,10 +430,7 @@ async function respaldar(forzar = false) {
   try {
     await hacerRespaldo({
       api: (ruta, cuerpo) => api('POST', ruta, cuerpo),
-      bajar: async (sha) => {
-        const r = await fetch(`${CONF.app}/api/argos-mail/archivo/${sha}`, { headers: { Authorization: `Bearer ${CONF.token}` }, signal: AbortSignal.timeout(120_000) });
-        return r.ok ? Buffer.from(await r.arrayBuffer()) : null;
-      },
+      bajar: bajarArchivo,
       carpeta,
       claveB64: claveRespaldo(),
       log,
@@ -441,6 +438,31 @@ async function respaldar(forzar = false) {
   } catch (e) {
     log('Respaldo: no se pudo completar:', e?.message ?? e);
   }
+}
+
+/**
+ * Baja un archivo de STARK OS trozo por trozo (cada pedido lee una sola fila en el servidor, así no se pasa del tiempo
+ * de cálculo del plan gratuito) y comprueba su huella. Devuelve null si falta algo.
+ */
+async function bajarArchivo(sha) {
+  const h = { Authorization: `Bearer ${CONF.token}` };
+  const trozos = [];
+  let total = 1;
+  for (let n = 0; n < total; n++) {
+    let ok = null;
+    for (let i = 1; i <= 3 && !ok; i++) {
+      const r = await fetch(`${CONF.app}/api/argos-mail/archivo/${sha}/parte/${n}`, { headers: h, signal: AbortSignal.timeout(120_000) }).catch(() => null);
+      if (r?.ok) {
+        total = Number(r.headers.get('X-Partes')) || total;
+        ok = Buffer.from(await r.arrayBuffer());
+      } else if (r && r.status < 500) return null;
+      else await pausa(3000 * i);
+    }
+    if (!ok) return null;
+    trozos.push(ok);
+  }
+  const datos = Buffer.concat(trozos);
+  return createHash('sha256').update(datos).digest('hex') === sha ? datos : null;
 }
 
 const TROZO = 1_400_000;
@@ -475,8 +497,7 @@ async function aligerarAntiguas() {
     const { propuestas } = await api('POST', '/api/argos-mail/propuestas/pendientes', {});
     if (!propuestas?.length) break;
     for (const p of propuestas) {
-      const r = await fetch(`${CONF.app}/api/argos-mail/archivo/${p.sha}`, { headers: { Authorization: `Bearer ${CONF.token}` }, signal: AbortSignal.timeout(120_000) });
-      const original = r.ok ? Buffer.from(await r.arrayBuffer()) : null;
+      const original = await bajarArchivo(p.sha);
       const liviano = original ? await Promise.race([aligerarPdf(original), pausa(120_000).then(() => null)]) : null;
       if (!liviano) {
         await api('POST', '/api/argos-mail/propuestas/revisada', { sha: p.sha });

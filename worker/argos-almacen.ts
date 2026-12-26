@@ -40,6 +40,12 @@ export async function guardarPartes(env: Env, sha: string, buf: Uint8Array): Pro
   return null;
 }
 
+/** Un solo trozo de un archivo (para descargarlo por partes sin juntar todo en memoria). */
+export async function leerParte(env: Env, sha: string, almacen: number | null, n: number): Promise<Uint8Array | null> {
+  const f = await baseDe(env, almacen).prepare('SELECT datos FROM ar_archivo_parte WHERE sha = ? AND n = ?').bind(sha, n).first<{ datos: ArrayBuffer }>();
+  return f ? new Uint8Array(f.datos) : null;
+}
+
 export async function leerPartes(env: Env, sha: string, almacen: number | null, bytes: number): Promise<Uint8Array> {
   const filas = await baseDe(env, almacen).prepare('SELECT datos FROM ar_archivo_parte WHERE sha = ? ORDER BY n').bind(sha).all<{ datos: ArrayBuffer }>();
   const out = new Uint8Array(bytes);
