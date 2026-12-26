@@ -297,11 +297,11 @@ async function ficha(env: Env, grupo: string) {
 }
 
 /** Importación idempotente: lo idéntico se cuenta como repetido; lo distinto no se pisa, va a revisión. */
-async function importar(env: Env, b: Record<string, unknown>) {
+export async function importar(env: Env, b: Record<string, unknown>) {
   const filas = Array.isArray(b.filas) ? b.filas.slice(0, MAX_FILAS) : [];
   if (!filas.length) return { error: 'No llegaron filas.' };
   const simular = b.simular === true;
-  const fuente = de(['paquete', 'sire', 'manual'] as const, b.fuente) ?? 'paquete';
+  const fuente = de(['paquete', 'sire', 'manual', 'correo'] as const, b.fuente) ?? 'paquete';
   const corte = fecha(b.corte);
   const id = crypto.randomUUID();
   const ahora = iso();

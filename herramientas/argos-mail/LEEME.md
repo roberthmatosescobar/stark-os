@@ -28,3 +28,7 @@ Queda programado todos los días a las 13:00 y a las 18:00 (si la laptop estaba 
 - Todo va **cifrado en la laptop** (AES-256-GCM). La clave se crea sola en `config.json` (`clave_respaldo`) y **nunca** sale de la laptop.
   Guárdala en tu gestor de contraseñas: sin ella no se pueden abrir los respaldos.
 - Comandos: `node argos-mail.mjs --ver-clave` (muestra la clave), `--respaldo` (respalda ahora), `--restaurar` (descifra el último respaldo en `restaurado\`).
+
+## Facturas desde el XML (0.45)
+
+Cuando un correo trae el XML de una factura o nota de crédito (suelto o dentro de un ZIP, como el que te envías al emitir), ARGOS Mail lo descomprime **en memoria**, toma solo los `.xml` pequeños y manda su texto a STARK OS. Allí se registran en los comprobantes de ARGOS con fuente «correo», enlazados al PDF del mismo correo. Solo entran los emitidos por las empresas de CAENE: lo repetido no se duplica y lo que no coincide va a revisión. Requiere `npm install` (se agregó `fflate`).
