@@ -133,6 +133,12 @@ export function Explorar() {
       </Grupo>
 
       <Grupo titulo="Criterio propio">
+        <Link to="/explorar/expo" className="mb-2.5 block rounded-2xl border border-accent/40 bg-card/70 p-5 hover:border-accent">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">EXPO</p>
+          <h3 className="mt-1 font-display text-[22px] font-semibold leading-snug">Tu marca personal</h3>
+          <p className="mt-2 text-[15px] text-muted">Metas de tu red, calendario de LinkedIn con borradores en tu voz, tu camino a speaker y los resultados de lo que publicas.</p>
+          <p className="mt-3 text-[15px] font-semibold text-accent">Abrir EXPO →</p>
+        </Link>
         <Link to="/explorar/ideas" className={tarjeta}>
           <h3 className="font-display text-[20px] font-semibold leading-snug">Mis ideas</h3>
           <p className="mt-1 text-[14px] text-muted">Para LinkedIn, conferencias, talleres y libro.</p>

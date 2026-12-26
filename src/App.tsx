@@ -28,6 +28,7 @@ const Privado = lazy(() => import('./pages/Privado').then((m) => ({ default: m.P
 const Diagnostico = lazy(() => import('./pages/Diagnostico').then((m) => ({ default: m.Diagnostico })));
 const Casos = lazy(() => import('./pages/Casos').then((m) => ({ default: m.Casos })));
 const Ideas = lazy(() => import('./pages/Ideas').then((m) => ({ default: m.Ideas })));
+const Expo = lazy(() => import('./pages/Expo').then((m) => ({ default: m.Expo })));
 const Arc = lazy(() => import('./pages/Arc').then((m) => ({ default: m.Arc })));
 const Aula = lazy(() => import('./pages/Executive').then((m) => ({ default: m.Aula })));
 const Executive = lazy(() => import('./pages/Executive').then((m) => ({ default: m.Executive })));
@@ -69,6 +70,7 @@ const routes: Record<string, React.ComponentType> = {
   '/explorar/chronos': Chronos,
   '/explorar/casos': Casos,
   '/explorar/ideas': Ideas,
+  '/explorar/expo': Expo,
   '/perfil': Perfil,
   '/privado': Privado,
   '/diagnostico': Diagnostico,
