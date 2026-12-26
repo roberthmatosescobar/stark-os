@@ -95,6 +95,11 @@ export function RitmoDeHoy() {
                   <span className={`flex-1 text-[15px] ${hechos.has(p.id) ? 'text-muted line-through' : ''}`}>{p.titulo}</span>
                   {p.minutos > 0 && <span className="text-[13px] text-muted">{p.minutos} min</span>}
                 </button>
+                {p.id.startsWith('ejercicio') && !hechos.has(p.id) && (
+                  <Link to="/explorar/mark" className="mb-1 ml-9 inline-flex min-h-9 items-center text-[14px] font-medium text-accent">
+                    Entrenar con MARK →
+                  </Link>
+                )}
               </li>
             ))}
           </ul>

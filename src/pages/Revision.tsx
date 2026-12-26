@@ -31,6 +31,8 @@ export interface RevisionSemanal {
     arc_completados: number;
     enfoque_min: number;
     sesiones_lectura: number;
+    entrenos?: number;
+    series_entreno?: number;
   };
   caene: {
     cobrado: { moneda: string; monto: number; evidencias: number }[];
@@ -296,6 +298,14 @@ export function Revision() {
               <Cifra
                 etiqueta="Lectura"
                 valor={`${r.productividad.sesiones_lectura} ses.`}
+              />
+              <Cifra
+                etiqueta="Entrenos (MARK)"
+                valor={String(r.productividad.entrenos ?? 0)}
+              />
+              <Cifra
+                etiqueta="Series hechas"
+                valor={String(r.productividad.series_entreno ?? 0)}
               />
             </div>
           </Bloque>

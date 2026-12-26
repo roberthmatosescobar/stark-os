@@ -34,6 +34,15 @@ export function Personal() {
         </Link>
       </Grupo>
 
+      <Grupo titulo="Cuerpo">
+        <Link to="/explorar/mark" className={destacada}>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">MARK</p>
+          <h3 className="mt-1 font-display text-[22px] font-semibold leading-snug">Tu entrenamiento</h3>
+          <p className="mt-2 text-[15px] text-muted">Tu rutina en casa o en el gimnasio, la técnica con figura 3D, tus series, récords y racha.</p>
+          <p className="mt-3 text-[15px] font-semibold text-accent">Abrir MARK →</p>
+        </Link>
+      </Grupo>
+
       <Grupo titulo="Productividad">
         <Link to="/arc" className={tarjeta}>
           <h3 className="font-display text-[20px] font-semibold leading-snug">ARC</h3>
