@@ -125,6 +125,18 @@ function servirEdiciones(port) {
                 ],
               }),
             );
+          // EXPO: borradores de marca personal y estructura de charla.
+          if (textoPrompt.startsWith('STARK-EXPO-POST')) {
+            const texto =
+              estado.geminiModo === 'expo_cade'
+                ? 'Esta semana CADE organizó un evento y vale la pena mirarlo, porque la conversación sobre inteligencia artificial cambió de tono, ya no se trata de probar herramientas sino de rediseñar procesos con datos ordenados y con dueños claros, y eso exige liderazgo antes que tecnología. ¿Qué proceso medirías primero?'
+                : 'Lo más importante de IA de esta semana no fue un lanzamiento, fue un cambio de conversación, las empresas que avanzan ya no hablan de herramientas sino de procesos, de datos ordenados y de dueños claros, y eso se nota en las noticias que leí estos días, desde la adopción en banca hasta los nuevos marcos de gobernanza, que piden a los directorios entender riesgos antes de escalar, mi lectura es simple, la ventaja no estará en quien compre primero sino en quien ordene primero su casa. ¿Qué proceso de tu organización ordenarías antes de automatizarlo?\n\n#IA #Liderazgo';
+            return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ candidates: [{ content: { parts: [{ text: texto }] } }] }));
+          }
+          if (textoPrompt.startsWith('STARK-EXPO-ESTRUCTURA'))
+            return res
+              .writeHead(200, { 'Content-Type': 'application/json' })
+              .end(JSON.stringify({ candidates: [{ content: { parts: [{ text: '1. Apertura con gancho (3 min)\n2. El mito del chat (7 min)\n3. Interacción con el público (5 min)\n4. Cierre con llamado a la acción (5 min)' }] } }] }));
           // Borradores de LinkedIn: uno que respeta las cifras de la fuente y otro que inventa una.
           if (estado.geminiModo === 'post' || estado.geminiModo === 'post_inventado') {
             const texto =

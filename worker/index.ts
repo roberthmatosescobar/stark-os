@@ -23,6 +23,7 @@ import { rutasArgosMail } from './argos-mail';
 import { motorArgosBot, rutaArgosTelegram } from './argos-bot';
 import { rutaReactorTelegram } from './reactor-foto';
 import { moverAlAlmacen } from './argos-almacen';
+import { rutasExpo } from './expo';
 import { avisoRevisionSemanal, rutasRevision } from './revision';
 import { pregenerarAudios, rutasIngles, sincronizarIngles } from './ingles';
 import { avisosIngles, resumenSemanalAuto } from './ingles-extra';
@@ -70,6 +71,7 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
     (await rutasIngles(request, env, path)) ??
     (await rutasChronos(request, env, path)) ??
     (await rutasArgos(request, env, path)) ??
+    (await rutasExpo(request, env, path)) ??
     (await rutasRevision(request, env, path));
   if (seguimientos) return seguimientos;
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
