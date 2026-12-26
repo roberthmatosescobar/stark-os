@@ -58,6 +58,21 @@ async function contactoDesdeFirma(env: Env, d: { correo: string; nombre: string 
     .run();
 }
 
+/** Texto propio del correo y lista de todos sus adjuntos (solo nombre y tamaño). */
+function filaTexto(id: string, b: Record<string, unknown>) {
+  const texto = t(b.texto, 8000);
+  const lista = (Array.isArray(b.adjuntos_lista) ? b.adjuntos_lista : [])
+    .slice(0, 40)
+    .map((a) => a as Record<string, unknown>)
+    .map((a) => ({ nombre: t(a.nombre, 200), bytes: Number.isFinite(Number(a.bytes)) ? Number(a.bytes) : null }))
+    .filter((a) => a.nombre);
+  if (!texto && !lista.length) return null;
+  return (env: Env) =>
+    env.DB.prepare(
+      'INSERT INTO ar_correo_texto (correo_id, texto, adjuntos) VALUES (?,?,?) ON CONFLICT(correo_id) DO UPDATE SET texto = excluded.texto, adjuntos = excluded.adjuntos',
+    ).bind(id, texto, JSON.stringify(lista));
+}
+
 async function guardarMensaje(env: Env, b: Record<string, unknown>) {
   const buzon = t(b.buzon, 120)?.toLowerCase();
   const carpeta = t(b.carpeta, 200);
@@ -102,6 +117,8 @@ async function guardarMensaje(env: Env, b: Record<string, unknown>) {
       iso(),
     ),
   ];
+  const textoCorreo = filaTexto(id, b);
+  if (textoCorreo) stmts.push(textoCorreo(env));
   const validos = adjuntos.filter((a) => typeof a.sha === 'string' && /^[0-9a-f]{64}$/.test(a.sha) && t(a.nombre, 200));
   // Propuesta aligerada: si esa misma propuesta (por su huella original) ya está guardada, se reutiliza (no se duplica).
   for (const a of validos) {
@@ -153,6 +170,7 @@ export const TABLAS_RESPALDO = [
   'ar_dominio',
   'ar_correo',
   'ar_correo_adjunto',
+  'ar_correo_texto',
   'ar_mail_corrida',
   'ar_cobro',
   'ar_archivo',
@@ -219,7 +237,7 @@ export async function rutasArgosMail(request: Request, env: Env, path: string): 
     const tabla = TABLAS_RESPALDO.find((x) => x === b.tabla);
     if (!tabla) return error(400, 'invalid', 'private', 'Tabla no válida.');
     const desde = Number.isInteger(b.desde) ? Number(b.desde) : 0;
-    const limite = Math.min(Math.max(Number(b.limite) || 500, 1), tabla === 'ar_archivo_texto' ? 200 : 1000);
+    const limite = Math.min(Math.max(Number(b.limite) || 500, 1), tabla === 'ar_archivo_texto' || tabla === 'ar_correo_texto' ? 200 : 1000);
     const r = await env.DB.prepare(`SELECT rowid AS _fila, * FROM ${tabla} WHERE rowid > ? ORDER BY rowid LIMIT ?`).bind(desde, limite).all<Record<string, unknown>>();
     const filas = r.results.map(({ _fila, ...x }) => x);
     return ok({ tabla, filas, siguiente: r.results.length === limite ? Number(r.results.at(-1)!._fila) : null });
@@ -245,6 +263,39 @@ export async function rutasArgosMail(request: Request, env: Env, path: string): 
     const b = await body();
     if (typeof b.sha === 'string' && /^[0-9a-f]{64}$/.test(b.sha)) await marcarRevisada(env, b.sha);
     return ok({});
+  }
+  // Correos ya guardados que aún no tienen su texto (leídos antes de esta mejora): la laptop los completa de a pocos.
+  if (sub === '/sin-texto' && request.method === 'POST') {
+    const b = await body();
+    const buzon = t(b.buzon, 120)?.toLowerCase();
+    const carpeta = t(b.carpeta, 200);
+    const limite = Math.min(500, Math.max(1, Number(b.limite) || 200));
+    if (!buzon || !carpeta) return error(400, 'invalid', 'private', 'Falta el buzón o la carpeta.');
+    const r = await env.DB.prepare(
+      'SELECT c.uid FROM ar_correo c WHERE c.buzon = ? AND c.carpeta = ? AND NOT EXISTS (SELECT 1 FROM ar_correo_texto x WHERE x.correo_id = c.id) ORDER BY c.uid DESC LIMIT ?',
+    )
+      .bind(buzon, carpeta, limite)
+      .all<{ uid: number }>();
+    return ok({ uids: r.results.map((x) => x.uid) });
+  }
+  if (sub === '/texto-correo' && request.method === 'POST') {
+    const b = await body();
+    const buzon = t(b.buzon, 120)?.toLowerCase();
+    const carpeta = t(b.carpeta, 200);
+    const items = ((Array.isArray(b.items) ? b.items : []).slice(0, 50) as Record<string, unknown>[]).filter((x) => Number.isInteger(Number(x.uid)) && Number(x.uid) > 0);
+    if (!buzon || !carpeta) return error(400, 'invalid', 'private', 'Falta el buzón o la carpeta.');
+    const ids = items.map((x) => `${buzon}|${carpeta}|${Number(x.uid)}`);
+    // Solo correos que ARGOS ya tiene (no se crean correos nuevos por esta vía).
+    const existen = ids.length
+      ? new Set((await env.DB.prepare(`SELECT id FROM ar_correo WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: string }>()).results.map((r) => r.id))
+      : new Set<string>();
+    // Si no trae texto ni adjuntos, se anota vacío para no volver a pedirlo.
+    const validos = items
+      .map((x, i) => [x, ids[i]] as const)
+      .filter(([, id]) => existen.has(id))
+      .map(([x, id]) => (filaTexto(id, x) ?? ((e: Env) => e.DB.prepare("INSERT INTO ar_correo_texto (correo_id, texto, adjuntos) VALUES (?, NULL, '[]') ON CONFLICT(correo_id) DO NOTHING").bind(id)))(env));
+    if (validos.length) await env.DB.batch(validos);
+    return ok({ guardados: validos.length });
   }
   if (sub === '/texto' && request.method === 'POST') return ok(await recibirTextos(env, await body()));
   // Facturas y notas de crédito desde el XML oficial que llega en un ZIP junto al PDF (0.45).

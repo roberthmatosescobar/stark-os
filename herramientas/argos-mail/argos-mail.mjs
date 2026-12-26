@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { simpleParser } from 'mailparser';
-import { adjuntoUtil, carpetasPermitidas, clasificar, extracto, firma } from './clasificar.mjs';
+import { adjuntoUtil, carpetasPermitidas, clasificar, cuerpoPropio, extracto, firma, listaAdjuntos } from './clasificar.mjs';
 import { xmlsDeComprobantes } from './xml-comprobantes.mjs';
 import { aligerarPdf, seAligera } from './optimizar.mjs';
 import { carpetaDrive, hacerRespaldo, nuevaClave, restaurar, tocaRespaldo } from './respaldo.mjs';
@@ -200,6 +200,37 @@ async function sinLeerPorCarpeta(frame, carpetas) {
   return out;
 }
 
+/** Completa el texto de hasta `limite` correos ya guardados de esta carpeta. Devuelve cuántos revisó. */
+async function completarTextos(frame, correo, carpeta, todos, limite) {
+  const faltan = ((await api('POST', '/api/argos-mail/sin-texto', { buzon: correo, carpeta, limite }).catch(() => null))?.uids ?? []).filter((u) => todos.has(u));
+  if (!faltan.length) return 0;
+  let lote = [];
+  let n = 0;
+  const enviar = async () => {
+    if (lote.length) await api('POST', '/api/argos-mail/texto-correo', { buzon: correo, carpeta, items: lote }).catch((e) => log('  no se pudo guardar el texto de unos correos:', e.message));
+    lote = [];
+  };
+  for (const uid of faltan) {
+    const item = await Promise.race([
+      (async () => {
+        const raw = await fuente(frame, carpeta, uid);
+        await pausa(CONF.pausaMs ?? 300);
+        if (typeof raw !== 'string') return { uid };
+        const m = await simpleParser(Buffer.from(raw, 'utf8'), { skipHtmlToText: false, skipTextLinks: true });
+        const adjuntos = (m.attachments ?? []).map((a) => ({ nombre: a.filename ?? '', bytes: a.size, enLinea: a.contentDisposition === 'inline' && !a.filename }));
+        return { uid, texto: cuerpoPropio(m.text), adjuntos_lista: listaAdjuntos(adjuntos) };
+      })(),
+      pausa(MAX_POR_CORREO).then(() => null),
+    ]).catch(() => null);
+    n++;
+    if (item) lote.push(item);
+    if (lote.length >= 25) await enviar();
+  }
+  await enviar();
+  log(`  ${nombreCarpeta(carpeta)}: texto completado en ${n} correos anteriores`);
+  return n;
+}
+
 async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
   const frame = await abrirBuzon(page, correo);
   if (!frame) return 'sesion_vencida';
@@ -216,6 +247,7 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
   // Correos ya guardados a los que les falta un PDF (falló al subir): se vuelven a leer en esta corrida.
   const faltan = SIMULAR ? [] : ((await api('POST', '/api/argos-mail/faltantes', { buzon: correo }).catch(() => null))?.correos ?? []);
   if (faltan.length) log(`${correo}: ${faltan.length} correos con PDF pendiente; se reintentan`);
+  let relleno = Number(CONF.rellenoTexto ?? 300);
   const r = { carpetas: carpetas.length, revisados: 0, enviados: 0, personales: 0, adjuntos: 0, omitidos_grandes: 0 };
   for (const carpeta of carpetas) {
     const hechos = new Set(st[carpeta] ?? []);
@@ -280,6 +312,9 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
             para: [...para, ...cc],
             asunto: m.subject ?? '',
             extracto: extracto(m.text),
+            // Lo que dice el correo y la lista de todos sus adjuntos: para responder «¿qué me escribió EY?».
+            texto: cuerpoPropio(m.text),
+            adjuntos_lista: listaAdjuntos(adjuntos),
             // Para leer avisos de pago escritos en el correo (las reglas son conservadoras: si no calza, queda por confirmar).
             cuerpo: c.direccion === 'entrante' && c.etiquetas.includes('pago') ? String(m.text ?? '').slice(0, 4000) : null,
             firma: c.direccion === 'entrante' && !c.masivo ? firma(m.text) : null,
@@ -333,6 +368,8 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
     }
     st[carpeta] = [...hechos];
     guardarEstado();
+    // Correos leídos antes de que ARGOS guardara su texto: se completan de a pocos en cada corrida (misma vía de solo lectura).
+    if (!SIMULAR && relleno > 0) relleno -= await completarTextos(frame, correo, carpeta, todos, relleno);
   }
   // Salvaguarda: ningún «sin leer» puede haber bajado por esta lectura.
   const despues = await sinLeerPorCarpeta(frame, carpetas);

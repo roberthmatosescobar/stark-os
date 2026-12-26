@@ -32,3 +32,12 @@ Queda programado todos los días a las 13:00 y a las 18:00 (si la laptop estaba 
 ## Facturas desde el XML (0.45)
 
 Cuando un correo trae el XML de una factura o nota de crédito (suelto o dentro de un ZIP, como el que te envías al emitir), ARGOS Mail lo descomprime **en memoria**, toma solo los `.xml` pequeños y manda su texto a STARK OS. Allí se registran en los comprobantes de ARGOS con fuente «correo», enlazados al PDF del mismo correo. Solo entran los emitidos por las empresas de CAENE: lo repetido no se duplica y lo que no coincide va a revisión. Requiere `npm install` (se agregó `fflate`).
+
+## ARGOS, el que todo lo ve (0.46)
+
+- Para cada correo empresarial se guarda también **lo que dice** (sin la cita de los correos anteriores) y la
+  **lista de todos sus adjuntos** (nombre y tamaño; los archivos siguen en el correo, solo los PDF útiles se copian).
+- Los correos leídos antes de esta versión se completan solos, de a pocos (300 por buzón en cada lectura,
+  configurable con `"rellenoTexto"` en `config.json`), por la misma vía de solo lectura.
+- Luego puedes preguntar en el bot de ARGOS o en JARVIS: «¿cuál fue la última comunicación de EY?»,
+  «/correo DRU becarios». ARGOS responde con fecha, buzón, remitente, destinatarios, asunto, el texto y los adjuntos.

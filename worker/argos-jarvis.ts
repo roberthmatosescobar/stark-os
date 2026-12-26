@@ -2,6 +2,7 @@
 // de ARGOS directamente, SIN pasar por ninguna IA externa: nada de CAENE sale de tu base privada.
 import type { Env } from './env';
 import { buscar, cobranzaTexto, fichaTexto, resumenTexto, textoAtrasados } from './argos-bot';
+import { buscarCorreos, preguntaDeCorreo, textoBusqueda } from './argos-busqueda';
 
 const norm = (s: string) =>
   s
@@ -54,6 +55,12 @@ async function empresaDe(env: Env, pregunta: string): Promise<{ grupo: string; n
 /** Respuesta desde ARGOS, o null si la pregunta no es sobre el negocio de CAENE (entonces sigue el JARVIS de siempre). */
 export async function responderArgos(env: Env, pregunta: string): Promise<RespuestaArgos | null> {
   const q = norm(pregunta);
+  // Preguntas sobre correos («¿cuál fue el último correo de EY?»): se responden con los correos que leyó ARGOS.
+  if (preguntaDeCorreo(pregunta)) {
+    const r = await buscarCorreos(env, pregunta);
+    // Sin resultados, solo se responde si la pregunta nombra correos (si no, puede ser una pregunta general para JARVIS).
+    if (r && (r.correos.length || /\b(correos?|e-?mails?|mails?)\b/.test(q))) return { respuesta: textoBusqueda(r, env, false), enlaces: [{ texto: 'Abrir ARGOS', url: '/argos' }] };
+  }
   if (!NEGOCIO.test(q)) return null;
   const anio = Number(q.match(/\b(20\d{2})\b/)?.[1]) || undefined;
   if (/(atrasad|quien (esta|va) (atrasad|tarde)|sin respuesta|pendientes? de (cada|quien))/.test(q)) {
