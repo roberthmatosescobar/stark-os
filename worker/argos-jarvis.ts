@@ -2,7 +2,7 @@
 // de ARGOS directamente, SIN pasar por ninguna IA externa: nada de CAENE sale de tu base privada.
 import type { Env } from './env';
 import { buscar, cobranzaTexto, fichaTexto, resumenTexto, textoAtrasados } from './argos-bot';
-import { buscarCorreos, preguntaDeCorreo, textoBusqueda } from './argos-busqueda';
+import { buscarCorreos, hiloOrganizacion, lineasHilo, preguntaDeCorreo, preguntaDeHilo, textoBusqueda } from './argos-busqueda';
 
 const norm = (s: string) =>
   s
@@ -55,6 +55,11 @@ async function empresaDe(env: Env, pregunta: string): Promise<{ grupo: string; n
 /** Respuesta desde ARGOS, o null si la pregunta no es sobre el negocio de CAENE (entonces sigue el JARVIS de siempre). */
 export async function responderArgos(env: Env, pregunta: string): Promise<RespuestaArgos | null> {
   const q = norm(pregunta);
+  // El hilo completo con una empresa («mapeo de la comunicación con Primax este año»).
+  if (preguntaDeHilo(pregunta)) {
+    const h = await hiloOrganizacion(env, pregunta);
+    if (h) return { respuesta: lineasHilo(h, env, false).join('\n'), enlaces: [{ texto: 'Abrir ARGOS', url: '/argos' }] };
+  }
   // Preguntas sobre correos («¿cuál fue el último correo de EY?»): se responden con los correos que leyó ARGOS.
   if (preguntaDeCorreo(pregunta)) {
     const r = await buscarCorreos(env, pregunta);

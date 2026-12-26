@@ -29,11 +29,21 @@ beforeAll(async () => {
   cookie = server.crearSesion();
   server.sql(
     "INSERT INTO ar_org (grupo, nombre_comercial, actualizado) VALUES ('GEY', 'EY Sintética', '2026-01-01'), ('GDRU', 'Daniel Ramos University', '2026-01-01'); " +
-      "INSERT INTO ar_dominio (dominio, grupo, fuente) VALUES ('ey.test', 'GEY', 'prueba'), ('dramosuniversity.test', 'GDRU', 'prueba');",
+      "INSERT INTO ar_dominio (dominio, grupo, fuente) VALUES ('ey.test', 'GEY', 'prueba'), ('dramosuniversity.test', 'GDRU', 'prueba'); " +
+      "INSERT INTO ar_comprobante (id, emisor, tipo, fecha, ruc, cliente, grupo, clase, moneda, total_c, igv_c, fuente, creado) VALUES ('CC-E001-900', 'CC', 'FE', '2026-04-10', '20000000099', 'EY SINTETICA S.A.C.', 'GEY', 'organizacion', 'PEN', 1180000, 180000, 'manual', '2026-04-10'); " +
+      "INSERT INTO ar_contacto (id, grupo, nombre, correo, fuente, creado) VALUES ('ct1', 'GEY', 'Rosa Ejecución', 'rosa.ejecucion@personal.test', 'prueba', '2026-01-01'); " +
+      "INSERT INTO ar_cobro (id, comprobante_id, tipo, monto_c, moneda, fecha, confianza, estado, fuente, creado, actualizado) VALUES ('cb1', 'CC-E001-900', 'pago', 590000, 'PEN', '2026-05-20', 'alta', 'confirmado', 'manual', '2026-05-20', '2026-05-20');",
   );
   await correo({ buzon: 'socio.uno@caene.org.pe', uid: 1, fecha: '2026-11-02T15:00:00Z', de_nombre: 'Ana Auditora', de_correo: 'ana@ey.test', asunto: 'Propuesta de auditoría 2027', extracto: 'Adjuntamos la propuesta', texto: 'Adjuntamos la propuesta de auditoría.', adjuntos_lista: [{ nombre: 'Propuesta EY.pdf', bytes: 120000 }] });
   await correo({ buzon: 'socio.uno@caene.org.pe', uid: 2, fecha: '2026-12-20T16:30:00Z', de_nombre: 'Ana Auditora', de_correo: 'ana@ey.test', asunto: 'Confirmación de auspicio ELE', extracto: 'Confirmamos el auspicio', texto: 'Hola Socio Uno:\nConfirmamos el auspicio para el ELE 2027. Va la carta firmada y el logo.\nSaludos, Ana', adjuntos_lista: [{ nombre: 'Carta auspicio.pdf', bytes: 250000 }, { nombre: 'Logo EY.png', bytes: 40000 }] });
   await correo({ buzon: 'socio.dos@caene.org.pe', responsable: 'Socio Dos', carpeta: 'INBOX.Sent', uid: 7, direccion: 'saliente', fecha: '2026-12-10T14:00:00Z', de_nombre: 'Socio Dos', de_correo: 'socio.dos@caene.org.pe', para: ['rectora@dramosuniversity.test'], asunto: 'Jóvenes seleccionados', extracto: 'Le comparto la lista', texto: 'Estimada rectora, le comparto la lista de becarios seleccionados para la inscripcion.', adjuntos_lista: [{ nombre: 'Lista becarios CAENE.xlsx', bytes: 18000 }] });
+  // EY pide documentos (original con adjuntos) y luego recuerda (respuesta sin adjuntos, más reciente).
+  await correo({ buzon: 'socio.uno@caene.org.pe', uid: 4, fecha: '2026-12-18T17:20:00Z', de_nombre: 'Juan Proveedores', de_correo: 'juan@mx.ey.test', asunto: 'Solicitud documentos CORPORACION SINTETICA | PER-1', texto: 'Buenos días estimado proveedor:\nPara su evaluación como proveedor le solicitamos llenar los formatos y anexar los documentos requeridos.', adjuntos_lista: [{ nombre: 'Due Diligence.xlsx', bytes: 350000 }, { nombre: 'Aviso de privacidad.docx', bytes: 53000 }] });
+  await correo({ buzon: 'socio.uno@caene.org.pe', uid: 5, fecha: '2026-12-21T17:12:00Z', de_nombre: 'Juan Proveedores', de_correo: 'juan@mx.ey.test', asunto: 'RE: Solicitud documentos CORPORACION SINTETICA | PER-1', texto: 'Estimado proveedor, damos seguimiento a la documentación solicitada.' });
+  // Hilo: Socio Tres escribe primero; luego responde la empresa; factura y abono en ARGOS.
+  await correo({ buzon: 'socio.tres@caene.org.pe', responsable: 'Socio Tres', carpeta: 'INBOX.Sent', uid: 11, direccion: 'saliente', fecha: '2026-03-02T15:00:00Z', de_nombre: 'Socio Tres', de_correo: 'socio.tres@caene.org.pe', para: ['ana@ey.test'], asunto: 'Propuesta de auspicio 2026', texto: 'Hola Ana:\nTe comparto la propuesta de auspicio para el ELE.', adjuntos_lista: [{ nombre: 'Propuesta CAENE 2026.pdf', bytes: 900000 }] });
+  // Alguien de la empresa escribe desde su correo personal a otra socia (otro hilo, otro buzón).
+  await correo({ buzon: 'socio.cuatro@caene.org.pe', responsable: 'Socio Cuatro', uid: 21, fecha: '2026-09-05T15:00:00Z', de_nombre: 'Rosa Ejecución', de_correo: 'rosa.ejecucion@personal.test', para: ['socio.cuatro@caene.org.pe'], asunto: 'Coordinación del stand en el evento', texto: 'Confirmo los horarios del stand.' });
   // Correo antiguo, leído antes de esta mejora (sin texto).
   await correo({ buzon: 'socio.uno@caene.org.pe', uid: 3, fecha: '2026-06-01T10:00:00Z', de_nombre: 'Otro', de_correo: 'otro@empresa-x.test', asunto: 'Reunión', extracto: 'Coordinemos' });
 });
@@ -60,22 +70,50 @@ describe('preguntas en el bot de ARGOS', () => {
     expect(preguntaDeCorreo('¿Cuál fue la última comunicación de EY conmigo?')).toBe(true);
     const r = await preguntarBot('¿Cuál fue la última comunicación de EY conmigo?');
     expect(r.parse_mode).toBe('HTML');
-    expect(r.text).toContain('2 correos sobre EY Sintética');
-    expect(r.text).toContain('20/12/2026 11:30');
-    expect(r.text).toContain('Ana Auditora &lt;ana@ey.test&gt;');
-    expect(r.text).toContain('Confirmación de auspicio ELE');
-    expect(r.text).toContain('Confirmamos el auspicio para el ELE 2027');
-    expect(r.text).toContain('Carta auspicio.pdf (244 KB)');
-    expect(r.text).toContain('Logo EY.png');
-    expect(r.text.indexOf('Confirmación de auspicio')).toBeLessThan(r.text.indexOf('Propuesta de auditoría'));
-    // Botón para abrir el otro correo.
-    const boton = r.reply_markup.inline_keyboard[0][0];
-    expect(boton.text).toContain('Propuesta de auditoría');
+    expect(r.text).toMatch(/\d+ correos sobre EY Sintética/);
+    expect(r.text).toContain('21/12/2026 12:12');
+    expect(r.text).toContain('Juan Proveedores &lt;juan@mx.ey.test&gt;');
+    expect(r.text).toContain('damos seguimiento a la documentación');
+    // Botones para abrir los demás.
+    const boton = r.reply_markup.inline_keyboard.map((f: any) => f[0]).find((b: any) => b.text.includes('Solicitud documentos'));
+    expect(r.reply_markup.inline_keyboard[0][0].text).toContain('Confirmación de auspicio');
     const antes = delBot().length;
     await bot({ callback_query: { id: 'x1', data: boton.callback_data, message: { chat: { id: Number(TEST_ARGOS_CHAT) } } } });
     const d = delBot().slice(antes).find((m: any) => m.url.endsWith('/sendMessage'))!.cuerpo;
-    expect(d.text).toContain('Adjuntamos la propuesta de auditoría.');
-    expect(d.text).toContain('Propuesta EY.pdf');
+    expect(d.text).toContain('llenar los formatos');
+  });
+  it('«el correo de EY que pedía llenar documentos»: el original con sus adjuntos, no el recordatorio ni otro', async () => {
+    const r = await preguntarBot('No no, quiero un correo de EY que le enviaba para llenar documentos');
+    expect(r.text).toContain('El que mejor calza');
+    expect(r.text.indexOf('Solicitud documentos CORPORACION SINTETICA')).toBeLessThan(r.text.indexOf('RE: Solicitud'));
+    expect(r.text).toContain('Due Diligence.xlsx (342 KB)');
+    expect(r.text).toContain('Aviso de privacidad.docx');
+    expect(r.text).not.toContain('Verano');
+    const a = await preguntarBot('¿Qué me escribió EY sobre el auspicio ELE?');
+    expect(a.text).toContain('Confirmamos el auspicio para el ELE 2027');
+    expect(a.text).toContain('Carta auspicio.pdf (244 KB)');
+  });
+  it('hilo del año: todo el equipo en orden, con factura y abono', async () => {
+    const antes = delBot().length;
+    await bot({ message: { chat: { id: Number(TEST_ARGOS_CHAT) }, text: 'Hazme el mapeo de la cadena de comunicación con EY este año' } });
+    const t = delBot().slice(antes).map((m: any) => m.cuerpo.text).join('\n');
+    expect(t).toContain('Hilo con EY Sintética · 2026');
+    const i = (s: string) => t.indexOf(s);
+    expect(i('Propuesta de auspicio 2026')).toBeGreaterThan(-1);
+    expect(i('Propuesta de auspicio 2026')).toBeLessThan(i('Factura CC-E001-900'));
+    expect(i('Factura CC-E001-900')).toBeLessThan(i('Abono de S/ 5,900.00'));
+    expect(i('Abono de S/ 5,900.00')).toBeLessThan(i('Propuesta de auditoría 2027'));
+    expect(i('Propuesta de auditoría 2027')).toBeLessThan(i('Confirmación de auspicio ELE'));
+    expect(t).toContain('📤');
+    expect(t).toContain('Socio Tres → ana');
+    expect(t).toContain('[propuesta]');
+    expect(t).toContain('Te comparto la propuesta de auspicio');
+    expect(t).toContain('📎 Propuesta CAENE 2026.pdf');
+    // Otras personas de la empresa, en otros hilos y buzones, también entran en orden.
+    expect(i('Abono de S/ 5,900.00')).toBeLessThan(i('Coordinación del stand en el evento'));
+    expect(i('Coordinación del stand en el evento')).toBeLessThan(i('Propuesta de auditoría 2027'));
+    expect(t).toContain('De la empresa participan:');
+    expect(t).toContain('Rosa Ejecución');
   });
   it('por sigla, palabras y nombre de adjunto, sin importar tildes', async () => {
     const r = await preguntarBot('/correo DRU becarios');
@@ -98,7 +136,7 @@ describe('preguntas en JARVIS', () => {
       await fetch(server.url + '/api/private/jarvis/preguntar', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: server.url, Cookie: cookie }, body: JSON.stringify({ pregunta: '¿Cuál fue el último correo de EY?' }) }).then((x) => x.json() as any)
     );
     expect(r.motor).toBe('argos');
-    expect(r.respuesta).toContain('Confirmamos el auspicio');
+    expect(r.respuesta).toContain('damos seguimiento a la documentación');
     expect(r.respuesta).not.toMatch(/<\/?b>/);
     expect(server.ediciones.gemini.length).toBe(antes);
   });

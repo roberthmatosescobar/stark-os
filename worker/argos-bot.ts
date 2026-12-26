@@ -8,7 +8,7 @@ import { calcular, soles, alMismoCorte } from './argos-calculo';
 import { hoyLima, seguimiento } from './argos';
 import { tocaAvisar } from './argos-seguimiento';
 import { cobranza, cobroDeGrupo } from './argos-cobranza-db';
-import { buscarCorreos, correoPorRid, detalleCorreo, preguntaDeCorreo, textoBusqueda } from './argos-busqueda';
+import { buscarCorreos, correoPorRid, detalleCorreo, hiloOrganizacion, lineasHilo, partir, preguntaDeCorreo, preguntaDeHilo, textoBusqueda } from './argos-busqueda';
 
 const listo = (env: Env) => Boolean(env.ARGOS_TELEGRAM_TOKEN);
 const nf = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 });
@@ -177,6 +177,7 @@ const AYUDA = [
   'Escribe el nombre o RUC de una empresa para ver su ficha.',
   'Pregunta por correos en lenguaje natural: «¿cuál fue el último correo de EY?», «¿Franco envió a DRU la lista de becarios?»',
   '/correo — busca en los correos de todos los buzones (p. ej. /correo DRU becarios)',
+  '/hilo — la cadena completa de comunicación con una empresa en el año, con facturas y abonos (p. ej. /hilo Primax)',
   '/atrasados — quién está atrasado y en qué',
   '/resumen — facturación al corte y seguimiento',
   '/cobranza — quién debe, según la evidencia de cobro',
@@ -219,6 +220,14 @@ async function procesar(env: Env, u: any) {
   if (/^\/cobranza/.test(txt)) {
     const r = await cobranzaTexto(env);
     return void (await enviar(env, r.texto, r.botones));
+  }
+  // Hilo completo con una empresa: «/hilo Primax» o «hazme el mapeo de la comunicación con Primax este año».
+  const hq = txt.match(/^\/hilo(@\w+)?\s*(.*)$/s);
+  if (hq || preguntaDeHilo(txt)) {
+    const h = await hiloOrganizacion(env, hq ? hq[2] : txt);
+    if (!h) return void (await enviar(env, 'Dime con qué empresa: por ejemplo «/hilo Primax» o «/hilo EY 2025».'));
+    for (const parte of partir(lineasHilo(h, env, true))) await enviar(env, parte);
+    return;
   }
   // Correos: «/correo …» o una pregunta sobre correos y comunicaciones.
   const cq = txt.match(/^\/correos?(@\w+)?\s*(.*)$/s);
