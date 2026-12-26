@@ -266,6 +266,18 @@ describe('bot de pagos con foto', () => {
     expect(server.sql(`SELECT etiqueta_id FROM reactor_movimiento WHERE cliente_id = 'foto-${borrador().id}'`)[0].etiqueta_id).toBe(eid);
   });
 
+  it('la ficha completa muestra todas tus categorías y cuentas, como la app', async () => {
+    const ahora = '2026-12-01T00:00:00Z';
+    const filas = Array.from({ length: 12 }, (_, k) => `('cat-extra-${k + 1}', 'Extra ${k + 1}', NULL, ${101 + k}, 0, '${ahora}')`).join(', ');
+    server.sql(`INSERT INTO reactor_categoria (id, nombre, limite_mes, orden, archivada, creado) VALUES ${filas}`);
+    server.ediciones.visionTexto = '{"es_comprobante":true,"monto":"S/ 3","moneda":"PEN","fecha":"","contraparte":"Persona Doce","medio":"Yape","sentido":"pago","operacion":"Z0001","detalle":""}';
+    await webhook(foto(60));
+    expect(botonCon('Extra 12')).toBeTruthy();
+    expect(botonCon('Banco Prueba')).toBeTruthy();
+    await webhook(toque(61, botonCon('🗑')));
+    server.sql("DELETE FROM reactor_categoria WHERE id LIKE 'cat-extra-%'");
+  });
+
   it('si se agota la lectura gratuita lo dice y no crea borrador', async () => {
     const antes = server.sql('SELECT COUNT(*) AS n FROM reactor_foto')[0].n;
     server.ediciones.visionModo = 'cuota';
