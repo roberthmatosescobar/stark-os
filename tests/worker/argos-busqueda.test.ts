@@ -187,3 +187,18 @@ describe('adjuntos: Office, descarga y envío por Telegram', () => {
   });
 });
 
+
+describe('mensajes largos', () => {
+  it('un correo con muchos adjuntos se reparte en varios mensajes (Telegram rechaza más de 4096) y los botones van al final', async () => {
+    const nombres = Array.from({ length: 14 }, (_, i) => ({ nombre: `Anexo ${i + 1} ${'formulario de evaluación de proveedores '.repeat(4)}.pdf`, bytes: 1000 }));
+    await correo({ buzon: 'socio.uno@caene.org.pe', uid: 50, fecha: '2026-12-23T15:00:00Z', de_nombre: 'Ana Auditora', de_correo: 'ana@ey.test', asunto: 'Formularios kilométricos de proveedores', texto: 'Por favor completar los formularios. '.repeat(60), adjuntos_lista: nombres });
+    const antes = delBot().length;
+    await bot({ message: { chat: { id: Number(TEST_ARGOS_CHAT) }, text: '/correo EY formularios kilométricos' } });
+    const enviados = delBot().slice(antes).filter((m: any) => m.metodo === 'sendMessage').map((m: any) => m.cuerpo);
+    expect(enviados.length).toBeGreaterThanOrEqual(2);
+    for (const m of enviados) expect(m.text.length).toBeLessThanOrEqual(4096);
+    expect(enviados.at(-1).reply_markup).toBeTruthy();
+    expect(enviados.slice(0, -1).some((m: any) => m.reply_markup)).toBe(false);
+    expect(enviados.map((m: any) => m.text).join('\n')).toContain('Anexo 12');
+  });
+});

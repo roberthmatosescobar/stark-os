@@ -59,16 +59,30 @@ async function enviarDocumento(env: Env, sha: string, pie: string): Promise<bool
   }
 }
 
-const enviar = (env: Env, texto: string, botones?: unknown[][]) =>
-  env.ARGOS_TELEGRAM_CHAT
-    ? api(env, 'sendMessage', {
-        chat_id: env.ARGOS_TELEGRAM_CHAT,
-        text: texto.slice(0, 4000),
-        parse_mode: 'HTML',
-        disable_web_page_preview: true,
-        ...(botones?.length ? { reply_markup: { inline_keyboard: botones } } : {}),
-      })
-    : Promise.resolve(null);
+/**
+ * Envía un mensaje. Telegram rechaza entero un texto de más de 4096 caracteres o con una etiqueta cortada, así que
+ * lo largo se reparte en varios mensajes por líneas (los botones van en el último) y, si aun así Telegram lo
+ * rechaza, se reenvía como texto simple.
+ */
+async function enviar(env: Env, texto: string, botones?: unknown[][]): Promise<unknown> {
+  if (!env.ARGOS_TELEGRAM_CHAT) return null;
+  const partes = partir(texto.split('\n'), 3800);
+  let ultimo: unknown = null;
+  for (let i = 0; i < partes.length; i++) {
+    const marcado = i === partes.length - 1 && botones?.length ? { reply_markup: { inline_keyboard: botones } } : {};
+    ultimo = await api(env, 'sendMessage', { chat_id: env.ARGOS_TELEGRAM_CHAT, text: partes[i], parse_mode: 'HTML', disable_web_page_preview: true, ...marcado });
+    if (!ultimo) {
+      const plano = partes[i]
+        .replace(/<[^>]+>/g, '')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&amp;/g, '&');
+      ultimo = await api(env, 'sendMessage', { chat_id: env.ARGOS_TELEGRAM_CHAT, text: plano.slice(0, 4000), disable_web_page_preview: true, ...marcado });
+    }
+  }
+  return ultimo;
+}
 
 /** Aviso del sistema (sesión vencida, alerta de lectura). Por el bot si está listo; si no, por ntfy. */
 export async function avisarArgos(env: Env, texto: string): Promise<void> {
