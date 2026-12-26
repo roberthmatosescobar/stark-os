@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 // @ts-expect-error módulo JS de pruebas
 import { startServer, TEST_REACTOR_BOT_TOKEN, TEST_TELEGRAM_CHAT, TEST_TELEGRAM_TOKEN } from '../server.mjs';
 import { categoriaPorNota } from '../../worker/reactor-foto';
-import { extraerJson, fechaISO, interpretarLectura, medioDe, montoACentimos } from '../../worker/reactor-foto-lectura';
+import { montoSospechoso, extraerJson, fechaISO, interpretarLectura, medioDe, montoACentimos } from '../../worker/reactor-foto-lectura';
 
 describe('lectura del comprobante (funciones puras)', () => {
   it('convierte montos en soles a céntimos sin adivinar', () => {
@@ -37,6 +37,16 @@ describe('lectura del comprobante (funciones puras)', () => {
     expect(categoriaPorNota('Taxi', cats, atajos)).toBe('c2');
     expect(categoriaPorNota('alimentos del día', cats, atajos)).toBe('c1');
     expect(categoriaPorNota('colectivo', cats, atajos)).toBeNull();
+  });
+  it('descarta un monto que en realidad es el celular, el código de seguridad o la operación', () => {
+    const l = interpretarLectura('{"monto":"S/ 562","celular":"*** *** 562","codigo_seguridad":"341","operacion":"133341","fecha":"23 dic. 2026","sentido":"pago"}', '2026-12-25');
+    expect(l.monto).toBeNull();
+    expect(l.montoDudoso).toBe(true);
+    expect(interpretarLectura('{"monto":"S/ 8","celular":"*** *** 562","codigo_seguridad":"341","operacion":"133341"}', '2026-12-25').monto).toBe(800);
+    expect(montoSospechoso(34100, { codigo_seguridad: '3 4 1' })).toBe(true);
+    expect(montoSospechoso(56250, { celular: '562' })).toBe(false); // con céntimos no se confunde
+    expect(montoSospechoso(133300, { operacion: '1333410' })).toBe(true);
+    expect(montoSospechoso(9110, { operacion: '00335678' })).toBe(false);
   });
   it('reconoce el medio y extrae el JSON aunque venga con texto alrededor', () => {
     expect(medioDe('Yape')).toBe('yape');
@@ -254,6 +264,38 @@ describe('bot de pagos con foto', () => {
     expect(botonCon('✓ 🏷 Benji')).toBeTruthy();
     await webhook(toque(35, botonCon('⚡ Alimentos')));
     expect(server.sql(`SELECT etiqueta_id FROM reactor_movimiento WHERE cliente_id = 'foto-${borrador().id}'`)[0].etiqueta_id).toBe(eid);
+  });
+
+  it('la ficha completa muestra todas tus categorías y cuentas, como la app', async () => {
+    const ahora = '2026-12-01T00:00:00Z';
+    const filas = Array.from({ length: 12 }, (_, k) => `('cat-extra-${k + 1}', 'Extra ${k + 1}', NULL, ${101 + k}, 0, '${ahora}')`).join(', ');
+    server.sql(`INSERT INTO reactor_categoria (id, nombre, limite_mes, orden, archivada, creado) VALUES ${filas}`);
+    server.ediciones.visionTexto = '{"es_comprobante":true,"monto":"S/ 3","moneda":"PEN","fecha":"","contraparte":"Persona Doce","medio":"Yape","sentido":"pago","operacion":"Z0001","detalle":""}';
+    await webhook(foto(60));
+    expect(botonCon('Extra 12')).toBeTruthy();
+    expect(botonCon('Banco Prueba')).toBeTruthy();
+    await webhook(toque(61, botonCon('🗑')));
+    server.sql("DELETE FROM reactor_categoria WHERE id LIKE 'cat-extra-%'");
+  });
+
+  it('«¿Es la cuota de…?»: un pago fijo nombrado en el comprobante se propone marcado y queda pagado', async () => {
+    const cat = server.sql("SELECT id FROM reactor_categoria WHERE nombre = 'Alimentos'")[0].id;
+    server.sql(`INSERT INTO reactor_compromiso (id, nombre, monto, dias, desde, hasta, categoria_id, activo, creado) VALUES ('comp-luz', 'Luz Ejemplo', 4550, '[20]', '2026-12-20', '2026-12-20', '${cat}', 1, '2026-12-01T00:00:00Z')`);
+    server.ediciones.visionTexto = '{"es_comprobante":true,"monto":"S/ 45.50","moneda":"PEN","fecha":"22 dic. 2026","contraparte":"Luz Ejemplo","medio":"Yape","sentido":"pago","operacion":"L0001","detalle":"Consumo de energía"}';
+    await webhook(foto(70, 'recibo de luz'));
+    const f = ficha();
+    expect(f.text).toContain('Paga la cuota de Luz Ejemplo · 20 dic');
+    expect(f.text).toContain('Recibo de luz · Luz Ejemplo'); // concepto corto: tu texto y a quién
+    expect(f.text).not.toContain('Consumo de energía');
+    await webhook(toque(71, botonCon('Guardar como cuota')));
+    const id = borrador().id;
+    expect(server.sql(`SELECT compromiso_id, periodo, categoria_id, monto FROM reactor_movimiento WHERE cliente_id = 'foto-${id}'`)[0]).toEqual({ compromiso_id: 'comp-luz', periodo: '2026-12-20', categoria_id: cat, monto: 4550 });
+    expect(tg().at(-1)!.cuerpo.text).toContain('Cuota de Luz Ejemplo · 20 dic pagada');
+    // Ya pagada: la siguiente foto no la vuelve a ofrecer.
+    server.ediciones.visionTexto = server.ediciones.visionTexto.replace('L0001', 'L0002');
+    await webhook(foto(72, 'recibo de luz'));
+    expect(ficha().text).not.toContain('cuota');
+    await webhook(toque(73, botonCon('🗑')));
   });
 
   it('si se agota la lectura gratuita lo dice y no crea borrador', async () => {
