@@ -49,7 +49,7 @@ describe('cálculos', () => {
     expect(revisarMarca('En CAENE lo aplicamos', 'comentario sobre CAENE')).toHaveLength(0);
   });
   it('resumen de resultados', () => {
-    const base = { origen_tipo: null, origen_id: null, nota: '', borrador: null, enlace: null, publicado: '2027-01-01', seguidores: 2, medido: 'x' };
+    const base = { origen_tipo: null, origen_id: null, nota: '', borrador: null, enlace: null, publicado: '2027-01-01', publicado_ts: null, pilar: null, carrusel: null, guardados: null, envios: null, visitas_perfil: null, seguidores: 2, medido: 'x' };
     const r = resumenResultados([
       { ...base, id: 1, tipo: 'semana_ia', titulo: 'A', fecha: '2027-01-01', estado: 'publicado', impresiones: 1000, reacciones: 30, comentarios: 5, compartidos: 5 },
       { ...base, id: 2, tipo: 'libro_mes', titulo: 'B', fecha: '2027-01-02', estado: 'publicado', impresiones: 500, reacciones: 40, comentarios: 8, compartidos: 2 },

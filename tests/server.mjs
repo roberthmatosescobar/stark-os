@@ -133,6 +133,32 @@ function servirEdiciones(port) {
                 : 'Lo más importante de IA de esta semana no fue un lanzamiento, fue un cambio de conversación, las empresas que avanzan ya no hablan de herramientas sino de procesos, de datos ordenados y de dueños claros, y eso se nota en las noticias que leí estos días, desde la adopción en banca hasta los nuevos marcos de gobernanza, que piden a los directorios entender riesgos antes de escalar, mi lectura es simple, la ventaja no estará en quien compre primero sino en quien ordene primero su casa. ¿Qué proceso de tu organización ordenarías antes de automatizarlo?\n\n#IA #Liderazgo';
             return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ candidates: [{ content: { parts: [{ text: texto }] } }] }));
           }
+          const expoJson = {
+            'STARK-EXPO-ENCUESTA': { preguntas: [
+              { texto: 'Sector de tu empresa', tipo: 'opcion', dimension: 'Perfil', opciones: ['Minería', 'Banca', 'Retail'] },
+              { texto: 'Cargo', tipo: 'opcion', dimension: 'Perfil', opciones: ['Gerencia', 'Dirección'] },
+              { texto: 'Mi empresa tiene una estrategia de IA aprobada', tipo: 'escala', dimension: 'Estrategia', opciones: [] },
+              { texto: 'Usamos IA en procesos clave', tipo: 'escala', dimension: 'Uso actual', opciones: [] },
+              { texto: 'Tenemos reglas claras sobre el uso de IA', tipo: 'escala', dimension: 'Gobernanza', opciones: [] },
+              { texto: '¿Cuál es tu principal barrera?', tipo: 'texto', dimension: 'Barreras', opciones: [] },
+            ] },
+            'STARK-EXPO-PERFIL': { titulares: ['Ayudo a líderes a llevar la IA del chat a los resultados del negocio', 'IA aplicada a los negocios para gerentes que deciden', 'Transformación empresarial con IA, con criterio y gobernanza'], acerca: 'Trabajo con líderes de empresa que quieren pasar de probar herramientas a rediseñar procesos con inteligencia artificial, con datos ordenados, dueños claros y reglas de uso que protejan a la organización. Cofundé una organización educativa y desde ahí conecto a jóvenes y ejecutivos con lo que está cambiando en la gestión. Si lideras un equipo y quieres conversar sobre cómo empezar, escríbeme.', destacados: ['Tu charla insignia', 'El post con más conversación', 'Tu newsletter mensual'] },
+            'STARK-EXPO-CARRUSEL': { diapositivas: [
+              { titulo: 'La ventaja es ordenar primero', texto: 'Quien ordena sus procesos antes de automatizar avanza más rápido que quien compra primero.' },
+              { titulo: 'Las herramientas no bastan', texto: 'Sin datos ordenados y dueños claros, ningún asistente mueve la aguja.' },
+              { titulo: 'Gobernanza antes de escalar', texto: 'Los directorios necesitan entender los riesgos antes de crecer.' },
+              { titulo: 'Mi lectura', texto: 'Ordena tu casa y luego automatiza. ¿Qué proceso ordenarías primero?' },
+            ] },
+          };
+          for (const [prefijo, cuerpo] of Object.entries(expoJson))
+            if (textoPrompt.startsWith(prefijo))
+              return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(cuerpo) }] } }] }));
+          if (textoPrompt.startsWith('STARK-EXPO-MEDIO') || textoPrompt.startsWith('STARK-EXPO-FICHA')) {
+            const texto = textoPrompt.startsWith('STARK-EXPO-MEDIO')
+              ? 'Asunto: Propuesta de columna sobre inteligencia artificial en la gerencia\n\nEstimado equipo, les escribo para proponer una columna sobre cómo las empresas peruanas pueden pasar de probar herramientas a rediseñar procesos con inteligencia artificial, un tema que hoy preocupa a gerentes de todos los sectores. Mi ángulo es práctico, desde la experiencia de liderar equipos. Propongo una columna de unas 700 palabras que puedo entregar en 7 días. Quedo atento.'
+              : 'Ejecutivo peruano que ayuda a líderes a llevar la inteligencia artificial del chat a los resultados del negocio. Habla a gerentes y alta dirección. Su charla insignia muestra dónde la IA agrega valor real en una empresa y qué decisiones debe tomar un líder para empezar con orden, datos y reglas claras. Formatos disponibles según la duración que necesite el evento.';
+            return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ candidates: [{ content: { parts: [{ text: texto }] } }] }));
+          }
           if (textoPrompt.startsWith('STARK-EXPO-ESTRUCTURA'))
             return res
               .writeHead(200, { 'Content-Type': 'application/json' })
