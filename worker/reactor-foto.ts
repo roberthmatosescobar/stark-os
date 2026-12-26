@@ -124,18 +124,33 @@ async function leerImagen(env: Env, bytes: Uint8Array, mime: string, categorias:
       return t ? { ok: true, texto: t } : { ok: false, motivo: 'error' };
     }
     if (!env.AI) return { ok: false, motivo: 'sin_servicio' };
-    const correr = () => env.AI!.run(MODELO_VISION as Parameters<Ai['run']>[0], { messages: mensajes, image: imagen, max_tokens: 300, temperature: 0 } as never) as Promise<{ response?: string }>;
-    let r: { response?: string };
-    try {
-      r = await correr();
-    } catch (e) {
-      // La primera vez, el modelo pide aceptar la licencia de Meta: se acepta una sola vez y se reintenta.
-      if (!/agree|licen|5016/i.test(String(e))) throw e;
-      await env.AI.run(MODELO_VISION as Parameters<Ai['run']>[0], { prompt: 'agree' } as never).catch(() => null);
-      r = await correr();
+    // Formatos de imagen que admite el modelo, del más habitual al menos: bytes, base64 y data URL.
+    const formatos: unknown[] = [Array.from(bytes), btoa(bin), imagen];
+    const correr = (image: unknown) =>
+      env.AI!.run(MODELO_VISION as Parameters<Ai['run']>[0], { messages: mensajes, image, max_tokens: 300, temperature: 0 } as never) as Promise<{ response?: unknown } | string>;
+    let ultimo: unknown = null;
+    for (const image of formatos) {
+      try {
+        let r: { response?: unknown } | string;
+        try {
+          r = await correr(image);
+        } catch (e) {
+          // La primera vez, el modelo pide aceptar la licencia de Meta: se acepta una sola vez y se reintenta.
+          if (!/agree|licen|5016/i.test(String(e))) throw e;
+          await env.AI.run(MODELO_VISION as Parameters<Ai['run']>[0], { prompt: 'agree' } as never).catch(() => null);
+          r = await correr(image);
+        }
+        const t = (typeof r === 'string' ? r : typeof r?.response === 'string' ? r.response : r?.response ? JSON.stringify(r.response) : '').trim();
+        if (t) return { ok: true, texto: t };
+        ultimo = 'respuesta vacía';
+      } catch (e) {
+        ultimo = e;
+        if (/4006|limit|quota|neuron/i.test(String(e))) break;
+      }
     }
-    const t = r?.response?.trim();
-    return t ? { ok: true, texto: t } : { ok: false, motivo: 'error' };
+    // Solo el motivo técnico (nunca la imagen ni sus datos) para poder corregirlo desde los registros.
+    console.error(JSON.stringify({ level: 'warn', evento: 'reactor-foto-vision', detalle: String((ultimo as Error)?.message ?? ultimo).slice(0, 300) }));
+    return { ok: false, motivo: /4006|limit|quota|neuron/i.test(String(ultimo)) ? 'cuota' : 'error' };
   } catch (e) {
     return { ok: false, motivo: /4006|limit|quota|neuron/i.test(String(e)) ? 'cuota' : 'error' };
   }
