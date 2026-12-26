@@ -13,8 +13,10 @@ import { MODELO_VISION, MODELO_VISION_PRINCIPAL, promptLectura, fechaISO, interp
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const CADUCA_MS = 24 * 3_600_000;
-const MAX_CUENTAS = 6;
-const MAX_CATEGORIAS = 10;
+// Todas tus cuentas y categorías, como en la app (Telegram admite hasta 100 botones por mensaje).
+const MAX_CUENTAS = 12;
+const MAX_CATEGORIAS = 40;
+const MAX_ATAJOS = 12;
 
 type Esperando = 'monto' | 'fecha' | 'concepto' | null;
 
@@ -268,7 +270,7 @@ async function fichaDetalle(env: Env, id: string, b: Borrador, nota?: string) {
   for (let i = 0; i < cBotones.length; i += 2) filas.push(cBotones.slice(i, i + 2));
   if (b.tipo === 'gasto') {
     const gBotones = categorias.slice(0, MAX_CATEGORIAS).map((c, i) => boton(`${c.id === b.categoria_id ? '✓ ' : ''}${c.nombre}`.slice(0, 30), `g:${id}:${i}`));
-    for (let i = 0; i < gBotones.length; i += 2) filas.push(gBotones.slice(i, i + 2));
+    for (let i = 0; i < gBotones.length; i += 3) filas.push(gBotones.slice(i, i + 3));
   }
   filas.push([boton('✏️ Monto', `e:${id}:monto`), boton('📅 Fecha', `e:${id}:fecha`), boton('📝 Concepto', `e:${id}:concepto`)]);
   if (!b.fecha) filas.push([boton('📅 Fue hoy', `h:${id}:0`), boton('📅 Fue ayer', `h:${id}:1`)]);
@@ -295,7 +297,7 @@ const necesitaDetalle = (b: Borrador) => !b.monto || !b.fecha || !b.cuenta_id ||
  */
 async function fichaRapida(env: Env, id: string, b: Borrador, nota?: string) {
   const { cuentas, categorias } = await opciones(env);
-  const atajos = (await leerAtajos(env, categorias)).slice(0, 6);
+  const atajos = (await leerAtajos(env, categorias)).slice(0, MAX_ATAJOS);
   const etiquetas = (await env.DB.prepare('SELECT id, nombre FROM reactor_etiqueta WHERE archivada = 0 ORDER BY creado').all<{ id: string; nombre: string }>()).results.slice(0, 3);
   const nombre = (lista: { id: string; nombre: string }[], x: string | null | undefined) => lista.find((c) => c.id === x)?.nombre ?? null;
   b.cuentas = cuentas.slice(0, MAX_CUENTAS).map((c) => c.id);
@@ -318,7 +320,7 @@ async function fichaRapida(env: Env, id: string, b: Borrador, nota?: string) {
     // Tus atajos de REACTOR (los mismos de la app); si no tienes, tus categorías.
     const rapidos = atajos.length
       ? atajos.map((a, i) => boton(`⚡ ${a.nombre}`.slice(0, 30), `a:${id}:${i}`))
-      : categorias.slice(0, 6).map((c, i) => boton(`⚡ ${c.nombre}`.slice(0, 30), `g:${id}:${i}:1`));
+      : categorias.slice(0, MAX_CATEGORIAS).map((c, i) => boton(`⚡ ${c.nombre}`.slice(0, 30), `g:${id}:${i}:1`));
     for (let i = 0; i < rapidos.length; i += 3) filas.push(rapidos.slice(i, i + 3));
     if (etiquetas.length) filas.push(etiquetas.map((e, i) => boton(`${e.id === b.etiqueta_id ? '✓ ' : ''}🏷 ${e.nombre}`.slice(0, 30), `k:${id}:${i}`)));
   }
