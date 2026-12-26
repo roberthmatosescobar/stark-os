@@ -29,6 +29,7 @@ const Diagnostico = lazy(() => import('./pages/Diagnostico').then((m) => ({ defa
 const Casos = lazy(() => import('./pages/Casos').then((m) => ({ default: m.Casos })));
 const Ideas = lazy(() => import('./pages/Ideas').then((m) => ({ default: m.Ideas })));
 const Expo = lazy(() => import('./pages/Expo').then((m) => ({ default: m.Expo })));
+const IndicePublico = lazy(() => import('./pages/IndicePublico').then((m) => ({ default: m.IndicePublico })));
 const ExpoCarrusel = lazy(() => import('./pages/ExpoCarrusel').then((m) => ({ default: m.ExpoCarrusel })));
 const Arc = lazy(() => import('./pages/Arc').then((m) => ({ default: m.Arc })));
 const Aula = lazy(() => import('./pages/Executive').then((m) => ({ default: m.Aula })));
@@ -81,6 +82,13 @@ const routes: Record<string, React.ComponentType> = {
 export function App() {
   const { path, ubicacion } = useRouter();
   const Page = routes[path.replace(/\/+$/, '') || '/'] ?? NoEncontrado;
+  // La encuesta del Índice es pública (solo con el enlace): se muestra sola, sin la navegación de STARK OS.
+  if (path.replace(/\/+$/, '') === '/indice')
+    return (
+      <Suspense fallback={<p role="status" className="mt-8 text-center text-[15px] text-muted">Cargando…</p>}>
+        <IndicePublico />
+      </Suspense>
+    );
   return (
     <>
       <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-bg">

@@ -273,6 +273,31 @@ jobs:
               console.log("Bot de REACTOR listo.");
             })();
           '
+      - name: Bot de Telegram de EXPO (marca personal)
+        if: success()
+        env:
+          EXPO_TELEGRAM_TOKEN: ${{ secrets.EXPO_TELEGRAM_TOKEN }}
+          APP: ${{ steps.deploy.outputs.url }}
+        run: |
+          set -euo pipefail
+          if [ -z "$EXPO_TELEGRAM_TOKEN" ]; then
+            echo "Sin bot de EXPO: crea uno con @BotFather y guarda su token como secreto EXPO_TELEGRAM_TOKEN (entorno produccion). Mientras tanto, los avisos de EXPO van por ntfy."
+            exit 0
+          fi
+          printf '%s' "$EXPO_TELEGRAM_TOKEN" | npx wrangler secret put EXPO_TELEGRAM_TOKEN
+          CLAVE=$(node -e 'process.stdout.write(require("crypto").createHash("sha256").update("stark-os:expo-telegram:"+process.env.EXPO_TELEGRAM_TOKEN).digest("base64url"))')
+          echo "::add-mask::$CLAVE"
+          CLAVE="$CLAVE" node -e '
+            const api = (m, c) => fetch(`https://api.telegram.org/bot${process.env.EXPO_TELEGRAM_TOKEN}/${m}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(c), signal: AbortSignal.timeout(20000) }).then((r) => r.json());
+            const reintentar = async (m, c) => { for (let i = 1; i <= 4; i++) { try { return await api(m, c); } catch { if (i < 4) await new Promise((ok) => setTimeout(ok, 10000 * i)); } } return null; };
+            (async () => {
+              const w = await reintentar("setWebhook", { url: process.env.APP + "/api/expo-telegram", secret_token: process.env.CLAVE, allowed_updates: ["message", "callback_query"] });
+              if (w === null) { console.log("::warning::Telegram no respondió; el webhook de EXPO se registrará en el próximo despliegue."); return; }
+              if (!w.ok) { console.error("Telegram no aceptó el webhook de EXPO."); process.exit(1); }
+              await reintentar("setMyCommands", { commands: [{ command: "semana", description: "Cómo vas esta semana" }, { command: "comente", description: "Anotar un comentario que hiciste" }, { command: "ayuda", description: "Qué hace este bot" }] });
+              console.log("Bot de EXPO listo.");
+            })();
+          '
       - name: Avisar por ntfy que la nueva versión está publicada
         if: success()
         env:

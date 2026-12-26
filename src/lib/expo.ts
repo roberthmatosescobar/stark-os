@@ -6,7 +6,7 @@ export type EstadoEvento = 'por_explorar' | 'contactado' | 'postulado' | 'acepta
 export type TipoEvento = 'gremio' | 'universidad' | 'empresa' | 'evento' | 'medio';
 
 export const TIPOS: Record<TipoPieza, string> = {
-  semana_ia: 'IA de la semana',
+  semana_ia: 'Señal de la semana',
   criterio: 'Criterio',
   libro_mes: 'Libro del mes',
   newsletter: 'Newsletter',
@@ -134,6 +134,9 @@ export interface EstadoExpo {
   perfil: { datos: string; titular: string; propuesta: { titulares: string[]; acerca: string; destacados: string[] } | null };
   ficha: string;
   newsletter: string;
+  serie: string;
+  indice_autor: string;
+  bot: boolean;
 }
 
 export interface Semana {
@@ -249,6 +252,7 @@ export interface Encuesta {
   estado: EstadoEncuesta;
   preguntas: Pregunta[];
   formulario: string | null;
+  enlace: string;
   resultados: { respuestas: number; indice: number | null; dimensiones: { dimension: string; puntaje: number }[]; preguntas: ResultadoPregunta[] };
 }
 

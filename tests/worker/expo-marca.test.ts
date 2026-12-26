@@ -2,7 +2,8 @@
 // historias, Índice de Adopción de IA Empresarial, perfil, carrusel, medios, escalera de speaker y avisos. Datos sintéticos.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS de pruebas
-import { startServer } from '../server.mjs';
+import { startServer, TEST_ENROLL_CODE, TEST_EXPO_BOT_TOKEN, TEST_TELEGRAM_CHAT } from '../server.mjs';
+import { createHash } from 'node:crypto';
 import { analizarEncuesta, calidadBorrador, limpiarPreguntas } from '../../worker/expo-marca';
 import { ultimosMartes } from '../../worker/expo-util';
 
@@ -117,24 +118,24 @@ describe('EXPO 0.50 en la app', () => {
     const o = await enviar('/api/private/expo/oportunidad', { tipo: 'invitacion_charla', descripcion: 'Un gremio ficticio me invitó a hablar', pieza_id: pieza.id });
     expect(o.body.oportunidades[0]).toMatchObject({ tipo: 'invitacion_charla', pieza_id: pieza.id });
   });
-  it('hora dorada y aviso de resultados por ntfy', async () => {
+  it('hora dorada por el bot propio de EXPO', async () => {
     const r = await enviar('/api/private/expo/pieza', { tipo: 'post', titulo: 'Post recién publicado', fecha: hoy, nota: 'x' });
     const p = r.body.piezas.find((x: any) => x.titulo === 'Post recién publicado');
     server.sql(`UPDATE ex_pieza SET estado = 'publicado', publicado = '${hoy}', publicado_ts = '${new Date(Date.now() - 30 * 60e3).toISOString()}' WHERE id = ${p.id}`);
-    const antes = server.ediciones.ntfy.length;
+    const antes = server.ediciones.telegram.length;
     await fetch(`${server.url}/__scheduled?cron=${encodeURIComponent('*/30 * * * *')}`);
     await new Promise((res) => setTimeout(res, 2500));
-    const nuevos = server.ediciones.ntfy.slice(antes);
-    expect(nuevos.some((n: any) => n.title === 'EXPO · hora dorada' && n.message.includes('Post recién publicado'))).toBe(true);
+    const nuevos = server.ediciones.telegram.slice(antes).filter((t: any) => t.url.includes(TEST_EXPO_BOT_TOKEN));
+    expect(nuevos.some((t: any) => t.cuerpo.text?.includes('hora dorada') && t.cuerpo.text.includes('Post recién publicado'))).toBe(true);
   });
   it('Índice de Adopción de IA Empresarial: cuestionario, respuestas del formulario e índice', async () => {
     let r = await enviar('/api/private/expo/encuesta', {});
     const e = r.body.encuestas[0];
     expect(e.id).toMatch(/^indice-\d{4}$/);
     expect(e.nombre).toContain('Índice de Adopción de IA Empresarial');
-    r = await enviar(`/api/private/expo/encuesta/${e.id}/proponer`, {});
-    expect(r.body.encuestas[0].preguntas).toHaveLength(6);
+    expect(e.preguntas).toHaveLength(6); // un solo toque: JARVIS ya lo propuso
     expect(ultimoPrompt()).toContain('Gobernanza de IA');
+    expect(e.enlace).toContain(`/indice?e=${e.id}`);
     const encabezados = ['Marca temporal', 'Sector', 'Cargo', 'Estrategia', 'Uso', 'Reglas', 'Barrera'];
     expect((await enviar(`/api/private/expo/encuesta/${e.id}/respuestas`, { encabezados: ['Sector', 'Cargo'], filas: [['A', 'B']] })).status).toBe(400);
     r = await enviar(`/api/private/expo/encuesta/${e.id}/respuestas`, {
@@ -148,8 +149,9 @@ describe('EXPO 0.50 en la app', () => {
     expect(res.estado).toBe('analisis');
     expect(res.resultados).toMatchObject({ respuestas: 2 });
     expect(res.resultados.indice).toBe(29); // (50 + 25 + 13) / 3
-    r = await enviar(`/api/private/expo/encuesta/${e.id}`, { formulario: 'https://forms.example.test/indice', estado: 'publicado' }, 'PATCH');
-    expect(r.body.encuestas[0]).toMatchObject({ estado: 'publicado', formulario: 'https://forms.example.test/indice' });
+    expect((await enviar(`/api/private/expo/encuesta/${e.id}`, { preguntas: [] }, 'PATCH')).status).toBe(409); // con respuestas no se cambia
+    r = await enviar(`/api/private/expo/encuesta/${e.id}`, { estado: 'publicado' }, 'PATCH');
+    expect(r.body.encuestas[0]).toMatchObject({ estado: 'publicado' });
   });
   it('perfil de LinkedIn solo con datos reales', async () => {
     expect((await enviar('/api/private/expo/perfil/proponer', {})).status).toBe(400);
@@ -192,5 +194,89 @@ describe('EXPO 0.50 en la app', () => {
     const r = await enviar('/api/private/expo/convocatoria', { nombre: 'Congreso Sintético', organizador: 'Gremio Ficticio', fecha_limite: hoy });
     expect(r.body.convocatorias[0]).toMatchObject({ nombre: 'Congreso Sintético', estado: 'abierta' });
     expect(r.body.semana.convocatoria).toMatchObject({ nombre: 'Congreso Sintético' });
+  });
+});
+
+describe('automatización: encuesta pública, señal de la semana y bot', () => {
+  const firmar = (id: string, ms: number) => `${ms}.${createHash('sha256').update(`stark-os:indice:${TEST_ENROLL_CODE}:${id}:${ms}`).digest('base64url').slice(0, 22)}`;
+  const publico = (ruta: string, init: RequestInit = {}) =>
+    fetch(server.url + ruta, { ...init, headers: { 'Content-Type': 'application/json', Origin: server.url, ...(init.headers ?? {}) } }).then(async (r) => ({ status: r.status, body: (await r.json().catch(() => ({}))) as any }));
+
+  it('la encuesta pública recibe respuestas anónimas que entran solas al índice', async () => {
+    server.sql("INSERT INTO ex_encuesta (id, nombre, estado, preguntas, creado, actualizado) VALUES ('indice-2031', 'Índice Sintético 2031', 'diseno', '[{\"texto\":\"Sector\",\"tipo\":\"opcion\",\"dimension\":\"Perfil\",\"opciones\":[\"Banca\",\"Minería\"]},{\"texto\":\"Estrategia aprobada\",\"tipo\":\"escala\",\"dimension\":\"Estrategia\",\"opciones\":[]},{\"texto\":\"Barrera\",\"tipo\":\"texto\",\"dimension\":\"Barreras\",\"opciones\":[]}]', '2031-01-01', '2031-01-01')");
+    expect((await publico('/api/indice/indice-2031')).status).toBe(404); // aún en diseño
+    await enviar('/api/private/expo/encuesta/indice-2031', { estado: 'recoleccion' }, 'PATCH');
+    const g = await publico('/api/indice/indice-2031');
+    expect(g.status).toBe(200);
+    expect(g.body.preguntas).toHaveLength(3);
+    expect(g.body.preguntas[0]).not.toHaveProperty('dimension');
+    const enviarR = (respuestas: string[], boleto: string) => publico('/api/indice/indice-2031/respuesta', { method: 'POST', body: JSON.stringify({ respuestas, boleto }) });
+    expect((await enviarR(['Banca', '4', ''], g.body.boleto)).status).toBe(400); // demasiado rápido
+    const viejo = firmar('indice-2031', Date.now() - 60_000);
+    expect((await enviarR(['Banca', '9', ''], viejo)).status).toBe(400); // escala inválida
+    expect((await enviarR(['Retail', '4', ''], viejo)).status).toBe(400); // opción inexistente
+    expect((await enviarR(['Banca', '4', 'Talento'], `${Date.now() - 60_000}.falso`)).status).toBe(400);
+    const antesTg = server.ediciones.telegram.length;
+    expect((await enviarR(['Banca', '4', 'Talento'], viejo)).status).toBe(201);
+    expect(server.ediciones.telegram.slice(antesTg).some((t: any) => t.url.includes(TEST_EXPO_BOT_TOKEN) && t.cuerpo.text?.includes('primera respuesta'))).toBe(true);
+    expect((await enviarR(['Minería', '2', ''], viejo)).status).toBe(201);
+    expect((await enviarR(['Minería', '2', ''], viejo)).status).toBe(201);
+    expect((await enviarR(['Minería', '2', ''], viejo)).status).toBe(429); // máximo 3 por día desde el mismo lugar
+    const priv = await llamar('/api/private/expo');
+    const e = priv.body.encuestas.find((x: any) => x.id === 'indice-2031');
+    expect(e.resultados.respuestas).toBe(3);
+    expect(e.resultados.preguntas[1]).toMatchObject({ n: 3, promedio: 2.67 });
+    expect((await publico('/api/indice/indice-2031/respuesta', { method: 'POST', body: JSON.stringify({ respuestas: ['Banca', '4', ''], boleto: viejo }), headers: { Origin: 'https://otro.test' } })).status).toBe(403);
+  });
+
+  it('«La señal de la semana»: una sola señal, con radar, acción y pregunta; y otra señal a pedido', async () => {
+    const ayer = new Date(Date.now() - 30 * 3600e3).toISOString();
+    server.sql(`INSERT INTO articulo (id, titulo, resumen, idioma, url, enlace, medio, fuente_id, fuente_nombre, categoria, publicado, region, temas, relacionadas, primera_edicion, ultima_edicion)
+      VALUES ('a0e0000000000011', 'Señal principal sintética', 'Una empresa reordenó procesos.', 'es', 'https://ejemplo.test/s1', 'directo', 'Medio A', 'f1', 'Fuente', 'ia', '${ayer}', 'PE', '[]', '[]', 'e9', 'e9'),
+             ('a0e0000000000012', 'Segunda señal sintética', 'Un regulador publicó una guía.', 'es', 'https://ejemplo.test/s2', 'directo', 'Medio B', 'f1', 'Fuente', 'ia', '${ayer}', 'PE', '[]', '[]', 'e9', 'e9');
+      INSERT INTO edicion_articulo (edicion_id, articulo_id, orden, puntaje, portada, destacada) VALUES ('e9', 'a0e0000000000011', 1, 9.9, 1, 1), ('e9', 'a0e0000000000012', 2, 9.0, 0, 0);`);
+    const p = (await llamar('/api/private/expo')).body.piezas.find((x: any) => x.tipo === 'semana_ia' && !x.borrador);
+    expect(p.titulo).toContain('La señal de la semana');
+    let r = await enviar(`/api/private/expo/pieza/${p.id}/borrador`, {});
+    expect(r.status).toBe(200);
+    let prompt = ultimoPrompt();
+    const senal = (t: string) => t.split('LA SEÑAL (FUENTE PRINCIPAL):\n')[1].split('\n')[0];
+    const primera = senal(prompt);
+    expect(primera).toMatch(/^\[1\] /);
+    expect(prompt).toContain('Lo que haría yo esta semana:');
+    expect(prompt).toContain('Pregunta para tu comité:');
+    expect(prompt).toContain('RADAR');
+    const id1 = r.body.piezas.find((x: any) => x.id === p.id).origen_id;
+    expect(id1).toBeTruthy();
+    r = await enviar(`/api/private/expo/pieza/${p.id}/borrador`, { otra: true });
+    prompt = ultimoPrompt();
+    expect(senal(prompt)).not.toBe(primera);
+    expect(r.body.piezas.find((x: any) => x.id === p.id).origen_id).not.toBe(id1);
+    // Sin «otra», rehacer conserva la misma señal.
+    const id2 = r.body.piezas.find((x: any) => x.id === p.id).origen_id;
+    r = await enviar(`/api/private/expo/pieza/${p.id}/borrador`, {});
+    expect(r.body.piezas.find((x: any) => x.id === p.id).origen_id).toBe(id2);
+  });
+
+  it('bot de EXPO: solo el chat del dueño, publicar con un botón y resultados respondiendo con números', async () => {
+    const clave = createHash('sha256').update(`stark-os:expo-telegram:${TEST_EXPO_BOT_TOKEN}`).digest('base64url');
+    const hook = (u: unknown, k = clave) => fetch(`${server.url}/api/expo-telegram`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Bot-Api-Secret-Token': k }, body: JSON.stringify(u) });
+    expect((await hook({}, 'clave-falsa')).status).toBe(401);
+    const r = await enviar('/api/private/expo/pieza', { tipo: 'post', titulo: 'Post para el bot', fecha: hoy, nota: 'x' });
+    const p = r.body.piezas.find((x: any) => x.titulo === 'Post para el bot');
+    const chat = { id: Number(TEST_TELEGRAM_CHAT), type: 'private' };
+    await hook({ callback_query: { id: 'c1', data: `ex:pub:${p.id}`, message: { chat: { id: 999, type: 'private' } } } }); // otro chat: se ignora
+    expect((await llamar('/api/private/expo')).body.piezas.find((x: any) => x.id === p.id).estado).not.toBe('publicado');
+    await hook({ callback_query: { id: 'c2', data: `ex:pub:${p.id}`, message: { chat } } });
+    const pub = (await llamar('/api/private/expo')).body.piezas.find((x: any) => x.id === p.id);
+    expect(pub.estado).toBe('publicado');
+    expect(pub.publicado_ts).toBeTruthy();
+    await hook({ message: { chat, text: '1.200 30 6 2 8 4 25', reply_to_message: { text: `Responde con 7 números. #P${p.id}` } } });
+    const res = (await llamar('/api/private/expo')).body.piezas.find((x: any) => x.id === p.id);
+    expect(res).toMatchObject({ impresiones: 1200, reacciones: 30, comentarios: 6, compartidos: 2, guardados: 8, envios: 4, visitas_perfil: 25 });
+    const antes = (await llamar('/api/private/expo')).body.comentarios_semana;
+    await hook({ message: { chat, text: '/comente' } });
+    expect((await llamar('/api/private/expo')).body.comentarios_semana).toBe(antes + 1);
+    expect((await llamar('/api/private/expo')).body.bot).toBe(true);
   });
 });

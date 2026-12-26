@@ -7,6 +7,7 @@ import { error } from './http/headers';
 import { LIMITE_DIARIO, gemini, sumarUso, usoDelDia } from './jarvis';
 import { revisarBorrador } from './ideas';
 import { de, entero, fechaOk, hoyLima, iso, leerJson, lunesDe, pulir, sumarDias, t, urlOk } from './expo-util';
+import { botExpoListo } from './expo-bot';
 
 export const TIPOS_PERSONA = ['referente', 'aliado', 'periodista', 'organizador'] as const;
 export const TIPOS_OPORTUNIDAD = ['conversacion', 'invitacion_charla', 'cliente', 'medio', 'otro'] as const;
@@ -135,7 +136,7 @@ export async function estadoMarca(env: Env, hoy: string) {
       const preguntas = (leerJson<Pregunta[]>(e.preguntas) ?? []) as Pregunta[];
       const resp = await env.DB.prepare('SELECT datos FROM ex_respuesta WHERE encuesta_id = ?').bind(e.id).all<{ datos: string }>();
       const filas = resp.results.map((r) => leerJson<unknown[]>(r.datos) ?? []);
-      return { ...e, preguntas, resultados: analizarEncuesta(preguntas, filas) };
+      return { ...e, preguntas, resultados: analizarEncuesta(preguntas, filas), enlace: `${env.APP_URL}/indice?e=${e.id}` };
     }),
   );
   const metaComentarios = Number(ajuste.meta_comentarios) || META_COMENTARIOS;
@@ -158,6 +159,9 @@ export async function estadoMarca(env: Env, hoy: string) {
     },
     ficha: ajuste.ficha_speaker ?? '',
     newsletter: ajuste.newsletter_nombre ?? '',
+    serie: ajuste.serie_semanal ?? '',
+    indice_autor: ajuste.indice_autor ?? '',
+    bot: botExpoListo(env),
   };
 }
 
@@ -244,6 +248,17 @@ async function resumenIndice(env: Env) {
   const r = analizarEncuesta(leerJson<Pregunta[]>(e.preguntas) ?? [], resp.results.map((x) => leerJson<unknown[]>(x.datos) ?? []));
   if (!r.respuestas || r.indice == null) return '';
   return `${e.nombre}: ${r.respuestas} respuestas, índice general ${r.indice} de 100; ${r.dimensiones.map((d) => `${d.dimension} ${d.puntaje}`).join(', ')}.`;
+}
+
+/** JARVIS propone el cuestionario; devuelve un error (Response) o null si salió bien. */
+async function proponerEncuesta(env: Env, id: string): Promise<Response | null> {
+  const pilares = (await env.DB.prepare('SELECT id, nombre, tesis, orden FROM ex_pilar ORDER BY orden').all<Pilar>()).results;
+  const r = await llamarJarvis(env, promptEncuesta(pilares), { json: true, max: 2500 });
+  if (!r.ok) return r.res;
+  const preguntas = limpiarPreguntas(leerJson<{ preguntas?: unknown }>(r.texto)?.preguntas);
+  if (!preguntas?.length || prohibida(JSON.stringify(preguntas))) return error(422, 'encuesta', 'private', 'JARVIS no devolvió un cuestionario válido: inténtalo de nuevo.');
+  await env.DB.prepare('UPDATE ex_encuesta SET preguntas = ?1, actualizado = ?2 WHERE id = ?3').bind(JSON.stringify(preguntas.map((p) => ({ ...p, texto: pulir(p.texto) }))), iso(), id).run();
+  return null;
 }
 
 // ── Rutas ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -369,8 +384,11 @@ export async function rutasMarca(request: Request, env: Env, path: string, ok: O
     await env.DB.prepare('DELETE FROM ex_comentario WHERE id = ?').bind(Number(co)).run();
     return ok();
   }
-  if (path === '/api/private/expo/ajuste/newsletter' && m === 'PUT') {
-    await guardarAjuste(env, 'newsletter_nombre', t((await cuerpo()).valor, 80) ?? '');
+  const AJUSTES: Record<string, [string, number]> = { newsletter: ['newsletter_nombre', 80], serie: ['serie_semanal', 80], 'indice-autor': ['indice_autor', 160], 'indice-intro': ['indice_intro', 800] };
+  const aj = path.match(/^\/api\/private\/expo\/ajuste\/(newsletter|serie|indice-autor|indice-intro)$/);
+  if (aj && m === 'PUT') {
+    const [clave, max] = AJUSTES[aj[1]];
+    await guardarAjuste(env, clave, t((await cuerpo()).valor, max) ?? '');
     return ok();
   }
   if (path === '/api/private/expo/ajuste/meta-comentarios' && m === 'PUT') {
@@ -607,21 +625,19 @@ export async function rutasMarca(request: Request, env: Env, path: string, ok: O
     const sigue = Number(hoy.slice(5, 7)) >= 10 ? String(Number(anio) + 1) : anio;
     const idE = `indice-${sigue}`;
     await env.DB.prepare('INSERT OR IGNORE INTO ex_encuesta (id, nombre, creado, actualizado) VALUES (?,?,?,?)').bind(idE, `Índice de Adopción de IA Empresarial ${sigue}`, ahora, ahora).run();
+    // Un solo toque: si aún no tiene preguntas, JARVIS propone el cuestionario de inmediato.
+    const vacia = await env.DB.prepare("SELECT 1 FROM ex_encuesta WHERE id = ? AND preguntas = '[]'").bind(idE).first();
+    if (vacia) {
+      const r = await proponerEncuesta(env, idE);
+      if (r) return r;
+    }
     return ok();
   }
   const en = path.match(/^\/api\/private\/expo\/encuesta\/(indice-\d{4})(\/proponer|\/respuestas)?$/);
   if (en) {
     const e = await env.DB.prepare('SELECT * FROM ex_encuesta WHERE id = ?').bind(en[1]).first<{ id: string; nombre: string; estado: string; preguntas: string; formulario: string | null }>();
     if (!e) return error(404, 'encuesta', 'private', 'Esa encuesta no existe.');
-    if (en[2] === '/proponer' && m === 'POST') {
-      const pilares = (await env.DB.prepare('SELECT id, nombre, tesis, orden FROM ex_pilar ORDER BY orden').all<Pilar>()).results;
-      const r = await llamarJarvis(env, promptEncuesta(pilares), { json: true, max: 2500 });
-      if (!r.ok) return r.res;
-      const preguntas = limpiarPreguntas(leerJson<{ preguntas?: unknown }>(r.texto)?.preguntas);
-      if (!preguntas?.length || prohibida(JSON.stringify(preguntas))) return error(422, 'encuesta', 'private', 'JARVIS no devolvió un cuestionario válido: inténtalo de nuevo.');
-      await env.DB.prepare('UPDATE ex_encuesta SET preguntas = ?1, actualizado = ?2 WHERE id = ?3').bind(JSON.stringify(preguntas.map((p) => ({ ...p, texto: pulir(p.texto) }))), ahora, e.id).run();
-      return ok();
-    }
+    if (en[2] === '/proponer' && m === 'POST') return (await proponerEncuesta(env, e.id)) ?? ok();
     if (en[2] === '/respuestas' && m === 'POST') {
       // Respuestas exportadas del formulario (Google Forms o Microsoft Forms, como CSV): una fila por persona.
       const b = await cuerpo();
@@ -650,10 +666,13 @@ export async function rutasMarca(request: Request, env: Env, path: string, ok: O
       const b = await cuerpo();
       let preguntas = e.preguntas;
       if ('preguntas' in b) {
+        const hay = await env.DB.prepare('SELECT 1 FROM ex_respuesta WHERE encuesta_id = ? LIMIT 1').bind(e.id).first();
+        if (hay) return error(409, 'con_respuestas', 'private', 'Ya hay respuestas: si cambias las preguntas se mezclarían. Borra las respuestas primero o espera a la próxima edición.');
         const p = limpiarPreguntas(b.preguntas);
         if (!p) return mal('Revisa las preguntas: cada una necesita texto.');
         preguntas = JSON.stringify(p);
       }
+      if (b.estado === 'recoleccion' && preguntas === '[]') return mal('Primero define las preguntas.');
       const formulario = 'formulario' in b ? (b.formulario ? urlOk(b.formulario) : null) : e.formulario;
       if ('formulario' in b && b.formulario && !formulario) return mal('El enlace del formulario debe empezar con https://');
       await env.DB.prepare('UPDATE ex_encuesta SET nombre = ?1, estado = ?2, preguntas = ?3, formulario = ?4, actualizado = ?5 WHERE id = ?6')

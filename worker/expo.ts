@@ -10,7 +10,7 @@ import { sameOrigin } from './auth/guards';
 import { COLUMNAS, type FilaArticulo } from './inteligencia';
 import { LIMITE_DIARIO, bloqueNota, gemini, sumarUso, usoDelDia } from './jarvis';
 import { revisarBorrador } from './ideas';
-import { ntfy } from './seguimientos';
+import { avisarExpo, botExpoListo, type AccionesBot } from './expo-bot';
 import { de, diaSemana, entero, fechaOk, hoyLima, iso, leerJson, lunesDe, pulir, sumarDias, t, ultimosMartes } from './expo-util';
 import { calidadBorrador, estadoMarca, promptCarrusel, rutasMarca, type Pilar } from './expo-marca';
 
@@ -49,6 +49,7 @@ export async function asegurarCalendario(env: Env) {
   const meses = primerosLunes(hoy, 4);
   const martes = ultimosMartes(hoy, 3);
   const ahora = iso();
+  const serie = (await env.DB.prepare("SELECT valor FROM ex_ajuste WHERE clave = 'serie_semanal'").first<{ valor: string }>())?.valor || SERIE_SEMANAL;
   await env.DB.batch([
     ...jueves.map((f) =>
       env.DB.prepare("INSERT OR IGNORE INTO ex_pieza (tipo, titulo, fecha, creado, actualizado) VALUES ('criterio', ?1, ?2, ?3, ?3)").bind(`Criterio · ${f.slice(8, 10)}/${f.slice(5, 7)}`, f, ahora),
@@ -58,7 +59,7 @@ export async function asegurarCalendario(env: Env) {
     ),
     ...semanas.map((f) =>
       env.DB.prepare("INSERT OR IGNORE INTO ex_pieza (tipo, titulo, fecha, creado, actualizado) VALUES ('semana_ia', ?1, ?2, ?3, ?3)").bind(
-        `IA de la semana · ${f.slice(8, 10)}/${f.slice(5, 7)}`,
+        `${serie} · ${f.slice(8, 10)}/${f.slice(5, 7)}`,
         f,
         ahora,
       ),
@@ -240,15 +241,24 @@ export function bloquePilar(pilares: Pilar[], pilar: string | null) {
   return `\nTemas que el autor lidera (conecta con el más cercano): ${pilares.map((x) => `${x.nombre}${x.tesis ? ` («${x.tesis}»)` : ''}`).join('; ')}.`;
 }
 
-export function promptSemana(fuentes: string, nota: string, recordatorio = '') {
+export const SERIE_SEMANAL = 'La señal de la semana';
+
+/** El formato insignia de los lunes: UNA señal traducida en una decisión, no un resumen de noticias. */
+export function promptSemana(senal: string, nota: string, recordatorio = '', radar = '', serie = SERIE_SEMANAL) {
   return `STARK-EXPO-POST
-Escribe el post semanal de LinkedIn «Lo más importante de IA de la semana».
-Estructura: una primera línea con gancho concreto; luego las 3 noticias que más importan para líderes de empresa, cada una en 2 o 3 líneas con lo que pasó y por qué le importa a una organización peruana; cierra con tu lectura de la semana y una pregunta abierta. Entre 180 y 300 palabras, párrafos cortos, máximo 3 hashtags al final.
+Escribe el post semanal de LinkedIn «${serie}». No es un resumen de noticias: es la lectura de un ejecutivo que toma UNA señal de inteligencia artificial y la traduce en una decisión para la alta dirección de una empresa peruana. Lo que la gente debe buscar cada lunes es ese criterio, que no encuentra en ningún boletín de noticias.
+Estructura, con estas etiquetas tal cual al inicio de cada bloque:
+- Primera línea: el gancho, una tensión concreta de la señal, en menos de 150 caracteres.
+- «La señal:» qué pasó, en 2 líneas, citando el medio.
+- «Por qué importa en el Perú:» qué cambia para una empresa peruana (costos, talento, procesos, riesgos o competencia), en 2 o 3 líneas.
+- «Lo que haría yo esta semana:» una acción concreta y pequeña que un gerente puede hacer en cinco días.
+- «Pregunta para tu comité:» una pregunta que un gerente pueda llevar a su próxima reunión.
+${radar ? '- «También en el radar:» al final, máximo 2 líneas de una frase cada una con las notas de RADAR.\n' : ''}Entre 180 y 300 palabras, máximo 3 hashtags al final.
 ${VOZ}${recordatorio}
 
-FUENTES:
-${fuentes || '(sin notas)'}
-
+LA SEÑAL (FUENTE PRINCIPAL):
+${senal || '(sin nota)'}
+${radar ? `\nRADAR (otras notas de la semana, solo para la última sección):\n${radar}\n` : ''}
 COMENTARIO DEL AUTOR:
 ${nota || '(sin comentario: elige tú el ángulo más útil para gerentes)'}
 
@@ -434,14 +444,24 @@ async function publicadoDelMes(env: Env, hasta: string) {
 type Generado = { ok: true } | { ok: false; status: number; codigo: string; msg: string };
 
 /** Redacta el borrador de una pieza con JARVIS (también lo usa el aviso de los lunes y jueves). */
-export async function generarBorrador(env: Env, p: Pieza): Promise<Generado> {
+export async function generarBorrador(env: Env, p: Pieza, opciones: { otra?: boolean } = {}): Promise<Generado> {
   if ((await usoDelDia(env)) >= LIMITE_DIARIO) return { ok: false, status: 429, codigo: 'limite', msg: 'JARVIS llegó a su límite de hoy. Inténtalo mañana o usa «Continuar en Claude».' };
   let fuente = '';
   let origen: { tipo: string; id: string } | null = null;
+  let radar = '';
   if (p.tipo === 'semana_ia') {
     const notas = await notasDeLaSemana(env, p.fecha);
     if (!notas.length) return { ok: false, status: 400, codigo: 'sin_notas', msg: 'Aún no hay noticias de IA de esa semana en tu radar.' };
-    fuente = notas.map((n, i) => bloqueNota(n, i + 1)).join('\n\n');
+    // Una sola señal: la mejor de la semana, o la siguiente si pides «otra señal».
+    const actual = p.origen_tipo === 'articulo' ? notas.findIndex((n) => n.id === p.origen_id) : -1;
+    const k = opciones.otra ? (actual + 1) % notas.length : Math.max(0, actual);
+    fuente = bloqueNota(notas[k], 1);
+    radar = notas
+      .filter((_, i) => i !== k)
+      .slice(0, 2)
+      .map((n, i) => bloqueNota(n, i + 2))
+      .join('\n\n');
+    origen = { tipo: 'articulo', id: notas[k].id };
   } else if (p.tipo === 'libro_mes') {
     const f = await fuenteLibro(env, p.origen_tipo === 'libro' ? p.origen_id : null);
     if (!f) return { ok: false, status: 400, codigo: 'sin_libro', msg: 'Elige un libro de Chronos (con su paquete procesado) para este mes.' };
@@ -458,10 +478,11 @@ export async function generarBorrador(env: Env, p: Pieza): Promise<Generado> {
   const pilares = (await env.DB.prepare('SELECT id, nombre, tesis, orden FROM ex_pilar ORDER BY orden').all<Pilar>()).results;
   const contexto = bloquePilar(pilares, p.pilar);
   const nombreNews = (await env.DB.prepare("SELECT valor FROM ex_ajuste WHERE clave = 'newsletter_nombre'").first<{ valor: string }>())?.valor ?? '';
-  const permitido = `${fuente}\n${p.nota}\n${pilares.map((x) => x.tesis).join('\n')}`;
+  const permitido = `${fuente}\n${radar}\n${p.nota}\n${pilares.map((x) => x.tesis).join('\n')}`;
+  const serie = (await env.DB.prepare("SELECT valor FROM ex_ajuste WHERE clave = 'serie_semanal'").first<{ valor: string }>())?.valor || SERIE_SEMANAL;
   const armar = (rec: string) =>
     p.tipo === 'semana_ia'
-      ? promptSemana(fuente, p.nota, contexto + rec)
+      ? promptSemana(fuente, p.nota, contexto + rec, radar, serie)
       : p.tipo === 'libro_mes'
         ? promptLibro(fuente, p.nota, contexto + rec)
         : p.tipo === 'criterio'
@@ -491,15 +512,15 @@ export async function generarBorrador(env: Env, p: Pieza): Promise<Generado> {
   if (!texto) return { ok: false, status: 422, codigo: 'borrador_rechazado', msg: `El borrador ${motivo}: no se guardó. Inténtalo de nuevo.` };
   await env.DB.batch([
     env.DB.prepare(
-      "UPDATE ex_pieza SET borrador = ?1, estado = CASE WHEN estado = 'pendiente' THEN 'borrador' ELSE estado END, origen_tipo = COALESCE(?2, origen_tipo), origen_id = COALESCE(?3, origen_id), actualizado = ?4 WHERE id = ?5",
+      "UPDATE ex_pieza SET borrador = ?1, estado = CASE WHEN estado = 'pendiente' THEN 'borrador' ELSE estado END, origen_tipo = COALESCE(?2, origen_tipo), origen_id = COALESCE(?3, origen_id), actualizado = ?4, carrusel = NULL WHERE id = ?5",
     ).bind(texto.slice(0, MAX_TEXTO), origen?.tipo ?? null, origen?.id ?? null, iso(), p.id),
     ...(p.origen_tipo === 'historia' && p.origen_id ? [env.DB.prepare('UPDATE ex_historia SET usada = 1 WHERE id = ?').bind(Number(p.origen_id))] : []),
   ]);
   return { ok: true };
 }
 
-async function redactar(env: Env, p: Pieza): Promise<Response> {
-  const r = await generarBorrador(env, p);
+async function redactar(env: Env, p: Pieza, otra = false): Promise<Response> {
+  const r = await generarBorrador(env, p, { otra });
   if (!r.ok) return error(r.status, r.codigo, 'private', r.msg);
   return json({ ok: true, ...(await estado(env)) }, { surface: 'private' });
 }
@@ -596,7 +617,7 @@ export async function rutasExpo(request: Request, env: Env, path: string): Promi
   if (pz) {
     const p = await env.DB.prepare(`${SELECT_PIEZA} WHERE p.id = ?`).bind(Number(pz[1])).first<Pieza>();
     if (!p) return error(404, 'pieza', 'private', 'Esa pieza ya no existe.');
-    if (pz[2] === '/borrador' && m === 'POST') return redactar(env, p);
+    if (pz[2] === '/borrador' && m === 'POST') return redactar(env, p, (await cuerpo()).otra === true);
     if (pz[2] === '/carrusel' && m === 'POST') return carrusel(env, p);
     if (pz[2] === '/resultado' && m === 'PUT') {
       const b = await cuerpo();
@@ -805,8 +826,8 @@ export async function rutasExpo(request: Request, env: Env, path: string): Promi
   return (await rutasMarca(request, env, path, ok, cuerpo)) ?? error(404, 'not_found', 'private', 'Ruta no encontrada.');
 }
 
-// ── Avisos por ntfy (cada 30 minutos) ────────────────────────────────────────────────────────────────────────────
-// Telegram queda solo para ARC; los avisos de EXPO van por ntfy, como el resto de STARK OS.
+// ── Avisos (cada 30 minutos) y bot propio ───────────────────────────────────────────────────────────────────────
+// Por el bot de EXPO si está configurado; si no, por ntfy. Telegram de ARC no se usa para EXPO.
 const LIMA = -5 * 3600e3;
 async function marcado(env: Env, clave: string, valor: string) {
   const r = await env.DB.prepare('SELECT valor FROM sistema_estado WHERE clave = ?').bind(clave).first<{ valor: string }>();
@@ -815,44 +836,61 @@ async function marcado(env: Env, clave: string, valor: string) {
 const marcar = (env: Env, clave: string, valor: string) =>
   env.DB.prepare('INSERT INTO sistema_estado (clave, valor, actualizado) VALUES (?1, ?2, ?3) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor, actualizado = excluded.actualizado').bind(clave, valor, iso()).run();
 
+const botonesPieza = (p: Pieza) => [
+  [{ text: '✅ Ya lo publiqué', callback_data: `ex:pub:${p.id}` }, { text: '📋 Solo el texto', callback_data: `ex:txt:${p.id}` }],
+  ...(p.tipo === 'semana_ia' ? [[{ text: '🔄 Otra señal', callback_data: `ex:otra:${p.id}` }]] : []),
+];
+
+function textoSemana(s: ReturnType<typeof resumenSemana>) {
+  return [
+    s.meta?.actual != null ? `Contactos: ${s.meta.actual} de ${s.meta.objetivo} (unos ${s.meta.por_semana ?? 0} por semana para llegar).` : 'Registra tus contactos de hoy para medir tu avance.',
+    `Publicaste ${s.publicadas} de ${s.planificadas} piezas y comentaste ${s.comentarios} de ${s.meta_comentarios} veces.`,
+    s.siguiente ? `Lo próximo: «${s.siguiente.titulo}».` : '',
+    s.convocatoria ? `Convocatoria: «${s.convocatoria.nombre}» cierra el ${s.convocatoria.fecha_limite?.slice(8, 10)}/${s.convocatoria.fecha_limite?.slice(5, 7)}.` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 export async function avisosExpo(env: Env, ahoraMs = Date.now()): Promise<string[]> {
   const enviados: string[] = [];
-  // Solo si EXPO está en uso (tiene metas o piezas).
   const usado = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM ex_meta) + (SELECT COUNT(*) FROM ex_pieza) AS n').first<{ n: number }>();
   if (!usado?.n) return enviados;
   const lima = new Date(ahoraMs + LIMA);
   const hora = lima.getUTCHours();
   const hoy = hoyLima(ahoraMs);
   const dia = diaSemana(hoy);
-  const ir = (vista: string) => `${env.APP_URL}/explorar/expo?vista=${vista}`;
 
-  // 1) Lunes y jueves desde las 7:00: la pieza del día (si es «IA de la semana» y no tiene borrador, JARVIS lo redacta).
+  // 1) Lunes y jueves desde las 7:00: la pieza del día, con el borrador ya redactado cuando hay de dónde.
   if ((dia === 1 || dia === 4) && hora >= 7 && hora < 21 && !(await marcado(env, 'expo_pieza_dia', hoy))) {
     await asegurarCalendario(env);
-    const p = await env.DB.prepare(`${SELECT_PIEZA} WHERE p.fecha = ?1 AND p.tipo IN ('semana_ia', 'criterio') AND p.estado NOT IN ('publicado', 'descartado') LIMIT 1`).bind(hoy).first<Pieza>();
+    let p = await env.DB.prepare(`${SELECT_PIEZA} WHERE p.fecha = ?1 AND p.tipo IN ('semana_ia', 'criterio') AND p.estado NOT IN ('publicado', 'descartado') LIMIT 1`).bind(hoy).first<Pieza>();
     if (p) {
-      let listo = !!p.borrador;
-      if (!listo && (p.tipo === 'semana_ia' || p.nota.trim() || p.origen_id)) listo = (await generarBorrador(env, p)).ok;
-      const mensaje = listo
-        ? `Tu borrador de «${p.titulo}» está listo: revísalo, ajústalo y publícalo entre las 8 y las 11.`
-        : p.tipo === 'criterio'
-          ? 'Hoy toca tu pieza de criterio: elige una historia de tu banco o escribe tu comentario y JARVIS la redacta.'
-          : `Hoy toca «${p.titulo}»: ábrelo y redáctalo con JARVIS.`;
-      if (await ntfy(env, { title: 'EXPO · tu pieza de hoy', message: mensaje, tags: ['memo'], click: ir('contenido') })) enviados.push('pieza_dia');
+      if (!p.borrador && (p.tipo === 'semana_ia' || p.nota.trim() || p.origen_id) && (await generarBorrador(env, p)).ok)
+        p = (await env.DB.prepare(`${SELECT_PIEZA} WHERE p.id = ?`).bind(p.id).first<Pieza>()) ?? p;
+      const ok = p.borrador
+        ? await avisarExpo(env, { titulo: `EXPO · ${p.titulo}`, texto: 'Tu borrador está listo: ajústalo a tu estilo y publícalo entre las 8 y las 11.', cuerpo: p.borrador, botones: botonesPieza(p), vista: 'contenido', tags: ['memo'] })
+        : await avisarExpo(env, {
+            titulo: 'EXPO · tu pieza de hoy',
+            texto: p.tipo === 'criterio' ? 'Hoy toca tu criterio: elige una historia de tu banco o escribe tu comentario y JARVIS lo redacta.' : `Hoy toca «${p.titulo}»: ábrelo y redáctalo con JARVIS.`,
+            vista: 'contenido',
+            tags: ['memo'],
+          });
+      if (ok) enviados.push('pieza_dia');
     }
     await marcar(env, 'expo_pieza_dia', hoy);
   }
 
-  // 2) Hora dorada: entre 20 y 50 minutos después de publicar, responder los comentarios.
+  // 2) Hora dorada: entre 20 y 50 minutos después de publicar.
   const dorada = await env.DB.prepare("SELECT id, titulo FROM ex_pieza WHERE estado = 'publicado' AND aviso_dorada IS NULL AND publicado_ts BETWEEN ?1 AND ?2 LIMIT 2")
     .bind(new Date(ahoraMs - 50 * 60e3).toISOString(), new Date(ahoraMs - 20 * 60e3).toISOString())
     .all<{ id: number; titulo: string }>();
   for (const p of dorada.results) {
-    if (await ntfy(env, { title: 'EXPO · hora dorada', message: `Responde ahora los comentarios de «${p.titulo}»: la primera hora decide cuánto se difunde.`, tags: ['hourglass'], click: ir('contenido') })) enviados.push('dorada');
+    if (await avisarExpo(env, { titulo: 'EXPO · hora dorada', texto: `Responde ahora los comentarios de «${p.titulo}»: la primera hora decide cuánto se difunde.`, vista: 'contenido', tags: ['hourglass'] })) enviados.push('dorada');
     await env.DB.prepare('UPDATE ex_pieza SET aviso_dorada = ?1 WHERE id = ?2').bind(iso(), p.id).run();
   }
 
-  // 3) Dos días después de publicar (desde las 9:00): anotar resultados.
+  // 3) Dos días después de publicar (desde las 9:00): resultados, que puedes responder en el mismo chat.
   if (hora >= 9 && hora < 21) {
     const sin = await env.DB.prepare(
       "SELECT p.id, p.titulo FROM ex_pieza p LEFT JOIN ex_resultado r ON r.pieza_id = p.id WHERE p.estado = 'publicado' AND r.pieza_id IS NULL AND p.aviso_resultado IS NULL AND p.publicado <= ?1 AND p.publicado >= ?2 LIMIT 2",
@@ -860,12 +898,32 @@ export async function avisosExpo(env: Env, ahoraMs = Date.now()): Promise<string
       .bind(sumarDias(hoy, -2), sumarDias(hoy, -10))
       .all<{ id: number; titulo: string }>();
     for (const p of sin.results) {
-      if (await ntfy(env, { title: 'EXPO · anota resultados', message: `Ya pasaron dos días desde «${p.titulo}»: anota impresiones, comentarios, guardados y envíos.`, tags: ['bar_chart'], click: ir('resultados') })) enviados.push('resultado');
+      const texto = botExpoListo(env)
+        ? `Ya pasaron dos días desde «${p.titulo}». Responde a este mensaje con 7 números: impresiones, reacciones, comentarios, compartidos, guardados, envíos y visitas al perfil. #P${p.id}`
+        : `Ya pasaron dos días desde «${p.titulo}»: anota impresiones, comentarios, guardados y envíos.`;
+      if (await avisarExpo(env, { titulo: 'EXPO · resultados', texto, vista: 'resultados', tags: ['bar_chart'] })) enviados.push('resultado');
       await env.DB.prepare('UPDATE ex_pieza SET aviso_resultado = ?1 WHERE id = ?2').bind(iso(), p.id).run();
     }
   }
 
-  // 4) Convocatorias: 7 días y 1 día antes de la fecha límite (desde las 8:00).
+  // 4) Días hábiles a las 12:00: tus 3 referentes de hoy (si aún no llegas a tu meta semanal de comentarios).
+  if (dia >= 1 && dia <= 5 && hora >= 12 && hora < 20 && botExpoListo(env) && !(await marcado(env, 'expo_rutina', hoy))) {
+    const meta = Number((await env.DB.prepare("SELECT valor FROM ex_ajuste WHERE clave = 'meta_comentarios'").first<{ valor: string }>())?.valor) || 10;
+    const hechos = (await env.DB.prepare('SELECT COUNT(*) AS n FROM ex_comentario WHERE fecha >= ?').bind(lunesDe(hoy)).first<{ n: number }>())?.n ?? 0;
+    const refs = await env.DB.prepare("SELECT id, nombre, rol, enlace FROM ex_persona WHERE tipo = 'referente' ORDER BY COALESCE(ultimo_contacto, '0000'), id LIMIT 3").all<{ id: number; nombre: string; rol: string; enlace: string | null }>();
+    if (hechos < meta && refs.results.length) {
+      const ok = await avisarExpo(env, {
+        titulo: 'EXPO · a quién comentar hoy',
+        texto: `Llevas ${hechos} de ${meta} comentarios esta semana. Un comentario con criterio vale más que diez «felicitaciones»:\n${refs.results.map((r) => `• ${r.nombre}${r.rol ? ` (${r.rol})` : ''}`).join('\n')}`,
+        botones: refs.results.map((r) => [...(r.enlace ? [{ text: `Ver a ${r.nombre.split(' ')[0]}`, url: r.enlace }] : []), { text: `✅ Comenté a ${r.nombre.split(' ')[0]}`, callback_data: `ex:com:${r.id}` }]),
+        vista: 'semana',
+      });
+      if (ok) enviados.push('rutina');
+    }
+    await marcar(env, 'expo_rutina', hoy);
+  }
+
+  // 5) Convocatorias: 7 días y 1 día antes de la fecha límite (desde las 8:00).
   if (hora >= 8 && hora < 21) {
     const cv = await env.DB.prepare("SELECT id, nombre, fecha_limite, aviso7, aviso1 FROM ex_convocatoria WHERE estado = 'abierta' AND fecha_limite BETWEEN ?1 AND ?2")
       .bind(hoy, sumarDias(hoy, 7))
@@ -875,24 +933,73 @@ export async function avisosExpo(env: Env, ahoraMs = Date.now()): Promise<string
       const col = dias <= 1 ? 'aviso1' : 'aviso7';
       if ((col === 'aviso1' && c.aviso1) || (col === 'aviso7' && c.aviso7)) continue;
       const cuando = dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : `en ${dias} días`;
-      if (await ntfy(env, { title: 'EXPO · convocatoria', message: `«${c.nombre}» cierra ${cuando}. Prepara tu postulación.`, tags: ['microphone'], click: ir('escenario') })) enviados.push(col);
+      if (await avisarExpo(env, { titulo: 'EXPO · convocatoria', texto: `«${c.nombre}» cierra ${cuando}. Prepara tu postulación.`, vista: 'escenario', tags: ['microphone'] })) enviados.push(col);
       await env.DB.prepare(`UPDATE ex_convocatoria SET ${col} = ?1 WHERE id = ?2`).bind(iso(), c.id).run();
     }
   }
 
-  // 5) Domingo desde las 19:00: el resumen de la semana.
+  // 6) Domingo desde las 19:00: el resumen de la semana.
   const lunes = lunesDe(hoy);
   if (dia === 0 && hora >= 19 && !(await marcado(env, 'expo_resumen', lunes))) {
     const d = await estado(env);
-    const s = d.semana;
-    const partes = [
-      s.meta?.actual != null ? `Contactos: ${s.meta.actual} de ${s.meta.objetivo} (unos ${s.meta.por_semana ?? 0} por semana para llegar).` : 'Registra tus contactos de hoy para medir tu avance.',
-      `Publicaste ${s.publicadas} de ${s.planificadas} piezas y comentaste ${s.comentarios} de ${s.meta_comentarios} veces.`,
-      s.siguiente ? `Lo próximo: «${s.siguiente.titulo}».` : '',
-      s.convocatoria ? `Convocatoria: «${s.convocatoria.nombre}» cierra el ${s.convocatoria.fecha_limite?.slice(8, 10)}/${s.convocatoria.fecha_limite?.slice(5, 7)}.` : '',
-    ].filter(Boolean);
-    if (await ntfy(env, { title: 'EXPO · tu semana', message: partes.join(' '), tags: ['star'], click: ir('semana') })) enviados.push('resumen');
+    if (await avisarExpo(env, { titulo: 'EXPO · tu semana', texto: textoSemana(d.semana), vista: 'semana' })) enviados.push('resumen');
     await marcar(env, 'expo_resumen', lunes);
   }
   return enviados;
+}
+
+/** Lo que hace el bot de EXPO cuando tocas un botón o le escribes. */
+export function accionesExpo(env: Env): AccionesBot {
+  const pieza = (id: number) => env.DB.prepare(`${SELECT_PIEZA} WHERE p.id = ?`).bind(id).first<Pieza>();
+  return {
+    async publicar(id) {
+      const p = await pieza(id);
+      if (!p) return 'Esa pieza ya no existe.';
+      if (p.estado !== 'publicado')
+        await env.DB.prepare("UPDATE ex_pieza SET estado = 'publicado', publicado = COALESCE(publicado, ?2), publicado_ts = COALESCE(publicado_ts, ?3), actualizado = ?3 WHERE id = ?1").bind(id, hoyLima(), iso()).run();
+      return `Marcado como publicado. Empieza tu hora dorada: responde cada comentario de «${p.titulo}» durante la próxima hora.`;
+    },
+    async otraSenal(id) {
+      const p = await pieza(id);
+      if (!p || p.tipo !== 'semana_ia') return 'Solo la señal de la semana puede cambiar de señal.';
+      const r = await generarBorrador(env, p, { otra: true });
+      if (!r.ok) return r.msg;
+      const n = await pieza(id);
+      if (n?.borrador) await avisarExpo(env, { titulo: `EXPO · ${n.titulo}`, texto: 'Otra señal, otro borrador:', cuerpo: n.borrador, botones: botonesPieza(n), vista: 'contenido' });
+      return 'Listo, te envié el borrador con otra señal.';
+    },
+    async texto(id) {
+      return (await pieza(id))?.borrador ?? null;
+    },
+    async comentar(personaId) {
+      const ahora = iso();
+      const hoy = hoyLima();
+      const persona = personaId ? await env.DB.prepare('SELECT id, nombre FROM ex_persona WHERE id = ?').bind(personaId).first<{ id: number; nombre: string }>() : null;
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO ex_comentario (persona_id, nota, fecha, creado) VALUES (?,?,?,?)').bind(persona?.id ?? null, '', hoy, ahora),
+        ...(persona ? [env.DB.prepare('UPDATE ex_persona SET ultimo_contacto = ?1, actualizado = ?2 WHERE id = ?3').bind(hoy, ahora, persona.id)] : []),
+      ]);
+      const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM ex_comentario WHERE fecha >= ?').bind(lunesDe(hoy)).first<{ n: number }>())?.n ?? 0;
+      return `Anotado${persona ? ` (${persona.nombre})` : ''}. Llevas ${n} comentario${n === 1 ? '' : 's'} esta semana.`;
+    },
+    async resultados(id, n) {
+      const p = await pieza(id);
+      if (!p) return 'Esa pieza ya no existe.';
+      const v = Array.from({ length: 7 }, (_, i) => (Number.isFinite(n[i]) ? n[i] : null));
+      await env.DB.batch([
+        env.DB.prepare(
+          `INSERT INTO ex_resultado (pieza_id, impresiones, reacciones, comentarios, compartidos, guardados, envios, visitas_perfil, medido) VALUES (?,?,?,?,?,?,?,?,?)
+           ON CONFLICT(pieza_id) DO UPDATE SET impresiones = excluded.impresiones, reacciones = excluded.reacciones, comentarios = excluded.comentarios, compartidos = excluded.compartidos,
+             guardados = excluded.guardados, envios = excluded.envios, visitas_perfil = excluded.visitas_perfil, medido = excluded.medido`,
+        ).bind(id, ...v, iso()),
+        env.DB.prepare("UPDATE ex_pieza SET estado = 'publicado', publicado = COALESCE(publicado, ?2), actualizado = ?3 WHERE id = ?1").bind(id, hoyLima(), iso()),
+      ]);
+      const inter = [v[1], v[2], v[3], v[4], v[5]].reduce<number>((a, b) => a + (b ?? 0), 0);
+      const tasa = v[0] ? ` Interacción: ${((inter / v[0]) * 100).toFixed(2)} %.` : '';
+      return `Resultados de «${p.titulo}» guardados (${v.filter((x) => x != null).length} de 7 cifras).${tasa}`;
+    },
+    async semana() {
+      return textoSemana((await estado(env)).semana);
+    },
+  };
 }

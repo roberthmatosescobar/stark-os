@@ -37,6 +37,8 @@ export interface Env {
   ARGOS_TELEGRAM_TOKEN?: string;
   /** Bot de Telegram propio de REACTOR (pagos con foto), separado del de ARC. */
   REACTOR_TELEGRAM_TOKEN?: string;
+  /** Bot de Telegram propio de EXPO (marca personal), separado de ARC y de REACTOR. */
+  EXPO_TELEGRAM_TOKEN?: string;
   ARGOS_TELEGRAM_CHAT?: string;
   /** Solo para pruebas locales; en producción es https://api.telegram.org. */
   TELEGRAM_API?: string;
