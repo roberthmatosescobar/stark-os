@@ -278,6 +278,26 @@ describe('bot de pagos con foto', () => {
     server.sql("DELETE FROM reactor_categoria WHERE id LIKE 'cat-extra-%'");
   });
 
+  it('«¿Es la cuota de…?»: un pago fijo nombrado en el comprobante se propone marcado y queda pagado', async () => {
+    const cat = server.sql("SELECT id FROM reactor_categoria WHERE nombre = 'Alimentos'")[0].id;
+    server.sql(`INSERT INTO reactor_compromiso (id, nombre, monto, dias, desde, hasta, categoria_id, activo, creado) VALUES ('comp-luz', 'Luz Ejemplo', 4550, '[20]', '2026-12-20', '2026-12-20', '${cat}', 1, '2026-12-01T00:00:00Z')`);
+    server.ediciones.visionTexto = '{"es_comprobante":true,"monto":"S/ 45.50","moneda":"PEN","fecha":"22 dic. 2026","contraparte":"Luz Ejemplo","medio":"Yape","sentido":"pago","operacion":"L0001","detalle":"Consumo de energía"}';
+    await webhook(foto(70, 'recibo de luz'));
+    const f = ficha();
+    expect(f.text).toContain('Paga la cuota de Luz Ejemplo · 20 dic');
+    expect(f.text).toContain('Recibo de luz · Luz Ejemplo'); // concepto corto: tu texto y a quién
+    expect(f.text).not.toContain('Consumo de energía');
+    await webhook(toque(71, botonCon('Guardar como cuota')));
+    const id = borrador().id;
+    expect(server.sql(`SELECT compromiso_id, periodo, categoria_id, monto FROM reactor_movimiento WHERE cliente_id = 'foto-${id}'`)[0]).toEqual({ compromiso_id: 'comp-luz', periodo: '2026-12-20', categoria_id: cat, monto: 4550 });
+    expect(tg().at(-1)!.cuerpo.text).toContain('Cuota de Luz Ejemplo · 20 dic pagada');
+    // Ya pagada: la siguiente foto no la vuelve a ofrecer.
+    server.ediciones.visionTexto = server.ediciones.visionTexto.replace('L0001', 'L0002');
+    await webhook(foto(72, 'recibo de luz'));
+    expect(ficha().text).not.toContain('cuota');
+    await webhook(toque(73, botonCon('🗑')));
+  });
+
   it('si se agota la lectura gratuita lo dice y no crea borrador', async () => {
     const antes = server.sql('SELECT COUNT(*) AS n FROM reactor_foto')[0].n;
     server.ediciones.visionModo = 'cuota';
