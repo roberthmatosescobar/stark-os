@@ -1,0 +1,37 @@
+/* MARK · estilos del motor, encerrados en .mk para no tocar el resto de STARK OS. */
+.mk{--mk-g:#c8a96a;--mk-m:#a7a196;--mk-c:#141518;--mk-c2:#1f2126;color:#f3efe7;font-size:15px;line-height:1.4}
+.mk button,.mk input,.mk select{font:inherit;color:inherit;border:0;background:none}
+.mk button{cursor:pointer;min-height:44px}
+.mk h1{font-size:26px;margin:6px 0;font-weight:600}.mk h2{font-size:17px;margin:20px 0 8px;font-weight:600}
+.mk .m{color:var(--mk-m);font-size:13px}
+.mk .f{display:flex;align-items:center;gap:10px}.mk .sb{justify-content:space-between}
+.mk .card{display:block;background:var(--mk-c);border:1px solid #23252b;border-radius:18px;padding:14px;margin-top:10px}
+.mk .pill{display:block;background:#f3efe7;color:#0b0b0d;border-radius:99px;width:100%;font-weight:700;margin-top:14px;min-height:52px}
+.mk .pill[aria-pressed=true]{background:var(--mk-g);color:#111}
+.mk .sm{white-space:nowrap;flex:none;background:var(--mk-c2);border-radius:99px;padding:0 14px;font-size:13px}
+.mk .sm.on{background:var(--mk-g);color:#111;font-weight:700}
+.mk .campo{width:100%;background:var(--mk-c2);border-radius:14px;padding:12px;font-size:16px;margin-top:8px;min-height:46px}
+.mk .fila{display:flex;width:100%;align-items:center;gap:12px;text-align:left;padding:7px 0}
+.mk .ico{width:54px;height:54px;border-radius:50%;background:#101113;border:1px solid #2b2d33;flex:none;overflow:hidden;padding:3px}
+.mk .ico img{width:100%;height:100%;object-fit:contain}
+.mk .ok-i{border-color:var(--mk-g)}
+.mk .volver{font-size:22px;min-width:44px;text-align:left}
+.mk-tabs{display:flex;gap:6px;padding:8px 0;background:var(--color-bg,#050506)}
+.mk-tabs button{flex:1;border-radius:99px;font-size:13px;color:#a7a196;background:#141518;min-height:40px}
+.mk-tabs button[aria-current=page]{background:#c8a96a;color:#111;font-weight:700}
+.mk-aviso{min-height:0;margin:0;font-size:13px;color:#c8a96a}
+.mk-aviso:not(:empty){margin:6px 0}
+.mk .escena{height:38vh;min-height:250px;touch-action:none;position:relative}
+.mk .escena canvas{display:block}
+.mk table{width:100%;border-collapse:collapse;text-align:center;margin-top:8px}
+.mk th{font-size:11px;letter-spacing:.06em;color:var(--mk-m);font-weight:500;padding:6px 0}
+.mk td{padding:5px 2px}
+.mk tr.ok{background:#2a251a}
+.mk input.n{width:62px;background:var(--mk-c2);border-radius:10px;text-align:center;padding:8px 0;font-size:16px}
+.mk .chk{width:44px;height:44px;border-radius:50%;background:var(--mk-c2);color:var(--mk-m)}
+.mk tr.ok .chk{background:var(--mk-g);color:#111}
+.mk .dia{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:1px solid #34363d;font-size:12px;flex:none}
+.mk .dia.si{background:var(--mk-g);border-color:var(--mk-g);color:#111;font-weight:700}
+.mk .dia.hoy{border:2px solid #f3efe7}
+.mk .barra{height:6px;background:var(--mk-c2);border-radius:9px;margin-top:6px}.mk .barra i{display:block;height:100%;background:var(--mk-g);border-radius:9px}
+.mk ol{margin:8px 0}

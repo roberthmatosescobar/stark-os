@@ -22,6 +22,8 @@ const files = walk(dist)
   .filter((f) => !/(cyrillic|greek|vietnamese)/.test(f))
   // Lo pesado que se usa poco (escáner de ISBN, lector de PDF) se descarga la primera vez que lo usas, no al instalar.
   .filter((f) => !(f.startsWith('/assets/') && statSync(join(dist, f)).size > 300 * 1024))
+  // MARK (entrenamiento: three.js, figura 3D, catálogo) se descarga solo al abrirlo y luego queda en caché.
+  .filter((f) => !/^\/assets\/(mark|Mark|motor|three)[-.]/.test(f))
   .sort();
 
 const hash = createHash('sha256');

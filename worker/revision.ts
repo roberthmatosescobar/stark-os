@@ -2,6 +2,7 @@
 // CAENE (cobros con evidencia, facturas emitidas, pendientes por responsable), REACTOR (gastos e ingresos),
 // las academias (minutos reales), ARC (completados y enfoque) y Chronos (sesiones de lectura).
 // Solo cifras registradas: lo que no se midió no aparece y no se estima. PRIVADO.
+import { resumenMark } from './mark';
 import type { Env } from "./env";
 import { error, json } from "./http/headers";
 import { seguimiento } from "./argos";
@@ -97,6 +98,7 @@ async function productividad(env: Env, r: Rango) {
   )
     .bind(r.ini, r.fin)
     .first<{ m: number }>();
+  const entreno = await resumenMark(env, r.desde, r.hasta);
   const lectura = await env.DB.prepare(
     "SELECT COUNT(*) AS n FROM ch_sesion WHERE creado >= ?1 AND creado < ?2",
   )
@@ -106,6 +108,8 @@ async function productividad(env: Env, r: Rango) {
     arc_completados: hechos?.n ?? 0,
     enfoque_min: Math.round(enfoque?.m ?? 0),
     sesiones_lectura: lectura?.n ?? 0,
+    entrenos: entreno.sesiones,
+    series_entreno: entreno.series,
   };
 }
 

@@ -30,6 +30,8 @@ jobs:
         run: npm run build
       - name: Escaneo de fugas en el build
         run: npm run scan:leaks
+      - name: Peso de arranque (no puede crecer más de 5 KB)
+        run: npm run peso:arranque
       - name: Pruebas de la API (Worker local + D1 temporal)
         run: npm test
       - name: Pruebas de extremo a extremo (iPhone 13 Pro Max, passkey virtual)
