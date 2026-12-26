@@ -7,14 +7,16 @@
 // - La cuenta siempre la eliges tú (salvo que REACTOR tenga una sola).
 import type { Env } from './env';
 import { error, json } from './http/headers';
-import { hoyLima, sumarDias } from './reactor-calculo';
+import { finDeMes, hoyLima, pendientes, sumarDias, type Compromiso, type Movimiento } from './reactor-calculo';
 import { registrarMovimiento } from './reactor';
-import { MODELO_VISION, promptLectura, fechaISO, interpretarLectura, montoACentimos, type Lectura } from './reactor-foto-lectura';
+import { MODELO_VISION, MODELO_VISION_PRINCIPAL, promptLectura, fechaISO, interpretarLectura, montoACentimos, type Lectura } from './reactor-foto-lectura';
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const CADUCA_MS = 24 * 3_600_000;
-const MAX_CUENTAS = 6;
-const MAX_CATEGORIAS = 10;
+// Todas tus cuentas y categorías, como en la app (Telegram admite hasta 100 botones por mensaje).
+const MAX_CUENTAS = 12;
+const MAX_CATEGORIAS = 40;
+const MAX_ATAJOS = 12;
 
 type Esperando = 'monto' | 'fecha' | 'concepto' | null;
 
@@ -41,6 +43,10 @@ interface Borrador {
   /** Atajos y etiquetas tal como se mostraron (índice → dato), igual que cuentas y categorías. */
   atajos?: { nombre: string; categoria_id: string }[];
   etiquetas?: string[];
+  /** Cuota de un pago fijo que este pago salda (como «¿Es la cuota de…?» de la app). */
+  cuota?: { compromiso_id: string; periodo: string; nombre: string } | null;
+  /** Cuotas ofrecidas en la ficha (índice → cuota). */
+  cuotas?: { compromiso_id: string; periodo: string; nombre: string }[];
 }
 
 interface Fila {
@@ -124,18 +130,51 @@ async function leerImagen(env: Env, bytes: Uint8Array, mime: string, categorias:
       return t ? { ok: true, texto: t } : { ok: false, motivo: 'error' };
     }
     if (!env.AI) return { ok: false, motivo: 'sin_servicio' };
-    const correr = () => env.AI!.run(MODELO_VISION as Parameters<Ai['run']>[0], { messages: mensajes, image: imagen, max_tokens: 300, temperature: 0 } as never) as Promise<{ response?: string }>;
-    let r: { response?: string };
+    const texto = (r: unknown) => (typeof r === 'string' ? r : typeof (r as { response?: unknown })?.response === 'string' ? (r as { response: string }).response : (r as { response?: unknown })?.response ? JSON.stringify((r as { response: unknown }).response) : '').trim();
+    let ultimo: unknown = null;
+    // 1) Llama 4 Scout: lee mejor los números pequeños y distingue el monto del celular o del código.
     try {
-      r = await correr();
+      const r = await env.AI.run(MODELO_VISION_PRINCIPAL as Parameters<Ai['run']>[0], {
+        messages: [mensajes[0], { role: 'user', content: [{ type: 'text', text: mensajes[1].content }, { type: 'image_url', image_url: { url: imagen } }] }],
+        max_tokens: 400,
+        temperature: 0,
+      } as never);
+      const t = texto(r);
+      if (t) return { ok: true, texto: t };
+      ultimo = 'respuesta vacía (principal)';
     } catch (e) {
-      // La primera vez, el modelo pide aceptar la licencia de Meta: se acepta una sola vez y se reintenta.
-      if (!/agree|licen|5016/i.test(String(e))) throw e;
-      await env.AI.run(MODELO_VISION as Parameters<Ai['run']>[0], { prompt: 'agree' } as never).catch(() => null);
-      r = await correr();
+      ultimo = e;
+      if (/4006|limit|quota|neuron/i.test(String(e))) return { ok: false, motivo: 'cuota' };
     }
-    const t = r?.response?.trim();
-    return t ? { ok: true, texto: t } : { ok: false, motivo: 'error' };
+    // 2) Respaldo: Llama 3.2 Vision. Formatos de imagen que admite el modelo, del más habitual al menos: bytes, base64 y data URL.
+    const formatos: unknown[] = [Array.from(bytes), btoa(bin), imagen];
+    const correr = (image: unknown) =>
+      env.AI!.run(MODELO_VISION as Parameters<Ai['run']>[0], { messages: mensajes, image, max_tokens: 300, temperature: 0 } as never) as Promise<{ response?: unknown } | string>;
+    for (const image of formatos) {
+      try {
+        let r: { response?: unknown } | string;
+        try {
+          r = await correr(image);
+        } catch (e) {
+          // La primera vez, el modelo pide aceptar la licencia de Meta: se acepta una sola vez y se reintenta.
+          if (!/agree|licen|5016/i.test(String(e))) throw e;
+          await env.AI.run(MODELO_VISION as Parameters<Ai['run']>[0], { prompt: 'agree' } as never).catch(() => null);
+          r = await correr(image);
+        }
+        const t = texto(r);
+        if (t) {
+          if (ultimo) console.error(JSON.stringify({ level: 'info', evento: 'reactor-foto-vision-respaldo', detalle: String((ultimo as Error)?.message ?? ultimo).slice(0, 300) }));
+          return { ok: true, texto: t };
+        }
+        ultimo = 'respuesta vacía';
+      } catch (e) {
+        ultimo = e;
+        if (/4006|limit|quota|neuron/i.test(String(e))) break;
+      }
+    }
+    // Solo el motivo técnico (nunca la imagen ni sus datos) para poder corregirlo desde los registros.
+    console.error(JSON.stringify({ level: 'warn', evento: 'reactor-foto-vision', detalle: String((ultimo as Error)?.message ?? ultimo).slice(0, 300) }));
+    return { ok: false, motivo: /4006|limit|quota|neuron/i.test(String(ultimo)) ? 'cuota' : 'error' };
   } catch (e) {
     return { ok: false, motivo: /4006|limit|quota|neuron/i.test(String(e)) ? 'cuota' : 'error' };
   }
@@ -197,8 +236,41 @@ function faltantes(b: Borrador): string[] {
   if (!b.monto) f.push('el monto');
   if (!b.fecha) f.push('la fecha');
   if (!b.cuenta_id) f.push('la cuenta');
-  if (b.tipo === 'gasto' && !b.categoria_id) f.push('la categoría');
+  if (b.tipo === 'gasto' && !b.categoria_id && !b.cuota) f.push('la categoría');
   return f;
+}
+
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
+const etiquetaCuota = (c: { nombre: string; periodo: string }) => `${c.nombre} · ${Number(c.periodo.slice(8, 10))} ${MESES_CORTOS[Number(c.periodo.slice(5, 7)) - 1]}`;
+
+/**
+ * «¿Es la cuota de…?», igual que la app: las cuotas sin pagar (vencidas o de este mes) de los pagos fijos de la
+ * categoría elegida o cuyo nombre aparece en el comprobante o en tu texto. Como mucho 3, la más antigua primero.
+ */
+async function cuotasPosibles(env: Env, b: Borrador) {
+  if (b.tipo !== 'gasto') return [];
+  const compromisos = (await env.DB.prepare('SELECT * FROM reactor_compromiso WHERE activo = 1').all<Compromiso>()).results;
+  if (!compromisos.length) return [];
+  const pagos = (await env.DB.prepare('SELECT compromiso_id, periodo FROM reactor_movimiento WHERE compromiso_id IS NOT NULL').all<Movimiento>()).results;
+  const hoy = hoyLima();
+  const corte = finDeMes(b.fecha && b.fecha > hoy ? b.fecha : hoy);
+  const texto = palabras([b.nota, b.lectura.contraparte, b.lectura.detalle, b.concepto].filter(Boolean).join(' '));
+  const porNombre = (c: Compromiso) => palabras(c.nombre).some((p) => texto.some((w) => parecidas(w, p)));
+  const elegibles = new Map(compromisos.filter((c) => (b.categoria_id && c.categoria_id === b.categoria_id) || porNombre(c)).map((c) => [c.id, c]));
+  return pendientes([...elegibles.values()], pagos as Movimiento[], hoy, corte)
+    .slice(0, 3)
+    .map((p) => ({ compromiso_id: p.compromiso_id, periodo: p.fecha, nombre: p.nombre, monto: p.monto, porNombre: porNombre(elegibles.get(p.compromiso_id)!) }));
+}
+
+/** Filas de botones «📌 ¿Es la cuota de…?» y la línea de la ficha. */
+async function bloqueCuotas(env: Env, id: string, b: Borrador) {
+  const cs = await cuotasPosibles(env, b);
+  b.cuotas = cs.map(({ compromiso_id, periodo, nombre }) => ({ compromiso_id, periodo, nombre }));
+  if (b.cuota && !cs.some((c) => c.compromiso_id === b.cuota!.compromiso_id && c.periodo === b.cuota!.periodo)) b.cuota = null;
+  const sel = (c: { compromiso_id: string; periodo: string }) => b.cuota?.compromiso_id === c.compromiso_id && b.cuota?.periodo === c.periodo;
+  const filas = cs.map((c, i) => [boton(`${sel(c) ? '✓ ' : ''}📌 ${etiquetaCuota(c)}`.slice(0, 40), `q:${id}:${i}`)]);
+  const linea = b.cuota ? `📌 Paga la cuota de ${etiquetaCuota(b.cuota)}` : cs.length ? '📌 ¿Es la cuota de un pago fijo? Tócala abajo.' : '';
+  return { filas, linea };
 }
 
 async function fichaDetalle(env: Env, id: string, b: Borrador, nota?: string) {
@@ -221,6 +293,9 @@ async function fichaDetalle(env: Env, id: string, b: Borrador, nota?: string) {
     b.etiqueta_id ? `🏷 Etiqueta: ${etiquetasNombres.get(b.etiqueta_id) ?? '—'}` : '',
     b.lectura.operacion ? `#️⃣ Operación ${b.lectura.operacion}` : '',
   ].filter((l) => l !== '');
+  const cuotasDet = await bloqueCuotas(env, id, b);
+  if (cuotasDet.linea) lineas.push(cuotasDet.linea);
+  if (b.lectura.montoDudoso && !b.monto) lineas.push('', '🔎 El número que leí como monto parecía ser el celular, el código de seguridad o la operación. Escribe el monto con ✏️ Monto.');
   if (b.lectura.moneda === 'USD') lineas.push('', '💵 El comprobante está en dólares. REACTOR registra en soles: toca ✏️ Monto y escribe el monto en soles que te cobraron.');
   if (!b.lectura.comprobante) lineas.push('', '🤔 No parece un comprobante de pago. Si lo es, completa los datos a mano.');
   if (b.duplicado) lineas.push('', '⚠️ Ya guardaste un comprobante con este mismo número de operación.');
@@ -234,8 +309,9 @@ async function fichaDetalle(env: Env, id: string, b: Borrador, nota?: string) {
   for (let i = 0; i < cBotones.length; i += 2) filas.push(cBotones.slice(i, i + 2));
   if (b.tipo === 'gasto') {
     const gBotones = categorias.slice(0, MAX_CATEGORIAS).map((c, i) => boton(`${c.id === b.categoria_id ? '✓ ' : ''}${c.nombre}`.slice(0, 30), `g:${id}:${i}`));
-    for (let i = 0; i < gBotones.length; i += 2) filas.push(gBotones.slice(i, i + 2));
+    for (let i = 0; i < gBotones.length; i += 3) filas.push(gBotones.slice(i, i + 3));
   }
+  filas.push(...cuotasDet.filas);
   filas.push([boton('✏️ Monto', `e:${id}:monto`), boton('📅 Fecha', `e:${id}:fecha`), boton('📝 Concepto', `e:${id}:concepto`)]);
   if (!b.fecha) filas.push([boton('📅 Fue hoy', `h:${id}:0`), boton('📅 Fue ayer', `h:${id}:1`)]);
   filas.push([boton(b.duplicado ? '✅ Guardar de todos modos' : '✅ Guardar', `s:${id}`), boton('🗑 Descartar', `d:${id}`)]);
@@ -261,7 +337,7 @@ const necesitaDetalle = (b: Borrador) => !b.monto || !b.fecha || !b.cuenta_id ||
  */
 async function fichaRapida(env: Env, id: string, b: Borrador, nota?: string) {
   const { cuentas, categorias } = await opciones(env);
-  const atajos = (await leerAtajos(env, categorias)).slice(0, 6);
+  const atajos = (await leerAtajos(env, categorias)).slice(0, MAX_ATAJOS);
   const etiquetas = (await env.DB.prepare('SELECT id, nombre FROM reactor_etiqueta WHERE archivada = 0 ORDER BY creado').all<{ id: string; nombre: string }>()).results.slice(0, 3);
   const nombre = (lista: { id: string; nombre: string }[], x: string | null | undefined) => lista.find((c) => c.id === x)?.nombre ?? null;
   b.cuentas = cuentas.slice(0, MAX_CUENTAS).map((c) => c.id);
@@ -274,17 +350,21 @@ async function fichaRapida(env: Env, id: string, b: Borrador, nota?: string) {
     b.concepto ?? '',
     `🏦 ${nombre(cuentas, b.cuenta_id)}${b.tipo === 'gasto' ? `  ·  🗂 ${cat ?? '¿en qué fue?'}` : '  ·  💰 Ingreso'}${b.etiqueta_id ? `  ·  🏷 ${nombre(etiquetas, b.etiqueta_id) ?? ''}` : ''}`,
   ].filter(Boolean);
+  const cuotasRap = await bloqueCuotas(env, id, b);
+  if (cuotasRap.linea) lineas.push(cuotasRap.linea);
   if (b.duplicado) lineas.push('', '⚠️ Ya guardaste un comprobante con este mismo número de operación.');
   if (nota) lineas.push('', nota);
-  if (b.tipo === 'gasto' && !cat) lineas.push('', 'Toca en qué fue y queda guardado:');
+  if (b.tipo === 'gasto' && !cat && !b.cuota) lineas.push('', 'Toca en qué fue y queda guardado:');
 
   const filas: ReturnType<typeof boton>[][] = [];
-  if (b.tipo === 'ingreso' || cat) filas.push([boton(`✅ Guardar${cat ? ` en ${cat}` : ''}`.slice(0, 40), `s:${id}`)]);
+  if (b.cuota) filas.push([boton(`✅ Guardar como cuota de ${b.cuota.nombre}`.slice(0, 40), `s:${id}`)]);
+  else if (b.tipo === 'ingreso' || cat) filas.push([boton(`✅ Guardar${cat ? ` en ${cat}` : ''}`.slice(0, 40), `s:${id}`)]);
+  filas.push(...cuotasRap.filas);
   if (b.tipo === 'gasto') {
     // Tus atajos de REACTOR (los mismos de la app); si no tienes, tus categorías.
     const rapidos = atajos.length
       ? atajos.map((a, i) => boton(`⚡ ${a.nombre}`.slice(0, 30), `a:${id}:${i}`))
-      : categorias.slice(0, 6).map((c, i) => boton(`⚡ ${c.nombre}`.slice(0, 30), `g:${id}:${i}:1`));
+      : categorias.slice(0, MAX_CATEGORIAS).map((c, i) => boton(`⚡ ${c.nombre}`.slice(0, 30), `g:${id}:${i}:1`));
     for (let i = 0; i < rapidos.length; i += 3) filas.push(rapidos.slice(i, i + 3));
     if (etiquetas.length) filas.push(etiquetas.map((e, i) => boton(`${e.id === b.etiqueta_id ? '✓ ' : ''}🏷 ${e.nombre}`.slice(0, 30), `k:${id}:${i}`)));
   }
@@ -343,7 +423,9 @@ export async function atenderFoto(env: Env, chatId: number, msg: any): Promise<v
   const tipo = lectura.tipo ?? 'gasto';
   // Lo que escribiste junto a la foto manda: es el concepto y la pista para la categoría.
   const nota = typeof msg.caption === 'string' && msg.caption.trim() ? msg.caption.trim().replace(/\s+/g, ' ').slice(0, 60) : null;
-  const concepto = nota ? [mayuscula(nota), conceptoDe(lectura, tipo)].filter(Boolean).join(' · ').slice(0, 80) : conceptoDe(lectura, tipo);
+  // Con texto tuyo, el concepto es tu texto y a quién pagaste; el detalle del comprobante ya no se repite.
+  const quien = lectura.contraparte ? (tipo === 'ingreso' ? `De ${lectura.contraparte}` : lectura.contraparte) : null;
+  const concepto = nota ? [mayuscula(nota), quien].filter(Boolean).join(' · ').slice(0, 80) : conceptoDe(lectura, tipo);
   const atajosFila = await env.DB.prepare("SELECT valor FROM reactor_config WHERE clave = 'atajos'").first<{ valor: string }>();
   let atajos: { nombre: string; categoria_id: string }[] = [];
   try {
@@ -409,6 +491,10 @@ export async function atenderFoto(env: Env, chatId: number, msg: any): Promise<v
     duplicado,
     nota,
   };
+  // Si el comprobante nombra un pago fijo con una sola cuota pendiente y el monto calza, se propone ya marcada.
+  const cs = await cuotasPosibles(env, b);
+  const directa = cs.filter((c) => c.porNombre && (c.monto == null || c.monto === b.monto));
+  if (directa.length === 1) b.cuota = { compromiso_id: directa[0].compromiso_id, periodo: directa[0].periodo, nombre: directa[0].nombre };
   // Si falta algo que no se resuelve con un toque, se abre directo la ficha completa (y se queda así).
   b.modo = necesitaDetalle(b) ? 'detalle' : 'rapida';
   const id = crypto.randomUUID();
@@ -431,18 +517,23 @@ async function guardar(env: Env, chatId: number, id: string, b: Borrador, respon
   const falta = faltantes(b);
   if (falta.length) return void (await responder(`Falta ${falta.join(', ').replace(/, ([^,]*)$/, ' y $1')}.`));
   const salida = await env.DB.prepare("SELECT (SELECT valor FROM reactor_config WHERE clave = 'salida') AS salida, (SELECT valor FROM reactor_config WHERE clave = 'salida_fecha') AS fecha").first<{ salida: string | null; fecha: string | null }>();
+  // Cuota de un pago fijo: igual que «Pagar» en la app (queda enlazada y la cuota sale como pagada).
+  const comp = b.cuota && b.tipo === 'gasto' ? await env.DB.prepare('SELECT * FROM reactor_compromiso WHERE id = ?1 AND activo = 1').bind(b.cuota.compromiso_id).first<Compromiso>() : null;
+  if (b.cuota && !comp) return void (await responder('Ese pago fijo ya no está activo.'));
   const r = await registrarMovimiento(env, {
     cliente_id: `foto-${id}`,
     fecha: b.fecha,
     tipo: b.tipo,
     monto: b.monto,
     cuenta_id: b.cuenta_id,
-    categoria_id: b.tipo === 'gasto' ? b.categoria_id : null,
+    categoria_id: b.tipo === 'gasto' ? (comp?.categoria_id ?? b.categoria_id) : null,
+    compromiso_id: comp?.id ?? null,
+    periodo: comp ? b.cuota!.periodo : null,
     concepto: b.concepto ?? (b.tipo === 'gasto' ? 'Pago registrado con foto' : 'Cobro registrado con foto'),
     medio: b.medio === 'otro' ? 'otro' : b.medio,
     origen: 'foto',
     // El modo salida etiqueta lo que registras hoy, igual que en la app.
-    etiqueta_id: b.etiqueta_id ?? (salida?.salida && salida.fecha === hoyLima() ? salida.salida : null),
+    etiqueta_id: b.etiqueta_id ?? comp?.etiqueta_id ?? (salida?.salida && salida.fecha === hoyLima() ? salida.salida : null),
   });
   if (typeof r === 'string') return void (await responder(r));
   const movimiento = (r.fila as { id: string }).id;
@@ -452,8 +543,9 @@ async function guardar(env: Env, chatId: number, id: string, b: Borrador, respon
   const nombre = (lista: { id: string; nombre: string }[], x: string | null | undefined) => lista.find((c) => c.id === x)?.nombre ?? '';
   const texto = [
     '✅ Guardado en REACTOR',
-    `${soles(b.monto!)} · ${b.tipo === 'gasto' ? nombre(categorias, b.categoria_id) : 'Ingreso'} · ${nombre(cuentas, b.cuenta_id)} · ${fechaCorta(b.fecha!)}`,
+    `${soles(b.monto!)} · ${b.tipo === 'gasto' ? nombre(categorias, comp?.categoria_id ?? b.categoria_id) || 'Pago fijo' : 'Ingreso'} · ${nombre(cuentas, b.cuenta_id)} · ${fechaCorta(b.fecha!)}`,
     b.concepto ?? '',
+    comp ? `📌 Cuota de ${etiquetaCuota(b.cuota!)} pagada` : '',
   ].filter(Boolean).join('\n');
   await llamar(env, 'editMessageText', {
     chat_id: chatId,
@@ -484,7 +576,7 @@ const PREGUNTA: Record<Exclude<Esperando, null>, string> = {
 export async function callbackFoto(env: Env, cq: any): Promise<void> {
   const chatId = cq.message.chat.id;
   const responder = (text?: string) => llamar(env, 'answerCallbackQuery', { callback_query_id: cq.id, ...(text ? { text } : {}) });
-  const m = /^r:([tcgehsdakmu]):([0-9a-f-]{36})(?::([a-z0-9]+))?(?::(1))?$/.exec(String(cq.data ?? ''));
+  const m = /^r:([tcgehsdakmuq]):([0-9a-f-]{36})(?::([a-z0-9]+))?(?::(1))?$/.exec(String(cq.data ?? ''));
   if (!m) return void (await responder());
   const [, accion, id, arg, alToque] = m;
   const f = await leer(env, id);
@@ -507,6 +599,7 @@ export async function callbackFoto(env: Env, cq: any): Promise<void> {
     b.tipo = b.tipo === 'gasto' ? 'ingreso' : 'gasto';
     if (b.tipo === 'ingreso') b.categoria_id = null;
     if (b.concepto && b.concepto === conceptoDe(b.lectura, b.tipo === 'gasto' ? 'ingreso' : 'gasto')) b.concepto = conceptoDe(b.lectura, b.tipo);
+    if (b.tipo === 'ingreso') b.cuota = null;
   } else if (accion === 'c' || accion === 'g') {
     const lista = accion === 'c' ? b.cuentas : b.categorias;
     const elegido = lista[Number(arg)];
@@ -528,6 +621,10 @@ export async function callbackFoto(env: Env, cq: any): Promise<void> {
     const e = b.etiquetas?.[Number(arg)];
     if (!e) return void (await responder('Esa etiqueta ya no está disponible.'));
     b.etiqueta_id = b.etiqueta_id === e ? null : e;
+  } else if (accion === 'q') {
+    const c = b.cuotas?.[Number(arg)];
+    if (!c) return void (await responder('Esa cuota ya no está disponible.'));
+    b.cuota = b.cuota?.compromiso_id === c.compromiso_id && b.cuota?.periodo === c.periodo ? null : c;
   } else if (accion === 'm') {
     b.modo = 'detalle';
   } else if (accion === 'a') {
