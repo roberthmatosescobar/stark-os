@@ -95,7 +95,7 @@ test('desde Formación se abre la academia, con su propia barra, y se hace una c
   const errores: string[] = [];
   page.on('pageerror', (e) => errores.push(String(e)));
   const enviados = await simularApi(page);
-  await page.goto('/explorar');
+  await page.goto('/aprender');
   await page.getByRole('link', { name: /Stark English Academy/ }).click();
   await expect(page.getByRole('heading', { name: 'Lección de prueba' })).toBeVisible();
   // La barra global de STARK OS sigue visible; las secciones de la academia van arriba.
@@ -217,7 +217,7 @@ test('Ruta, Práctica y Progreso muestran solo datos medidos y las técnicas con
 
 test('el laboratorio de inglés está debajo del curso en Formación: menú de ejercicios con su explicación', async ({ page }) => {
   await simularApi(page);
-  await page.goto('/explorar');
+  await page.goto('/aprender');
   await page.getByRole('link', { name: /Laboratorio de inglés/ }).click();
   await expect(page.getByRole('heading', { name: 'Laboratorio de inglés' })).toBeVisible();
   const menu = page.getByRole('list', { name: 'Ejercicios' });

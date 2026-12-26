@@ -211,13 +211,16 @@ export function Ideas() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <Link to="/explorar" className="text-[14px] text-accent">
-          ← Mi espacio
+        <Link to="/mostrar" className="text-[14px] text-accent">
+          ← Mostrar
         </Link>
-        <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">Mis ideas</h1>
+        <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">Banco de ideas</h1>
         <p className="mt-1 text-[15px] text-muted">
           Lo que lees, convertido en criterio propio: para tus posts, tu conferencia, tus talleres y, algún día, tu libro. Solo tú lo ves.
         </p>
+        <Link to="/mostrar?vista=contenido" className="mt-2 inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
+          Tus historias reales, en Contenido →
+        </Link>
       </header>
 
       {estado === 'cargando' && <p className="mt-4 text-muted">Cargando…</p>}

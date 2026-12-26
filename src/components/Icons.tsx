@@ -67,3 +67,11 @@ export const IconSun = (p: SVGProps<SVGSVGElement>) => (
 export const IconGrid = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg>
 );
+/** Aprender: libro abierto. */
+export const IconBook = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M12 6.5C10.3 5.2 7.8 4.5 4 4.5v14c3.8 0 6.3.7 8 2 1.7-1.3 4.2-2 8-2v-14c-3.8 0-6.3.7-8 2Z" /><path d="M12 6.5v14" /></svg>
+);
+/** Mostrar: megáfono (tu voz pública). */
+export const IconMegaphone = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M4 10v4a1 1 0 0 0 1 1h2l8 4V5L7 9H5a1 1 0 0 0-1 1Z" /><path d="M7 15l1.5 5h2.5l-1.3-4.3" /><path d="M18.5 9.5a3.5 3.5 0 0 1 0 5" /></svg>
+);

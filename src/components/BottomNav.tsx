@@ -1,24 +1,38 @@
 import type { ComponentType, SVGProps } from 'react';
 import { JarvisNavEmblem } from './Brand';
-import { IconBuilding, IconGlobe, IconGrid, IconSun } from './Icons';
+import { IconBook, IconBuilding, IconMegaphone, IconSun } from './Icons';
 import { Link, useRouter } from '../lib/router';
 
 type Item = { to: string; label: string; Icon: ComponentType<SVGProps<SVGSVGElement>>; activa: (path: string) => boolean };
 
-// 0.18: cada pestaña reúne una parte de tu vida. Las rutas antiguas siguen funcionando y marcan su pestaña nueva.
-const NOTICIAS = ['/inteligencia', '/radar', '/buscar', '/guardados', '/seguimientos', '/compartir', '/explorar/casos'];
+// 0.52: la barra sigue tus tres metas del día. Hoy guía el día; Aprender, CAENE (probar) y Mostrar son las tres metas.
+// Las rutas antiguas siguen funcionando y marcan su pestaña nueva.
+export const RUTAS_APRENDER = [
+  '/aprender',
+  '/inteligencia',
+  '/radar',
+  '/buscar',
+  '/guardados',
+  '/seguimientos',
+  '/compartir',
+  '/explorar/casos',
+  '/explorar/ia',
+  '/explorar/executive',
+  '/explorar/ingles',
+  '/explorar/repaso',
+  '/explorar/catalogo',
+  '/explorar/biblioteca',
+  '/explorar/chronos',
+];
+export const RUTAS_MOSTRAR = ['/mostrar', '/explorar/expo', '/explorar/ideas'];
+const empieza = (p: string, rutas: string[]) => rutas.some((r) => p === r || p.startsWith(`${r}/`) || p.startsWith(`${r}?`));
 const left: Item[] = [
-  { to: '/', label: 'Hoy', Icon: IconSun, activa: (p) => p === '/' },
-  { to: '/inteligencia', label: 'Inteligencia', Icon: IconGlobe, activa: (p) => NOTICIAS.some((r) => p.startsWith(r)) },
+  { to: '/', label: 'Hoy', Icon: IconSun, activa: (p) => p === '/' || ['/explorar', '/arc', '/revision', '/reactor', '/perfil'].some((r) => p === r || p.startsWith(`${r}/`)) },
+  { to: '/aprender', label: 'Aprender', Icon: IconBook, activa: (p) => empieza(p, RUTAS_APRENDER) },
 ];
 const right: Item[] = [
-  { to: '/caene', label: 'CAENE', Icon: IconBuilding, activa: (p) => p.startsWith('/caene') },
-  {
-    to: '/explorar',
-    label: 'Mi espacio',
-    Icon: IconGrid,
-    activa: (p) => (p.startsWith('/explorar') && !p.startsWith('/explorar/casos')) || p.startsWith('/arc'),
-  },
+  { to: '/caene', label: 'CAENE', Icon: IconBuilding, activa: (p) => p.startsWith('/caene') || p.startsWith('/argos') },
+  { to: '/mostrar', label: 'Mostrar', Icon: IconMegaphone, activa: (p) => empieza(p, RUTAS_MOSTRAR) },
 ];
 
 function NavItem({ item, path }: { item: Item; path: string }) {
@@ -39,7 +53,7 @@ function NavItem({ item, path }: { item: Item; path: string }) {
   );
 }
 
-/** Barra inferior pegada al borde, como la cabecera. Orden: Hoy, Inteligencia, JARVIS, CAENE, Mi espacio. JARVIS ocupa el centro. */
+/** Barra inferior pegada al borde, como la cabecera. Orden: Hoy, Aprender, JARVIS, CAENE, Mostrar. JARVIS ocupa el centro. */
 export function BottomNav() {
   const { path } = useRouter();
   const jarvisActive = path.startsWith('/jarvis');

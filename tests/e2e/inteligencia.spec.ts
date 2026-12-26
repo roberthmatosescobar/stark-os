@@ -117,34 +117,18 @@ test('Seguimientos sin sesión pide entrar con passkey', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Ir a Perfil' })).toBeVisible();
 });
 
-test('Academia sin sesión: se recorre la ruta y se invita a entrar para guardar', async ({ page }) => {
-  await page.goto('/explorar');
+test('Academia sin sesión: se entra desde Aprender y se invita a entrar para guardar', async ({ page }) => {
+  await page.goto('/aprender');
   await page.getByRole('link', { name: /STARK Academy · Programa 2027/ }).click();
   await expect(page).toHaveURL(/\/explorar\/ia$/);
   await expect(page.getByRole('heading', { name: 'STARK Academy', level: 1 })).toBeVisible();
   await expect(page.getByText('La STARK Academy es privada')).toBeVisible();
-  await page.getByRole('link', { name: /Ver la ruta anterior/ }).click();
-  await expect(page.getByRole('heading', { name: 'STARK Academy', level: 1 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Diagnóstico e inducción' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Diagnóstico de tus 8 competencias' })).toBeVisible();
-  // Cursos gratuitos de la semana: la tarjeta se voltea con un toque y muestra por qué te sirve.
-  const curso = page.getByRole('region', { name: 'Cursos gratuitos de la semana' }).locator('article').first();
-  await curso.getByRole('heading').first().click();
-  await expect(curso.getByText('Por qué te sirve')).toBeVisible();
-  await expect(curso.getByRole('link', { name: 'Ir al curso' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Malla del programa' })).toBeVisible();
-  if (shots) await page.screenshot({ path: `${shots}/04-academia-programa.png`, fullPage: true });
-  await page.getByRole('link', { name: /Semana 2/ }).click();
-  await expect(page.getByRole('heading', { name: 'Prompting profesional' })).toBeVisible();
-  await expect(page.getByText(/Enlace verificado el/).first()).toBeVisible();
-  await expect(page.getByRole('checkbox')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Semana 3 →' }).click();
-  await expect(page.getByRole('heading', { name: /Proyectos y GPTs/ })).toBeVisible();
-  if (shots) await page.screenshot({ path: `${shots}/04-academia-sin-sesion.png` });
+  // 0.52: ya no hay enlace a la ruta antigua de 12 semanas.
+  await expect(page.getByRole('link', { name: /Ver la ruta anterior/ })).toHaveCount(0);
 });
 
 test('Catálogo verificado: filtros, fuentes oficiales y lo que ya tienes', async ({ page }) => {
-  await page.goto('/explorar');
+  await page.goto('/aprender');
   await page.getByRole('link', { name: /Catálogo verificado/ }).click();
   await expect(page.getByRole('heading', { name: 'Catálogo verificado' })).toBeVisible();
   await page.getByRole('button', { name: 'Lo que ya tienes' }).click();
@@ -188,8 +172,8 @@ test('tocar la tarjeta la voltea; tocar un enlace no', async ({ page }) => {
 
 test('radar de casos: Perú primero, filtros y cifra tal como la publicó el medio', async ({ page }) => {
   await page.goto('/inteligencia');
-  await page.getByRole('link', { name: /^Casos reales/ }).click();
-  await expect(page.getByRole('heading', { name: 'Casos reales de IA', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: /^Casos del mundo/ }).click();
+  await expect(page.getByRole('heading', { name: 'Casos del mundo', level: 1 })).toBeVisible();
   const casos = page.locator('article');
   await expect(casos).toHaveCount(3);
   await expect(casos.first()).toContainText('40%');
@@ -228,7 +212,7 @@ test('ARC sin sesión pide entrar con passkey', async ({ page }) => {
 });
 
 test('ninguna página se ensancha ni se corta a los lados (iPhone)', async ({ page }) => {
-  for (const ruta of ['/', '/radar', '/radar?tema=empleo', '/caene', '/caene?area=oportunidades', '/caene?area=normativa', '/explorar', '/explorar/catalogo', '/explorar/biblioteca', '/explorar/academia', '/explorar/biblioteca?ver=podcasts', '/explorar/casos', '/explorar/ideas', '/explorar/chronos', '/jarvis', '/arc', '/explorar/executive', '/explorar/executive/aula', '/explorar/ia', '/explorar/ia/laboratorio', '/seguimientos', '/compartir', '/guardados', '/perfil', '/buscar']) {
+  for (const ruta of ['/', '/radar', '/radar?tema=empleo', '/caene', '/caene?area=oportunidades', '/caene?area=normativa', '/explorar', '/aprender', '/mostrar', '/explorar/catalogo', '/explorar/biblioteca', '/explorar/biblioteca?ver=podcasts', '/explorar/casos', '/explorar/ideas', '/explorar/chronos', '/jarvis', '/arc', '/explorar/executive', '/explorar/executive/aula', '/explorar/ia', '/explorar/ia/laboratorio', '/seguimientos', '/compartir', '/guardados', '/perfil', '/buscar']) {
     await page.goto(ruta);
     await page.waitForLoadState('networkidle');
     const { ancho, vista } = await page.evaluate(() => ({ ancho: document.documentElement.scrollWidth, vista: window.innerWidth }));

@@ -123,7 +123,7 @@ export function Casos() {
         <Link to="/inteligencia" className="text-[14px] text-accent">
           ← Inteligencia
         </Link>
-        <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">Casos reales de IA</h1>
+        <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">Casos del mundo</h1>
         <p className="mt-1 text-[15px] text-muted">
           Organizaciones que reportan un resultado medible con IA. La cifra es la que publicó el medio, sin estimaciones: ábrela antes de citarla.
         </p>

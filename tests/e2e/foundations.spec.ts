@@ -37,7 +37,7 @@ test('identidad: logo centrado, eslogan y barra inferior en el orden aprobado', 
 
   const nav = page.getByRole('navigation', { name: 'Navegación principal' });
   const labels = await nav.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? e.textContent?.trim()));
-  expect(labels).toEqual(['Hoy', 'Inteligencia', 'JARVIS, Mi asistente IA', 'CAENE', 'Mi espacio']);
+  expect(labels).toEqual(['Hoy', 'Aprender', 'JARVIS, Mi asistente IA', 'CAENE', 'Mostrar']);
 
   const jarvis = await nav.getByRole('link', { name: 'JARVIS, Mi asistente IA' }).boundingBox();
   expect(Math.abs(jarvis!.x + jarvis!.width / 2 - viewport.width / 2)).toBeLessThan(4);
@@ -49,7 +49,7 @@ test('identidad: logo centrado, eslogan y barra inferior en el orden aprobado', 
   await page.getByRole('link', { name: 'Ver la edición' }).click();
   await expect(page.getByRole('heading', { name: 'Panorama estratégico' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Edición del día' })).toBeVisible();
-  await expect(nav.getByRole('link', { name: 'Inteligencia' })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('link', { name: 'Aprender' })).toHaveAttribute('aria-current', 'page');
 });
 
 test('CAENE público: áreas, oportunidades y privado bajo passkey', async ({ page }) => {
@@ -113,27 +113,13 @@ test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ pa
   await page.getByRole('button', { name: 'Dejar de seguir OpenAI' }).click();
   await expect(page.getByText('Dejaste de seguir «OpenAI».')).toBeVisible();
 
-  // Academia (0.4): progreso y notas privados.
-  await page.goto('/explorar/academia?semana=1');
-  await page.getByRole('checkbox', { name: 'Lo estudié' }).first().check();
-  await expect(page.getByText('Marcado como hecho.')).toBeVisible();
-  await page.getByLabel('Mis notas y resultado (privado)').fill('Token: unidad mínima de texto.');
-  await page.getByRole('button', { name: 'Guardar nota' }).click();
-  await expect(page.getByText('Nota guardada.')).toBeVisible();
-  await page.reload();
-  await expect(page.getByLabel('Mis notas y resultado (privado)')).toHaveValue('Token: unidad mínima de texto.');
-  await expect(page.getByRole('checkbox', { name: 'Lo estudié' }).first()).toBeChecked();
-  if (shots) await page.screenshot({ path: `${shots}/04-academia-semana.png` });
-  // Diagnóstico privado: se guarda y se conserva al recargar.
+  // 0.52: la ruta antigua de 12 semanas se retiró; su dirección lleva a Aprender. El espacio personal marca Hoy.
   await page.goto('/explorar/academia');
-  await page.getByLabel('Fundamentos de IA').fill('7');
-  await expect(page.getByRole('list', { name: 'Puntaje por competencia' })).toContainText('7/10');
-  await page.waitForTimeout(500);
-  await page.reload();
-  await expect(page.getByRole('list', { name: 'Puntaje por competencia' })).toContainText('7/10');
-  await expect(page.getByRole('heading', { name: 'Portafolio de proyectos' })).toBeVisible();
+  await expect(page).toHaveURL(/\/aprender$/);
+  await expect(page.getByRole('heading', { name: 'Aprender', level: 1 })).toBeVisible();
   await page.goto('/explorar');
-  await expect(page.getByRole('link', { name: 'Mi espacio' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { name: 'Tu espacio personal', level: 1 })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Hoy' })).toHaveAttribute('aria-current', 'page');
 
   // JARVIS (0.5): pregunta con fuentes, desde la tarjeta, y traspaso.
   await page.goto('/inteligencia');
@@ -186,7 +172,8 @@ test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ pa
   await page.getByRole('link', { name: /^Guardados/ }).click();
   await expect(page.getByRole('heading', { name: 'Mis guardados' })).toBeVisible();
   await expect(page.locator('article')).toHaveCount(1);
-  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Inteligencia' }).click();
+  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Aprender' }).click();
+  await page.getByRole('link', { name: /Abrir el radar/ }).click();
   await page.context().setOffline(true);
   await page.getByRole('link', { name: /^Guardados/ }).click();
   await expect(page.getByText('Sin conexión: ves lo último que se guardó en tu iPhone.')).toBeVisible();
@@ -201,13 +188,13 @@ test('alta con passkey, datos privados, cierre e inicio de sesión', async ({ pa
   const tituloIdea = (await conIdea.locator('h3').first().textContent())!.trim();
   await conIdea.getByRole('button', { name: /^Ampliar/ }).click();
   await conIdea.getByRole('button', { name: /^Llevar a Mis ideas/ }).click();
-  await expect(conIdea.getByText('Guardada en Mi espacio › Mis ideas.')).toBeVisible();
+  await expect(conIdea.getByText('Guardada en Mostrar › Banco de ideas.')).toBeVisible();
   await page.goto('/explorar/casos');
   await page.locator('article').first().getByRole('button', { name: 'Guardar como idea' }).click();
-  await expect(page.getByText('Guardada en Mi espacio › Mis ideas.')).toBeVisible();
-  await page.goto('/explorar');
-  await page.getByRole('link', { name: /Mis ideas/ }).click();
-  await expect(page.getByRole('heading', { name: 'Mis ideas', level: 1 })).toBeVisible();
+  await expect(page.getByText('Guardada en Mostrar › Banco de ideas.')).toBeVisible();
+  await page.goto('/mostrar');
+  await page.getByRole('link', { name: /Banco de ideas/ }).click();
+  await expect(page.getByRole('heading', { name: 'Banco de ideas', level: 1 })).toBeVisible();
   await expect(page.locator('article')).toHaveCount(2);
   const idea = page.locator('article', { hasText: tituloIdea });
   await idea.getByLabel(/Tu comentario/).fill('La clave es medir antes de automatizar.');

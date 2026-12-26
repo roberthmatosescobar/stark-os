@@ -61,8 +61,8 @@ function CentroPrograma({ p }: { p: Programa }) {
   return (
     <>
       <header className="pb-2 pt-6">
-        <Link to="/explorar" className="text-[14px] text-accent">
-          ← Mi espacio
+        <Link to="/aprender" className="text-[14px] text-accent">
+          ← Aprender
         </Link>
         <p className="mt-2 text-[12px] font-semibold uppercase tracking-[0.14em]" style={{ color: p.color }}>
           {p.nombre}
@@ -195,11 +195,6 @@ function CentroPrograma({ p }: { p: Programa }) {
 
           <Sincronizacion r={r} recargar={() => void cargar()} />
         </>
-      )}
-      {p.id === 'SAI' && estado !== 'cargando' && (
-        <Link to="/explorar/academia" className="mt-5 block text-[14px] text-accent">
-          Ver la ruta anterior de 12 semanas y el diagnóstico →
-        </Link>
       )}
     </>
   );

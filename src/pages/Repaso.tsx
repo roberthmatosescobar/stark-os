@@ -58,8 +58,8 @@ export function Repaso() {
   return (
     <div data-testid="repaso">
       <div className="flex items-center justify-between pt-4">
-        <Link to="/explorar" className="text-[14px] text-accent">
-          ← Mi espacio
+        <Link to="/aprender" className="text-[14px] text-accent">
+          ← Aprender
         </Link>
         <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Repaso diario</span>
       </div>
