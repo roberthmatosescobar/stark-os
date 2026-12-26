@@ -241,6 +241,8 @@ jobs:
                 { command: "atrasados", description: "Quién está atrasado y en qué" },
                 { command: "resumen", description: "Facturación al corte y seguimiento" },
                 { command: "empresa", description: "Ficha de una empresa (nombre o RUC)" },
+                { command: "correo", description: "Buscar en los correos (p. ej. EY documentos)" },
+                { command: "hilo", description: "Toda la comunicación con una empresa en el año" },
                 { command: "ayuda", description: "Cómo usar ARGOS" },
               ] });
               console.log("Bot de ARGOS listo.");

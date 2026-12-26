@@ -41,3 +41,10 @@ Cuando un correo trae el XML de una factura o nota de crédito (suelto o dentro 
   configurable con `"rellenoTexto"` en `config.json`), por la misma vía de solo lectura.
 - Luego puedes preguntar en el bot de ARGOS o en JARVIS: «¿cuál fue la última comunicación de EY?»,
   «/correo DRU becarios». ARGOS responde con fecha, buzón, remitente, destinatarios, asunto, el texto y los adjuntos.
+
+## Hilo con una empresa (0.47)
+
+- En el bot de ARGOS: `/hilo Primax` (o «hazme el mapeo de la comunicación con Primax este año»). Junta, en orden,
+  los correos de **todos los buzones** con cualquier persona de esa empresa (por dominio y por sus contactos en ARGOS),
+  con quién escribió a quién, de qué trató, sus adjuntos y la etapa (propuesta, documentos, contrato, OC, factura, pago),
+  más las facturas y abonos registrados en ARGOS.
