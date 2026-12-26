@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-26T16:53:22.998Z",
+ "generado": "2026-12-26T20:22:44.559Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -22,7 +22,7 @@
    "nombre": "gob.pe · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 4,
+   "vigentes": 3,
    "error": null
   },
   {
@@ -38,15 +38,15 @@
    "nombre": "El Comercio",
    "ok": true,
    "notas": 100,
-   "vigentes": 10,
+   "vigentes": 12,
    "error": null
   },
   {
    "id": "elcomercio-tec",
    "nombre": "El Comercio Tecnología",
    "ok": true,
-   "notas": 18,
-   "vigentes": 5,
+   "notas": 19,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -54,15 +54,15 @@
    "nombre": "Gestión",
    "ok": true,
    "notas": 100,
-   "vigentes": 31,
+   "vigentes": 34,
    "error": null
   },
   {
    "id": "gestion-economia",
    "nombre": "Gestión Economía",
    "ok": true,
-   "notas": 53,
-   "vigentes": 22,
+   "notas": 57,
+   "vigentes": 27,
    "error": null
   },
   {
@@ -94,7 +94,7 @@
    "nombre": "El Comercio · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 18,
+   "vigentes": 20,
    "error": null
   },
   {
@@ -118,7 +118,7 @@
    "nombre": "RPP · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 11,
+   "vigentes": 10,
    "error": null
   },
   {
@@ -126,7 +126,7 @@
    "nombre": "Empresas peruanas e IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 10,
+   "vigentes": 9,
    "error": null
   },
   {
@@ -142,7 +142,7 @@
    "nombre": "Bloomberg Línea",
    "ok": true,
    "notas": 100,
-   "vigentes": 54,
+   "vigentes": 53,
    "error": null
   },
   {
@@ -150,7 +150,7 @@
    "nombre": "El País América",
    "ok": true,
    "notas": 100,
-   "vigentes": 22,
+   "vigentes": 21,
    "error": null
   },
   {
@@ -222,7 +222,7 @@
    "nombre": "Prensa latinoamericana · regulación de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 8,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -230,7 +230,7 @@
    "nombre": "Reuters",
    "ok": true,
    "notas": 100,
-   "vigentes": 17,
+   "vigentes": 15,
    "error": null
   },
   {
@@ -342,7 +342,7 @@
    "nombre": "Wired en español",
    "ok": true,
    "notas": 50,
-   "vigentes": 25,
+   "vigentes": 24,
    "error": null
   },
   {
@@ -662,7 +662,7 @@
    "nombre": "Andina · Economía",
    "ok": true,
    "notas": 8,
-   "vigentes": 3,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -726,7 +726,7 @@
    "nombre": "Exame",
    "ok": true,
    "notas": 25,
-   "vigentes": 4,
+   "vigentes": 2,
    "error": null
   },
   {
@@ -766,7 +766,7 @@
    "nombre": "DW en español",
    "ok": true,
    "notas": 12,
-   "vigentes": 0,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -790,7 +790,7 @@
    "nombre": "Reuters · Negocios",
    "ok": true,
    "notas": 100,
-   "vigentes": 24,
+   "vigentes": 23,
    "error": null
   },
   {
@@ -806,7 +806,7 @@
    "nombre": "Fortune",
    "ok": true,
    "notas": 10,
-   "vigentes": 8,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -846,7 +846,7 @@
    "nombre": "Andreessen Horowitz (a16z)",
    "ok": true,
    "notas": 100,
-   "vigentes": 13,
+   "vigentes": 14,
    "error": null
   },
   {
