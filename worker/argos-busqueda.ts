@@ -199,7 +199,7 @@ export async function buscarCorreos(env: Env, consulta: string, max = 5): Promis
   const correos: CorreoHallado[] = elegidos.map((f) => {
     const pdfs = guardados.filter((g) => g.correo_id === f.id);
     const lista = parse<{ nombre: string; bytes: number | null }[]>(f.adjuntos, []);
-    const adj = [...pdfs.map((p) => ({ nombre: p.nombre, bytes: p.bytes, sha: p.sha }))];
+    const adj: CorreoHallado['adjuntos'] = pdfs.map((p) => ({ nombre: p.nombre, bytes: p.bytes, sha: p.sha }));
     for (const a of lista) if (!adj.some((x) => norm(x.nombre) === norm(a.nombre))) adj.push(a);
     return {
       rid: f.rid,
