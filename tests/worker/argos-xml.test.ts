@@ -138,6 +138,9 @@ describe('POST /api/argos-mail/comprobantes', () => {
     const fin = await mail('/api/argos-mail/comprobantes', { items: [] });
     expect(fin.body.pdf_enlazados).toBe(1);
     expect(server.sql("SELECT archivo_sha FROM ar_comprobante WHERE id = 'CC-E001-34'")[0].archivo_sha).toBe(sha);
+    // Lectura del histórico: ARGOS sabe qué correos ya guardados son comprobantes de SUNAT.
+    const h = await mail('/api/argos-mail/xml-historico', { buzon: 'socio.dos@caene.org.pe' });
+    expect(h.body.correos).toEqual([{ carpeta: 'INBOX', uid: 900 }]);
   });
 
   it('sin el token de ARGOS Mail no entra', async () => {

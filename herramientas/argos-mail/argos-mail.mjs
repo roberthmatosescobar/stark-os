@@ -436,6 +436,49 @@ async function aligerarAntiguas() {
   if (hechas) log(`Propuestas aligeradas: ${hechas} (${Math.round(ahorro / 1048576)} MB menos).`);
 }
 
+/**
+ * Lectura única del histórico de XML (--xml-historico): vuelve a abrir, en solo lectura, solo los correos que ARGOS ya
+ * tiene como comprobantes de SUNAT y manda su XML. No guarda correos nuevos ni cambia nada en el buzón.
+ */
+async function xmlHistorico(page, { correo }) {
+  const frame = await abrirBuzon(page, correo);
+  if (!frame) return 'sesion_vencida';
+  const lista = (await api('POST', '/api/argos-mail/xml-historico', { buzon: correo }))?.correos ?? [];
+  log(`${correo}: ${lista.length} correos de comprobantes por revisar`);
+  const r = { revisados: 0, con_xml: 0, nuevos: 0, repetidos: 0, revision: 0, omitidos: 0 };
+  let lote = [];
+  const enviar = async () => {
+    if (!lote.length) return;
+    const rc = await api('POST', '/api/argos-mail/comprobantes', { items: lote }).catch((e) => (log('  no se pudo enviar un lote:', e.message), null));
+    if (rc) {
+      r.nuevos += rc.nuevos ?? 0;
+      r.repetidos += rc.repetidos ?? 0;
+      r.revision += rc.conflictos ?? 0;
+      r.omitidos += (rc.omitidos ?? []).length;
+    }
+    lote = [];
+    await pausa(1000);
+  };
+  for (const { carpeta, uid } of lista) {
+    const raw = await fuente(frame, carpeta, uid).catch(() => null);
+    await pausa(CONF.pausaMs ?? 300);
+    if (typeof raw !== 'string') continue;
+    const m = await simpleParser(Buffer.from(raw, 'utf8'), { skipHtmlToText: true, skipTextLinks: true });
+    const adjuntos = (m.attachments ?? []).map((a) => ({ nombre: a.filename ?? '', bytes: a.size, mime: a.contentType, enLinea: a.contentDisposition === 'inline' && !a.filename, contenido: a.content }));
+    r.revisados++;
+    const xmls = xmlsDeComprobantes(adjuntos);
+    if (!xmls.length) continue;
+    r.con_xml++;
+    const pdfs = adjuntos.filter(adjuntoUtil).map((a) => ({ sha: createHash('sha256').update(a.contenido).digest('hex'), nombre: a.nombre }));
+    for (const xml of xmls) lote.push({ xml, pdfs });
+    if (lote.length >= 10) await enviar();
+  }
+  await enviar();
+  await api('POST', '/api/argos-mail/comprobantes', { items: [] }).catch(() => null);
+  log(`${correo}: revisados ${r.revisados}, con XML ${r.con_xml}, nuevos ${r.nuevos}, ya estaban ${r.repetidos}, a revisión ${r.revision}, omitidos ${r.omitidos}`);
+  return 'ok';
+}
+
 async function main() {
   mkdirSync(PERFIL, { recursive: true });
   if (args.has('--ver-clave')) {
@@ -459,6 +502,19 @@ async function main() {
     await page.waitForFunction(() => document.body?.innerText.includes('@caene.org.pe'), null, { timeout: 15 * 60_000 }).catch(() => {});
     await ctx.close();
     console.log('Listo: la sesión quedó guardada solo en esta laptop.');
+    return;
+  }
+  if (args.has('--xml-historico')) {
+    const ctx = await chromium.launchPersistentContext(PERFIL, { headless: true });
+    try {
+      const page = ctx.pages()[0] ?? (await ctx.newPage());
+      const solo = [...args].find((a) => a.startsWith('--solo='))?.slice(7).split(',').map((x) => x.trim().toLowerCase());
+      // Por defecto, solo el primer buzón (el del dueño, donde llegan sus facturas).
+      const buzones = solo ? CONF.buzones.filter((x) => solo.includes(x.correo.toLowerCase())) : CONF.buzones.slice(0, 1);
+      for (const b of buzones) log('Histórico XML:', await xmlHistorico(page, b));
+    } finally {
+      await ctx.close().catch(() => {});
+    }
     return;
   }
   // Si ya hay una lectura en curso (por ejemplo, la primera lectura completa cuando llega la de las 7:00), esta no hace nada.
@@ -505,6 +561,14 @@ async function main() {
         final = e;
         log(`${b.correo}: ${e}`, corrida.buzones[b.correo]?.alerta ?? '');
         break; // sesión vencida o alerta de lectura: no se toca ningún buzón más
+      }
+    }
+    // Una sola vez: los XML de las facturas ya guardadas en el buzón del dueño (se marca hecho al terminar bien).
+    if (final === 'ok' && !SIMULAR && !estado._xml_historico) {
+      const h = await xmlHistorico(page, CONF.buzones[0]).catch((e) => (log('Histórico XML: no se pudo terminar:', e?.message ?? e), 'error'));
+      if (h === 'ok') {
+        estado._xml_historico = new Date().toISOString();
+        guardarEstado();
       }
     }
   } catch (err) {

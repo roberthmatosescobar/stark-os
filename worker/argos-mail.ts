@@ -249,6 +249,23 @@ export async function rutasArgosMail(request: Request, env: Env, path: string): 
   if (sub === '/texto' && request.method === 'POST') return ok(await recibirTextos(env, await body()));
   // Facturas y notas de crédito desde el XML oficial que llega en un ZIP junto al PDF (0.45).
   if (sub === '/comprobantes' && request.method === 'POST') return ok(await comprobantesDeCorreo(env, await body()));
+  // Lectura única del histórico: qué correos ya guardados son de comprobantes electrónicos (SUNAT), para volver a
+  // abrir solo esos y tomar su XML, sin descargar el buzón completo.
+  if (sub === '/xml-historico' && request.method === 'POST') {
+    const b = await body();
+    const buzon = t(b.buzon, 120)?.toLowerCase();
+    if (!buzon) return error(400, 'invalid', 'private', 'Falta el buzón.');
+    const filas = (
+      await env.DB.prepare(
+        `SELECT carpeta, uid FROM ar_correo WHERE buzon = ?1
+           AND (asunto LIKE '%Factura Electr%' OR asunto LIKE '%Nota de Cr%dito Electr%' OR de_correo LIKE '%sunat.gob.pe')
+         ORDER BY fecha LIMIT 3000`,
+      )
+        .bind(buzon)
+        .all<{ carpeta: string; uid: number }>()
+    ).results;
+    return ok({ correos: filas });
+  }
   if (sub === '/conocidos' && request.method === 'POST') {
     // Para reanudar sin duplicar: qué uid de esta carpeta ya están en ARGOS.
     const b = await body();
