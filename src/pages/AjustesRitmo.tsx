@@ -40,11 +40,13 @@ export function AjustesRitmo() {
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const [hora, setHora] = useState('08:00');
+  const [cierre, setCierre] = useState('23:30');
   const [disp, setDisp] = useState<Ritmo['ajustes']['disponibilidad'] | null>(null);
   const [pasos, setPasos] = useState<{ titulo: string; minutos: number }[]>([]);
   const cargar = (d: Ritmo) => {
     setR(d);
     setHora(d.ajustes.hora_briefing);
+    setCierre(d.ajustes.hora_cierre ?? '23:30');
     setDisp(d.ajustes.disponibilidad);
     setPasos(d.rutina.pasos.map((p) => ({ titulo: p.titulo, minutos: p.minutos })));
   };
@@ -121,11 +123,15 @@ export function AjustesRitmo() {
             Briefing
             <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className={campo} />
           </label>
+          <label className="flex items-center gap-2">
+            Cierre
+            <input type="time" value={cierre} onChange={(e) => setCierre(e.target.value)} className={campo} />
+          </label>
         </div>
         <EditorBloque nombre="CAENE" valor={disp.caene} cambiar={(caene) => setDisp({ ...disp, caene })} />
         <EditorBloque nombre="Universidad" valor={disp.universidad} cambiar={(universidad) => setDisp({ ...disp, universidad })} conDesde />
         <p className="mt-2 text-[13px] text-muted">Con esto se calculan tus horas libres de cada día. La universidad cuenta solo desde la fecha que pongas.</p>
-        <button type="button" onClick={() => guardar(ritmoApi.ajustes({ hora_briefing: hora, disponibilidad: disp }), 'Horarios guardados.')} className="mt-3 min-h-11 rounded-full bg-accent px-4 text-[14px] font-semibold text-bg">
+        <button type="button" onClick={() => guardar(ritmoApi.ajustes({ hora_briefing: hora, hora_cierre: cierre, disponibilidad: disp }), 'Horarios guardados.')} className="mt-3 min-h-11 rounded-full bg-accent px-4 text-[14px] font-semibold text-bg">
           Guardar horarios
         </button>
       </section>

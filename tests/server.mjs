@@ -135,6 +135,12 @@ function servirEdiciones(port) {
             return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ candidates: [{ content: { parts: [{ text: texto }] } }] }));
           }
           const expoJson = {
+            'STARK-CAPTURA': { items: [{ tipo: 'pendiente', titulo: 'Llamar al gremio de prueba', frente: 'red', cuando: '2030-01-07T10:00' }] },
+            'STARK-CIERRE': { items: [
+              { tipo: 'logro', titulo: 'Di una clase de prueba', frente: 'escenario', cuando: null },
+              { tipo: 'pendiente', titulo: 'Enviar el resumen de prueba', frente: 'trayectoria', cuando: '2030-01-08T09:00' },
+              { tipo: 'desconocido', titulo: 'Se descarta', frente: 'x', cuando: null },
+            ] },
             'STARK-EXPO-ENCUESTA': { preguntas: [
               { texto: 'Sector de tu empresa', tipo: 'opcion', dimension: 'Perfil', opciones: ['Minería', 'Banca', 'Retail'] },
               { texto: 'Cargo', tipo: 'opcion', dimension: 'Perfil', opciones: ['Gerencia', 'Dirección'] },

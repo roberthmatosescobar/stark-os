@@ -27,7 +27,7 @@ export const RUTAS_APRENDER = [
 export const RUTAS_MOSTRAR = ['/mostrar', '/explorar/expo', '/explorar/ideas'];
 const empieza = (p: string, rutas: string[]) => rutas.some((r) => p === r || p.startsWith(`${r}/`) || p.startsWith(`${r}?`));
 const left: Item[] = [
-  { to: '/', label: 'Hoy', Icon: IconSun, activa: (p) => p === '/' || ['/explorar', '/arc', '/revision', '/reactor', '/perfil'].some((r) => p === r || p.startsWith(`${r}/`)) },
+  { to: '/', label: 'Hoy', Icon: IconSun, activa: (p) => p === '/' || ['/explorar', '/arc', '/revision', '/reactor', '/perfil', '/capturar', '/cierre'].some((r) => p === r || p.startsWith(`${r}/`)) },
   { to: '/aprender', label: 'Aprender', Icon: IconBook, activa: (p) => empieza(p, RUTAS_APRENDER) },
 ];
 const right: Item[] = [

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
+import { BotonCaptura } from './components/BotonCaptura';
 import { VisorArchivos } from './components/VisorArchivos';
 import { useEnLinea } from './lib/offline';
 import { useRouter } from './lib/router';
@@ -17,6 +18,9 @@ const Guardados = lazy(() => import('./pages/Guardados').then((m) => ({ default:
 const Jarvis = lazy(() => import('./pages/Jarvis').then((m) => ({ default: m.Jarvis })));
 const Aprender = lazy(() => import('./pages/Aprender').then((m) => ({ default: m.Aprender })));
 const Personal = lazy(() => import('./pages/Personal').then((m) => ({ default: m.Personal })));
+const Capturar = lazy(() => import('./pages/Capturar').then((m) => ({ default: m.Capturar })));
+const Cierre = lazy(() => import('./pages/Cierre').then((m) => ({ default: m.Cierre })));
+const Bitacora = lazy(() => import('./pages/Bitacora').then((m) => ({ default: m.Bitacora })));
 const Mark = lazy(() => import('./pages/Mark').then((m) => ({ default: m.Mark })));
 const AjustesRitmo = lazy(() => import('./pages/AjustesRitmo').then((m) => ({ default: m.AjustesRitmo })));
 const Catalogo = lazy(() => import('./pages/Catalogo').then((m) => ({ default: m.Catalogo })));
@@ -70,6 +74,9 @@ const routes: Record<string, React.ComponentType> = {
   '/explorar': Personal,
   '/explorar/ritmo': AjustesRitmo,
   '/explorar/mark': Mark,
+  '/explorar/bitacora': Bitacora,
+  '/capturar': Capturar,
+  '/cierre': Cierre,
   '/explorar/academia': RutaRetirada,
   '/explorar/repaso': Repaso,
   '/explorar/executive': Executive,
@@ -109,11 +116,12 @@ export function App() {
       </a>
       <Header />
       <AvisoSinConexion />
-      <main id="contenido" className="mx-auto max-w-xl px-4 pb-[calc(var(--nav-height)+var(--safe-bottom)+40px)]">
+      <main id="contenido" className="mx-auto max-w-xl px-4 pb-[calc(var(--nav-height)+var(--safe-bottom)+88px)]">
         <Suspense fallback={<p role="status" className="mt-8 text-center text-[15px] text-muted">Cargando…</p>}>
           <Page key={ubicacion} />
         </Suspense>
       </main>
+      <BotonCaptura />
       <BottomNav />
       <VisorArchivos />
     </>
