@@ -9,7 +9,7 @@ import type { Env } from './env';
 import { error, json } from './http/headers';
 import { hoyLima, sumarDias } from './reactor-calculo';
 import { registrarMovimiento } from './reactor';
-import { MODELO_VISION, promptLectura, fechaISO, interpretarLectura, montoACentimos, type Lectura } from './reactor-foto-lectura';
+import { MODELO_VISION, MODELO_VISION_PRINCIPAL, promptLectura, fechaISO, interpretarLectura, montoACentimos, type Lectura } from './reactor-foto-lectura';
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const CADUCA_MS = 24 * 3_600_000;
@@ -124,11 +124,26 @@ async function leerImagen(env: Env, bytes: Uint8Array, mime: string, categorias:
       return t ? { ok: true, texto: t } : { ok: false, motivo: 'error' };
     }
     if (!env.AI) return { ok: false, motivo: 'sin_servicio' };
-    // Formatos de imagen que admite el modelo, del más habitual al menos: bytes, base64 y data URL.
+    const texto = (r: unknown) => (typeof r === 'string' ? r : typeof (r as { response?: unknown })?.response === 'string' ? (r as { response: string }).response : (r as { response?: unknown })?.response ? JSON.stringify((r as { response: unknown }).response) : '').trim();
+    let ultimo: unknown = null;
+    // 1) Llama 4 Scout: lee mejor los números pequeños y distingue el monto del celular o del código.
+    try {
+      const r = await env.AI.run(MODELO_VISION_PRINCIPAL as Parameters<Ai['run']>[0], {
+        messages: [mensajes[0], { role: 'user', content: [{ type: 'text', text: mensajes[1].content }, { type: 'image_url', image_url: { url: imagen } }] }],
+        max_tokens: 400,
+        temperature: 0,
+      } as never);
+      const t = texto(r);
+      if (t) return { ok: true, texto: t };
+      ultimo = 'respuesta vacía (principal)';
+    } catch (e) {
+      ultimo = e;
+      if (/4006|limit|quota|neuron/i.test(String(e))) return { ok: false, motivo: 'cuota' };
+    }
+    // 2) Respaldo: Llama 3.2 Vision. Formatos de imagen que admite el modelo, del más habitual al menos: bytes, base64 y data URL.
     const formatos: unknown[] = [Array.from(bytes), btoa(bin), imagen];
     const correr = (image: unknown) =>
       env.AI!.run(MODELO_VISION as Parameters<Ai['run']>[0], { messages: mensajes, image, max_tokens: 300, temperature: 0 } as never) as Promise<{ response?: unknown } | string>;
-    let ultimo: unknown = null;
     for (const image of formatos) {
       try {
         let r: { response?: unknown } | string;
@@ -140,8 +155,11 @@ async function leerImagen(env: Env, bytes: Uint8Array, mime: string, categorias:
           await env.AI.run(MODELO_VISION as Parameters<Ai['run']>[0], { prompt: 'agree' } as never).catch(() => null);
           r = await correr(image);
         }
-        const t = (typeof r === 'string' ? r : typeof r?.response === 'string' ? r.response : r?.response ? JSON.stringify(r.response) : '').trim();
-        if (t) return { ok: true, texto: t };
+        const t = texto(r);
+        if (t) {
+          if (ultimo) console.error(JSON.stringify({ level: 'info', evento: 'reactor-foto-vision-respaldo', detalle: String((ultimo as Error)?.message ?? ultimo).slice(0, 300) }));
+          return { ok: true, texto: t };
+        }
         ultimo = 'respuesta vacía';
       } catch (e) {
         ultimo = e;
@@ -236,6 +254,7 @@ async function fichaDetalle(env: Env, id: string, b: Borrador, nota?: string) {
     b.etiqueta_id ? `🏷 Etiqueta: ${etiquetasNombres.get(b.etiqueta_id) ?? '—'}` : '',
     b.lectura.operacion ? `#️⃣ Operación ${b.lectura.operacion}` : '',
   ].filter((l) => l !== '');
+  if (b.lectura.montoDudoso && !b.monto) lineas.push('', '🔎 El número que leí como monto parecía ser el celular, el código de seguridad o la operación. Escribe el monto con ✏️ Monto.');
   if (b.lectura.moneda === 'USD') lineas.push('', '💵 El comprobante está en dólares. REACTOR registra en soles: toca ✏️ Monto y escribe el monto en soles que te cobraron.');
   if (!b.lectura.comprobante) lineas.push('', '🤔 No parece un comprobante de pago. Si lo es, completa los datos a mano.');
   if (b.duplicado) lineas.push('', '⚠️ Ya guardaste un comprobante con este mismo número de operación.');

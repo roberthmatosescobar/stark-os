@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 // @ts-expect-error módulo JS de pruebas
 import { startServer, TEST_REACTOR_BOT_TOKEN, TEST_TELEGRAM_CHAT, TEST_TELEGRAM_TOKEN } from '../server.mjs';
 import { categoriaPorNota } from '../../worker/reactor-foto';
-import { extraerJson, fechaISO, interpretarLectura, medioDe, montoACentimos } from '../../worker/reactor-foto-lectura';
+import { montoSospechoso, extraerJson, fechaISO, interpretarLectura, medioDe, montoACentimos } from '../../worker/reactor-foto-lectura';
 
 describe('lectura del comprobante (funciones puras)', () => {
   it('convierte montos en soles a céntimos sin adivinar', () => {
@@ -37,6 +37,16 @@ describe('lectura del comprobante (funciones puras)', () => {
     expect(categoriaPorNota('Taxi', cats, atajos)).toBe('c2');
     expect(categoriaPorNota('alimentos del día', cats, atajos)).toBe('c1');
     expect(categoriaPorNota('colectivo', cats, atajos)).toBeNull();
+  });
+  it('descarta un monto que en realidad es el celular, el código de seguridad o la operación', () => {
+    const l = interpretarLectura('{"monto":"S/ 562","celular":"*** *** 562","codigo_seguridad":"341","operacion":"133341","fecha":"23 dic. 2026","sentido":"pago"}', '2026-12-25');
+    expect(l.monto).toBeNull();
+    expect(l.montoDudoso).toBe(true);
+    expect(interpretarLectura('{"monto":"S/ 8","celular":"*** *** 562","codigo_seguridad":"341","operacion":"133341"}', '2026-12-25').monto).toBe(800);
+    expect(montoSospechoso(34100, { codigo_seguridad: '3 4 1' })).toBe(true);
+    expect(montoSospechoso(56250, { celular: '562' })).toBe(false); // con céntimos no se confunde
+    expect(montoSospechoso(133300, { operacion: '1333410' })).toBe(true);
+    expect(montoSospechoso(9110, { operacion: '00335678' })).toBe(false);
   });
   it('reconoce el medio y extrae el JSON aunque venga con texto alrededor', () => {
     expect(medioDe('Yape')).toBe('yape');

@@ -20,8 +20,12 @@ export interface Lectura {
   detalle: string | null;
   /** Categoría sugerida por el modelo, tal como la escribió (se valida contra la lista de REACTOR). */
   categoria: string | null;
+  /** El número leído como monto coincidía con el celular, el código de seguridad o la operación: se descartó. */
+  montoDudoso?: boolean;
 }
 
+/** Modelo principal (más preciso) y el de respaldo, ambos de Workers AI dentro de la asignación gratuita. */
+export const MODELO_VISION_PRINCIPAL = '@cf/meta/llama-4-scout-17b-16e-instruct';
 export const MODELO_VISION = '@cf/meta/llama-3.2-11b-vision-instruct';
 
 export const PROMPT_LECTURA = promptLectura([]);
@@ -30,7 +34,8 @@ export const PROMPT_LECTURA = promptLectura([]);
 export function promptLectura(categorias: string[]): string {
   const base = `Lee esta imagen. Puede ser la captura de un pago de Yape o Plin, una constancia de transferencia bancaria, un voucher de tarjeta o una boleta, casi siempre del Perú.
 Responde SOLO con un objeto JSON, sin texto antes ni después, con estas claves:
-{"es_comprobante": true o false, "monto": "el importe tal como aparece, con su símbolo", "moneda": "PEN", "USD" o "", "fecha": "la fecha tal como aparece", "contraparte": "a quién se pagó o quién pagó, tal como aparece", "medio": "yape", "plin", "transferencia", "tarjeta", "efectivo", "otro" o "", "sentido": "pago" si la persona pagó o envió dinero, "cobro" si lo recibió, o "", "operacion": "el número de operación tal como aparece", "detalle": "qué se pagó si el comprobante lo dice (servicio, producto, mensaje o descripción), por ejemplo Consumo de Agua"}
+{"es_comprobante": true o false, "monto": "el importe tal como aparece, con su símbolo", "moneda": "PEN", "USD" o "", "fecha": "la fecha tal como aparece", "contraparte": "a quién se pagó o quién pagó, tal como aparece", "medio": "yape", "plin", "transferencia", "tarjeta", "efectivo", "otro" o "", "sentido": "pago" si la persona pagó o envió dinero, "cobro" si lo recibió, o "", "operacion": "el número de operación tal como aparece", "celular": "los dígitos visibles del número de celular, si aparece", "codigo_seguridad": "los dígitos del código de seguridad, si aparece", "detalle": "qué se pagó si el comprobante lo dice (servicio, producto, mensaje o descripción), por ejemplo Consumo de Agua"}
+El "monto" es el importe principal del pago: el número grande que va junto a «S/» o «US$» (en Yape y Plin, arriba, debajo de «¡Yapeaste!» o «¡Plineaste!»). Nunca uses como monto el número de celular, el código de seguridad, el número de operación, la hora ni un código de cliente.
 Reglas: copia los datos exactamente como se ven. Si un dato no se ve con claridad, deja la cadena vacía. No inventes ni calcules nada. No copies nombres de titulares, DNI, códigos de cliente ni números de tarjeta o de cuenta.`;
   if (!categorias.length) return base;
   const lista = categorias.map((c) => `"${c.replace(/"/g, '')}"`).join(', ');
@@ -138,6 +143,18 @@ export function extraerJson(texto: string): Record<string, unknown> | null {
   }
 }
 
+/** ¿El monto leído es en realidad el final del celular, el código de seguridad o parte del número de operación? */
+export function montoSospechoso(centimos: number, o: Record<string, unknown>): boolean {
+  if (centimos % 100 !== 0) return false; // con céntimos no se confunde con esos códigos
+  const n = String(centimos / 100);
+  if (n.length < 2) return false;
+  const dig = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v).replace(/\D/g, '') : '');
+  const cel = dig(o.celular);
+  const cod = dig(o.codigo_seguridad);
+  const op = dig(o.operacion);
+  return (cel.length >= 3 && cel.endsWith(n)) || (cod.length >= 2 && cod === n) || (op.length >= 4 && n.length >= 3 && op.includes(n));
+}
+
 export function interpretarLectura(respuesta: string, hoy: string): Lectura {
   const o = extraerJson(respuesta) ?? {};
   const moneda = typeof o.moneda === 'string' ? (/usd|\$|dolar|dólar/i.test(o.moneda) ? 'USD' : /pen|s\/|sol/i.test(o.moneda) ? 'PEN' : null) : null;
@@ -145,10 +162,14 @@ export function interpretarLectura(respuesta: string, hoy: string): Lectura {
   const enDolares = moneda === 'USD' || /us\$|\$\s*\d|usd/i.test(montoTxt);
   const sentido = typeof o.sentido === 'string' ? o.sentido.toLowerCase() : '';
   const operacion = typeof o.operacion === 'string' ? o.operacion.replace(/[^0-9A-Za-z-]/g, '').slice(0, 30) || null : null;
+  const monto = enDolares ? null : montoACentimos(o.monto);
+  const dudoso = monto != null && montoSospechoso(monto, o);
   return {
     comprobante: o.es_comprobante !== false,
     // REACTOR registra en soles: un monto en dólares no se convierte, se pregunta.
-    monto: enDolares ? null : montoACentimos(o.monto),
+    // Un monto que coincide con el celular, el código de seguridad o la operación no se usa: se pregunta.
+    monto: dudoso ? null : monto,
+    montoDudoso: dudoso || undefined,
     moneda: enDolares ? 'USD' : moneda ?? (/s\//i.test(montoTxt) ? 'PEN' : null),
     fecha: fechaISO(o.fecha, hoy),
     contraparte: corto(o.contraparte, 60),
