@@ -1,6 +1,6 @@
 // EXPO · tu marca personal. Metas de tu red, calendario editorial con borradores en tu voz (que publicas tú),
 // camino a speaker y resultados de lo que publicas.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { api, ApiError } from '../lib/api';
 import { Link } from '../lib/router';
 import type { Idea } from '../lib/ideas';
@@ -22,19 +22,38 @@ import {
   type TipoEvento,
   type TipoPieza,
 } from '../lib/expo';
+import { Seccion, boton, botonFuerte, campo, tarjeta, type Hacer } from '../components/expo-ui';
+import {
+  Convocatorias,
+  DictadosCharla,
+  Escalera,
+  ExtrasPieza,
+  Ficha,
+  Historias,
+  IndiceVista,
+  Oportunidades,
+  PerfilVista,
+  Pilares,
+  RedVista,
+  RevisionPieza,
+  Rutina,
+  SelectorPilar,
+  SemanaResumen,
+  TrasPublicar,
+  VersionesCharla,
+} from './ExpoMarca';
 
-const boton = 'min-h-11 rounded-full border border-white/20 px-4 text-[15px] font-semibold hover:border-accent/60 disabled:opacity-45';
-const botonFuerte = 'min-h-11 rounded-full bg-accent px-4 text-[15px] font-semibold text-bg disabled:opacity-45';
-const campo = 'mt-1 block w-full rounded-xl border border-white/15 bg-bg px-3 py-2 text-[16px] text-ink';
-const tarjeta = 'rounded-2xl border border-white/10 bg-surface p-4';
 const VISTAS = [
-  { id: 'metas', nombre: 'Metas' },
-  { id: 'calendario', nombre: 'Calendario' },
+  { id: 'semana', nombre: 'Semana' },
+  { id: 'contenido', nombre: 'Contenido' },
+  { id: 'red', nombre: 'Red' },
   { id: 'escenario', nombre: 'Escenario' },
+  { id: 'indice', nombre: 'Índice' },
+  { id: 'perfil', nombre: 'Perfil' },
   { id: 'resultados', nombre: 'Resultados' },
 ] as const;
 type Vista = (typeof VISTAS)[number]['id'];
-type Hacer = (fn: () => Promise<EstadoExpo>, ok?: string) => Promise<boolean>;
+const ANTIGUAS: Record<string, Vista> = { metas: 'semana', calendario: 'contenido' };
 
 export function Expo() {
   const [datos, setDatos] = useState<EstadoExpo | null>(null);
@@ -42,8 +61,8 @@ export function Expo() {
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [vista, setVista] = useState<Vista>(() => {
-    const v = new URLSearchParams(window.location.search).get('vista');
-    return (VISTAS.find((x) => x.id === v)?.id ?? 'calendario') as Vista;
+    const v = new URLSearchParams(window.location.search).get('vista') ?? '';
+    return (VISTAS.find((x) => x.id === v)?.id ?? ANTIGUAS[v] ?? 'semana') as Vista;
   });
 
   useEffect(() => {
@@ -103,7 +122,7 @@ export function Expo() {
       {datos && (
         <>
           <nav aria-label="Vistas de EXPO" className="sticky top-[var(--alto-cabecera,calc(var(--safe-top)+64px))] z-10 -mx-4 mt-3 bg-bg/90 px-4 py-2 backdrop-blur">
-            <div role="tablist" className="grid grid-cols-4 gap-1 rounded-2xl border border-white/10 bg-surface p-1">
+            <div role="tablist" className="flex gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-surface p-1 [scrollbar-width:none]">
               {VISTAS.map((v) => (
                 <button
                   key={v.id}
@@ -111,7 +130,10 @@ export function Expo() {
                   type="button"
                   aria-selected={vista === v.id}
                   onClick={() => cambiarVista(v.id)}
-                  className={`min-h-11 rounded-xl text-[13px] font-semibold ${vista === v.id ? 'bg-accent text-bg' : 'text-ink/85 hover:bg-white/5'}`}
+                  ref={(el) => {
+                    if (vista === v.id && el) el.parentElement?.scrollTo({ left: el.offsetLeft - 8, behavior: 'smooth' });
+                  }}
+                  className={`min-h-11 shrink-0 rounded-xl px-3 text-[13px] font-semibold ${vista === v.id ? 'bg-accent text-bg' : 'text-ink/85 hover:bg-white/5'}`}
                 >
                   {v.nombre}
                 </button>
@@ -123,25 +145,33 @@ export function Expo() {
               {aviso}
             </p>
           )}
-          {vista === 'metas' && <Metas datos={datos} hacer={hacer} ocupado={ocupado} />}
-          {vista === 'calendario' && <Calendario datos={datos} hacer={hacer} ocupado={ocupado} />}
+          {vista === 'semana' && (
+            <>
+              <SemanaResumen datos={datos} />
+              <Rutina datos={datos} hacer={hacer} ocupado={ocupado} />
+              <Metas datos={datos} hacer={hacer} ocupado={ocupado} />
+            </>
+          )}
+          {vista === 'contenido' && (
+            <>
+              <Calendario datos={datos} hacer={hacer} ocupado={ocupado} />
+              <Historias datos={datos} hacer={hacer} ocupado={ocupado} />
+              <Pilares datos={datos} hacer={hacer} ocupado={ocupado} />
+            </>
+          )}
+          {vista === 'red' && <RedVista datos={datos} hacer={hacer} ocupado={ocupado} />}
           {vista === 'escenario' && <Escenario datos={datos} hacer={hacer} ocupado={ocupado} />}
-          {vista === 'resultados' && <ResultadosVista datos={datos} hacer={hacer} ocupado={ocupado} />}
+          {vista === 'indice' && <IndiceVista datos={datos} hacer={hacer} ocupado={ocupado} />}
+          {vista === 'perfil' && <PerfilVista datos={datos} hacer={hacer} ocupado={ocupado} />}
+          {vista === 'resultados' && (
+            <>
+              <ResultadosVista datos={datos} hacer={hacer} ocupado={ocupado} />
+              <Oportunidades datos={datos} hacer={hacer} ocupado={ocupado} />
+            </>
+          )}
         </>
       )}
     </>
-  );
-}
-
-function Seccion({ titulo, children, extra }: { titulo: string; children: ReactNode; extra?: ReactNode }) {
-  return (
-    <section aria-label={titulo} className="mt-6">
-      <div className="mb-2.5 flex items-center justify-between gap-2">
-        <h2 className="text-[12px] font-semibold uppercase tracking-[0.16em] text-muted">{titulo}</h2>
-        {extra}
-      </div>
-      {children}
-    </section>
   );
 }
 
@@ -281,7 +311,7 @@ function Calendario({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: Hacer
         }
       >
         {nueva && <NuevaPieza datos={datos} hacer={hacer} ocupado={ocupado} cerrar={() => setNueva(false)} />}
-        <p className="mb-2.5 text-[14px] text-muted">Cada lunes, «IA de la semana» con las noticias que más importan de tu radar; el primer lunes del mes, «Libro del mes» desde Chronos.</p>
+        <p className="mb-2.5 text-[14px] text-muted">Dos piezas por semana: el lunes «IA de la semana» desde tu radar y el jueves «Criterio» desde tu banco de historias. Además, el «Libro del mes» (primer lunes) y tu newsletter (último martes). Publica de martes a jueves entre las 8 y las 11 si puedes.</p>
         {vencidas.length > 0 && <p className="mb-2 text-[14px] font-semibold text-amber-300">Pendientes de fechas pasadas: {vencidas.length}</p>}
         <div className="space-y-2.5">
           {[...vencidas, ...enCurso].slice(0, 14).map((p) => (
@@ -316,6 +346,7 @@ function NuevaPieza({ datos, hacer, ocupado, cerrar }: { datos: EstadoExpo; hace
   const [titulo, setTitulo] = useState('');
   const [fecha, setFecha] = useState(datos.hoy);
   const [origen, setOrigen] = useState('');
+  const [pilar, setPilar] = useState('');
   const [ideas, setIdeas] = useState<Idea[]>([]);
   useEffect(() => {
     api
@@ -331,14 +362,16 @@ function NuevaPieza({ datos, hacer, ocupado, cerrar }: { datos: EstadoExpo; hace
         e.preventDefault();
         const idea = oTipo === 'idea' ? ideas.find((i) => String(i.id) === oId) : null;
         const libro = oTipo === 'libro' ? datos.libros.find((l) => l.id === oId) : null;
+        const historia = oTipo === 'historia' ? datos.historias.find((h) => String(h.id) === oId) : null;
         const ok = await hacer(
           () =>
             api.post('/api/private/expo/pieza', {
               tipo,
-              titulo: titulo || idea?.titulo || (libro ? `${libro.titulo}` : ''),
+              titulo: titulo || idea?.titulo || historia?.titulo || (libro ? `${libro.titulo}` : ''),
               fecha,
               origen_tipo: oTipo || null,
               origen_id: oId || null,
+              pilar: pilar || historia?.pilar || null,
             }),
           'Pieza agregada al calendario.',
         );
@@ -349,7 +382,7 @@ function NuevaPieza({ datos, hacer, ocupado, cerrar }: { datos: EstadoExpo; hace
         Tipo
         <select className={campo} value={tipo} onChange={(e) => setTipo(e.target.value as TipoPieza)}>
           {(Object.keys(TIPOS) as TipoPieza[])
-            .filter((k) => k !== 'semana_ia')
+            .filter((k) => k !== 'semana_ia' && k !== 'criterio' && k !== 'newsletter')
             .map((k) => (
               <option key={k} value={k}>
                 {TIPOS[k]}
@@ -370,6 +403,16 @@ function NuevaPieza({ datos, hacer, ocupado, cerrar }: { datos: EstadoExpo; hace
               ))}
             </optgroup>
           )}
+          {datos.historias.length > 0 && (
+            <optgroup label="Banco de historias">
+              {datos.historias.slice(0, 40).map((h) => (
+                <option key={h.id} value={`historia:${h.id}`}>
+                  {h.usada ? '✓ ' : ''}
+                  {h.titulo.slice(0, 70)}
+                </option>
+              ))}
+            </optgroup>
+          )}
           {datos.libros.length > 0 && (
             <optgroup label="Chronos">
               {datos.libros.map((l) => (
@@ -385,10 +428,13 @@ function NuevaPieza({ datos, hacer, ocupado, cerrar }: { datos: EstadoExpo; hace
         Título {oTipo ? '(opcional)' : ''}
         <input className={campo} value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="De qué trata" />
       </label>
-      <label className="mt-3 block text-[15px]">
-        Fecha
-        <input type="date" className={campo} value={fecha} onChange={(e) => setFecha(e.target.value)} />
-      </label>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <label className="block text-[15px]">
+          Fecha
+          <input type="date" className={campo} value={fecha} onChange={(e) => setFecha(e.target.value)} />
+        </label>
+        <SelectorPilar pilares={datos.pilares} valor={pilar} cambiar={setPilar} />
+      </div>
       <button type="submit" className={`${botonFuerte} mt-3`} disabled={ocupado || (!titulo && !oTipo)}>
         Agregar
       </button>
@@ -448,6 +494,7 @@ function TarjetaPieza({ pieza, datos, hacer, ocupado }: { pieza: Pieza; datos: E
               </select>
             </label>
           )}
+          <ExtrasPieza pieza={pieza} datos={datos} hacer={hacer} ocupado={ocupado} />
           <label className="mt-3 block text-[15px]">
             Tu comentario (el corazón del post)
             <textarea className={`${campo} min-h-24`} value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Qué opinas tú, qué viste en tu trabajo, a quién le sirve" />
@@ -469,6 +516,7 @@ function TarjetaPieza({ pieza, datos, hacer, ocupado }: { pieza: Pieza; datos: E
                 <textarea className={`${campo} min-h-64 text-[15px] leading-relaxed`} value={borrador} onChange={(e) => setBorrador(e.target.value)} />
               </label>
               <p className="mt-1 text-[13px] text-muted">{borrador.trim().split(/\s+/).filter(Boolean).length} palabras</p>
+              <RevisionPieza pieza={pieza} hacer={hacer} ocupado={ocupado} />
               <div className="mt-2 flex flex-wrap gap-2">
                 {borrador !== (pieza.borrador ?? '') && (
                   <button type="button" className={boton} disabled={ocupado} onClick={() => cambiar({ borrador }, 'Borrador guardado.')}>
@@ -502,7 +550,7 @@ function TarjetaPieza({ pieza, datos, hacer, ocupado }: { pieza: Pieza; datos: E
                 <button type="button" className={boton} disabled={ocupado} onClick={() => cambiar({ estado: 'descartado' }, 'Pieza descartada.')}>
                   Descartar
                 </button>
-                {pieza.tipo !== 'semana_ia' && pieza.tipo !== 'libro_mes' && (
+                {pieza.tipo !== 'semana_ia' && pieza.tipo !== 'libro_mes' && pieza.tipo !== 'criterio' && pieza.tipo !== 'newsletter' && (
                   <button type="button" className={boton} disabled={ocupado} onClick={() => hacer(() => api.del(url), 'Pieza borrada.')}>
                     Borrar
                   </button>
@@ -517,6 +565,7 @@ function TarjetaPieza({ pieza, datos, hacer, ocupado }: { pieza: Pieza; datos: E
                 </a>
               )}{' '}
               {pieza.medido ? 'Con resultados anotados.' : 'Anota sus resultados en la pestaña Resultados.'}
+              <TrasPublicar pieza={pieza} datos={datos} />
             </div>
           )}
         </div>
@@ -530,6 +579,7 @@ function Escenario({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: Hacer;
   const [nuevaCharla, setNuevaCharla] = useState('');
   return (
     <>
+      <Escalera datos={datos} />
       <Seccion titulo="Tus charlas">
         {datos.charlas.length === 0 && <p className={`${tarjeta} mb-2.5 text-[15px] text-muted`}>Agrega tu primera charla abajo.</p>}
         <div className="space-y-2.5">
@@ -550,9 +600,11 @@ function Escenario({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: Hacer;
           </button>
         </form>
       </Seccion>
+      <Convocatorias datos={datos} hacer={hacer} ocupado={ocupado} />
       <Seccion titulo="Escenarios donde postular">
         <Escenarios datos={datos} hacer={hacer} ocupado={ocupado} />
       </Seccion>
+      <Ficha datos={datos} hacer={hacer} ocupado={ocupado} />
     </>
   );
 }
@@ -634,6 +686,7 @@ function TarjetaCharla({ charla, datos, hacer, ocupado }: { charla: Charla; dato
             </button>
           )}
 
+          <VersionesCharla charla={charla} hacer={hacer} ocupado={ocupado} />
           <div className="mt-5 border-t border-white/10 pt-3">
             <h4 className="text-[15px] font-semibold">Ensayos</h4>
             <p className="mt-1 text-[14px] text-muted">
@@ -684,6 +737,7 @@ function TarjetaCharla({ charla, datos, hacer, ocupado }: { charla: Charla; dato
               </ul>
             )}
           </div>
+          <DictadosCharla charla={charla} datos={datos} hacer={hacer} ocupado={ocupado} />
         </div>
       )}
     </article>
@@ -792,6 +846,8 @@ function ResultadosVista({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: 
             ['Impresiones', nf.format(r.impresiones)],
             ['Interacción', r.interaccion != null ? `${r.interaccion} %` : '—'],
             ['Seguidores ganados', nf.format(r.seguidores)],
+            ['Guardados y envíos', nf.format(r.guardados + r.envios)],
+            ['Visitas al perfil', nf.format(r.visitas_perfil)],
           ].map(([k, v]) => (
             <div key={k} className={tarjeta}>
               <p className="text-[13px] text-muted">{k}</p>
@@ -800,7 +856,7 @@ function ResultadosVista({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: 
           ))}
         </div>
         <p className="mt-2 text-[13px] text-muted">
-          Interacción = (reacciones + comentarios + compartidos) ÷ impresiones. Solo cuenta lo que anotaste ({r.medidas} de {r.publicaciones} publicaciones).
+          Interacción = (reacciones + comentarios + compartidos + guardados + envíos) ÷ impresiones. Guardados y envíos pesan más que las reacciones. Solo cuenta lo que anotaste ({r.medidas} de {r.publicaciones} publicaciones).
         </p>
       </Seccion>
       {r.por_tipo.length > 0 && (
@@ -830,7 +886,7 @@ function ResultadosVista({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: 
         </Seccion>
       )}
       <Seccion titulo={sinMedir.length ? `Por anotar (${sinMedir.length})` : 'Tus publicaciones'}>
-        <p className="mb-2.5 text-[14px] text-muted">Abre cada publicación en LinkedIn (Ver estadísticas) unos 7 días después de publicarla y copia aquí sus cifras.</p>
+        <p className="mb-2.5 text-[14px] text-muted">Abre cada publicación en LinkedIn (Ver estadísticas) entre 2 y 7 días después de publicarla y copia aquí sus cifras. Te aviso a los 2 días.</p>
         <div className="space-y-2.5">
           {publicadas.length === 0 && <p className={`${tarjeta} text-[15px] text-muted`}>Cuando marques una pieza como publicada, aparecerá aquí.</p>}
           {[...sinMedir, ...publicadas.filter((p) => p.medido)].slice(0, 30).map((p) => (
@@ -847,6 +903,9 @@ const CAMPOS_RES = [
   ['reacciones', 'Reacciones'],
   ['comentarios', 'Comentarios'],
   ['compartidos', 'Compartidos'],
+  ['guardados', 'Guardados'],
+  ['envios', 'Envíos'],
+  ['visitas_perfil', 'Visitas al perfil'],
   ['seguidores', 'Seguidores nuevos'],
 ] as const;
 

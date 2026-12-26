@@ -10,29 +10,22 @@ import { sameOrigin } from './auth/guards';
 import { COLUMNAS, type FilaArticulo } from './inteligencia';
 import { LIMITE_DIARIO, bloqueNota, gemini, sumarUso, usoDelDia } from './jarvis';
 import { revisarBorrador } from './ideas';
+import { ntfy } from './seguimientos';
+import { de, diaSemana, entero, fechaOk, hoyLima, iso, leerJson, lunesDe, pulir, sumarDias, t, ultimosMartes } from './expo-util';
+import { calidadBorrador, estadoMarca, promptCarrusel, rutasMarca, type Pilar } from './expo-marca';
 
-export const TIPOS_PIEZA = ['semana_ia', 'libro_mes', 'post', 'articulo', 'infografia'] as const;
+export const TIPOS_PIEZA = ['semana_ia', 'criterio', 'libro_mes', 'newsletter', 'post', 'articulo', 'infografia'] as const;
 export const ESTADOS_PIEZA = ['pendiente', 'borrador', 'listo', 'publicado', 'descartado'] as const;
 export const ESTADOS_CHARLA = ['idea', 'estructura', 'guion', 'ensayando', 'lista', 'dictada'] as const;
 export const ESTADOS_EVENTO = ['por_explorar', 'contactado', 'postulado', 'aceptado', 'dictado', 'descartado'] as const;
 export const TIPOS_EVENTO = ['gremio', 'universidad', 'empresa', 'evento', 'medio'] as const;
+const ORIGENES = ['libro', 'idea', 'articulo', 'historia', 'charla'] as const;
 // Marcas con las que nunca se interactúa ni se menciona (competencia directa de CAENE; solo sirven de referencia).
 export const PROHIBIDAS = [/\bcade\b/i, /gur[uú]\s+(motivaci[oó]n|empresarial)/i, /jinmy\s+espinoza/i];
 const MAX_TEXTO = 6000;
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre'];
+export { lunesDe };
 
-const hoyLima = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
-const iso = () => new Date().toISOString();
-const t = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : null);
-const fechaOk = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : null);
-const entero = (v: unknown, max = 1e9) => (v === null || v === '' || v === undefined ? null : Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= max ? Number(v) : undefined);
-const de = <T extends readonly string[]>(lista: T, v: unknown): T[number] | null => ((lista as readonly unknown[]).includes(v) ? (v as T[number]) : null);
-const sumarDias = (f: string, n: number) => new Date(Date.parse(`${f}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
-
-/** Lunes de la semana de una fecha (AAAA-MM-DD). */
-export function lunesDe(f: string) {
-  const d = new Date(`${f}T12:00:00Z`);
-  return sumarDias(f, -((d.getUTCDay() + 6) % 7));
-}
 /** Primer lunes de cada uno de los próximos `n` meses (desde el mes de `f`). */
 export function primerosLunes(f: string, n: number) {
   const out: string[] = [];
@@ -46,14 +39,23 @@ export function primerosLunes(f: string, n: number) {
   return out;
 }
 
-/** Deja creado el calendario fijo: «IA de la semana» cada lunes (8 semanas) y «Libro del mes» el primer lunes (3 meses). */
-async function asegurarCalendario(env: Env) {
+/** Deja creado el calendario fijo (2 piezas por semana, más el libro y la newsletter del mes): «IA de la semana» cada
+ * lunes y «Criterio» cada jueves (8 semanas), «Libro del mes» el primer lunes y la newsletter el último martes. */
+export async function asegurarCalendario(env: Env) {
   const hoy = hoyLima();
   const lunes = lunesDe(hoy);
   const semanas = Array.from({ length: 8 }, (_, i) => sumarDias(lunes, i * 7));
+  const jueves = semanas.map((f) => sumarDias(f, 3)).filter((f) => f >= hoy);
   const meses = primerosLunes(hoy, 4);
+  const martes = ultimosMartes(hoy, 3);
   const ahora = iso();
   await env.DB.batch([
+    ...jueves.map((f) =>
+      env.DB.prepare("INSERT OR IGNORE INTO ex_pieza (tipo, titulo, fecha, creado, actualizado) VALUES ('criterio', ?1, ?2, ?3, ?3)").bind(`Criterio · ${f.slice(8, 10)}/${f.slice(5, 7)}`, f, ahora),
+    ),
+    ...martes.map((f) =>
+      env.DB.prepare("INSERT OR IGNORE INTO ex_pieza (tipo, titulo, fecha, creado, actualizado) VALUES ('newsletter', ?1, ?2, ?3, ?3)").bind(`Newsletter · ${MESES[Number(f.slice(5, 7)) - 1]}`, f, ahora),
+    ),
     ...semanas.map((f) =>
       env.DB.prepare("INSERT OR IGNORE INTO ex_pieza (tipo, titulo, fecha, creado, actualizado) VALUES ('semana_ia', ?1, ?2, ?3, ?3)").bind(
         `IA de la semana · ${f.slice(8, 10)}/${f.slice(5, 7)}`,
@@ -63,7 +65,7 @@ async function asegurarCalendario(env: Env) {
     ),
     ...meses.map((f) =>
       env.DB.prepare("INSERT OR IGNORE INTO ex_pieza (tipo, titulo, fecha, creado, actualizado) VALUES ('libro_mes', ?1, ?2, ?3, ?3)").bind(
-        `Libro del mes · ${['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre'][Number(f.slice(5, 7)) - 1]}`,
+        `Libro del mes · ${MESES[Number(f.slice(5, 7)) - 1]}`,
         f,
         ahora,
       ),
@@ -83,13 +85,21 @@ type Pieza = {
   borrador: string | null;
   enlace: string | null;
   publicado: string | null;
+  publicado_ts: string | null;
+  pilar: string | null;
+  carrusel: string | null;
   impresiones: number | null;
   reacciones: number | null;
   comentarios: number | null;
   compartidos: number | null;
   seguidores: number | null;
+  guardados: number | null;
+  envios: number | null;
+  visitas_perfil: number | null;
   medido: string | null;
 };
+const SELECT_PIEZA = `SELECT p.*, r.impresiones, r.reacciones, r.comentarios, r.compartidos, r.seguidores, r.guardados, r.envios, r.visitas_perfil, r.medido
+  FROM ex_pieza p LEFT JOIN ex_resultado r ON r.pieza_id = p.id`;
 
 /** Avance de cada meta: último valor registrado, cuánto falta y el ritmo semanal necesario para llegar a tiempo. */
 export function avanceMetas(metas: { id: string; metrica: string; objetivo: number; fecha: string }[], registros: { metrica: string; valor: number; fecha: string }[], hoy: string) {
@@ -109,28 +119,31 @@ export function avanceMetas(metas: { id: string; metrica: string; objetivo: numb
   });
 }
 
-/** Resumen de resultados: totales, tasa de interacción y lo que mejor funcionó por tipo. */
-export function resumenResultados(piezas: Pieza[]) {
+/** Resumen de resultados: totales, tasa de interacción (reacciones, comentarios, compartidos, guardados y envíos sobre
+ * impresiones) y lo que mejor funcionó por tipo y por pilar. */
+export function resumenResultados(piezas: Pieza[], pilares: { id: string; nombre: string }[] = []) {
   const medidas = piezas.filter((p) => p.medido && p.estado === 'publicado');
-  const suma = (k: 'impresiones' | 'reacciones' | 'comentarios' | 'compartidos' | 'seguidores') => medidas.reduce((n, p) => n + (p[k] ?? 0), 0);
-  const tasa = (p: Pieza) => (p.impresiones ? ((p.reacciones ?? 0) + (p.comentarios ?? 0) + (p.compartidos ?? 0)) / p.impresiones : null);
-  const porTipo = TIPOS_PIEZA.map((tipo) => {
-    const del = medidas.filter((p) => p.tipo === tipo);
+  type K = 'impresiones' | 'reacciones' | 'comentarios' | 'compartidos' | 'seguidores' | 'guardados' | 'envios' | 'visitas_perfil';
+  const suma = (k: K) => medidas.reduce((n, p) => n + (p[k] ?? 0), 0);
+  const inter = (p: Pieza) => (p.reacciones ?? 0) + (p.comentarios ?? 0) + (p.compartidos ?? 0) + (p.guardados ?? 0) + (p.envios ?? 0);
+  const tasa = (p: Pieza) => (p.impresiones ? inter(p) / p.impresiones : null);
+  const grupo = (del: Pieza[]) => {
     const conTasa = del.map(tasa).filter((x): x is number => x != null);
     return {
-      tipo,
       publicaciones: del.length,
       impresiones_promedio: del.length ? Math.round(del.reduce((n, p) => n + (p.impresiones ?? 0), 0) / del.length) : null,
       interaccion_promedio: conTasa.length ? Number(((conTasa.reduce((a, b) => a + b, 0) / conTasa.length) * 100).toFixed(2)) : null,
     };
-  }).filter((x) => x.publicaciones);
+  };
+  const porTipo = TIPOS_PIEZA.map((tipo) => ({ tipo, ...grupo(medidas.filter((p) => p.tipo === tipo)) })).filter((x) => x.publicaciones);
+  const porPilar = pilares.map((pl) => ({ pilar: pl.id, nombre: pl.nombre, ...grupo(medidas.filter((p) => p.pilar === pl.id)) })).filter((x) => x.publicaciones);
   const mejores = medidas
     .filter((p) => tasa(p) != null)
     .sort((a, b) => (tasa(b) ?? 0) - (tasa(a) ?? 0))
     .slice(0, 3)
     .map((p) => ({ id: p.id, titulo: p.titulo, tipo: p.tipo, interaccion: Number(((tasa(p) ?? 0) * 100).toFixed(2)), impresiones: p.impresiones }));
   const impresiones = suma('impresiones');
-  const interacciones = suma('reacciones') + suma('comentarios') + suma('compartidos');
+  const interacciones = medidas.reduce((n, p) => n + inter(p), 0);
   return {
     publicaciones: piezas.filter((p) => p.estado === 'publicado').length,
     medidas: medidas.length,
@@ -138,42 +151,73 @@ export function resumenResultados(piezas: Pieza[]) {
     reacciones: suma('reacciones'),
     comentarios: suma('comentarios'),
     compartidos: suma('compartidos'),
+    guardados: suma('guardados'),
+    envios: suma('envios'),
+    visitas_perfil: suma('visitas_perfil'),
     seguidores: suma('seguidores'),
     interaccion: impresiones ? Number(((interacciones / impresiones) * 100).toFixed(2)) : null,
     por_tipo: porTipo,
+    por_pilar: porPilar,
     mejores,
+  };
+}
+
+/** Lo de esta semana, en una vista: avance de la meta, piezas, comentarios hechos y lo próximo. */
+export function resumenSemana(d: {
+  hoy: string;
+  metas: ReturnType<typeof avanceMetas>;
+  piezas: Pieza[];
+  comentarios_semana: number;
+  meta_comentarios: number;
+  convocatorias: { nombre: string; estado: string; fecha_limite: string | null }[];
+}) {
+  const lunes = lunesDe(d.hoy);
+  const domingo = sumarDias(lunes, 6);
+  const semana = d.piezas.filter((p) => p.fecha >= lunes && p.fecha <= domingo && p.estado !== 'descartado');
+  const meta = d.metas.find((m) => m.estado !== 'cumplida') ?? null;
+  const conv = d.convocatorias.filter((c) => c.estado === 'abierta' && c.fecha_limite && c.fecha_limite >= d.hoy).sort((a, b) => (a.fecha_limite ?? '').localeCompare(b.fecha_limite ?? ''))[0] ?? null;
+  const siguiente = d.piezas.filter((p) => p.fecha >= d.hoy && (p.estado === 'pendiente' || p.estado === 'borrador' || p.estado === 'listo')).sort((a, b) => a.fecha.localeCompare(b.fecha))[0] ?? null;
+  return {
+    desde: lunes,
+    hasta: domingo,
+    planificadas: semana.length,
+    publicadas: semana.filter((p) => p.estado === 'publicado').length,
+    comentarios: d.comentarios_semana,
+    meta_comentarios: d.meta_comentarios,
+    meta: meta ? { objetivo: meta.objetivo, fecha: meta.fecha, actual: meta.actual, por_semana: meta.por_semana, estado: meta.estado } : null,
+    siguiente: siguiente ? { id: siguiente.id, titulo: siguiente.titulo, fecha: siguiente.fecha, estado: siguiente.estado } : null,
+    convocatoria: conv ? { nombre: conv.nombre, fecha_limite: conv.fecha_limite } : null,
   };
 }
 
 async function estado(env: Env) {
   await asegurarCalendario(env);
   const hoy = hoyLima();
-  const [metas, registros, piezas, charlas, ensayos, eventos, libros] = await Promise.all([
+  const [metas, registros, piezas, charlas, ensayos, eventos, libros, marca] = await Promise.all([
     env.DB.prepare('SELECT id, metrica, objetivo, fecha FROM ex_meta ORDER BY fecha').all<{ id: string; metrica: string; objetivo: number; fecha: string }>(),
     env.DB.prepare('SELECT metrica, valor, fecha FROM ex_registro ORDER BY fecha DESC, id DESC LIMIT 200').all<{ metrica: string; valor: number; fecha: string }>(),
-    env.DB.prepare(
-      `SELECT p.*, r.impresiones, r.reacciones, r.comentarios, r.compartidos, r.seguidores, r.medido
-         FROM ex_pieza p LEFT JOIN ex_resultado r ON r.pieza_id = p.id
-        WHERE p.fecha >= ?1 OR p.estado IN ('borrador', 'listo') OR (p.estado = 'publicado')
-        ORDER BY p.fecha LIMIT 300`,
-    )
+    env.DB.prepare(`${SELECT_PIEZA} WHERE p.fecha >= ?1 OR p.estado IN ('borrador', 'listo', 'publicado') ORDER BY p.fecha LIMIT 400`)
       .bind(sumarDias(hoy, -120))
       .all<Pieza>(),
     env.DB.prepare('SELECT * FROM ex_charla ORDER BY creado').all(),
     env.DB.prepare('SELECT * FROM ex_ensayo ORDER BY fecha DESC, id DESC LIMIT 60').all(),
     env.DB.prepare("SELECT * FROM ex_evento ORDER BY CASE estado WHEN 'aceptado' THEN 0 WHEN 'postulado' THEN 1 WHEN 'contactado' THEN 2 WHEN 'por_explorar' THEN 3 ELSE 4 END, fecha, organizacion").all(),
     env.DB.prepare("SELECT id, titulo, autor FROM ch_libro WHERE borrado IS NULL AND paquete_id IS NOT NULL ORDER BY COALESCE(ultima_lectura, actualizado) DESC LIMIT 40").all<{ id: string; titulo: string; autor: string }>(),
+    estadoMarca(env, hoy),
   ]);
+  const avance = avanceMetas(metas.results, registros.results, hoy);
   return {
     hoy,
-    metas: avanceMetas(metas.results, registros.results, hoy),
+    metas: avance,
     registros: registros.results.slice(0, 30),
-    piezas: piezas.results,
-    resultados: resumenResultados(piezas.results),
+    piezas: piezas.results.map((p) => ({ ...p, calidad: p.estado === 'publicado' || p.estado === 'descartado' ? [] : calidadBorrador(p.borrador) })),
+    resultados: resumenResultados(piezas.results, marca.pilares),
+    semana: resumenSemana({ hoy, metas: avance, piezas: piezas.results, comentarios_semana: marca.comentarios_semana, meta_comentarios: marca.meta_comentarios, convocatorias: marca.convocatorias as never }),
     charlas: charlas.results,
     ensayos: ensayos.results,
     eventos: eventos.results,
     libros: libros.results,
+    ...marca,
   };
 }
 
@@ -184,7 +228,17 @@ const VOZ = `Voz del autor (obligatoria):
 - Sin emojis, sin rayas largas, sin negritas, sin frases de relleno («en el mundo actual», «sin duda», «en conclusión»).
 - Aporta criterio propio de un ejecutivo que lidera la adopción de IA en una organización, no un resumen de prensa.
 - No menciones a CAENE salvo que la fuente trate de CAENE. Nunca menciones a CADE, Gurú Motivación ni Jinmy Espinoza.
-- Usa SOLO los hechos y cifras de las FUENTES y del COMENTARIO. No inventes números, nombres ni fechas, y cita el medio al usar un dato.`;
+- Usa SOLO los hechos y cifras de las FUENTES y del COMENTARIO. No inventes números, nombres ni fechas, y cita el medio al usar un dato.
+- Toma postura: cierra con la lectura propia del autor (qué haría, qué recomienda o con qué no está de acuerdo), no con un resumen.
+- Primera línea de menos de 150 caracteres, con una tensión o un dato concreto de las fuentes; párrafos de máximo 3 oraciones.`;
+
+/** Contexto de marca: el pilar de la pieza y su tesis (o todos los pilares, si la pieza no tiene uno). */
+export function bloquePilar(pilares: Pilar[], pilar: string | null) {
+  const p = pilares.find((x) => x.id === pilar);
+  if (p) return `\nPILAR DE ESTA PIEZA: ${p.nombre}.${p.tesis ? ` Postura del autor sobre este tema: «${p.tesis}». Conecta el texto con esa postura.` : ''}`;
+  if (!pilares.length) return '';
+  return `\nTemas que el autor lidera (conecta con el más cercano): ${pilares.map((x) => `${x.nombre}${x.tesis ? ` («${x.tesis}»)` : ''}`).join('; ')}.`;
+}
 
 export function promptSemana(fuentes: string, nota: string, recordatorio = '') {
   return `STARK-EXPO-POST
@@ -235,6 +289,36 @@ COMENTARIO DEL AUTOR:
 ${nota || '(sin comentario)'}
 
 Devuelve solo el texto.`;
+}
+
+export function promptCriterio(titulo: string, fuente: string, nota: string, recordatorio = '') {
+  return `STARK-EXPO-POST
+Escribe el post de criterio de los jueves en LinkedIn: «${titulo}». Es una opinión propia del autor, que nace de una experiencia real o de una idea suya, no de una noticia.
+Estructura: primera línea con la tensión de la historia; qué pasó, contado en 2 o 3 párrafos cortos con detalles concretos de la FUENTE; qué aprendió y qué haría distinto un líder; cierra con su postura y una pregunta abierta. Entre 150 y 260 palabras, máximo 3 hashtags.
+${VOZ}${recordatorio}
+
+FUENTES:
+${fuente || '(sin fuente: apóyate solo en el comentario del autor)'}
+
+COMENTARIO DEL AUTOR:
+${nota || '(sin comentario)'}
+
+Devuelve solo el texto del post.`;
+}
+
+export function promptNewsletter(nombre: string, titulo: string, fuente: string, nota: string, recordatorio = '') {
+  return `STARK-EXPO-POST
+Escribe la edición mensual de la newsletter de LinkedIn del autor${nombre ? `, «${nombre}»` : ''} (${titulo}).
+Estructura: título de la edición; un párrafo de apertura con la idea que une el mes; 3 secciones con subtítulo simple que retoman y profundizan lo que publicó este mes (FUENTES), con algo nuevo en cada una; un cierre con su postura y una invitación a responder. Entre 500 y 800 palabras.
+${VOZ}${recordatorio}
+
+FUENTES (lo que publicó este mes):
+${fuente}
+
+COMENTARIO DEL AUTOR:
+${nota || '(sin comentario: elige el hilo que conecta el mes)'}
+
+Devuelve solo el texto de la edición.`;
 }
 
 /** Revisión adicional del borrador: marcas prohibidas y CAENE solo cuando la fuente es de CAENE. */
@@ -318,38 +402,82 @@ async function fuenteOrigen(env: Env, p: Pieza): Promise<string> {
     }
   }
   if (p.origen_tipo === 'libro') return (await fuenteLibro(env, p.origen_id))?.texto ?? '';
+  if (p.origen_tipo === 'historia' && p.origen_id) {
+    const h = await env.DB.prepare('SELECT titulo, que_paso, aprendizaje, fecha FROM ex_historia WHERE id = ?').bind(Number(p.origen_id)).first<{ titulo: string; que_paso: string; aprendizaje: string; fecha: string | null }>();
+    if (h) return `Historia real del autor: ${h.titulo}${h.fecha ? ` (${h.fecha})` : ''}\nQué pasó: ${h.que_paso}\nQué aprendió: ${h.aprendizaje}`;
+  }
+  if (p.origen_tipo === 'charla' && p.origen_id) {
+    const [charlaId, dictadoId] = p.origen_id.split(':');
+    const c = await env.DB.prepare('SELECT titulo, objetivo, publico, estructura, guion FROM ex_charla WHERE id = ?').bind(charlaId).first<{ titulo: string; objetivo: string; publico: string; estructura: string | null; guion: string | null }>();
+    const d = dictadoId ? await env.DB.prepare('SELECT lugar, fecha, asistentes, testimonio, testimonio_autor, nota FROM ex_dictado WHERE id = ?').bind(Number(dictadoId)).first<{ lugar: string; fecha: string; asistentes: number | null; testimonio: string; testimonio_autor: string; nota: string }>() : null;
+    if (c)
+      return [
+        `Charla del autor: ${c.titulo}. Objetivo: ${c.objetivo}. Público: ${c.publico}.`,
+        c.estructura ? `Estructura:\n${c.estructura.slice(0, 2000)}` : '',
+        c.guion ? `Guion (extracto):\n${c.guion.slice(0, 2500)}` : '',
+        d ? `La dio en ${d.lugar} el ${d.fecha}${d.asistentes ? ` ante ${d.asistentes} personas` : ''}. Notas del autor: ${d.nota}${d.testimonio ? `\nTestimonio: «${d.testimonio}» (${d.testimonio_autor || 'asistente'})` : ''}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+  }
   return '';
 }
 
-async function redactar(env: Env, p: Pieza): Promise<Response> {
-  if ((await usoDelDia(env)) >= LIMITE_DIARIO) return error(429, 'limite', 'private', 'JARVIS llegó a su límite de hoy. Inténtalo mañana o usa «Continuar en Claude».');
+/** Lo que publicó en los últimos 31 días (para la newsletter). */
+async function publicadoDelMes(env: Env, hasta: string) {
+  const r = await env.DB.prepare("SELECT titulo, borrador, publicado FROM ex_pieza WHERE estado = 'publicado' AND tipo != 'newsletter' AND publicado >= ?1 AND publicado <= ?2 AND borrador IS NOT NULL ORDER BY publicado LIMIT 6")
+    .bind(sumarDias(hasta, -31), hasta)
+    .all<{ titulo: string; borrador: string; publicado: string }>();
+  return r.results.map((x, i) => `[${i + 1}] ${x.titulo} (${x.publicado})\n${x.borrador.slice(0, 1500)}`).join('\n\n');
+}
+
+type Generado = { ok: true } | { ok: false; status: number; codigo: string; msg: string };
+
+/** Redacta el borrador de una pieza con JARVIS (también lo usa el aviso de los lunes y jueves). */
+export async function generarBorrador(env: Env, p: Pieza): Promise<Generado> {
+  if ((await usoDelDia(env)) >= LIMITE_DIARIO) return { ok: false, status: 429, codigo: 'limite', msg: 'JARVIS llegó a su límite de hoy. Inténtalo mañana o usa «Continuar en Claude».' };
   let fuente = '';
   let origen: { tipo: string; id: string } | null = null;
   if (p.tipo === 'semana_ia') {
     const notas = await notasDeLaSemana(env, p.fecha);
-    if (!notas.length) return error(400, 'sin_notas', 'private', 'Aún no hay noticias de IA de esa semana en tu radar.');
+    if (!notas.length) return { ok: false, status: 400, codigo: 'sin_notas', msg: 'Aún no hay noticias de IA de esa semana en tu radar.' };
     fuente = notas.map((n, i) => bloqueNota(n, i + 1)).join('\n\n');
   } else if (p.tipo === 'libro_mes') {
     const f = await fuenteLibro(env, p.origen_tipo === 'libro' ? p.origen_id : null);
-    if (!f) return error(400, 'sin_libro', 'private', 'Elige un libro de Chronos (con su paquete procesado) para este mes.');
+    if (!f) return { ok: false, status: 400, codigo: 'sin_libro', msg: 'Elige un libro de Chronos (con su paquete procesado) para este mes.' };
     fuente = f.texto;
     origen = { tipo: 'libro', id: f.libro.id };
+  } else if (p.tipo === 'newsletter') {
+    fuente = await publicadoDelMes(env, hoyLima());
+    if (!fuente) return { ok: false, status: 400, codigo: 'sin_mes', msg: 'Aún no publicaste piezas este mes: la newsletter retoma lo que ya publicaste.' };
   } else {
     fuente = await fuenteOrigen(env, p);
-    if (!fuente && !p.nota.trim()) return error(400, 'vacia', 'private', 'Escribe primero tu comentario o elige un origen (una nota, una idea o un libro).');
+    if (!fuente && !p.nota.trim())
+      return { ok: false, status: 400, codigo: 'vacia', msg: p.tipo === 'criterio' ? 'Elige una historia de tu banco o escribe tu comentario: el criterio nace de tu experiencia.' : 'Escribe primero tu comentario o elige un origen (una nota, una idea, una historia o un libro).' };
   }
-  const permitido = `${fuente}\n${p.nota}`;
+  const pilares = (await env.DB.prepare('SELECT id, nombre, tesis, orden FROM ex_pilar ORDER BY orden').all<Pilar>()).results;
+  const contexto = bloquePilar(pilares, p.pilar);
+  const nombreNews = (await env.DB.prepare("SELECT valor FROM ex_ajuste WHERE clave = 'newsletter_nombre'").first<{ valor: string }>())?.valor ?? '';
+  const permitido = `${fuente}\n${p.nota}\n${pilares.map((x) => x.tesis).join('\n')}`;
   const armar = (rec: string) =>
-    p.tipo === 'semana_ia' ? promptSemana(fuente, p.nota, rec) : p.tipo === 'libro_mes' ? promptLibro(fuente, p.nota, rec) : promptLibre(p.tipo, p.titulo, fuente, p.nota, rec);
+    p.tipo === 'semana_ia'
+      ? promptSemana(fuente, p.nota, contexto + rec)
+      : p.tipo === 'libro_mes'
+        ? promptLibro(fuente, p.nota, contexto + rec)
+        : p.tipo === 'criterio'
+          ? promptCriterio(p.titulo, fuente, p.nota, contexto + rec)
+          : p.tipo === 'newsletter'
+            ? promptNewsletter(nombreNews, p.titulo, fuente, p.nota, contexto + rec)
+            : promptLibre(p.tipo, p.titulo, fuente, p.nota, contexto + rec);
   let texto = '';
   let motivo = '';
   let recordatorio = '';
   for (let intento = 0; intento < 2; intento++) {
-    const r = await gemini(env, armar(recordatorio), { max: p.tipo === 'articulo' ? 2200 : 1100 });
+    const r = await gemini(env, armar(recordatorio), { max: p.tipo === 'articulo' || p.tipo === 'newsletter' ? 2400 : 1100 });
     await sumarUso(env);
     if (!r.ok) {
       const msg = r.motivo === 'sin_clave' ? 'JARVIS no tiene conexión con Gemini.' : r.motivo === 'cuota' ? 'Gemini agotó su cuota por ahora.' : 'Gemini no respondió.';
-      return error(503, r.motivo, 'private', `${msg} Inténtalo más tarde.`);
+      return { ok: false, status: 503, codigo: r.motivo, msg: `${msg} Inténtalo más tarde.` };
     }
     const rev = revisarBorrador(r.respuesta, permitido);
     const marca = revisarMarca(rev.texto, permitido);
@@ -360,17 +488,44 @@ async function redactar(env: Env, p: Pieza): Promise<Response> {
     motivo = rev.inventadas.length ? `incluía cifras que no están en las fuentes (${rev.inventadas.slice(0, 3).join(', ')})` : marca.length ? marca.join(' y ') : 'salió incompleto';
     recordatorio = `\nIMPORTANTE: el intento anterior ${motivo}. Corrígelo.`;
   }
-  if (!texto) return error(422, 'borrador_rechazado', 'private', `El borrador ${motivo}: no se guardó. Inténtalo de nuevo.`);
-  await env.DB.prepare(
-    "UPDATE ex_pieza SET borrador = ?1, estado = CASE WHEN estado = 'pendiente' THEN 'borrador' ELSE estado END, origen_tipo = COALESCE(?2, origen_tipo), origen_id = COALESCE(?3, origen_id), actualizado = ?4 WHERE id = ?5",
-  )
-    .bind(texto.slice(0, MAX_TEXTO), origen?.tipo ?? null, origen?.id ?? null, iso(), p.id)
-    .run();
+  if (!texto) return { ok: false, status: 422, codigo: 'borrador_rechazado', msg: `El borrador ${motivo}: no se guardó. Inténtalo de nuevo.` };
+  await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE ex_pieza SET borrador = ?1, estado = CASE WHEN estado = 'pendiente' THEN 'borrador' ELSE estado END, origen_tipo = COALESCE(?2, origen_tipo), origen_id = COALESCE(?3, origen_id), actualizado = ?4 WHERE id = ?5",
+    ).bind(texto.slice(0, MAX_TEXTO), origen?.tipo ?? null, origen?.id ?? null, iso(), p.id),
+    ...(p.origen_tipo === 'historia' && p.origen_id ? [env.DB.prepare('UPDATE ex_historia SET usada = 1 WHERE id = ?').bind(Number(p.origen_id))] : []),
+  ]);
+  return { ok: true };
+}
+
+async function redactar(env: Env, p: Pieza): Promise<Response> {
+  const r = await generarBorrador(env, p);
+  if (!r.ok) return error(r.status, r.codigo, 'private', r.msg);
+  return json({ ok: true, ...(await estado(env)) }, { surface: 'private' });
+}
+
+// ── Carrusel (PDF): diapositivas a partir del borrador ───────────────────────────────────────────────────────────
+async function carrusel(env: Env, p: Pieza): Promise<Response> {
+  if (!p.borrador || p.borrador.length < 200) return error(400, 'sin_borrador', 'private', 'Primero redacta el borrador: el carrusel sale de él.');
+  if ((await usoDelDia(env)) >= LIMITE_DIARIO) return error(429, 'limite', 'private', 'JARVIS llegó a su límite de hoy.');
+  const r = await gemini(env, promptCarrusel(p.titulo, p.borrador), { json: true, max: 1600 });
+  await sumarUso(env);
+  if (!r.ok) return error(503, r.motivo, 'private', 'JARVIS no pudo armar el carrusel ahora. Inténtalo más tarde.');
+  const d = leerJson<{ diapositivas?: { titulo?: unknown; texto?: unknown }[] }>(r.respuesta);
+  const diapos = (Array.isArray(d?.diapositivas) ? d.diapositivas : [])
+    .map((x) => ({ titulo: pulir(String(x?.titulo ?? '')).slice(0, 90), texto: pulir(String(x?.texto ?? '')).slice(0, 320) }))
+    .filter((x) => x.titulo || x.texto)
+    .slice(0, 10);
+  if (diapos.length < 4) return error(422, 'carrusel', 'private', 'El carrusel salió incompleto: inténtalo de nuevo.');
+  const todo = diapos.map((x) => `${x.titulo} ${x.texto}`).join('\n');
+  const rev = revisarBorrador(`${todo}\n${'.'.repeat(200)}`, p.borrador);
+  if (!rev.ok || revisarMarca(todo, p.borrador).length) return error(422, 'carrusel', 'private', 'El carrusel agregaba datos que no están en tu post: inténtalo de nuevo.');
+  await env.DB.prepare('UPDATE ex_pieza SET carrusel = ?1, actualizado = ?2 WHERE id = ?3').bind(JSON.stringify(diapos), iso(), p.id).run();
   return json({ ok: true, ...(await estado(env)) }, { surface: 'private' });
 }
 
 // ── Charla: estructura sugerida ──────────────────────────────────────────────────────────────────────────────────
-export function promptEstructura(c: { titulo: string; objetivo: string; publico: string; duracion: number }) {
+export function promptEstructura(c: { titulo: string; objetivo: string; publico: string; duracion: number }, base = '') {
   return `STARK-EXPO-ESTRUCTURA
 Diseña la estructura de una conferencia para un ejecutivo peruano que lidera la adopción de inteligencia artificial en su organización y quiere posicionarse como speaker.
 Título: «${c.titulo}»
@@ -378,7 +533,7 @@ Objetivo: ${c.objetivo || '(definir)'}
 Público: ${c.publico || '(líderes de empresa)'}
 Duración total: ${c.duracion} minutos.
 Entrega bloques numerados con: nombre del bloque, minutos (que sumen exactamente ${c.duracion}), la idea central en una frase, y qué ejemplo, historia o dato debe preparar el autor (sin inventar cifras: indica «dato a buscar» cuando haga falta). Incluye apertura con gancho, un momento de interacción con el público y un cierre con llamado a la acción.
-Español de Perú, sin emojis, sin rayas largas. Devuelve solo la estructura.`;
+${base ? `Es una versión de ${c.duracion} minutos de una charla que ya existe: conserva su idea central y sus mejores bloques, y ajusta lo demás a la nueva duración.\nESTRUCTURA ORIGINAL:\n${base}\n` : ''}Español de Perú, sin emojis, sin rayas largas. Devuelve solo la estructura.`;
 }
 
 // ── Rutas ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -425,38 +580,36 @@ export async function rutasExpo(request: Request, env: Env, path: string): Promi
     const titulo = t(b.titulo, 200);
     const fecha = fechaOk(b.fecha) ?? hoyLima();
     if (!titulo) return mal('Ponle un título.');
-    const origenTipo = de(['libro', 'idea', 'articulo'] as const, b.origen_tipo);
-    const origenId = origenTipo ? t(b.origen_id, 40) : null;
+    const origenTipo = de(ORIGENES, b.origen_tipo);
+    const origenId = origenTipo ? t(b.origen_id, 80) : null;
     const ahora = iso();
     try {
-      await env.DB.prepare('INSERT INTO ex_pieza (tipo, titulo, fecha, origen_tipo, origen_id, nota, creado, actualizado) VALUES (?,?,?,?,?,?,?,?)')
-        .bind(tipo, titulo, fecha, origenTipo, origenId, t(b.nota, 2000) ?? '', ahora, ahora)
+      await env.DB.prepare('INSERT INTO ex_pieza (tipo, titulo, fecha, origen_tipo, origen_id, nota, pilar, creado, actualizado) VALUES (?,?,?,?,?,?,?,?,?)')
+        .bind(tipo, titulo, fecha, origenTipo, origenId, t(b.nota, 2000) ?? '', t(b.pilar, 60) || null, ahora, ahora)
         .run();
     } catch {
       return error(409, 'duplicada', 'private', 'Ya hay una pieza de ese tipo para esa fecha.');
     }
     return json({ ok: true, ...(await estado(env)) }, { status: 201, surface: 'private' });
   }
-  const pz = path.match(/^\/api\/private\/expo\/pieza\/(\d{1,9})(\/borrador|\/resultado)?$/);
+  const pz = path.match(/^\/api\/private\/expo\/pieza\/(\d{1,9})(\/borrador|\/resultado|\/carrusel)?$/);
   if (pz) {
-    const p = await env.DB.prepare(
-      'SELECT p.*, r.impresiones, r.reacciones, r.comentarios, r.compartidos, r.seguidores, r.medido FROM ex_pieza p LEFT JOIN ex_resultado r ON r.pieza_id = p.id WHERE p.id = ?',
-    )
-      .bind(Number(pz[1]))
-      .first<Pieza>();
+    const p = await env.DB.prepare(`${SELECT_PIEZA} WHERE p.id = ?`).bind(Number(pz[1])).first<Pieza>();
     if (!p) return error(404, 'pieza', 'private', 'Esa pieza ya no existe.');
     if (pz[2] === '/borrador' && m === 'POST') return redactar(env, p);
+    if (pz[2] === '/carrusel' && m === 'POST') return carrusel(env, p);
     if (pz[2] === '/resultado' && m === 'PUT') {
       const b = await cuerpo();
-      const v = ['impresiones', 'reacciones', 'comentarios', 'compartidos', 'seguidores'].map((k) => entero(b[k], 100_000_000));
+      const v = ['impresiones', 'reacciones', 'comentarios', 'compartidos', 'seguidores', 'guardados', 'envios', 'visitas_perfil'].map((k) => entero(b[k], 100_000_000));
       if (v.some((x) => x === undefined)) return mal('Las cifras deben ser números enteros.');
       await env.DB.batch([
         env.DB.prepare(
-          `INSERT INTO ex_resultado (pieza_id, impresiones, reacciones, comentarios, compartidos, seguidores, medido) VALUES (?,?,?,?,?,?,?)
+          `INSERT INTO ex_resultado (pieza_id, impresiones, reacciones, comentarios, compartidos, seguidores, guardados, envios, visitas_perfil, medido) VALUES (?,?,?,?,?,?,?,?,?,?)
            ON CONFLICT(pieza_id) DO UPDATE SET impresiones = excluded.impresiones, reacciones = excluded.reacciones, comentarios = excluded.comentarios,
-             compartidos = excluded.compartidos, seguidores = excluded.seguidores, medido = excluded.medido`,
+             compartidos = excluded.compartidos, seguidores = excluded.seguidores, guardados = excluded.guardados, envios = excluded.envios,
+             visitas_perfil = excluded.visitas_perfil, medido = excluded.medido`,
         ).bind(p.id, ...v, iso()),
-        env.DB.prepare("UPDATE ex_pieza SET estado = 'publicado', publicado = COALESCE(publicado, ?2), actualizado = ?3 WHERE id = ?1").bind(p.id, hoyLima(), iso()),
+        env.DB.prepare("UPDATE ex_pieza SET estado = 'publicado', publicado = COALESCE(publicado, ?2), publicado_ts = COALESCE(publicado_ts, ?3), actualizado = ?3 WHERE id = ?1").bind(p.id, hoyLima(), iso()),
       ]);
       return ok();
     }
@@ -466,9 +619,10 @@ export async function rutasExpo(request: Request, env: Env, path: string): Promi
       if (!estadoNuevo) return mal('Estado no válido.');
       const enlace = 'enlace' in b ? t(b.enlace, 500) || null : p.enlace;
       if (enlace && !/^https:\/\//.test(enlace)) return mal('El enlace debe empezar con https://');
-      const origenTipo = 'origen_tipo' in b ? de(['libro', 'idea', 'articulo'] as const, b.origen_tipo) : p.origen_tipo;
+      const origenTipo = 'origen_tipo' in b ? de(ORIGENES, b.origen_tipo) : p.origen_tipo;
+      const recienPublicado = estadoNuevo === 'publicado' && p.estado !== 'publicado';
       await env.DB.prepare(
-        'UPDATE ex_pieza SET titulo = ?1, fecha = ?2, estado = ?3, nota = ?4, borrador = ?5, enlace = ?6, origen_tipo = ?7, origen_id = ?8, publicado = ?9, actualizado = ?10 WHERE id = ?11',
+        'UPDATE ex_pieza SET titulo = ?1, fecha = ?2, estado = ?3, nota = ?4, borrador = ?5, enlace = ?6, origen_tipo = ?7, origen_id = ?8, publicado = ?9, actualizado = ?10, pilar = ?12, publicado_ts = ?13, carrusel = ?14 WHERE id = ?11',
       )
         .bind(
           t(b.titulo, 200) || p.titulo,
@@ -478,10 +632,13 @@ export async function rutasExpo(request: Request, env: Env, path: string): Promi
           'borrador' in b ? t(b.borrador, MAX_TEXTO) || null : p.borrador,
           enlace,
           origenTipo,
-          'origen_id' in b ? t(b.origen_id, 40) : p.origen_id,
-          estadoNuevo === 'publicado' ? (p.publicado ?? hoyLima()) : estadoNuevo === 'descartado' ? p.publicado : p.publicado,
+          'origen_id' in b ? t(b.origen_id, 80) : p.origen_id,
+          estadoNuevo === 'publicado' ? (p.publicado ?? hoyLima()) : p.publicado,
           iso(),
           p.id,
+          'pilar' in b ? t(b.pilar, 60) || null : p.pilar,
+          recienPublicado ? iso() : p.publicado_ts,
+          'carrusel' in b && b.carrusel === null ? null : p.carrusel,
         )
         .run()
         .catch(() => null);
@@ -524,23 +681,36 @@ export async function rutasExpo(request: Request, env: Env, path: string): Promi
       estado: string;
       estructura: string | null;
       guion: string | null;
+      versiones: string | null;
     }>();
     if (!c) return error(404, 'charla', 'private', 'Esa charla ya no existe.');
     if (ch[2] && m === 'POST') {
+      // Sin duración (o la misma): la estructura principal. Con otra duración (15, 45…): una versión que parte de la principal.
+      const dur = entero((await cuerpo()).duracion, 240) || c.duracion;
+      const esVersion = dur !== c.duracion;
+      if (esVersion && !c.estructura) return mal('Primero arma la estructura principal de la charla.');
       if ((await usoDelDia(env)) >= LIMITE_DIARIO) return error(429, 'limite', 'private', 'JARVIS llegó a su límite de hoy.');
-      const r = await gemini(env, promptEstructura(c), { max: 1400 });
+      const r = await gemini(env, promptEstructura({ ...c, duracion: dur }, esVersion ? (c.estructura ?? '') : ''), { max: 1400 });
       await sumarUso(env);
       if (!r.ok) return error(503, r.motivo, 'private', 'JARVIS no pudo armar la estructura ahora. Inténtalo más tarde.');
       const texto = r.respuesta.replace(/^```\w*|```$/g, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\s*—\s*/g, ', ').trim().slice(0, MAX_TEXTO);
       if (revisarMarca(texto, '').some((x) => x.includes('marca'))) return error(422, 'marca', 'private', 'La estructura mencionaba una marca que no quieres nombrar: inténtalo de nuevo.');
-      await env.DB.prepare("UPDATE ex_charla SET estructura = ?1, estado = CASE WHEN estado = 'idea' THEN 'estructura' ELSE estado END, actualizado = ?2 WHERE id = ?3").bind(texto, iso(), c.id).run();
+      if (esVersion) {
+        const versiones = { ...(leerJson<Record<string, string>>(c.versiones ?? '') ?? {}), [String(dur)]: texto };
+        await env.DB.prepare('UPDATE ex_charla SET versiones = ?1, actualizado = ?2 WHERE id = ?3').bind(JSON.stringify(versiones), iso(), c.id).run();
+      } else await env.DB.prepare("UPDATE ex_charla SET estructura = ?1, estado = CASE WHEN estado = 'idea' THEN 'estructura' ELSE estado END, actualizado = ?2 WHERE id = ?3").bind(texto, iso(), c.id).run();
       return ok();
     }
     if (!ch[2] && m === 'PATCH') {
       const b = await cuerpo();
       const est = 'estado' in b ? de(ESTADOS_CHARLA, b.estado) : c.estado;
       if (!est) return mal('Estado no válido.');
-      await env.DB.prepare('UPDATE ex_charla SET titulo = ?1, objetivo = ?2, publico = ?3, duracion = ?4, estado = ?5, estructura = ?6, guion = ?7, actualizado = ?8 WHERE id = ?9')
+      let versiones = c.versiones;
+      if ('versiones' in b && b.versiones && typeof b.versiones === 'object') {
+        const v = Object.fromEntries(Object.entries(b.versiones as Record<string, unknown>).filter(([k, x]) => /^\d{1,3}$/.test(k) && typeof x === 'string' && x.trim()).map(([k, x]) => [k, String(x).slice(0, MAX_TEXTO)]));
+        versiones = JSON.stringify(v);
+      }
+      await env.DB.prepare('UPDATE ex_charla SET titulo = ?1, objetivo = ?2, publico = ?3, duracion = ?4, estado = ?5, estructura = ?6, guion = ?7, actualizado = ?8, versiones = ?10 WHERE id = ?9')
         .bind(
           t(b.titulo, 200) || c.titulo,
           'objetivo' in b ? (t(b.objetivo, 500) ?? '') : c.objetivo,
@@ -551,12 +721,17 @@ export async function rutasExpo(request: Request, env: Env, path: string): Promi
           'guion' in b ? t(b.guion, 20000) || null : c.guion,
           iso(),
           c.id,
+          versiones,
         )
         .run();
       return ok();
     }
     if (!ch[2] && m === 'DELETE') {
-      await env.DB.batch([env.DB.prepare('DELETE FROM ex_ensayo WHERE charla_id = ?').bind(c.id), env.DB.prepare('DELETE FROM ex_charla WHERE id = ?').bind(c.id)]);
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM ex_ensayo WHERE charla_id = ?').bind(c.id),
+        env.DB.prepare('DELETE FROM ex_dictado WHERE charla_id = ?').bind(c.id),
+        env.DB.prepare('DELETE FROM ex_charla WHERE id = ?').bind(c.id),
+      ]);
       return ok();
     }
     return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
@@ -627,5 +802,97 @@ export async function rutasExpo(request: Request, env: Env, path: string): Promi
       return ok();
     }
   }
-  return error(404, 'not_found', 'private', 'Ruta no encontrada.');
+  return (await rutasMarca(request, env, path, ok, cuerpo)) ?? error(404, 'not_found', 'private', 'Ruta no encontrada.');
+}
+
+// ── Avisos por ntfy (cada 30 minutos) ────────────────────────────────────────────────────────────────────────────
+// Telegram queda solo para ARC; los avisos de EXPO van por ntfy, como el resto de STARK OS.
+const LIMA = -5 * 3600e3;
+async function marcado(env: Env, clave: string, valor: string) {
+  const r = await env.DB.prepare('SELECT valor FROM sistema_estado WHERE clave = ?').bind(clave).first<{ valor: string }>();
+  return r?.valor === valor;
+}
+const marcar = (env: Env, clave: string, valor: string) =>
+  env.DB.prepare('INSERT INTO sistema_estado (clave, valor, actualizado) VALUES (?1, ?2, ?3) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor, actualizado = excluded.actualizado').bind(clave, valor, iso()).run();
+
+export async function avisosExpo(env: Env, ahoraMs = Date.now()): Promise<string[]> {
+  const enviados: string[] = [];
+  // Solo si EXPO está en uso (tiene metas o piezas).
+  const usado = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM ex_meta) + (SELECT COUNT(*) FROM ex_pieza) AS n').first<{ n: number }>();
+  if (!usado?.n) return enviados;
+  const lima = new Date(ahoraMs + LIMA);
+  const hora = lima.getUTCHours();
+  const hoy = hoyLima(ahoraMs);
+  const dia = diaSemana(hoy);
+  const ir = (vista: string) => `${env.APP_URL}/explorar/expo?vista=${vista}`;
+
+  // 1) Lunes y jueves desde las 7:00: la pieza del día (si es «IA de la semana» y no tiene borrador, JARVIS lo redacta).
+  if ((dia === 1 || dia === 4) && hora >= 7 && hora < 21 && !(await marcado(env, 'expo_pieza_dia', hoy))) {
+    await asegurarCalendario(env);
+    const p = await env.DB.prepare(`${SELECT_PIEZA} WHERE p.fecha = ?1 AND p.tipo IN ('semana_ia', 'criterio') AND p.estado NOT IN ('publicado', 'descartado') LIMIT 1`).bind(hoy).first<Pieza>();
+    if (p) {
+      let listo = !!p.borrador;
+      if (!listo && (p.tipo === 'semana_ia' || p.nota.trim() || p.origen_id)) listo = (await generarBorrador(env, p)).ok;
+      const mensaje = listo
+        ? `Tu borrador de «${p.titulo}» está listo: revísalo, ajústalo y publícalo entre las 8 y las 11.`
+        : p.tipo === 'criterio'
+          ? 'Hoy toca tu pieza de criterio: elige una historia de tu banco o escribe tu comentario y JARVIS la redacta.'
+          : `Hoy toca «${p.titulo}»: ábrelo y redáctalo con JARVIS.`;
+      if (await ntfy(env, { title: 'EXPO · tu pieza de hoy', message: mensaje, tags: ['memo'], click: ir('contenido') })) enviados.push('pieza_dia');
+    }
+    await marcar(env, 'expo_pieza_dia', hoy);
+  }
+
+  // 2) Hora dorada: entre 20 y 50 minutos después de publicar, responder los comentarios.
+  const dorada = await env.DB.prepare("SELECT id, titulo FROM ex_pieza WHERE estado = 'publicado' AND aviso_dorada IS NULL AND publicado_ts BETWEEN ?1 AND ?2 LIMIT 2")
+    .bind(new Date(ahoraMs - 50 * 60e3).toISOString(), new Date(ahoraMs - 20 * 60e3).toISOString())
+    .all<{ id: number; titulo: string }>();
+  for (const p of dorada.results) {
+    if (await ntfy(env, { title: 'EXPO · hora dorada', message: `Responde ahora los comentarios de «${p.titulo}»: la primera hora decide cuánto se difunde.`, tags: ['hourglass'], click: ir('contenido') })) enviados.push('dorada');
+    await env.DB.prepare('UPDATE ex_pieza SET aviso_dorada = ?1 WHERE id = ?2').bind(iso(), p.id).run();
+  }
+
+  // 3) Dos días después de publicar (desde las 9:00): anotar resultados.
+  if (hora >= 9 && hora < 21) {
+    const sin = await env.DB.prepare(
+      "SELECT p.id, p.titulo FROM ex_pieza p LEFT JOIN ex_resultado r ON r.pieza_id = p.id WHERE p.estado = 'publicado' AND r.pieza_id IS NULL AND p.aviso_resultado IS NULL AND p.publicado <= ?1 AND p.publicado >= ?2 LIMIT 2",
+    )
+      .bind(sumarDias(hoy, -2), sumarDias(hoy, -10))
+      .all<{ id: number; titulo: string }>();
+    for (const p of sin.results) {
+      if (await ntfy(env, { title: 'EXPO · anota resultados', message: `Ya pasaron dos días desde «${p.titulo}»: anota impresiones, comentarios, guardados y envíos.`, tags: ['bar_chart'], click: ir('resultados') })) enviados.push('resultado');
+      await env.DB.prepare('UPDATE ex_pieza SET aviso_resultado = ?1 WHERE id = ?2').bind(iso(), p.id).run();
+    }
+  }
+
+  // 4) Convocatorias: 7 días y 1 día antes de la fecha límite (desde las 8:00).
+  if (hora >= 8 && hora < 21) {
+    const cv = await env.DB.prepare("SELECT id, nombre, fecha_limite, aviso7, aviso1 FROM ex_convocatoria WHERE estado = 'abierta' AND fecha_limite BETWEEN ?1 AND ?2")
+      .bind(hoy, sumarDias(hoy, 7))
+      .all<{ id: number; nombre: string; fecha_limite: string; aviso7: string | null; aviso1: string | null }>();
+    for (const c of cv.results) {
+      const dias = Math.round((Date.parse(c.fecha_limite) - Date.parse(hoy)) / 864e5);
+      const col = dias <= 1 ? 'aviso1' : 'aviso7';
+      if ((col === 'aviso1' && c.aviso1) || (col === 'aviso7' && c.aviso7)) continue;
+      const cuando = dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : `en ${dias} días`;
+      if (await ntfy(env, { title: 'EXPO · convocatoria', message: `«${c.nombre}» cierra ${cuando}. Prepara tu postulación.`, tags: ['microphone'], click: ir('escenario') })) enviados.push(col);
+      await env.DB.prepare(`UPDATE ex_convocatoria SET ${col} = ?1 WHERE id = ?2`).bind(iso(), c.id).run();
+    }
+  }
+
+  // 5) Domingo desde las 19:00: el resumen de la semana.
+  const lunes = lunesDe(hoy);
+  if (dia === 0 && hora >= 19 && !(await marcado(env, 'expo_resumen', lunes))) {
+    const d = await estado(env);
+    const s = d.semana;
+    const partes = [
+      s.meta?.actual != null ? `Contactos: ${s.meta.actual} de ${s.meta.objetivo} (unos ${s.meta.por_semana ?? 0} por semana para llegar).` : 'Registra tus contactos de hoy para medir tu avance.',
+      `Publicaste ${s.publicadas} de ${s.planificadas} piezas y comentaste ${s.comentarios} de ${s.meta_comentarios} veces.`,
+      s.siguiente ? `Lo próximo: «${s.siguiente.titulo}».` : '',
+      s.convocatoria ? `Convocatoria: «${s.convocatoria.nombre}» cierra el ${s.convocatoria.fecha_limite?.slice(8, 10)}/${s.convocatoria.fecha_limite?.slice(5, 7)}.` : '',
+    ].filter(Boolean);
+    if (await ntfy(env, { title: 'EXPO · tu semana', message: partes.join(' '), tags: ['star'], click: ir('semana') })) enviados.push('resumen');
+    await marcar(env, 'expo_resumen', lunes);
+  }
+  return enviados;
 }

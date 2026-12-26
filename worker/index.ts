@@ -23,7 +23,7 @@ import { rutasArgosMail } from './argos-mail';
 import { motorArgosBot, rutaArgosTelegram } from './argos-bot';
 import { rutaReactorTelegram } from './reactor-foto';
 import { moverAlAlmacen } from './argos-almacen';
-import { rutasExpo } from './expo';
+import { avisosExpo, rutasExpo } from './expo';
 import { avisoRevisionSemanal, rutasRevision } from './revision';
 import { pregenerarAudios, rutasIngles, sincronizarIngles } from './ingles';
 import { avisosIngles, resumenSemanalAuto } from './ingles-extra';
@@ -161,6 +161,7 @@ export default {
         ['audios', () => pregenerarAudios(env)],
         ['resumen_semanal', () => resumenSemanalAuto(env)],
         ['revision_semanal', () => avisoRevisionSemanal(env)],
+        ['expo', () => avisosExpo(env)],
       ];
       ctx.waitUntil(
         (async () => {
