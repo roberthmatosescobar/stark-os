@@ -33,6 +33,16 @@ const ETIQUETAS_DOMINIO_GENERICAS = new Set(
 
 /** Raíz corta de una palabra (documentos → docum), para no depender de plurales ni conjugaciones. */
 const raiz = (w: string) => (w.length >= 6 ? w.slice(0, 5) : w);
+// Palabras que en los correos se dicen de otra forma («llenar» un formato = «diligenciarlo» o «completarlo»).
+const GRUPOS_SINONIMOS = [
+  ['llena', 'relle', 'dilig', 'compl'],
+  ['pago', 'pagar', 'abono', 'abona', 'trans', 'depos'],
+  ['factu', 'compr'],
+  ['firma', 'firme', 'suscr'],
+  ['reuni', 'citas', 'agend'],
+];
+export const variantes = (p: string) => GRUPOS_SINONIMOS.find((g) => g.includes(p)) ?? [p];
+
 /** Patrón LIKE: en palabras de 4+ letras cada vocal vale por cualquier letra (tildes); se confirma luego en JS. */
 const like = (p: string) => `%${p.length >= 4 ? p.replace(/[%_]/g, '').replace(/[aeiou]/g, '_') : p.replace(/[%_]/g, '')}%`;
 const sigla = (nombre: string) =>
@@ -193,11 +203,14 @@ function filtroEntidad(e: Entendido) {
 }
 const filtroAnio = (anio: number | null) => (anio ? { sql: 'c.fecha >= ? AND c.fecha < ?', args: [`${anio}-01-01`, `${anio + 1}-01-01`] } : null);
 function condicionPalabra(p: string) {
-  const l = like(p);
-  return {
-    sql: `(${CAMPOS.map((c) => `${c} LIKE ?`).join(' OR ')} OR EXISTS (SELECT 1 FROM ar_correo_adjunto a WHERE a.correo_id = c.id AND a.nombre LIKE ?))`,
-    args: [...CAMPOS.map(() => l), l],
-  };
+  const partes = variantes(p).map((v) => {
+    const l = like(v);
+    return {
+      sql: `${CAMPOS.map((c) => `${c} LIKE ?`).join(' OR ')} OR EXISTS (SELECT 1 FROM ar_correo_adjunto a WHERE a.correo_id = c.id AND a.nombre LIKE ?)`,
+      args: [...CAMPOS.map(() => l), l],
+    };
+  });
+  return { sql: `(${partes.map((x) => x.sql).join(' OR ')})`, args: partes.flatMap((x) => x.args) };
 }
 
 const ocurrencias = (hay: string, p: string) => {
@@ -216,15 +229,19 @@ function puntaje(f: Fila, palabras: string[]) {
   let calzan = 0;
   let peso = 0;
   for (const p of palabras) {
-    const a = ocurrencias(asunto, p),
-      c = ocurrencias(cuerpo, p),
-      d = ocurrencias(adj, p),
-      g = ocurrencias(gente, p);
+    const suma = (hay: string) => variantes(p).reduce((n, v) => n + ocurrencias(hay, v), 0);
+    const a = suma(asunto),
+      c = suma(cuerpo),
+      d = suma(adj),
+      g = suma(gente);
     if (a + c + d + g) calzan++;
     peso += a * 3 + Math.min(c, 4) + d * 2 + g;
   }
   const conAdjuntos = (f.n_adj || 0) > 0 || (!!f.adjuntos && f.adjuntos !== '[]');
-  return { calzan, peso: peso + (conAdjuntos ? 1.5 : 0) - (/^\s*(re|rv|fw|fwd)\s*:/i.test(f.asunto ?? '') ? 0.5 : 0) };
+  // Lo reciente pesa más: un correo de hace dos años solo gana si calza claramente mejor.
+  const anios = Math.max(0, (Date.now() - Date.parse(f.fecha)) / (365 * 864e5));
+  const total = calzan * 4 + peso + (conAdjuntos ? 1.5 : 0) - (/^\s*(re|rv|fw|fwd)\s*:/i.test(f.asunto ?? '') ? 0.5 : 0) - anios * 3;
+  return { calzan, peso: total };
 }
 
 async function filas(env: Env, conds: { sql: string; args: unknown[] }[], limite: number, orden = 'c.fecha DESC') {
@@ -318,7 +335,7 @@ export async function buscarCorreos(env: Env, consulta: string, max = 5): Promis
     const algunas = con.filter((x) => x.s.calzan > 0);
     if (ent && algunas.length) parcial = !algunas.some((x) => x.s.calzan === e.palabras.length);
     lista = (algunas.length ? algunas : con)
-      .sort((a, b) => b.s.calzan - a.s.calzan || b.s.peso - a.s.peso || a.f.masivo - b.f.masivo || b.f.fecha.localeCompare(a.f.fecha))
+      .sort((a, b) => a.f.masivo - b.f.masivo || b.s.peso - a.s.peso || b.f.fecha.localeCompare(a.f.fecha))
       .map((x) => x.f);
   } else {
     lista.sort((a, b) => a.masivo - b.masivo || b.fecha.localeCompare(a.fecha));
