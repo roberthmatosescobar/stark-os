@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { VisorArchivos } from './components/VisorArchivos';
@@ -15,8 +15,8 @@ const Caene = lazy(() => import('./pages/Caene').then((m) => ({ default: m.Caene
 const Compartir = lazy(() => import('./pages/Compartir').then((m) => ({ default: m.Compartir })));
 const Guardados = lazy(() => import('./pages/Guardados').then((m) => ({ default: m.Guardados })));
 const Jarvis = lazy(() => import('./pages/Jarvis').then((m) => ({ default: m.Jarvis })));
-const Academia = lazy(() => import('./pages/Academia').then((m) => ({ default: m.Academia })));
-const Explorar = lazy(() => import('./pages/Academia').then((m) => ({ default: m.Explorar })));
+const Aprender = lazy(() => import('./pages/Aprender').then((m) => ({ default: m.Aprender })));
+const Personal = lazy(() => import('./pages/Personal').then((m) => ({ default: m.Personal })));
 const Catalogo = lazy(() => import('./pages/Catalogo').then((m) => ({ default: m.Catalogo })));
 const Chronos = lazy(() => import('./pages/Chronos').then((m) => ({ default: m.Chronos })));
 const Biblioteca = lazy(() => import('./pages/Biblioteca').then((m) => ({ default: m.Biblioteca })));
@@ -42,6 +42,13 @@ const Repaso = lazy(() => import('./pages/Repaso').then((m) => ({ default: m.Rep
 const Revision = lazy(() => import('./pages/Revision').then((m) => ({ default: m.Revision })));
 const LabVoz = lazy(() => import('./pages/LabVoz').then((m) => ({ default: m.LabVoz })));
 
+/** 0.52: la ruta antigua de 12 semanas se retiró (su avance sigue guardado). Su dirección lleva a Aprender. */
+function RutaRetirada() {
+  const { go } = useRouter();
+  useEffect(() => go('/aprender', { reemplazar: true }), [go]);
+  return null;
+}
+
 const routes: Record<string, React.ComponentType> = {
   '/': Hoy,
   '/inteligencia': Inteligencia,
@@ -56,8 +63,10 @@ const routes: Record<string, React.ComponentType> = {
   '/revision': Revision,
   '/compartir': Compartir,
   '/guardados': Guardados,
-  '/explorar': Explorar,
-  '/explorar/academia': Academia,
+  '/aprender': Aprender,
+  '/mostrar': Expo,
+  '/explorar': Personal,
+  '/explorar/academia': RutaRetirada,
   '/explorar/repaso': Repaso,
   '/explorar/executive': Executive,
   '/explorar/executive/aula': Aula,

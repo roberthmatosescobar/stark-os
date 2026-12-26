@@ -338,6 +338,43 @@ function Titulares() {
   );
 }
 
+const CLAVE_NOVEDAD = 'stark-novedad-0.52';
+
+/** 0.52: una sola vez, explica la nueva barra (Hoy, Aprender, JARVIS, CAENE, Mostrar). */
+function LoQueCambio() {
+  const [visible, setVisible] = useState(() => {
+    try {
+      return localStorage.getItem(CLAVE_NOVEDAD) !== 'visto';
+    } catch {
+      return false;
+    }
+  });
+  if (!visible) return null;
+  const cerrar = () => {
+    try {
+      localStorage.setItem(CLAVE_NOVEDAD, 'visto');
+    } catch {
+      /* sin almacenamiento: se oculta solo en esta visita */
+    }
+    setVisible(false);
+  };
+  return (
+    <section aria-label="Lo que cambió" className="mt-5 rounded-2xl border border-accent/40 bg-card/70 p-4">
+      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Lo que cambió</p>
+      <p className="mt-1.5 text-[15px]">La barra de abajo sigue tus tres metas del día:</p>
+      <ul className="mt-1.5 space-y-1 text-[15px] text-muted">
+        <li><span className="font-semibold text-ink">Aprender:</span> academias, repaso, radar y biblioteca.</li>
+        <li><span className="font-semibold text-ink">CAENE:</span> tu trabajo y ARGOS.</li>
+        <li><span className="font-semibold text-ink">Mostrar:</span> EXPO y tu banco de ideas.</li>
+        <li><span className="font-semibold text-ink">Tu espacio personal</span> (ARC, revisión, REACTOR y perfil): el ícono de arriba a la derecha.</li>
+      </ul>
+      <button type="button" onClick={cerrar} className="mt-3 min-h-11 rounded-full bg-accent px-4 text-[15px] font-semibold text-bg">
+        Entendido
+      </button>
+    </section>
+  );
+}
+
 export function Hoy() {
   const { go } = useRouter();
   // El aviso de ntfy de cada edición abre /?edicion=ID: esa edición vive ahora en Inteligencia.
@@ -353,6 +390,7 @@ export function Hoy() {
         <h1 className="mt-1 font-display text-[44px] font-semibold leading-none">Hoy</h1>
         <p className="mt-2 text-[16px] text-muted">{saludo(horaDeLima())}. Esto es lo que te toca.</p>
       </header>
+      <LoQueCambio />
       <RevisionDeHoy />
       <Pendientes />
       <CaeneDeHoy />

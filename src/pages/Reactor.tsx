@@ -218,7 +218,7 @@ function Marco({ children, ojo }: { children: ReactNode; ojo?: ReactNode }) {
       <header className="pt-5">
         <div className="flex items-center justify-between">
           <Link to="/explorar" className="text-[14px] text-accent">
-            ← Mi espacio
+            ← Personal
           </Link>
           {ojo}
         </div>

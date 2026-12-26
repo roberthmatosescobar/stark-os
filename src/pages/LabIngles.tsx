@@ -147,8 +147,8 @@ export function LabIngles() {
             ← Laboratorio
           </button>
         ) : (
-          <Link to="/explorar" className="text-[14px] text-accent">
-            ← Mi espacio
+          <Link to="/aprender" className="text-[14px] text-accent">
+            ← Aprender
           </Link>
         )}
         <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">{actual ? `${actual.icono} ${actual.titulo}` : 'Laboratorio de inglés'}</h1>

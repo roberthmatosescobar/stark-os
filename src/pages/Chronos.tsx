@@ -196,8 +196,8 @@ function Principal({ vista }: { vista: Vista }) {
   return (
     <>
       <header className="pb-1 pt-6">
-        <Link to="/explorar" className="text-[14px] text-accent">
-          ← Mi espacio
+        <Link to="/aprender" className="text-[14px] text-accent">
+          ← Aprender
         </Link>
         <div className="mt-2 flex items-end justify-between gap-3">
           <h1 className="font-display text-[34px] font-semibold leading-none">Chronos</h1>

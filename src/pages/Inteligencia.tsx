@@ -20,7 +20,7 @@ const herramientas = [
   { label: 'Buscar', detalle: 'En el archivo', Icon: IconSearch, to: '/buscar' },
   { label: 'Guardados', detalle: 'Para leer luego', Icon: IconBookmark, to: '/guardados' },
   { label: 'Seguimientos', detalle: 'Temas que vigilas', Icon: IconBell, to: '/seguimientos' },
-  { label: 'Casos reales', detalle: 'Con cifras reales', Icon: IconChart, to: '/explorar/casos' },
+  { label: 'Casos del mundo', detalle: 'Con cifras reales', Icon: IconChart, to: '/explorar/casos' },
   { label: 'Compartidos', detalle: 'Desde otras apps', Icon: IconLayers, to: '/compartir' },
 ];
 
@@ -40,7 +40,10 @@ export function Inteligencia() {
   return (
     <>
       <section className="pt-6">
-        <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.24em] text-muted">
+        <Link to="/aprender" className="text-[14px] text-accent">
+          ← Aprender
+        </Link>
+        <p className="mt-3 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.24em] text-muted">
           <span className="h-4 w-1 rounded-full bg-accent" aria-hidden="true" />
           Inteligencia artificial
         </p>

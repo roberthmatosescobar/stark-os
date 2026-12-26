@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Chronos (0.28): Mi espacio → Chronos → estante de 3 por fila → ficha → avance y nota, con la API interceptada.
+// Chronos (0.28): Aprender → Chronos → estante de 3 por fila → ficha → avance y nota, con la API interceptada.
 // Libros y paquete sintéticos: el contenido real de tus libros vive solo en el repositorio privado.
 test.use({ serviceWorkers: 'block' });
 const shots = process.env.SHOTS_DIR;
@@ -53,20 +53,19 @@ async function simularApi(page: Page) {
   return enviados;
 }
 
-test('Mi espacio tiene una sola entrada a Chronos, entre Formación y Finanzas, y ya no aparece «Mis libros»', async ({ page }) => {
-  await page.goto('/explorar');
-  await expect(page.getByRole('heading', { name: 'Mi espacio' })).toBeVisible();
+test('Aprender tiene una sola entrada a Chronos, en Biblioteca junto al catálogo, y ya no aparece «Mis libros»', async ({ page }) => {
+  await page.goto('/aprender');
+  await expect(page.getByRole('heading', { name: 'Aprender', level: 1 })).toBeVisible();
   const grupos = await page.locator('main section h2').allTextContents();
-  expect(grupos.map((g) => g.toLowerCase())).toEqual(['productividad', 'formación', 'lecturas', 'tu semana', 'finanzas', 'criterio propio']);
+  expect(grupos.map((g) => g.toLowerCase())).toEqual(['prioridad: inglés hacia english iv', 'repaso', 'academias', 'información', 'biblioteca']);
   await expect(page.getByRole('link', { name: /Chronos/ })).toHaveCount(1);
   await expect(page.getByText('Mis libros')).toHaveCount(0);
-  // El catálogo de herramientas de IA ahora vive en Formación.
-  await expect(page.getByRole('region', { name: 'Formación' }).getByRole('link', { name: /Catálogo verificado/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Biblioteca' }).getByRole('link', { name: /Catálogo verificado/ })).toBeVisible();
 });
 
 test('estante de 3 por fila; la portada se voltea, la ficha se abre, se registra la página y una nota que sigue ahí al recargar', async ({ page }) => {
   const enviados = await simularApi(page);
-  await page.goto('/explorar');
+  await page.goto('/aprender');
   await page.getByRole('link', { name: /Chronos/ }).click();
   await expect(page.getByRole('heading', { name: 'Chronos', level: 1 })).toBeVisible();
   await expect(page.getByText('Sigue leyendo')).toBeVisible();
@@ -120,8 +119,8 @@ test('estante de 3 por fila; la portada se voltea, la ficha se abre, se registra
   await expect(page.getByLabel('Texto de la nota')).toHaveValue('');
 
   await page.getByRole('link', { name: '← Biblioteca' }).click();
-  await page.getByRole('link', { name: '← Mi espacio' }).click();
-  await expect(page.getByRole('heading', { name: 'Mi espacio' })).toBeVisible();
+  await page.getByRole('link', { name: '← Aprender' }).click();
+  await expect(page.getByRole('heading', { name: 'Aprender', level: 1 })).toBeVisible();
 });
 
 test('una nota a medio escribir no se pierde al salir de la ficha', async ({ page }) => {

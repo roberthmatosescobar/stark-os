@@ -57,7 +57,7 @@ export function Header() {
             <IconBell />
             {nuevas > 0 && <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-accent" aria-hidden="true" />}
           </Link>
-          <Link to="/perfil" className={btn} aria-label="Perfil y configuración">
+          <Link to="/explorar" className={btn} aria-label="Tu espacio personal">
             <IconUser />
           </Link>
         </div>

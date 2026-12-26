@@ -1,4 +1,4 @@
-// Stark English Academy (0.24): Mi espacio → Formación. Cuatro pestañas propias (Clase, Ruta, Práctica, Progreso)
+// Stark English Academy (0.24): Aprender → Academias. Cuatro pestañas propias (Clase, Ruta, Práctica, Progreso)
 // arriba, debajo del encabezado; la barra global de STARK OS sigue visible. Solo cifras medidas: lo que no se evaluó dice «sin evaluar».
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from '../lib/router';
@@ -804,8 +804,8 @@ export function Ingles() {
   return (
     <div data-testid="ingles">
       <div className="flex items-center justify-between pt-4">
-        <Link to="/explorar" className="text-[14px] text-accent">
-          ← Mi espacio
+        <Link to="/aprender" className="text-[14px] text-accent">
+          ← Aprender
         </Link>
         <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Stark English Academy</span>
       </div>
