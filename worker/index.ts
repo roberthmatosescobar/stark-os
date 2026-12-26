@@ -26,6 +26,7 @@ import { moverAlAlmacen } from './argos-almacen';
 import { accionesExpo, avisosExpo, rutasExpo } from './expo';
 import { rutaExpoTelegram } from './expo-bot';
 import { rutasIndicePublico } from './expo-indice';
+import { avisoBriefing, rutaCalendario, rutasRitmo } from './ritmo';
 import { avisoRevisionSemanal, rutasRevision } from './revision';
 import { pregenerarAudios, rutasIngles, sincronizarIngles } from './ingles';
 import { avisosIngles, resumenSemanalAuto } from './ingles-extra';
@@ -74,6 +75,7 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
     (await rutasChronos(request, env, path)) ??
     (await rutasArgos(request, env, path)) ??
     (await rutasExpo(request, env, path)) ??
+    (await rutasRitmo(request, env, path)) ??
     (await rutasRevision(request, env, path));
   if (seguimientos) return seguimientos;
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
@@ -118,6 +120,7 @@ export default {
       if (path === '/api/reactor-telegram') return await rutaReactorTelegram(request, env);
       if (path === '/api/expo-telegram') return await rutaExpoTelegram(request, env, accionesExpo(env));
       if (path.startsWith('/api/indice/')) return await rutasIndicePublico(request, env, path);
+      if (path.startsWith('/api/calendario/')) return await rutaCalendario(request, env, path);
       if (path.startsWith('/api/argos-mail/')) return (await rutasArgosMail(request, env, path))!;
       if (path.startsWith('/api/')) return error(404, 'not_found', 'public', 'Ruta no encontrada.');
       return env.ASSETS.fetch(request);
@@ -166,6 +169,7 @@ export default {
         ['resumen_semanal', () => resumenSemanalAuto(env)],
         ['revision_semanal', () => avisoRevisionSemanal(env)],
         ['expo', () => avisosExpo(env)],
+        ['ritmo', () => avisoBriefing(env)],
       ];
       ctx.waitUntil(
         (async () => {

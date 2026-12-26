@@ -17,6 +17,7 @@ const Guardados = lazy(() => import('./pages/Guardados').then((m) => ({ default:
 const Jarvis = lazy(() => import('./pages/Jarvis').then((m) => ({ default: m.Jarvis })));
 const Aprender = lazy(() => import('./pages/Aprender').then((m) => ({ default: m.Aprender })));
 const Personal = lazy(() => import('./pages/Personal').then((m) => ({ default: m.Personal })));
+const AjustesRitmo = lazy(() => import('./pages/AjustesRitmo').then((m) => ({ default: m.AjustesRitmo })));
 const Catalogo = lazy(() => import('./pages/Catalogo').then((m) => ({ default: m.Catalogo })));
 const Chronos = lazy(() => import('./pages/Chronos').then((m) => ({ default: m.Chronos })));
 const Biblioteca = lazy(() => import('./pages/Biblioteca').then((m) => ({ default: m.Biblioteca })));
@@ -66,6 +67,7 @@ const routes: Record<string, React.ComponentType> = {
   '/aprender': Aprender,
   '/mostrar': Expo,
   '/explorar': Personal,
+  '/explorar/ritmo': AjustesRitmo,
   '/explorar/academia': RutaRetirada,
   '/explorar/repaso': Repaso,
   '/explorar/executive': Executive,

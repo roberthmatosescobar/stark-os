@@ -27,6 +27,13 @@ export function Personal() {
         <p className="mt-1 text-muted">Tus pendientes, tu semana, tus finanzas y tu perfil.</p>
       </header>
 
+      <Grupo titulo="Ritmo diario">
+        <Link to="/explorar/ritmo" className={tarjeta}>
+          <h3 className="font-display text-[20px] font-semibold leading-snug">Ritmo diario</h3>
+          <p className="mt-1 text-[14px] text-muted">Tu rutina de mañana, la hora del briefing, tus horarios y la agenda en tu iPhone.</p>
+        </Link>
+      </Grupo>
+
       <Grupo titulo="Productividad">
         <Link to="/arc" className={tarjeta}>
           <h3 className="font-display text-[20px] font-semibold leading-snug">ARC</h3>
