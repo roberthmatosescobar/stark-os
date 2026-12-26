@@ -311,7 +311,7 @@ function Calendario({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: Hacer
         }
       >
         {nueva && <NuevaPieza datos={datos} hacer={hacer} ocupado={ocupado} cerrar={() => setNueva(false)} />}
-        <p className="mb-2.5 text-[14px] text-muted">Dos piezas por semana: el lunes «IA de la semana» desde tu radar y el jueves «Criterio» desde tu banco de historias. Además, el «Libro del mes» (primer lunes) y tu newsletter (último martes). Publica de martes a jueves entre las 8 y las 11 si puedes.</p>
+        <p className="mb-2.5 text-[14px] text-muted">Dos piezas por semana: el lunes «La señal de la semana» (una sola señal de IA traducida en una decisión para la gerencia peruana) y el jueves «Criterio» desde tu banco de historias. Además, el «Libro del mes» (primer lunes) y tu newsletter (último martes). Publica de martes a jueves entre las 8 y las 11 si puedes.</p>
         {vencidas.length > 0 && <p className="mb-2 text-[14px] font-semibold text-amber-300">Pendientes de fechas pasadas: {vencidas.length}</p>}
         <div className="space-y-2.5">
           {[...vencidas, ...enCurso].slice(0, 14).map((p) => (
@@ -503,6 +503,11 @@ function TarjetaPieza({ pieza, datos, hacer, ocupado }: { pieza: Pieza; datos: E
             <button type="button" className={botonFuerte} disabled={ocupado} onClick={redactar}>
               {pieza.borrador ? 'Rehacer borrador' : 'Redactar con JARVIS'}
             </button>
+            {pieza.tipo === 'semana_ia' && pieza.borrador && (
+              <button type="button" className={boton} disabled={ocupado} onClick={() => hacer(() => api.post(`${url}/borrador`, { otra: true }), 'Borrador con otra señal de la semana.')}>
+                Otra señal
+              </button>
+            )}
             {nota !== pieza.nota && (
               <button type="button" className={boton} disabled={ocupado} onClick={() => cambiar({ nota }, 'Comentario guardado.')}>
                 Guardar comentario

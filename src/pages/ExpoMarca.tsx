@@ -843,13 +843,12 @@ export function IndiceVista({ datos, hacer, ocupado }: Props) {
             Tu investigación propia: una encuesta anual a gerentes de tu red sobre cómo usan la IA en sus empresas. Es lo que más diferencia a un referente, porque los datos son tuyos y nadie más los tiene.
           </p>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-[14px] text-muted">
-            <li>JARVIS propone el cuestionario y tú lo ajustas.</li>
-            <li>Lo creas en Google Forms o Microsoft Forms y lo compartes con tu red.</li>
-            <li>Exportas las respuestas en CSV y las subes aquí: EXPO calcula el índice.</li>
-            <li>Publicas los resultados: posts, charlas, medios.</li>
+            <li>Tocas «Empezar»: JARVIS propone el cuestionario al instante y tú lo revisas.</li>
+            <li>Tocas «Publicar»: te doy un enlace para enviar por WhatsApp o LinkedIn.</li>
+            <li>Las respuestas llegan solas y el índice se calcula en vivo; te aviso cada 10 respuestas.</li>
           </ol>
-          <button type="button" className={`${botonFuerte} mt-3`} disabled={ocupado} onClick={() => hacer(() => api.post('/api/private/expo/encuesta', {}), 'Encuesta creada.')}>
-            Empezar el índice
+          <button type="button" className={`${botonFuerte} mt-3`} disabled={ocupado} onClick={() => hacer(() => api.post('/api/private/expo/encuesta', {}), 'Cuestionario listo: revísalo y publícalo.')}>
+            {ocupado ? 'JARVIS está armando el cuestionario…' : 'Empezar el índice'}
           </button>
         </div>
       </Seccion>
@@ -860,12 +859,11 @@ export function IndiceVista({ datos, hacer, ocupado }: Props) {
 function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: boolean }) {
   const url = `/api/private/expo/encuesta/${e.id}`;
   const [preguntas, setPreguntas] = useState<Pregunta[]>(e.preguntas);
-  const [formulario, setFormulario] = useState(e.formulario ?? '');
+  const invitacion = `Estoy preparando el ${e.nombre}, un estudio sobre cómo las empresas en el Perú están adoptando la inteligencia artificial. Tu respuesta me ayudaría mucho: es anónima y toma menos de 6 minutos. ${e.enlace}`;
   const [archivo, setArchivo] = useState<{ encabezados: string[]; filas: string[][] } | null>(null);
   useEffect(() => setPreguntas(e.preguntas), [e.preguntas]);
   const cambiadas = JSON.stringify(preguntas) !== JSON.stringify(e.preguntas);
   const r = e.resultados;
-  const textoPreguntas = e.preguntas.map((p, i) => `${i + 1}. ${p.texto}${p.tipo === 'escala' ? ' (1 = totalmente en desacuerdo, 5 = totalmente de acuerdo)' : p.tipo === 'opcion' ? `\n   Opciones: ${p.opciones.join(' / ')}` : ' (respuesta abierta)'}`).join('\n');
   return (
     <>
       <Seccion titulo={e.nombre}>
@@ -893,7 +891,7 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
           </button>
         }
       >
-        <Ayuda>Afirmaciones de escala 1 a 5 (miden el índice), preguntas de perfil (opción) y alguna abierta. Mantén el orden: el CSV del formulario debe tener las preguntas en este mismo orden.</Ayuda>
+        <Ayuda>Afirmaciones de escala 1 a 5 (miden el índice), preguntas de perfil (opción) y alguna abierta. Ajusta lo que quieras antes de publicar: con respuestas ya no se puede cambiar.</Ayuda>
         <div className="space-y-2">
           {preguntas.map((p, i) => (
             <div key={i} className={tarjeta}>
@@ -937,57 +935,81 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
               Guardar cuestionario
             </button>
           )}
-          {e.preguntas.length > 0 && <Copiar texto={textoPreguntas} etiqueta="Copiar para el formulario" />}
         </div>
       </Seccion>
-      <Seccion titulo="2. Formulario">
-        <Ayuda>Créalo en Google Forms o Microsoft Forms con las preguntas en el mismo orden, y guarda aquí su enlace para compartirlo.</Ayuda>
-        <div className="flex gap-2">
-          <input className={`${campo} mt-0`} aria-label="Enlace del formulario" placeholder="https://forms…" value={formulario} onChange={(ev) => setFormulario(ev.target.value)} />
-          {formulario !== (e.formulario ?? '') && (
-            <button type="button" className={botonFuerte} disabled={ocupado} onClick={() => hacer(() => api.request(url, 'PATCH', { formulario: formulario || null, estado: e.estado === 'diseno' ? 'recoleccion' : e.estado }), 'Enlace guardado.')}>
-              Guardar
+      <Seccion titulo="2. Publicar y compartir">
+        {e.estado === 'diseno' ? (
+          <div className={tarjeta}>
+            <p className="text-[15px]">Cuando el cuestionario te guste, publícalo: tendrás un enlace que cualquiera puede responder desde el celular, sin cuentas ni formularios externos. Es anónima.</p>
+            <button
+              type="button"
+              className={`${botonFuerte} mt-3`}
+              disabled={ocupado || e.preguntas.length === 0 || cambiadas}
+              onClick={() => hacer(() => api.request(url, 'PATCH', { estado: 'recoleccion' }), 'Encuesta publicada: comparte el enlace.')}
+            >
+              Publicar encuesta
             </button>
-          )}
-        </div>
-        {e.formulario && (
-          <div className="mt-2">
-            <Copiar texto={`Estoy preparando el ${e.nombre}, un estudio sobre cómo las empresas en el Perú están adoptando la inteligencia artificial. Me ayudaría mucho tu respuesta, toma menos de 6 minutos: ${e.formulario}`} etiqueta="Copiar invitación" />
+            {cambiadas && <p className="mt-1 text-[13px] text-muted">Guarda primero los cambios del cuestionario.</p>}
+          </div>
+        ) : (
+          <div className={tarjeta}>
+            {e.estado === 'recoleccion' ? (
+              <>
+                <p className="text-[15px] font-semibold text-emerald-300">Recibiendo respuestas</p>
+                <p className="mt-1 break-all text-[14px] text-muted">{e.enlace}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Copiar texto={invitacion} etiqueta="Copiar invitación" />
+                  <a className={`${boton} inline-flex items-center`} href={`https://wa.me/?text=${encodeURIComponent(invitacion)}`} target="_blank" rel="noreferrer">
+                    WhatsApp
+                  </a>
+                  <a className={`${boton} inline-flex items-center`} href={`https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(invitacion)}`} target="_blank" rel="noreferrer">
+                    LinkedIn
+                  </a>
+                  <a className={`${boton} inline-flex items-center`} href={e.enlace} target="_blank" rel="noreferrer">
+                    Ver encuesta
+                  </a>
+                </div>
+                <button type="button" className="mt-3 text-[13px] text-muted underline" onClick={() => hacer(() => api.request(url, 'PATCH', { estado: 'analisis' }), 'Recepción cerrada.')}>
+                  Cerrar la recepción de respuestas
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="text-[15px]">La recepción está cerrada.</p>
+                <button type="button" className={`${boton} mt-2`} disabled={ocupado} onClick={() => hacer(() => api.request(url, 'PATCH', { estado: 'recoleccion' }), 'Recepción reabierta.')}>
+                  Reabrir
+                </button>
+              </>
+            )}
           </div>
         )}
       </Seccion>
-      <Seccion titulo="3. Respuestas">
-        <Ayuda>Exporta las respuestas en CSV (Google Forms: Respuestas → ⋮ → Descargar respuestas; Microsoft Forms: Abrir en Excel y guardar como CSV) y súbelo aquí.</Ayuda>
-        <input
-          type="file"
-          accept=".csv,text/csv"
-          className="block text-[14px]"
-          onChange={async (ev) => {
-            const f = ev.target.files?.[0];
-            if (!f) return;
-            const filas = leerCsv(await f.text());
-            setArchivo(filas.length > 1 ? { encabezados: filas[0], filas: filas.slice(1) } : null);
-          }}
-        />
-        {archivo && (
-          <div className={`${tarjeta} mt-2`}>
-            <p className="text-[15px]">
-              {archivo.filas.length} respuestas y {archivo.encabezados.length} columnas.
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2">
+      <Seccion titulo={`3. Respuestas (${r.respuestas})`}>
+        <Ayuda>Llegan solas desde el enlace. Meta: 30 para resultados preliminares, 100 o más para publicar con confianza.</Ayuda>
+        <div className="h-2 overflow-hidden rounded-full bg-white/10">
+          <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, r.respuestas)}%` }} />
+        </div>
+        <details className="mt-3">
+          <summary className="cursor-pointer text-[14px] text-muted">¿Tienes respuestas de otro formulario (CSV)?</summary>
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            className="mt-2 block text-[14px]"
+            onChange={async (ev) => {
+              const f = ev.target.files?.[0];
+              if (!f) return;
+              const filas = leerCsv(await f.text());
+              setArchivo(filas.length > 1 ? { encabezados: filas[0], filas: filas.slice(1) } : null);
+            }}
+          />
+          {archivo && (
+            <div className={`${tarjeta} mt-2`}>
+              <p className="text-[15px]">
+                {archivo.filas.length} respuestas y {archivo.encabezados.length} columnas.
+              </p>
               <button
                 type="button"
-                className={botonFuerte}
-                disabled={ocupado}
-                onClick={async () => {
-                  if (await hacer(() => api.post(`${url}/respuestas`, { ...archivo, reemplazar: true }), 'Respuestas cargadas: mira los resultados abajo.')) setArchivo(null);
-                }}
-              >
-                Reemplazar respuestas
-              </button>
-              <button
-                type="button"
-                className={boton}
+                className={`${botonFuerte} mt-2`}
                 disabled={ocupado}
                 onClick={async () => {
                   if (await hacer(() => api.post(`${url}/respuestas`, { ...archivo, reemplazar: false }), 'Respuestas agregadas.')) setArchivo(null);
@@ -996,8 +1018,8 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
                 Agregar a las actuales
               </button>
             </div>
-          </div>
-        )}
+          )}
+        </details>
       </Seccion>
       {r.respuestas > 0 && (
         <Seccion titulo="4. Resultados">
@@ -1069,6 +1091,8 @@ export function PerfilVista({ datos, hacer, ocupado }: Props) {
   const [datosP, setDatosP] = useState(datos.perfil.datos);
   const [titular, setTitular] = useState(datos.perfil.titular);
   const [news, setNews] = useState(datos.newsletter);
+  const [serie, setSerie] = useState(datos.serie);
+  const [autor, setAutor] = useState(datos.indice_autor);
   const [meta, setMeta] = useState(String(datos.meta_comentarios));
   const cambiado = datosP !== datos.perfil.datos || titular !== datos.perfil.titular;
   const p = datos.perfil.propuesta;
@@ -1133,8 +1157,47 @@ export function PerfilVista({ datos, hacer, ocupado }: Props) {
           </div>
         )}
       </Seccion>
+      <Seccion titulo="Bot de EXPO">
+        {datos.bot ? (
+          <p className={`${tarjeta} text-[15px]`}>
+            <span className="font-semibold text-emerald-300">Conectado.</span> Te escribe los lunes y jueves con tu borrador, la hora dorada, tus resultados (respondes con 7 números), a quién comentar y las respuestas del Índice.
+          </p>
+        ) : (
+          <div className={`${tarjeta} text-[15px]`}>
+            <p>Mientras no lo conectes, los avisos de EXPO llegan por ntfy. Para tener tu bot propio (2 minutos, desde el iPhone):</p>
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-[14px]">
+              <li>En Telegram abre @BotFather, escribe /newbot y ponle un nombre (por ejemplo, «EXPO de STARK OS»).</li>
+              <li>Copia el token que te da (no me lo envíes a mí).</li>
+              <li>En GitHub: stark-os → Settings → Environments → produccion → Add secret, con el nombre EXPO_TELEGRAM_TOKEN y el token como valor.</li>
+              <li>Avísame: despliego y el bot queda conectado solo. Luego escríbele /start.</li>
+            </ol>
+          </div>
+        )}
+      </Seccion>
       <Seccion titulo="Ajustes">
         <div className={`${tarjeta} space-y-3`}>
+          <label className="block text-[15px]">
+            Nombre de tu serie de los lunes
+            <span className="mt-1 flex gap-2">
+              <input className={`${campo} mt-0`} value={serie} onChange={(e) => setSerie(e.target.value)} placeholder="La señal de la semana" />
+              {serie !== datos.serie && (
+                <button type="button" className={botonFuerte} disabled={ocupado} onClick={() => hacer(() => api.request('/api/private/expo/ajuste/serie', 'PUT', { valor: serie }), 'Nombre guardado.')}>
+                  Guardar
+                </button>
+              )}
+            </span>
+          </label>
+          <label className="block text-[15px]">
+            Firma del Índice (se muestra en la encuesta)
+            <span className="mt-1 flex gap-2">
+              <input className={`${campo} mt-0`} value={autor} onChange={(e) => setAutor(e.target.value)} placeholder="Un estudio de…" />
+              {autor !== datos.indice_autor && (
+                <button type="button" className={botonFuerte} disabled={ocupado} onClick={() => hacer(() => api.request('/api/private/expo/ajuste/indice-autor', 'PUT', { valor: autor }), 'Firma guardada.')}>
+                  Guardar
+                </button>
+              )}
+            </span>
+          </label>
           <label className="block text-[15px]">
             Nombre de tu newsletter de LinkedIn
             <span className="mt-1 flex gap-2">
