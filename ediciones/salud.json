@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-26T09:53:22.803Z",
+ "generado": "2026-12-26T13:22:40.808Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -38,15 +38,15 @@
    "nombre": "El Comercio",
    "ok": true,
    "notas": 100,
-   "vigentes": 11,
+   "vigentes": 17,
    "error": null
   },
   {
    "id": "elcomercio-tec",
    "nombre": "El Comercio Tecnología",
    "ok": true,
-   "notas": 14,
-   "vigentes": 2,
+   "notas": 16,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -54,15 +54,15 @@
    "nombre": "Gestión",
    "ok": true,
    "notas": 100,
-   "vigentes": 24,
+   "vigentes": 29,
    "error": null
   },
   {
    "id": "gestion-economia",
    "nombre": "Gestión Economía",
    "ok": true,
-   "notas": 49,
-   "vigentes": 21,
+   "notas": 53,
+   "vigentes": 23,
    "error": null
   },
   {
@@ -94,7 +94,7 @@
    "nombre": "El Comercio · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 16,
+   "vigentes": 17,
    "error": null
   },
   {
@@ -126,7 +126,7 @@
    "nombre": "Empresas peruanas e IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 10,
+   "vigentes": 9,
    "error": null
   },
   {
@@ -142,15 +142,15 @@
    "nombre": "Bloomberg Línea",
    "ok": true,
    "notas": 100,
-   "vigentes": 58,
+   "vigentes": 55,
    "error": null
   },
   {
    "id": "elpais-america",
    "nombre": "El País América",
    "ok": true,
-   "notas": 99,
-   "vigentes": 21,
+   "notas": 100,
+   "vigentes": 22,
    "error": null
   },
   {
@@ -166,7 +166,7 @@
    "nombre": "Infobae Tecno",
    "ok": true,
    "notas": 100,
-   "vigentes": 96,
+   "vigentes": 97,
    "error": null
   },
   {
@@ -174,7 +174,7 @@
    "nombre": "iProUP",
    "ok": true,
    "notas": 100,
-   "vigentes": 2,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -222,7 +222,7 @@
    "nombre": "Prensa latinoamericana · regulación de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 7,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -294,7 +294,7 @@
    "nombre": "Nikkei Asia",
    "ok": true,
    "notas": 100,
-   "vigentes": 24,
+   "vigentes": 23,
    "error": null
   },
   {
@@ -302,7 +302,7 @@
    "nombre": "VentureBeat",
    "ok": true,
    "notas": 100,
-   "vigentes": 10,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -318,7 +318,7 @@
    "nombre": "Sifted",
    "ok": true,
    "notas": 100,
-   "vigentes": 6,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -374,7 +374,7 @@
    "nombre": "Comisión Europea · AI Act",
    "ok": true,
    "notas": 100,
-   "vigentes": 3,
+   "vigentes": 2,
    "error": null
   },
   {
@@ -542,7 +542,7 @@
    "nombre": "Simon Willison",
    "ok": true,
    "notas": 30,
-   "vigentes": 17,
+   "vigentes": 18,
    "error": null
   },
   {
@@ -614,7 +614,7 @@
    "nombre": "gob.pe · MEF, PRODUCE, SUNAT, INEI",
    "ok": true,
    "notas": 100,
-   "vigentes": 14,
+   "vigentes": 12,
    "error": null
   },
   {
@@ -653,8 +653,8 @@
    "id": "larepublica-economia",
    "nombre": "La República · Economía",
    "ok": true,
-   "notas": 7,
-   "vigentes": 5,
+   "notas": 6,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -662,7 +662,7 @@
    "nombre": "Andina · Economía",
    "ok": true,
    "notas": 8,
-   "vigentes": 4,
+   "vigentes": 3,
    "error": null
   },
   {
@@ -678,7 +678,7 @@
    "nombre": "Expansión (México)",
    "ok": true,
    "notas": 45,
-   "vigentes": 16,
+   "vigentes": 18,
    "error": null
   },
   {
@@ -694,7 +694,7 @@
    "nombre": "Diario Financiero (Chile)",
    "ok": true,
    "notas": 100,
-   "vigentes": 19,
+   "vigentes": 20,
    "error": null
   },
   {
@@ -726,7 +726,7 @@
    "nombre": "Exame",
    "ok": true,
    "notas": 25,
-   "vigentes": 5,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -734,7 +734,7 @@
    "nombre": "InfoMoney",
    "ok": true,
    "notas": 10,
-   "vigentes": 4,
+   "vigentes": 3,
    "error": null
   },
   {
@@ -758,14 +758,14 @@
    "nombre": "BBC Mundo",
    "ok": true,
    "notas": 34,
-   "vigentes": 5,
+   "vigentes": 4,
    "error": null
   },
   {
    "id": "dw-es",
    "nombre": "DW en español",
    "ok": true,
-   "notas": 11,
+   "notas": 12,
    "vigentes": 0,
    "error": null
   },
@@ -781,8 +781,8 @@
    "id": "elpais-economia",
    "nombre": "El País · Economía",
    "ok": true,
-   "notas": 38,
-   "vigentes": 14,
+   "notas": 39,
+   "vigentes": 15,
    "error": null
   },
   {
@@ -790,7 +790,7 @@
    "nombre": "Reuters · Negocios",
    "ok": true,
    "notas": 100,
-   "vigentes": 24,
+   "vigentes": 25,
    "error": null
   },
   {
@@ -806,7 +806,7 @@
    "nombre": "Fortune",
    "ok": true,
    "notas": 10,
-   "vigentes": 3,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -885,8 +885,8 @@
    "id": "import-ai",
    "nombre": "Import AI (Jack Clark)",
    "ok": true,
-   "notas": 40,
-   "vigentes": 0,
+   "notas": 39,
+   "vigentes": 1,
    "error": null
   },
   {
