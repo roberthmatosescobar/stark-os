@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 // @ts-expect-error módulo JS de pruebas
 import { startServer, TEST_ARGOS_MAIL_TOKEN, TEST_ARGOS_BOT_TOKEN, TEST_ARGOS_CHAT } from '../server.mjs';
 // @ts-expect-error módulo JS de la herramienta de la laptop
-import { cuerpoPropio, listaAdjuntos } from '../../herramientas/argos-mail/clasificar.mjs';
+import { adjuntoUtil, cuerpoPropio, listaAdjuntos, mimeDe } from '../../herramientas/argos-mail/clasificar.mjs';
 import { preguntaDeCorreo } from '../../worker/argos-busqueda';
 
 let server: any;
@@ -141,3 +141,47 @@ describe('preguntas en JARVIS', () => {
     expect(server.ediciones.gemini.length).toBe(antes);
   });
 });
+
+describe('adjuntos: Office, descarga y envío por Telegram', () => {
+  const pdf = new TextEncoder().encode('%PDF-1.4 carta sintética %%EOF');
+  const shaPdf = createHash('sha256').update(pdf).digest('hex');
+  const docx = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4, 5, 6]);
+  const shaDocx = createHash('sha256').update(docx).digest('hex');
+  it('el lector acepta Word y Excel reales (no cualquier archivo con esa extensión)', () => {
+    expect(adjuntoUtil({ nombre: 'Anexo 1.docx', bytes: 10, contenido: docx })).toBe(true);
+    expect(adjuntoUtil({ nombre: 'Anexo 1.docx', bytes: 10, contenido: new Uint8Array([1, 2, 3, 4, 5]) })).toBe(false);
+    expect(adjuntoUtil({ nombre: 'foto.png', bytes: 10, contenido: docx })).toBe(false);
+    expect(mimeDe('Due Diligence.xlsx')).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  });
+  it('correos antiguos: se piden los que tienen Office sin guardar, se anotan y se suben', async () => {
+    // Como lo dejó un lector anterior (que solo guardaba PDF).
+    server.sql("UPDATE ar_correo_texto SET office = NULL WHERE correo_id = 'socio.uno@caene.org.pe|INBOX|4'");
+    expect((await mail('/api/argos-mail/sin-office', { buzon: 'socio.uno@caene.org.pe', carpeta: 'INBOX' })).body.uids).toContain(4);
+    const r = await mail('/api/argos-mail/adjuntos-correo', { buzon: 'socio.uno@caene.org.pe', carpeta: 'INBOX', uid: 4, adjuntos: [{ nombre: 'Aviso de privacidad.docx', bytes: docx.length, sha: shaDocx }] });
+    expect(r.body.adjuntos_faltantes).toEqual([shaDocx]);
+    await fetch(`${server.url}/api/argos-mail/archivo/${shaDocx}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${TEST_ARGOS_MAIL_TOKEN}`, 'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'X-Nombre': encodeURIComponent('Aviso de privacidad.docx') },
+      body: docx,
+    });
+    expect((await mail('/api/argos-mail/sin-office', { buzon: 'socio.uno@caene.org.pe', carpeta: 'INBOX' })).body.uids).not.toContain(4);
+    expect(server.sql(`SELECT mime FROM ar_archivo WHERE sha = '${shaDocx}'`)[0].mime).toContain('wordprocessingml');
+  });
+  it('el correo trae enlace para descargar y un botón que envía los archivos al chat', async () => {
+    await correo({ buzon: 'socio.uno@caene.org.pe', uid: 30, fecha: '2026-12-22T15:00:00Z', de_nombre: 'Ana Auditora', de_correo: 'ana@ey.test', asunto: 'Carta firmada de auspicio', texto: 'Adjunto la carta firmada.', adjuntos: [{ nombre: 'Carta firmada.pdf', bytes: pdf.length, mime: 'application/pdf', sha: shaPdf }], adjuntos_lista: [{ nombre: 'Carta firmada.pdf', bytes: pdf.length }] });
+    await fetch(`${server.url}/api/argos-mail/archivo/${shaPdf}`, { method: 'PUT', headers: { Authorization: `Bearer ${TEST_ARGOS_MAIL_TOKEN}`, 'Content-Type': 'application/pdf', 'X-Nombre': encodeURIComponent('Carta firmada.pdf') }, body: pdf });
+    const r = await preguntarBot('/correo EY carta firmada');
+    expect(r.text).toContain('Carta firmada.pdf</a>');
+    expect(r.text).toContain(`${shaPdf}?descargar=1">descargar</a>`);
+    const boton = r.reply_markup.inline_keyboard[0][0];
+    expect(boton.text).toBe('📎 Enviarme los adjuntos (1)');
+    const antes = delBot().length;
+    await bot({ callback_query: { id: 'x2', data: boton.callback_data, message: { chat: { id: Number(TEST_ARGOS_CHAT) } } } });
+    const doc = delBot().slice(antes).find((m: any) => m.metodo === 'sendDocument');
+    expect(doc.cuerpo.archivo).toBe('Carta firmada.pdf');
+    // El Word del correo antiguo ahora también tiene enlace.
+    const w = await preguntarBot('el correo de EY para llenar documentos');
+    expect(w.text).toContain('Aviso de privacidad.docx</a>');
+  });
+});
+

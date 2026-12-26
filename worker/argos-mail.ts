@@ -12,6 +12,17 @@ import { claveHilo, datosDeFirma, dominioEmpresa } from './argos-seguimiento';
 import { avisarArgos } from './argos-bot';
 
 const iso = () => new Date().toISOString();
+const MIMES: Record<string, string> = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+};
+const mimeDeNombre = (nombre: string) => MIMES[nombre.toLowerCase().split('.').pop() ?? ''] ?? 'application/pdf';
+const OFFICE_LIKE = ['.doc"', '.docx"', '.xls"', '.xlsx"', '.ppt"', '.pptx"'];
 const t = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 
 async function tokenValido(request: Request, env: Env): Promise<boolean> {
@@ -69,7 +80,7 @@ function filaTexto(id: string, b: Record<string, unknown>) {
   if (!texto && !lista.length) return null;
   return (env: Env) =>
     env.DB.prepare(
-      'INSERT INTO ar_correo_texto (correo_id, texto, adjuntos) VALUES (?,?,?) ON CONFLICT(correo_id) DO UPDATE SET texto = excluded.texto, adjuntos = excluded.adjuntos',
+      'INSERT INTO ar_correo_texto (correo_id, texto, adjuntos, office) VALUES (?,?,?,1) ON CONFLICT(correo_id) DO UPDATE SET texto = excluded.texto, adjuntos = excluded.adjuntos, office = 1',
     ).bind(id, texto, JSON.stringify(lista));
 }
 
@@ -206,7 +217,7 @@ export async function rutasArgosMail(request: Request, env: Env, path: string): 
       total,
       datos,
       nombre,
-      mime: 'application/pdf',
+      mime: mimeDeNombre(nombre),
       origen: 'correo',
       shaOriginal,
       bytesOriginal: shaOriginal ? Number(request.headers.get('X-Bytes-Original')) || null : null,
@@ -278,6 +289,55 @@ export async function rutasArgosMail(request: Request, env: Env, path: string): 
       .all<{ uid: number }>();
     return ok({ uids: r.results.map((x) => x.uid) });
   }
+  // Correos con Word, Excel o PowerPoint que ARGOS aún no guardó (leídos cuando solo se guardaban los PDF).
+  if (sub === '/sin-office' && request.method === 'POST') {
+    const b = await body();
+    const buzon = t(b.buzon, 120)?.toLowerCase();
+    const carpeta = t(b.carpeta, 200);
+    const limite = Math.min(500, Math.max(1, Number(b.limite) || 200));
+    if (!buzon || !carpeta) return error(400, 'invalid', 'private', 'Falta el buzón o la carpeta.');
+    const r = await env.DB.prepare(
+      `SELECT c.uid FROM ar_correo c JOIN ar_correo_texto x ON x.correo_id = c.id
+        WHERE c.buzon = ? AND c.carpeta = ? AND x.office IS NULL AND (${OFFICE_LIKE.map(() => 'lower(x.adjuntos) LIKE ?').join(' OR ')})
+        ORDER BY c.uid DESC LIMIT ?`,
+    )
+      .bind(buzon, carpeta, ...OFFICE_LIKE.map((e) => `%${e}%`), limite)
+      .all<{ uid: number }>();
+    return ok({ uids: r.results.map((x) => x.uid) });
+  }
+  // Adjuntos útiles de un correo que ARGOS ya tiene: se anotan y se devuelve cuáles faltan subir.
+  if (sub === '/adjuntos-correo' && request.method === 'POST') {
+    const b = await body();
+    const buzon = t(b.buzon, 120)?.toLowerCase();
+    const carpeta = t(b.carpeta, 200);
+    const uid = Number(b.uid);
+    if (!buzon || !carpeta || !Number.isInteger(uid) || uid < 1) return error(400, 'invalid', 'private', 'Correo incompleto.');
+    const id = `${buzon}|${carpeta}|${uid}`;
+    if (!(await env.DB.prepare('SELECT 1 FROM ar_correo WHERE id = ?').bind(id).first())) return ok({ adjuntos_faltantes: [] });
+    const adj = ((Array.isArray(b.adjuntos) ? b.adjuntos : []).slice(0, 30) as Record<string, unknown>[]).filter(
+      (a) => typeof a.sha === 'string' && /^[0-9a-f]{64}$/.test(a.sha) && t(a.nombre, 200),
+    );
+    const stmts = adj.map((a) =>
+      env.DB.prepare('INSERT INTO ar_correo_adjunto (correo_id, sha, nombre, mime, bytes) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING').bind(
+        id,
+        a.sha,
+        t(a.nombre, 200),
+        mimeDeNombre(String(a.nombre)),
+        Number.isFinite(Number(a.bytes)) ? Number(a.bytes) : null,
+      ),
+    );
+    stmts.push(env.DB.prepare('UPDATE ar_correo_texto SET office = 1 WHERE correo_id = ?').bind(id));
+    await env.DB.batch(stmts);
+    const shas = adj.map((a) => String(a.sha));
+    const ya = shas.length
+      ? new Set(
+          (await env.DB.prepare(`SELECT sha FROM ar_archivo WHERE completo = 1 AND sha IN (${shas.map(() => '?').join(',')})`).bind(...shas).all<{ sha: string }>()).results.map(
+            (r) => r.sha,
+          ),
+        )
+      : new Set<string>();
+    return ok({ adjuntos_faltantes: shas.filter((s) => !ya.has(s)) });
+  }
   if (sub === '/texto-correo' && request.method === 'POST') {
     const b = await body();
     const buzon = t(b.buzon, 120)?.toLowerCase();
@@ -293,7 +353,7 @@ export async function rutasArgosMail(request: Request, env: Env, path: string): 
     const validos = items
       .map((x, i) => [x, ids[i]] as const)
       .filter(([, id]) => existen.has(id))
-      .map(([x, id]) => (filaTexto(id, x) ?? ((e: Env) => e.DB.prepare("INSERT INTO ar_correo_texto (correo_id, texto, adjuntos) VALUES (?, NULL, '[]') ON CONFLICT(correo_id) DO NOTHING").bind(id)))(env));
+      .map(([x, id]) => (filaTexto(id, x) ?? ((e: Env) => e.DB.prepare("INSERT INTO ar_correo_texto (correo_id, texto, adjuntos, office) VALUES (?, NULL, '[]', 1) ON CONFLICT(correo_id) DO NOTHING").bind(id)))(env));
     if (validos.length) await env.DB.batch(validos);
     return ok({ guardados: validos.length });
   }

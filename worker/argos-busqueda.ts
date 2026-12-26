@@ -260,7 +260,9 @@ async function completar(env: Env, elegidos: (Fila & { buzones: string[] })[]): 
     const parte = elegidos.slice(i, i + 90);
     guardados.push(
       ...(
-        await env.DB.prepare(`SELECT correo_id, sha, nombre, bytes FROM ar_correo_adjunto WHERE correo_id IN (${parte.map(() => '?').join(',')})`)
+        await env.DB.prepare(
+          `SELECT a.correo_id, a.sha, a.nombre, a.bytes FROM ar_correo_adjunto a JOIN ar_archivo f ON f.sha = a.sha AND f.completo = 1 WHERE a.correo_id IN (${parte.map(() => '?').join(',')})`,
+        )
           .bind(...parte.map((f) => f.id))
           .all<{ correo_id: string; sha: string; nombre: string; bytes: number | null }>()
       ).results,
@@ -384,6 +386,15 @@ const nf = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 2, maximumFra
 const dinero = (c: number | null, moneda: string | null) => (c == null ? 'monto no indicado' : `${moneda === 'USD' ? 'US$' : 'S/'} ${nf.format(c / 100)}`);
 const urlArchivo = (env: Env, sha: string) => `${env.APP_URL ?? ''}/api/private/argos/archivo/${sha}`;
 
+/** Botones bajo un correo: recibir sus adjuntos aquí mismo (para descargarlos o reenviarlos) y leerlo completo. */
+export function botonesCorreo(c: CorreoHallado, largoMostrado = 1200) {
+  const guardados = c.adjuntos.filter((a) => a.sha).length;
+  const fila: { text: string; callback_data: string }[] = [];
+  if (guardados) fila.push({ text: `📎 Enviarme los adjuntos (${guardados})`, callback_data: `aj:${c.rid}` });
+  if (c.texto.length > largoMostrado) fila.push({ text: '📄 Correo completo', callback_data: `tx:${c.rid}` });
+  return fila.length ? [fila] : [];
+}
+
 /** Detalle de un correo. html = para Telegram; si no, texto plano (JARVIS). */
 export function detalleCorreo(c: CorreoHallado, env: Env, html: boolean, largo = 1500) {
   const b = (s: string) => (html ? `<b>${s}</b>` : s);
@@ -402,7 +413,12 @@ export function detalleCorreo(c: CorreoHallado, env: Env, html: boolean, largo =
     l.push('', b(`Adjuntos (${c.adjuntos.length}):`));
     for (const a of c.adjuntos.slice(0, 12)) {
       const url = a.sha ? urlArchivo(env, a.sha) : null;
-      l.push(html && url ? `• <a href="${url}">${esc(a.nombre)}</a>${kb(a.bytes)}` : `• ${a.nombre}${kb(a.bytes)}${url ? ` — ${url}` : ' — está en el correo'}`);
+      const falta = /\.(docx?|xlsx?|pptx?)$/i.test(a.nombre) ? ' — ARGOS lo guardará en la próxima lectura' : ' — está solo en el correo';
+      l.push(
+        html && url
+          ? `• <a href="${url}">${esc(a.nombre)}</a>${kb(a.bytes)} · <a href="${url}?descargar=1">descargar</a>`
+          : `• ${x(a.nombre)}${kb(a.bytes)}${url ? ` — ${url}` : falta}`,
+      );
     }
   } else l.push('', 'Sin adjuntos.');
   return l.join('\n');
@@ -519,7 +535,19 @@ export function lineasHilo(h: Hilo, env: Env, html: boolean): string[] {
 export function partir(lineas: string[], max = 3500) {
   const out: string[] = [];
   let actual = '';
-  for (const l of lineas) {
+  // Una línea más larga que el límite (un párrafo enorme) se corta en espacios.
+  const piezas = lineas.flatMap((l) => {
+    const out: string[] = [];
+    let resto = l;
+    while (resto.length > max) {
+      const corte = resto.lastIndexOf(' ', max) > max * 0.5 ? resto.lastIndexOf(' ', max) : max;
+      out.push(resto.slice(0, corte));
+      resto = resto.slice(corte).trimStart();
+    }
+    out.push(resto);
+    return out;
+  });
+  for (const l of piezas) {
     if (actual && actual.length + l.length + 1 > max) {
       out.push(actual);
       actual = '';

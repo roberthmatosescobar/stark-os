@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { simpleParser } from 'mailparser';
-import { adjuntoUtil, carpetasPermitidas, clasificar, cuerpoPropio, extracto, firma, listaAdjuntos } from './clasificar.mjs';
+import { adjuntoUtil, carpetasPermitidas, clasificar, cuerpoPropio, esPdf, extracto, firma, listaAdjuntos, mimeDe } from './clasificar.mjs';
 import { xmlsDeComprobantes } from './xml-comprobantes.mjs';
 import { aligerarPdf, seAligera } from './optimizar.mjs';
 import { carpetaDrive, hacerRespaldo, nuevaClave, restaurar, tocaRespaldo } from './respaldo.mjs';
@@ -202,7 +202,12 @@ async function sinLeerPorCarpeta(frame, carpetas) {
 
 /** Completa el texto de hasta `limite` correos ya guardados de esta carpeta. Devuelve cuántos revisó. */
 async function completarTextos(frame, correo, carpeta, todos, limite) {
-  const faltan = ((await api('POST', '/api/argos-mail/sin-texto', { buzon: correo, carpeta, limite }).catch(() => null))?.uids ?? []).filter((u) => todos.has(u));
+  const sinTexto = ((await api('POST', '/api/argos-mail/sin-texto', { buzon: correo, carpeta, limite }).catch(() => null))?.uids ?? []).filter((u) => todos.has(u));
+  // Correos ya leídos con Word, Excel o PowerPoint que antes no se guardaban.
+  const sinOffice = new Set(
+    ((await api('POST', '/api/argos-mail/sin-office', { buzon: correo, carpeta, limite }).catch(() => null))?.uids ?? []).filter((u) => todos.has(u) && !sinTexto.includes(u)),
+  );
+  const faltan = [...sinTexto, ...sinOffice].slice(0, limite);
   if (!faltan.length) return 0;
   let lote = [];
   let n = 0;
@@ -215,19 +220,37 @@ async function completarTextos(frame, correo, carpeta, todos, limite) {
       (async () => {
         const raw = await fuente(frame, carpeta, uid);
         await pausa(CONF.pausaMs ?? 300);
-        if (typeof raw !== 'string') return { uid };
+        if (typeof raw !== 'string') {
+          if (sinOffice.has(uid)) await api('POST', '/api/argos-mail/adjuntos-correo', { buzon: correo, carpeta, uid, adjuntos: [] }).catch(() => null);
+          return { uid };
+        }
         const m = await simpleParser(Buffer.from(raw, 'utf8'), { skipHtmlToText: false, skipTextLinks: true });
-        const adjuntos = (m.attachments ?? []).map((a) => ({ nombre: a.filename ?? '', bytes: a.size, enLinea: a.contentDisposition === 'inline' && !a.filename }));
+        const adjuntos = (m.attachments ?? []).map((a) => ({ nombre: a.filename ?? '', bytes: a.size, mime: a.contentType, enLinea: a.contentDisposition === 'inline' && !a.filename, contenido: a.content }));
+        // Adjuntos útiles que ARGOS aún no tiene (p. ej. los Word y Excel de correos leídos antes): se guardan ahora.
+        const utiles = adjuntos.filter(adjuntoUtil).map((a) => ({ ...a, mime: mimeDe(a.nombre), sha: createHash('sha256').update(a.contenido).digest('hex') }));
+        if (utiles.length || sinOffice.has(uid)) {
+          const r = await api('POST', '/api/argos-mail/adjuntos-correo', {
+            buzon: correo,
+            carpeta,
+            uid,
+            adjuntos: utiles.map(({ nombre, bytes, mime, sha }) => ({ nombre, bytes, mime, sha })),
+          }).catch(() => null);
+          for (const sha of r?.adjuntos_faltantes ?? []) {
+            const a = utiles.find((x) => x.sha === sha);
+            if (a && !(await subirArchivo(sha, a.contenido, a.nombre, a.mime))) log(`  no se pudo guardar «${a.nombre}»; se reintentará`);
+          }
+        }
         return { uid, texto: cuerpoPropio(m.text), adjuntos_lista: listaAdjuntos(adjuntos) };
       })(),
       pausa(MAX_POR_CORREO).then(() => null),
     ]).catch(() => null);
     n++;
-    if (item) lote.push(item);
+    // Los que solo faltaban por sus adjuntos de Office ya tienen su texto: no se reenvía.
+    if (item && !sinOffice.has(uid)) lote.push(item);
     if (lote.length >= 25) await enviar();
   }
   await enviar();
-  log(`  ${nombreCarpeta(carpeta)}: texto completado en ${n} correos anteriores`);
+  log(`  ${nombreCarpeta(carpeta)}: completados ${n} correos anteriores (texto o adjuntos de Office)`);
   return n;
 }
 
@@ -296,7 +319,7 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
             if (liviano) {
               r.aligeradas = (r.aligeradas ?? 0) + 1;
               utiles.push({ ...a, contenido: liviano, bytes: liviano.length, sha: createHash('sha256').update(liviano).digest('hex'), sha_original: sha, bytes_original: a.contenido.length });
-            } else utiles.push({ ...a, sha });
+            } else utiles.push({ ...a, mime: mimeDe(a.nombre), sha });
           }
           const res = await api('POST', '/api/argos-mail/mensaje', {
             buzon: correo,
@@ -334,7 +357,7 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
             const items = [];
             for (const sha of res.adjuntos_faltantes) {
               const a = utiles.find((x) => x.sha === sha);
-              const texto = a ? await Promise.race([textoPdf(a.contenido), pausa(30_000).then(() => null)]) : null;
+              const texto = a && esPdf(a.contenido) ? await Promise.race([textoPdf(a.contenido), pausa(30_000).then(() => null)]) : null;
               if (texto != null) items.push({ sha, texto });
             }
             if (items.length) await api('POST', '/api/argos-mail/texto', { items }).catch((e) => log('  no se pudo enviar el texto de un PDF:', e.message));
