@@ -11,6 +11,7 @@ import { COLUMNAS, type FilaArticulo } from './inteligencia';
 import { LIMITE_DIARIO, bloqueNota, gemini, sumarUso, usoDelDia } from './jarvis';
 import { revisarBorrador } from './ideas';
 import { avisarExpo, botExpoListo, type AccionesBot } from './expo-bot';
+import { capturar } from './captura';
 import { de, diaSemana, entero, fechaOk, hoyLima, iso, leerJson, lunesDe, pulir, sumarDias, t, ultimosMartes } from './expo-util';
 import { calidadBorrador, estadoMarca, promptCarrusel, rutasMarca, type Pilar } from './expo-marca';
 
@@ -952,6 +953,11 @@ export async function avisosExpo(env: Env, ahoraMs = Date.now()): Promise<string
 export function accionesExpo(env: Env): AccionesBot {
   const pieza = (id: number) => env.DB.prepare(`${SELECT_PIEZA} WHERE p.id = ?`).bind(id).first<Pieza>();
   return {
+    async capturar(texto) {
+      const c = await capturar(env, texto, 'telegram');
+      const nombre = { pendiente: 'pendiente', logro: 'logro', pregunta: 'pregunta de un gerente', idea: 'idea' }[c.tipo];
+      return `Capturado como ${nombre}: «${c.titulo}». Confírmalo en tu bandeja: ${env.APP_URL}/capturar`;
+    },
     async publicar(id) {
       const p = await pieza(id);
       if (!p) return 'Esa pieza ya no existe.';

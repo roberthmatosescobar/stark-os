@@ -54,6 +54,7 @@ Te escribo los lunes y jueves con tu borrador listo para copiar, te recuerdo la 
 
 Comandos:
 /semana: cómo vas esta semana
+/captura (o cualquier texto): lo guardo en tu bandeja de STARK OS para que lo confirmes
 /comente: anota un comentario que hiciste
 /ayuda: este mensaje
 
@@ -67,6 +68,7 @@ export type AccionesBot = {
   comentar: (personaId: number | null) => Promise<string>;
   resultados: (id: number, n: number[]) => Promise<string>;
   semana: () => Promise<string>;
+  capturar: (texto: string) => Promise<string>;
 };
 
 export async function procesarExpo(env: Env, u: any, acciones: AccionesBot): Promise<void> {
@@ -101,6 +103,9 @@ export async function procesarExpo(env: Env, u: any, acciones: AccionesBot): Pro
   }
   if (/^\/semana/i.test(texto)) return void (await enviar(env, await acciones.semana()));
   if (/^\/comente|^coment[eé]/i.test(texto)) return void (await enviar(env, await acciones.comentar(null)));
+  // Captura rápida: cualquier otro texto va a tu bandeja de STARK OS, con /captura o sin él.
+  const nota = texto.replace(/^\/captura\s*/i, '').trim();
+  if (nota.length >= 2 && (!texto.startsWith('/') || /^\/captura\b/i.test(texto))) return void (await enviar(env, await acciones.capturar(nota)));
   await enviar(env, AYUDA);
 }
 

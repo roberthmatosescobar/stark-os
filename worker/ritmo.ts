@@ -86,6 +86,7 @@ async function ajustes(env: Env) {
   const a = Object.fromEntries(filas.results.map((f) => [f.clave, f.valor]));
   return {
     hora_briefing: horaOk(a.hora_briefing) ?? HORA_BRIEFING_BASE,
+    hora_cierre: horaOk(a.hora_cierre) ?? '23:30',
     disponibilidad: { ...DISPONIBILIDAD_BASE, ...leer<Partial<Disponibilidad>>(a.disponibilidad, {}) } as Disponibilidad,
     rutina: leer<Paso[]>(a.rutina, RUTINA_BASE),
     calendario_version: a.calendario_version ?? '1',
@@ -298,7 +299,7 @@ export async function rutasRitmo(request: Request, env: Env, path: string): Prom
         metas: leer<Meta[]>(dia.metas, []),
         tarjetas: leer<Tarjeta[]>(dia.briefing, []),
         util: leer<Record<string, number>>(dia.util, {}),
-        ajustes: { hora_briefing: a.hora_briefing, disponibilidad: a.disponibilidad },
+        ajustes: { hora_briefing: a.hora_briefing, hora_cierre: a.hora_cierre, disponibilidad: a.disponibilidad },
         calendario_url: `${env.APP_URL}/api/calendario/${await claveCalendario(env, a.calendario_version)}.ics`,
       },
       { surface: 'private' },
@@ -375,6 +376,11 @@ export async function rutasRitmo(request: Request, env: Env, path: string): Prom
       const h = horaOk(b.hora_briefing);
       if (!h) return mal('La hora debe tener el formato HH:MM.');
       await guardarAjuste(env, 'hora_briefing', h);
+    }
+    if ('hora_cierre' in b) {
+      const h = horaOk(b.hora_cierre);
+      if (!h) return mal('La hora del cierre debe tener el formato HH:MM.');
+      await guardarAjuste(env, 'hora_cierre', h);
     }
     if ('disponibilidad' in b) {
       const d = (b.disponibilidad ?? {}) as Record<string, unknown>;

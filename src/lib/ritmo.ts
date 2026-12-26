@@ -13,7 +13,7 @@ export type Ritmo = {
   metas: Meta[];
   tarjetas: Tarjeta[];
   util: Record<string, number>;
-  ajustes: { hora_briefing: string; disponibilidad: Disponibilidad };
+  ajustes: { hora_briefing: string; hora_cierre?: string; disponibilidad: Disponibilidad };
   calendario_url: string;
 };
 
@@ -28,7 +28,7 @@ export const ritmoApi = {
   meta: (tipo: TipoMeta, cambio: { texto?: string; hecha?: boolean }) => api.request<Ritmo>(`${B}/meta/${tipo}`, 'PUT', cambio),
   util: (tarjeta: string, util: 1 | -1) => api.post<Ritmo>(`${B}/util`, { tarjeta, util }),
   actualizar: () => api.post<Ritmo>(`${B}/actualizar`),
-  ajustes: (cambio: { hora_briefing?: string; disponibilidad?: Partial<Disponibilidad>; rutina?: { titulo: string; minutos: number }[] }) =>
+  ajustes: (cambio: { hora_briefing?: string; hora_cierre?: string; disponibilidad?: Partial<Disponibilidad>; rutina?: { titulo: string; minutos: number }[] }) =>
     api.request<Ritmo>(`${B}/ajustes`, 'PUT', cambio),
   renovarCalendario: () => api.post<Ritmo>(`${B}/calendario/renovar`),
 };

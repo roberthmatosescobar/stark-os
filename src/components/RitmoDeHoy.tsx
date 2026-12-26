@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Link } from '../lib/router';
 import { ApiError } from '../lib/api';
 import { COLOR_NIVEL, NOMBRE_META, ritmoApi, type Meta, type Ritmo } from '../lib/ritmo';
+import { capturaApi } from '../lib/captura';
 
 const caja = 'mt-4 rounded-2xl border border-white/10 bg-surface p-4';
 const titulo = 'text-[12px] font-semibold uppercase tracking-[0.14em] text-muted';
@@ -61,7 +62,12 @@ export function RitmoDeHoy() {
   const [r, setR] = useState<Ritmo | null>(null);
   const [estado, setEstado] = useState<'cargando' | 'ok' | 'sin_sesion' | 'error'>('cargando');
   const [aviso, setAviso] = useState('');
+  const [porConfirmar, setPorConfirmar] = useState(0);
   useEffect(() => {
+    capturaApi
+      .bandeja()
+      .then((b) => setPorConfirmar(b.pendientes.length))
+      .catch(() => undefined);
     ritmoApi
       .estado()
       .then((d) => (setR(d), setEstado('ok')))
@@ -110,6 +116,21 @@ export function RitmoDeHoy() {
             Mañana completa{r.rutina.racha > 1 ? ` · ${r.rutina.racha} días seguidos` : ''}.
           </p>
         )
+      )}
+
+      {(porConfirmar > 0 || horaLima() >= 20) && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {porConfirmar > 0 && (
+            <Link to="/capturar" className="inline-flex min-h-11 items-center rounded-full border border-accent/50 px-4 text-[14px] font-medium text-accent">
+              Bandeja: {porConfirmar} por confirmar
+            </Link>
+          )}
+          {horaLima() >= 20 && (
+            <Link to="/cierre" className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-[14px] font-semibold text-bg">
+              Cierra tu día
+            </Link>
+          )}
+        </div>
       )}
 
       <section aria-label="Tus tres metas" className={caja}>

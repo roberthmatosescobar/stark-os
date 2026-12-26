@@ -54,6 +54,21 @@ export function Personal() {
         </Link>
       </Grupo>
 
+      <Grupo titulo="Tus logros">
+        <Link to="/explorar/bitacora" className={tarjeta}>
+          <h3 className="font-display text-[20px] font-semibold leading-snug">Bitácora de logros</h3>
+          <p className="mt-1 text-[14px] text-muted">Lo que hiciste, por mes y por frente, con fecha y prueba.</p>
+        </Link>
+        <Link to="/capturar" className={`${tarjeta} mt-2.5`}>
+          <h3 className="text-[16px] font-medium">Bandeja de captura</h3>
+          <p className="mt-0.5 text-[14px] text-muted">Lo que anotaste al vuelo o en el cierre, esperando tu confirmación.</p>
+        </Link>
+        <Link to="/cierre" className={`${tarjeta} mt-2.5`}>
+          <h3 className="text-[16px] font-medium">Cierra tu día</h3>
+          <p className="mt-0.5 text-[14px] text-muted">Dos minutos por voz o por escrito: logros de hoy y pendientes de mañana.</p>
+        </Link>
+      </Grupo>
+
       <Grupo titulo="Tu semana">
         <Link to="/revision" className={destacada}>
           <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Revisión semanal</p>
