@@ -8,7 +8,8 @@ import { calcular, soles, alMismoCorte } from './argos-calculo';
 import { hoyLima, seguimiento } from './argos';
 import { tocaAvisar } from './argos-seguimiento';
 import { cobranza, cobroDeGrupo } from './argos-cobranza-db';
-import { buscarCorreos, correoPorRid, detalleCorreo, hiloOrganizacion, lineasHilo, partir, preguntaDeCorreo, preguntaDeHilo, textoBusqueda } from './argos-busqueda';
+import { leerPartes } from './argos-almacen';
+import { botonesCorreo, buscarCorreos, correoPorRid, detalleCorreo, hiloOrganizacion, lineasHilo, partir, preguntaDeCorreo, preguntaDeHilo, textoBusqueda } from './argos-busqueda';
 
 const listo = (env: Env) => Boolean(env.ARGOS_TELEGRAM_TOKEN);
 const nf = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 });
@@ -38,6 +39,24 @@ export async function claveArgosBot(token: string): Promise<string> {
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '');
+}
+
+/** Envía un archivo guardado en ARGOS como documento de Telegram (hasta 45 MB). */
+async function enviarDocumento(env: Env, sha: string, pie: string): Promise<boolean> {
+  if (!env.ARGOS_TELEGRAM_TOKEN || !env.ARGOS_TELEGRAM_CHAT) return false;
+  const a = await env.DB.prepare('SELECT nombre, mime, bytes, almacen FROM ar_archivo WHERE sha = ? AND completo = 1').bind(sha).first<{ nombre: string; mime: string; bytes: number; almacen: number | null }>();
+  if (!a || a.bytes > 45 * 1024 * 1024) return false;
+  try {
+    const datos = await leerPartes(env, sha, a.almacen, a.bytes);
+    const fd = new FormData();
+    fd.append('chat_id', String(env.ARGOS_TELEGRAM_CHAT));
+    fd.append('document', new Blob([datos], { type: a.mime || 'application/octet-stream' }), a.nombre);
+    if (pie) fd.append('caption', pie.slice(0, 900));
+    const r = await fetch(`${env.TELEGRAM_API ?? 'https://api.telegram.org'}/bot${env.ARGOS_TELEGRAM_TOKEN}/sendDocument`, { method: 'POST', body: fd });
+    return r.ok;
+  } catch {
+    return false;
+  }
 }
 
 const enviar = (env: Env, texto: string, botones?: unknown[][]) =>
@@ -196,10 +215,22 @@ async function procesar(env: Env, u: any) {
   if (chat !== String(env.ARGOS_TELEGRAM_CHAT)) return; // solo el dueño
   if (cb) {
     await api(env, 'answerCallbackQuery', { callback_query_id: cb.id });
-    const co = String(cb.data ?? '').match(/^co:(\d{1,12})$/);
+    const co = String(cb.data ?? '').match(/^(co|aj|tx):(\d{1,12})$/);
     if (co) {
-      const c = await correoPorRid(env, Number(co[1]));
-      await enviar(env, c ? detalleCorreo(c, env, true) : 'Ese correo ya no está en ARGOS.');
+      const c = await correoPorRid(env, Number(co[2]));
+      if (!c) return void (await enviar(env, 'Ese correo ya no está en ARGOS.'));
+      if (co[1] === 'co') return void (await enviar(env, detalleCorreo(c, env, true), botonesCorreo(c)));
+      if (co[1] === 'tx') {
+        for (const parte of partir(detalleCorreo(c, env, true, 8000).split('\n'), 3800)) await enviar(env, parte);
+        return;
+      }
+      // Los adjuntos guardados, como archivos de Telegram: se pueden abrir, descargar y reenviar desde el chat.
+      const guardados = c.adjuntos.filter((a) => a.sha).slice(0, 10);
+      let fallos = 0;
+      for (const a of guardados) if (!(await enviarDocumento(env, a.sha!, c.asunto ?? ''))) fallos++;
+      const solo = c.adjuntos.filter((a) => !a.sha).length;
+      if (fallos || solo)
+        await enviar(env, [fallos ? `No pude enviar ${fallos} archivo(s); ábrelos con el enlace del correo.` : '', solo ? `${solo} adjunto(s) siguen solo en el correo.` : ''].filter(Boolean).join(' '));
       return;
     }
     const g = String(cb.data ?? '').match(/^org:([A-Za-z0-9-]{1,40})$/);
@@ -235,7 +266,7 @@ async function procesar(env: Env, u: any) {
     const consulta = cq ? cq[2] : txt;
     const r = consulta.trim().length >= 2 ? await buscarCorreos(env, consulta) : null;
     if (!r) return void (await enviar(env, 'Dime de quién o de qué: por ejemplo «/correo EY», «/correo DRU becarios» o «¿qué me escribió Hunt sobre la factura?».'));
-    const botones = r.correos.slice(1).map((c) => [{ text: `${c.fecha.slice(8, 10)}/${c.fecha.slice(5, 7)} · ${(c.asunto || '(sin asunto)').slice(0, 45)}`, callback_data: `co:${c.rid}` }]);
+    const botones = [...(r.correos[0] ? botonesCorreo(r.correos[0]) : []), ...r.correos.slice(1).map((c) => [{ text: `${c.fecha.slice(8, 10)}/${c.fecha.slice(5, 7)} · ${(c.asunto || '(sin asunto)').slice(0, 45)}`, callback_data: `co:${c.rid}` }])];
     return void (await enviar(env, textoBusqueda(r, env, true), botones));
   }
   const q = txt.replace(/^\/empresa(@\w+)?\s*/, '');

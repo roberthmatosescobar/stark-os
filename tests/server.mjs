@@ -198,7 +198,14 @@ function servirEdiciones(port) {
         .on('data', (d) => (cuerpo += d))
         .on('end', () => {
           const metodo = req.url.split('/').pop();
-          estado.telegram.push({ url: req.url, metodo, cuerpo: JSON.parse(cuerpo || '{}') });
+          let datos;
+          try {
+            datos = JSON.parse(cuerpo || '{}');
+          } catch {
+            // Archivo enviado (multipart): se anota el nombre del documento.
+            datos = { multipart: true, archivo: (cuerpo.match(/filename="([^"]+)"/) || [])[1] ?? null, bytes: cuerpo.length };
+          }
+          estado.telegram.push({ url: req.url, metodo, cuerpo: datos });
           if (estado.telegramModo === 'error') return res.writeHead(502).end('{}');
           res
             .writeHead(200, { 'Content-Type': 'application/json' })

@@ -36,8 +36,26 @@ export function etiquetas(texto) {
 
 // Solo PDF (facturas, OC, HES, contratos, constancias): ni fotos, ni videos, ni otros archivos.
 const ADJUNTO_UTIL = /\.pdf$/i;
-const esPdf = (c) => !c || (c.length > 4 && c[0] === 0x25 && c[1] === 0x50 && c[2] === 0x44 && c[3] === 0x46); // «%PDF»
-export const adjuntoUtil = (a) => ADJUNTO_UTIL.test(a.nombre ?? '') && esPdf(a.contenido) && a.bytes > 0 && a.bytes <= 25 * 1024 * 1024 && !a.enLinea;
+// Formatos de Office (formularios para llenar, contratos en Word, cuadros en Excel): se guardan tal cual, hasta 15 MB.
+const OFFICE = /\.(docx?|xlsx?|pptx?)$/i;
+export const esPdf = (c) => !c || (c.length > 4 && c[0] === 0x25 && c[1] === 0x50 && c[2] === 0x44 && c[3] === 0x46); // «%PDF»
+// Office moderno es un ZIP («PK\x03\x04»); el antiguo (.doc/.xls/.ppt), un contenedor OLE (D0 CF 11 E0).
+const esOffice = (c) => !c || (c.length > 4 && ((c[0] === 0x50 && c[1] === 0x4b && c[2] === 0x03 && c[3] === 0x04) || (c[0] === 0xd0 && c[1] === 0xcf && c[2] === 0x11 && c[3] === 0xe0)));
+export const adjuntoUtil = (a) =>
+  !a.enLinea &&
+  a.bytes > 0 &&
+  ((ADJUNTO_UTIL.test(a.nombre ?? '') && esPdf(a.contenido) && a.bytes <= 25 * 1024 * 1024) || (OFFICE.test(a.nombre ?? '') && esOffice(a.contenido) && a.bytes <= 15 * 1024 * 1024));
+const MIMES = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+};
+/** Tipo del archivo por su extensión (lo que diga el correo no siempre es exacto). */
+export const mimeDe = (nombre) => MIMES[String(nombre ?? '').toLowerCase().split('.').pop()] ?? 'application/octet-stream';
 
 /**
  * m: { carpeta, env, de, para[], cc[], asunto, texto, adjuntos[{nombre,bytes,enLinea}], cabeceras{} }

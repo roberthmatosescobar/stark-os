@@ -48,3 +48,11 @@ Cuando un correo trae el XML de una factura o nota de crédito (suelto o dentro 
   los correos de **todos los buzones** con cualquier persona de esa empresa (por dominio y por sus contactos en ARGOS),
   con quién escribió a quién, de qué trató, sus adjuntos y la etapa (propuesta, documentos, contrato, OC, factura, pago),
   más las facturas y abonos registrados en ARGOS.
+
+## Adjuntos de Office y descarga (0.48)
+
+- Además de los PDF, ARGOS guarda los **Word, Excel y PowerPoint** de los correos empresariales (hasta 15 MB cada uno),
+  comprobando que de verdad sean archivos de Office. Los de correos ya leídos se completan solos, de a pocos.
+- En el bot de ARGOS, cada correo trae «descargar» junto a cada archivo y el botón **📎 Enviarme los adjuntos**:
+  el bot te manda los archivos al chat, desde donde puedes abrirlos, guardarlos o reenviarlos.
+- El botón **📄 Correo completo** muestra el texto entero cuando es largo.
