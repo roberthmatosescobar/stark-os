@@ -102,16 +102,19 @@ async function entender(env: Env, consulta: string): Promise<Entendido> {
   const grupos = new Set<string>();
   const dominios = new Set<string>();
   const usadas: string[] = [];
+  // Se normaliza una sola vez (el Worker gratuito tiene poco tiempo de CPU por consulta).
+  const nombresN = nombres.map((o) => ({ grupo: o.grupo, palabras: norm(o.nombre).split(/[^a-z0-9ñ]+/).filter(Boolean), sigla: sigla(o.nombre) }));
+  const domOrgN = dominiosOrg.results.map((x) => ({ grupo: x.grupo, d: norm(x.dominio), et: etiquetas(x.dominio) }));
+  const domCorreoN = dominiosCorreo.results.map((x) => ({ d: norm(x.dominio), et: etiquetas(x.dominio) }));
   for (const tk of tokens) {
     const g = new Set<string>();
     const d = new Set<string>();
-    for (const o of nombres) {
-      const palabras = norm(o.nombre).split(/[^a-z0-9ñ]+/).filter(Boolean);
-      if (tk.length >= 2 && tk.length <= 5 && sigla(o.nombre) === tk) g.add(o.grupo);
-      else if (tk.length >= 3 && !GENERICAS.has(tk) && palabras.includes(tk)) g.add(o.grupo);
+    for (const o of nombresN) {
+      if (tk.length >= 2 && tk.length <= 5 && o.sigla === tk) g.add(o.grupo);
+      else if (tk.length >= 3 && !GENERICAS.has(tk) && o.palabras.includes(tk)) g.add(o.grupo);
     }
-    for (const x of dominiosOrg.results) if (etiquetas(x.dominio).includes(tk) || norm(x.dominio) === tk) g.add(x.grupo);
-    for (const x of dominiosCorreo.results) if (etiquetas(x.dominio).includes(tk) || norm(x.dominio) === tk || tk.endsWith(`@${norm(x.dominio)}`)) d.add(norm(x.dominio));
+    for (const x of domOrgN) if (x.et.includes(tk) || x.d === tk) g.add(x.grupo);
+    for (const x of domCorreoN) if (x.et.includes(tk) || x.d === tk || tk.endsWith(`@${x.d}`)) d.add(x.d);
     // Una palabra que calza con demasiadas empresas o dominios no identifica a ninguna: queda como palabra clave.
     const okG = g.size > 0 && g.size <= 6;
     const okD = d.size > 0 && d.size <= 12;
@@ -171,81 +174,82 @@ type Fila = {
   message_id: string | null;
   n_adj: number;
 };
-const COLUMNAS = `c.rowid rid, c.id, c.buzon, c.direccion, c.fecha, c.de_nombre, c.de_correo, c.para, c.asunto, c.extracto, c.responsable, c.etiquetas, c.masivo, c.message_id,
-  substr(x.texto, 1, 4000) texto, x.adjuntos, (SELECT COUNT(*) FROM ar_correo_adjunto a WHERE a.correo_id = c.id) n_adj`;
-const CAMPOS = ['c.asunto', 'c.extracto', 'x.texto', 'x.adjuntos', 'c.de_nombre', 'c.de_correo', 'c.para', 'c.responsable'];
+const columnas = (largo: number) => `c.rowid rid, c.id, c.buzon, c.direccion, c.fecha, c.de_nombre, c.de_correo, c.para, c.asunto, c.extracto, c.responsable, c.etiquetas, c.masivo, c.message_id,
+  substr(x.texto, 1, ${largo}) texto, x.adjuntos, (SELECT COUNT(*) FROM ar_correo_adjunto a WHERE a.correo_id = c.id) n_adj`;
+
+// Los valores van escritos en la consulta (D1 admite como máximo 100 parámetros). Solo pasan valores con caracteres
+// seguros; cualquier otro se descarta, así que nunca puede colarse una comilla.
+const lit = (v: string, re: RegExp) => (re.test(v) ? `'${v}'` : null);
+const SEGURO_DOMINIO = /^[a-z0-9.-]{1,120}$/;
+const SEGURO_CORREO = /^[a-z0-9._+-]{1,80}@[a-z0-9.-]{1,120}$/;
+const SEGURO_GRUPO = /^[A-Za-z0-9_-]{1,40}$/;
+const SEGURO_LIKE = /^[a-z0-9ñ@._%-]{1,140}$/;
+const lista = (vals: (string | null)[]) => vals.filter((v): v is string => !!v).join(',');
 
 function filtroEntidad(e: Entendido) {
   const partes: string[] = [];
-  const args: unknown[] = [];
-  if (e.grupos.length) {
-    partes.push(`c.grupo IN (${e.grupos.map(() => '?').join(',')})`);
-    args.push(...e.grupos);
-  }
-  if (e.dominios.length) {
-    partes.push(`c.dominio IN (${e.dominios.map(() => '?').join(',')})`);
-    args.push(...e.dominios);
+  const grupos = lista(e.grupos.map((g) => lit(g, SEGURO_GRUPO)));
+  if (grupos) partes.push(`c.grupo IN (${grupos})`);
+  const doms = e.dominios.filter((d) => SEGURO_DOMINIO.test(d));
+  if (doms.length) {
+    partes.push(`c.dominio IN (${lista(doms.map((d) => lit(d, SEGURO_DOMINIO)))})`);
     // También los correos con copia a alguien de ese dominio (p. ej. la respuesta de un socio con la empresa en copia).
-    for (const d of e.dominios) {
-      partes.push('c.de_correo LIKE ? OR c.para LIKE ?');
-      args.push(`%@${d}`, `%@${d}"%`);
-    }
+    for (const d of doms) partes.push(`c.de_correo LIKE '%@${d}' OR c.para LIKE '%@${d}"%'`);
   }
-  if (e.contactos.length) {
-    partes.push(`c.de_correo IN (${e.contactos.map(() => '?').join(',')})`);
-    args.push(...e.contactos);
-    for (const c of e.contactos) {
-      partes.push('c.para LIKE ?');
-      args.push(`%"${c}"%`);
-    }
+  const contactos = e.contactos.filter((x) => SEGURO_CORREO.test(x));
+  if (contactos.length) {
+    partes.push(`c.de_correo IN (${lista(contactos.map((x) => lit(x, SEGURO_CORREO)))})`);
+    for (const x of contactos) partes.push(`c.para LIKE '%"${x}"%'`);
   }
-  return partes.length ? { sql: `(${partes.join(' OR ')})`, args } : null;
+  return partes.length ? { sql: `(${partes.join(' OR ')})`, args: [] as unknown[] } : null;
 }
 const filtroAnio = (anio: number | null) => (anio ? { sql: 'c.fecha >= ? AND c.fecha < ?', args: [`${anio}-01-01`, `${anio + 1}-01-01`] } : null);
-function condicionPalabra(p: string) {
-  const partes = variantes(p).map((v) => {
-    const l = like(v);
-    return {
-      sql: `${CAMPOS.map((c) => `${c} LIKE ?`).join(' OR ')} OR EXISTS (SELECT 1 FROM ar_correo_adjunto a WHERE a.correo_id = c.id AND a.nombre LIKE ?)`,
-      args: [...CAMPOS.map(() => l), l],
-    };
-  });
-  return { sql: `(${partes.map((x) => x.sql).join(' OR ')})`, args: partes.flatMap((x) => x.args) };
+
+/** Expresiones SQL de una palabra (con sus sinónimos): dónde aparece. Todo se calcula en la base, no en el Worker. */
+function aciertos(p: string) {
+  const pats = variantes(p)
+    .map((v) => like(v))
+    .filter((l) => SEGURO_LIKE.test(l));
+  const o = (campos: string[]) => (pats.length ? `(${pats.flatMap((l) => campos.map((c) => `${c} LIKE '${l}'`)).join(' OR ')})` : '0');
+  const enAsunto = o(['c.asunto']);
+  const enCuerpo = o(['x.texto', 'c.extracto']);
+  const enAdj = pats.length
+    ? `(${o(['x.adjuntos'])} OR EXISTS (SELECT 1 FROM ar_correo_adjunto a WHERE a.correo_id = c.id AND (${pats.map((l) => `a.nombre LIKE '${l}'`).join(' OR ')})))`
+    : '0';
+  const enGente = o(['c.de_nombre', 'c.de_correo', 'c.para', 'c.responsable']);
+  return {
+    calza: `(CASE WHEN ${enAsunto} OR ${enCuerpo} OR ${enAdj} OR ${enGente} THEN 1 ELSE 0 END)`,
+    peso: `(CASE WHEN ${enAsunto} THEN 3 ELSE 0 END + CASE WHEN ${enCuerpo} THEN 2 ELSE 0 END + CASE WHEN ${enAdj} THEN 2 ELSE 0 END + CASE WHEN ${enGente} THEN 1 ELSE 0 END)`,
+  };
 }
 
-const ocurrencias = (hay: string, p: string) => {
-  if (p.length <= 3) return (hay.match(new RegExp(`(^|[^a-z0-9ñ])${p}([^a-z0-9ñ]|$)`, 'g')) ?? []).length;
-  let n = 0;
-  for (let i = hay.indexOf(p); i >= 0 && n < 9; i = hay.indexOf(p, i + p.length)) n++;
-  return n;
-};
+type Liviana = { rid: number; id: string; buzon: string; fecha: string; masivo: number; message_id: string | null; cz: number };
 
-/** Relevancia: cuántas palabras calzan (lo principal), cuántas veces y dónde; adjuntos y correos originales desempatan. */
-function puntaje(f: Fila, palabras: string[]) {
-  const asunto = norm(f.asunto ?? '');
-  const cuerpo = norm(`${f.texto ?? ''} ${f.extracto ?? ''}`);
-  const adj = norm(f.adjuntos ?? '');
-  const gente = norm(`${f.de_nombre ?? ''} ${f.de_correo ?? ''} ${f.para ?? ''} ${f.responsable ?? ''}`);
-  let calzan = 0;
-  let peso = 0;
-  for (const p of palabras) {
-    const suma = (hay: string) => variantes(p).reduce((n, v) => n + ocurrencias(hay, v), 0);
-    const a = suma(asunto),
-      c = suma(cuerpo),
-      d = suma(adj),
-      g = suma(gente);
-    if (a + c + d + g) calzan++;
-    peso += a * 3 + Math.min(c, 4) + d * 2 + g;
-  }
-  const conAdjuntos = (f.n_adj || 0) > 0 || (!!f.adjuntos && f.adjuntos !== '[]');
-  // Lo reciente pesa más: un correo de hace dos años solo gana si calza claramente mejor.
-  const anios = Math.max(0, (Date.now() - Date.parse(f.fecha)) / (365 * 864e5));
-  const total = calzan * 4 + peso + (conAdjuntos ? 1.5 : 0) - (/^\s*(re|rv|fw|fwd)\s*:/i.test(f.asunto ?? '') ? 0.5 : 0) - anios * 3;
-  return { calzan, peso: total };
+/**
+ * Candidatos ordenados por relevancia, calculada en D1: cuántas palabras calzan (lo principal), dónde aparecen,
+ * si trae adjuntos, si es el original o una respuesta, y su antigüedad (lo de hace dos años solo gana si calza claramente mejor).
+ */
+async function candidatos(env: Env, conds: { sql: string; args: unknown[] }[], palabras: string[], minimo: number, limite = 60) {
+  const ac = palabras.map(aciertos);
+  const cz = ac.length ? ac.map((x) => x.calza).join(' + ') : '0';
+  const ps = ac.length ? ac.map((x) => x.peso).join(' + ') : '0';
+  const extra = `(CASE WHEN (x.adjuntos IS NOT NULL AND x.adjuntos != '[]') OR EXISTS (SELECT 1 FROM ar_correo_adjunto a WHERE a.correo_id = c.id) THEN 1.5 ELSE 0 END)
+    - (CASE WHEN c.asunto LIKE 're:%' OR c.asunto LIKE 'rv:%' OR c.asunto LIKE 'fw%' THEN 0.5 ELSE 0 END)
+    - (julianday('now') - julianday(c.fecha)) / 365.0 * 3`;
+  const where = [...conds.map((c) => c.sql), ...(minimo > 0 ? [`(${cz}) >= ${Math.floor(minimo)}`] : [])].join(' AND ') || '1';
+  const orden = ac.length ? `c.masivo ASC, puntos DESC, c.fecha DESC` : `c.masivo ASC, c.fecha DESC`;
+  const r = await env.DB.prepare(
+    `SELECT c.rowid rid, c.id, c.buzon, c.fecha, c.masivo, c.message_id, (${cz}) cz, ((${cz}) * 4 + ${ps} + ${extra}) puntos
+       FROM ar_correo c LEFT JOIN ar_correo_texto x ON x.correo_id = c.id
+      WHERE ${where} ORDER BY ${orden} LIMIT ?`,
+  )
+    .bind(...conds.flatMap((c) => c.args), limite)
+    .all<Liviana>();
+  return r.results;
 }
 
-async function filas(env: Env, conds: { sql: string; args: unknown[] }[], limite: number, orden = 'c.fecha DESC') {
-  const r = await env.DB.prepare(`SELECT ${COLUMNAS} FROM ar_correo c LEFT JOIN ar_correo_texto x ON x.correo_id = c.id WHERE ${conds.map((c) => c.sql).join(' AND ') || '1'} ORDER BY ${orden} LIMIT ?`)
+async function filas(env: Env, conds: { sql: string; args: unknown[] }[], limite: number, orden = 'c.fecha DESC', largo = 8000) {
+  const r = await env.DB.prepare(`SELECT ${columnas(largo)} FROM ar_correo c LEFT JOIN ar_correo_texto x ON x.correo_id = c.id WHERE ${conds.map((c) => c.sql).join(' AND ') || '1'} ORDER BY ${orden} LIMIT ?`)
     .bind(...conds.flatMap((c) => c.args), limite)
     .all<Fila>();
   return r.results;
@@ -307,44 +311,47 @@ async function completar(env: Env, elegidos: (Fila & { buzones: string[] })[]): 
 
 const leidoHasta = async (env: Env) => (await env.DB.prepare("SELECT MAX(fin) fin FROM ar_mail_corrida WHERE estado = 'ok'").first<{ fin: string | null }>())?.fin ?? null;
 
-/** Busca en los correos de ARGOS: primero la organización (si se nombra) y luego lo más relevante para tus palabras. */
 export async function buscarCorreos(env: Env, consulta: string, max = 5): Promise<Busqueda | null> {
   const e = await entender(env, consulta);
   const ent = filtroEntidad(e);
   if (!ent && !e.palabras.length) return null;
   const anio = filtroAnio(e.anio);
-  const extra = anio ? [anio] : [];
-  let lista: Fila[];
+  const conds = [...(ent ? [ent] : []), ...(anio ? [anio] : [])];
+  const n = e.palabras.length;
+  let lista: Liviana[];
   let parcial = false;
   if (ent) {
-    // Todos los correos con esa organización (hasta 400, los más recientes) y se ordenan por relevancia en memoria.
-    lista = await filas(env, [ent, ...extra], 400);
+    lista = await candidatos(env, conds, e.palabras, 0);
+    if (n) parcial = !lista.some((f) => f.cz === n) && lista.some((f) => f.cz > 0);
   } else {
-    lista = await filas(env, [...e.palabras.map(condicionPalabra), ...extra], 200);
-    if (!lista.length && e.palabras.length > 1) {
-      const o = e.palabras.map(condicionPalabra);
-      const minimo = Math.max(1, Math.ceil(e.palabras.length * 0.6));
-      lista = (await filas(env, [{ sql: `(${o.map((c) => c.sql).join(' OR ')})`, args: o.flatMap((c) => c.args) }, ...extra], 300)).filter(
-        (f) => puntaje(f, e.palabras).calzan >= minimo,
-      );
+    lista = await candidatos(env, conds, e.palabras, n);
+    if (!lista.length && n > 1) {
+      lista = await candidatos(env, conds, e.palabras, Math.max(1, Math.ceil(n * 0.6)));
       parcial = lista.length > 0;
     }
   }
-  if (e.palabras.length) {
-    const con = lista.map((f) => ({ f, s: puntaje(f, e.palabras) }));
-    const algunas = con.filter((x) => x.s.calzan > 0);
-    if (ent && algunas.length) parcial = !algunas.some((x) => x.s.calzan === e.palabras.length);
-    lista = (algunas.length ? algunas : con)
-      .sort((a, b) => a.f.masivo - b.f.masivo || b.s.peso - a.s.peso || b.f.fecha.localeCompare(a.f.fecha))
-      .map((x) => x.f);
-  } else {
-    lista.sort((a, b) => a.masivo - b.masivo || b.fecha.localeCompare(a.fecha));
-    if (e.primero) lista.reverse();
+  if (!n && e.primero) lista.reverse();
+  // El mismo correo puede estar en varios buzones (todos en copia): se muestra una vez.
+  const vistos = new Map<string, Liviana & { buzones: string[] }>();
+  for (const f of lista) {
+    const k = f.message_id || f.id;
+    const ya = vistos.get(k);
+    if (ya) ya.buzones.includes(f.buzon) || ya.buzones.push(f.buzon);
+    else vistos.set(k, { ...f, buzones: [f.buzon] });
   }
-  let unicos = sinRepetir(lista);
+  let unicos = [...vistos.values()];
   // «El correo anterior»: sin palabras que lo distingan, es el que vino antes del más reciente.
-  if (e.anterior && !e.palabras.length && unicos.length > 1) unicos = unicos.slice(1);
-  const correos = await completar(env, unicos.slice(0, max));
+  if (e.anterior && !n && unicos.length > 1) unicos = unicos.slice(1);
+  const elegidos = unicos.slice(0, max);
+  // Solo de los que se muestran se trae el texto (así el Worker no procesa cientos de correos).
+  const completas = elegidos.length ? await filas(env, [{ sql: `c.id IN (${elegidos.map(() => '?').join(',')})`, args: elegidos.map((f) => f.id) }], max) : [];
+  const ordenadas = elegidos
+    .map((f) => {
+      const fila = completas.find((x) => x.id === f.id);
+      return fila ? { ...fila, buzones: f.buzones } : null;
+    })
+    .filter((x): x is Fila & { buzones: string[] } => !!x);
+  const correos = await completar(env, ordenadas);
   return { consulta, organizaciones: e.nombres, palabras: e.originales, parcial, total: unicos.length, correos, leido_hasta: await leidoHasta(env) };
 }
 
@@ -368,7 +375,8 @@ export async function hiloOrganizacion(env: Env, consulta: string, maxCorreos = 
   const ent = filtroEntidad(e);
   if (!ent) return null;
   const anio = e.anio ?? anioLima();
-  const todos = sinRepetir(await filas(env, [ent, filtroAnio(anio)!, { sql: 'c.masivo = 0', args: [] }], 800, 'c.fecha ASC'));
+  // En el hilo basta el comienzo de cada correo (su primera idea): así el Worker procesa poco texto.
+  const todos = sinRepetir(await filas(env, [ent, filtroAnio(anio)!, { sql: 'c.masivo = 0', args: [] }], 800, 'c.fecha ASC', 600));
   const elegidos = todos.slice(0, maxCorreos);
   const eventos: EventoHilo[] = (await completar(env, elegidos)).map((c) => ({ tipo: 'correo', fecha: c.fecha, correo: c }));
   if (e.grupos.length) {
