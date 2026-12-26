@@ -61,6 +61,32 @@ export function clasificar(m) {
 /** Texto corto para ARGOS (sin firmas largas ni espacios). */
 export const extracto = (t) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 600);
 
+/** ¿Esta línea empieza la cita del correo anterior? */
+const esCita = (l) =>
+  /^\s*>/.test(l) ||
+  /^(El|On)\s.+(escribi[oó]|wrote):?\s*$/i.test(l.trim()) ||
+  /^\s*(De|From|Enviado el|Sent):\s/i.test(l) ||
+  /^-{2,}\s*(Mensaje original|Original Message|Forwarded)/i.test(l.trim());
+
+/** Lo que dice el correo (sin la cita de los anteriores), para que ARGOS pueda responder qué se escribió. */
+export function cuerpoPropio(texto) {
+  const lineas = String(texto ?? '').replace(/\r/g, '').split('\n');
+  const corte = lineas.findIndex(esCita);
+  return (corte > 0 ? lineas.slice(0, corte) : lineas)
+    .map((l) => l.replace(/[ \t]+/g, ' ').trimEnd())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, 8000);
+}
+
+/** Todos los adjuntos del correo (solo nombre y tamaño; los archivos no se copian). */
+export const listaAdjuntos = (adjuntos) =>
+  (adjuntos ?? [])
+    .filter((a) => a.nombre && !a.enLinea)
+    .slice(0, 40)
+    .map((a) => ({ nombre: String(a.nombre).slice(0, 200), bytes: a.bytes ?? null }));
+
 /** Firma del remitente: las últimas líneas propias del mensaje, antes de la cita del correo anterior. */
 export function firma(texto) {
   const lineas = String(texto ?? '').split(/\r?\n/);

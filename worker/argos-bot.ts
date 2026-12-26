@@ -8,6 +8,7 @@ import { calcular, soles, alMismoCorte } from './argos-calculo';
 import { hoyLima, seguimiento } from './argos';
 import { tocaAvisar } from './argos-seguimiento';
 import { cobranza, cobroDeGrupo } from './argos-cobranza-db';
+import { buscarCorreos, correoPorRid, detalleCorreo, preguntaDeCorreo, textoBusqueda } from './argos-busqueda';
 
 const listo = (env: Env) => Boolean(env.ARGOS_TELEGRAM_TOKEN);
 const nf = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 });
@@ -174,6 +175,8 @@ export async function cobranzaTexto(env: Env, hoy = hoyLima()) {
 const AYUDA = [
   '<b>ARGOS</b> · memoria comercial de CAENE',
   'Escribe el nombre o RUC de una empresa para ver su ficha.',
+  'Pregunta por correos en lenguaje natural: «¿cuál fue el último correo de EY?», «¿Franco envió a DRU la lista de becarios?»',
+  '/correo — busca en los correos de todos los buzones (p. ej. /correo DRU becarios)',
   '/atrasados — quién está atrasado y en qué',
   '/resumen — facturación al corte y seguimiento',
   '/cobranza — quién debe, según la evidencia de cobro',
@@ -192,6 +195,12 @@ async function procesar(env: Env, u: any) {
   if (chat !== String(env.ARGOS_TELEGRAM_CHAT)) return; // solo el dueño
   if (cb) {
     await api(env, 'answerCallbackQuery', { callback_query_id: cb.id });
+    const co = String(cb.data ?? '').match(/^co:(\d{1,12})$/);
+    if (co) {
+      const c = await correoPorRid(env, Number(co[1]));
+      await enviar(env, c ? detalleCorreo(c, env, true) : 'Ese correo ya no está en ARGOS.');
+      return;
+    }
     const g = String(cb.data ?? '').match(/^org:([A-Za-z0-9-]{1,40})$/);
     if (g) {
       const r = await fichaTexto(env, g[1]);
@@ -210,6 +219,15 @@ async function procesar(env: Env, u: any) {
   if (/^\/cobranza/.test(txt)) {
     const r = await cobranzaTexto(env);
     return void (await enviar(env, r.texto, r.botones));
+  }
+  // Correos: «/correo …» o una pregunta sobre correos y comunicaciones.
+  const cq = txt.match(/^\/correos?(@\w+)?\s*(.*)$/s);
+  if (cq || preguntaDeCorreo(txt)) {
+    const consulta = cq ? cq[2] : txt;
+    const r = consulta.trim().length >= 2 ? await buscarCorreos(env, consulta) : null;
+    if (!r) return void (await enviar(env, 'Dime de quién o de qué: por ejemplo «/correo EY», «/correo DRU becarios» o «¿qué me escribió Hunt sobre la factura?».'));
+    const botones = r.correos.slice(1).map((c) => [{ text: `${c.fecha.slice(8, 10)}/${c.fecha.slice(5, 7)} · ${(c.asunto || '(sin asunto)').slice(0, 45)}`, callback_data: `co:${c.rid}` }]);
+    return void (await enviar(env, textoBusqueda(r, env, true), botones));
   }
   const q = txt.replace(/^\/empresa(@\w+)?\s*/, '');
   if (q.length < 2) return void (await enviar(env, AYUDA));
