@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-25T23:53:37.852Z",
+ "generado": "2026-12-26T04:22:36.649Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -22,7 +22,7 @@
    "nombre": "gob.pe · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 4,
+   "vigentes": 3,
    "error": null
   },
   {
@@ -38,7 +38,7 @@
    "nombre": "El Comercio",
    "ok": true,
    "notas": 100,
-   "vigentes": 14,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -70,7 +70,7 @@
    "nombre": "Infobae Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 7,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -94,7 +94,7 @@
    "nombre": "El Comercio · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 17,
+   "vigentes": 16,
    "error": null
   },
   {
@@ -126,7 +126,7 @@
    "nombre": "Empresas peruanas e IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 9,
+   "vigentes": 10,
    "error": null
   },
   {
@@ -149,7 +149,7 @@
    "id": "elpais-america",
    "nombre": "El País América",
    "ok": true,
-   "notas": 108,
+   "notas": 109,
    "vigentes": 21,
    "error": null
   },
@@ -230,7 +230,7 @@
    "nombre": "Reuters",
    "ok": true,
    "notas": 100,
-   "vigentes": 19,
+   "vigentes": 18,
    "error": null
   },
   {
@@ -262,7 +262,7 @@
    "nombre": "Harvard Business Review",
    "ok": true,
    "notas": 100,
-   "vigentes": 3,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -278,7 +278,7 @@
    "nombre": "MIT Technology Review en español",
    "ok": true,
    "notas": 100,
-   "vigentes": 11,
+   "vigentes": 12,
    "error": null
   },
   {
@@ -286,7 +286,7 @@
    "nombre": "South China Morning Post",
    "ok": true,
    "notas": 100,
-   "vigentes": 17,
+   "vigentes": 16,
    "error": null
   },
   {
@@ -294,7 +294,7 @@
    "nombre": "Nikkei Asia",
    "ok": true,
    "notas": 100,
-   "vigentes": 21,
+   "vigentes": 24,
    "error": null
   },
   {
@@ -302,7 +302,7 @@
    "nombre": "VentureBeat",
    "ok": true,
    "notas": 100,
-   "vigentes": 11,
+   "vigentes": 10,
    "error": null
   },
   {
@@ -318,7 +318,7 @@
    "nombre": "Sifted",
    "ok": true,
    "notas": 100,
-   "vigentes": 5,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -342,7 +342,7 @@
    "nombre": "Wired en español",
    "ok": true,
    "notas": 50,
-   "vigentes": 25,
+   "vigentes": 24,
    "error": null
   },
   {
@@ -374,7 +374,7 @@
    "nombre": "Comisión Europea · AI Act",
    "ok": true,
    "notas": 100,
-   "vigentes": 3,
+   "vigentes": 2,
    "error": null
   },
   {
@@ -398,7 +398,7 @@
    "nombre": "OCDE",
    "ok": true,
    "notas": 100,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -629,7 +629,7 @@
    "id": "sgtd-pcm",
    "nombre": "Secretaría de Gobierno y Transformación Digital (PCM)",
    "ok": true,
-   "notas": 47,
+   "notas": 48,
    "vigentes": 1,
    "error": null
   },
@@ -653,8 +653,8 @@
    "id": "larepublica-economia",
    "nombre": "La República · Economía",
    "ok": true,
-   "notas": 7,
-   "vigentes": 5,
+   "notas": 6,
+   "vigentes": 4,
    "error": null
   },
   {
@@ -678,7 +678,7 @@
    "nombre": "Expansión (México)",
    "ok": true,
    "notas": 45,
-   "vigentes": 16,
+   "vigentes": 18,
    "error": null
   },
   {
@@ -758,14 +758,14 @@
    "nombre": "BBC Mundo",
    "ok": true,
    "notas": 31,
-   "vigentes": 2,
+   "vigentes": 3,
    "error": null
   },
   {
    "id": "dw-es",
    "nombre": "DW en español",
    "ok": true,
-   "notas": 13,
+   "notas": 11,
    "vigentes": 2,
    "error": null
   },
@@ -774,7 +774,7 @@
    "nombre": "France 24 en español",
    "ok": true,
    "notas": 24,
-   "vigentes": 2,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -790,7 +790,7 @@
    "nombre": "Reuters · Negocios",
    "ok": true,
    "notas": 100,
-   "vigentes": 24,
+   "vigentes": 23,
    "error": null
   },
   {
@@ -885,7 +885,7 @@
    "id": "import-ai",
    "nombre": "Import AI (Jack Clark)",
    "ok": true,
-   "notas": 43,
+   "notas": 42,
    "vigentes": 1,
    "error": null
   },
@@ -916,10 +916,10 @@
   {
    "id": "the-decoder",
    "nombre": "The Decoder",
-   "ok": false,
-   "notas": 0,
-   "vigentes": 0,
-   "error": "fetch failed"
+   "ok": true,
+   "notas": 10,
+   "vigentes": 10,
+   "error": null
   },
   {
    "id": "github-ai",
