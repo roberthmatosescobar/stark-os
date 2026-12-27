@@ -149,6 +149,17 @@ describe('Cobranza (API)', () => {
     expect((await priv('/api/private/argos/org/GS')).body.comprobantes.find((x: any) => x.id === 'CEE-E001-313').cobro.evidencias).toEqual([]);
   });
 
+  it('la laptop ve los PDF sin texto, los baja con su token y los completa', async () => {
+    const sp = await subir('factura 314', 'CC-E001-314.pdf');
+    const p = await mail('/api/argos-mail/pdf-pendientes', { limite: 10 });
+    expect(p.pendientes.map((x: any) => x.sha)).toContain(sp);
+    expect((await fetch(`${server.url}/api/argos-mail/pdf-pendientes`, { method: 'POST' })).status).toBe(401);
+    const r = await fetch(`${server.url}/api/argos-mail/archivo/${sp}/parte/0`, { headers: { Authorization: `Bearer ${TEST_ARGOS_MAIL_TOKEN}` } });
+    expect(r.status).toBe(200);
+    expect(new TextDecoder().decode(await r.arrayBuffer())).toContain('factura 314');
+    await mail('/api/argos-mail/texto', { items: [{ sha: sp, texto: 'texto leído en la laptop' }] });
+    expect((await mail('/api/argos-mail/pdf-pendientes', { limite: 10 })).pendientes.map((x: any) => x.sha)).not.toContain(sp);
+  });
   it('un aviso sin monto que calce queda por confirmar; tú confirmas con monto, descartas o registras con nota', async () => {
     await mail('/api/argos-mail/mensaje', { buzon: 'socio.uno@caene.org.pe', carpeta: 'INBOX', uid: 503, message_id: '<p2@sintetica.test>', direccion: 'entrante', fecha: '2026-12-01T15:00:00Z', de_correo: 'pagos@sintetica.test', asunto: 'Pago realizado', etiquetas: ['pago'], cuerpo: 'Hemos pagado la factura E001-314.' });
     let s = (await priv('/api/private/argos/cobranza?anio=2026')).body;
