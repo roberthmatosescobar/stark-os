@@ -51,6 +51,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run build
       - name: Pruebas de la API (Worker local + D1 temporal), parte ${{ matrix.parte }} de 4
         run: npx vitest run --shard=${{ matrix.parte }}/4
 
