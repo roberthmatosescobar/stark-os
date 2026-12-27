@@ -142,6 +142,13 @@ function servirEdiciones(port) {
               { nombre: 'Opinión marcada como opinión', ok: true, nota: 'Bien.' },
               { nombre: 'Inventado', ok: true, nota: 'Se descarta.' },
             ], resumen: 'Buen gancho; falta evidencia.' },
+            'STARK-CONSEJO': { lecturas: [
+              { mentor: 'mollick', marco: 'La frontera irregular', lectura: 'Prueba la herramienta en tres tareas reales antes de decidir; lo que funcione en una no garantiza la otra.', pregunta: '¿Qué probaste esta semana?', fuente: 'coint' },
+              { mentor: 'ng', marco: 'Pilotos que ganan impulso', lectura: 'Elige un piloto pequeño con resultado visible en pocos meses para ganar apoyo de los socios.', pregunta: '¿Cuál es el piloto?', fuente: 'playbook' },
+              { mentor: 'inventado', marco: 'Nada', lectura: 'Este mentor no existe y debe descartarse por completo.', pregunta: '', fuente: 'x' },
+              { mentor: 'clark', marco: 'Marco que no existe', lectura: 'Un marco que no es de la lista y debe descartarse siempre.', pregunta: '', fuente: 'lg' },
+              { mentor: 'agrawal', marco: 'Anatomía de una decisión', lectura: 'La fuente no es suya y por eso esta lectura se descarta aunque el marco exista.', pregunta: '', fuente: 'coint' },
+            ], coinciden: 'Empezar pequeño y medir.', difieren: 'Cuánto explorar antes de decidir.', siguiente_paso: 'Medir una tarea esta semana.' },
             'STARK-RADAR': { temas: [{ tema: 'Retorno de la IA', ids: [1, 2] }, { tema: 'Primeros pasos', ids: [3, 999] }] },
             'STARK-CAPTURA': { items: [{ tipo: 'pendiente', titulo: 'Llamar al gremio de prueba', frente: 'red', cuando: '2030-01-07T10:00' }] },
             'STARK-CIERRE': { items: [

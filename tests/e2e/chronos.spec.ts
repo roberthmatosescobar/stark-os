@@ -57,7 +57,7 @@ test('Aprender tiene una sola entrada a Chronos, en Biblioteca junto al catálog
   await page.goto('/aprender');
   await expect(page.getByRole('heading', { name: 'Aprender', level: 1 })).toBeVisible();
   const grupos = await page.locator('main section h2').allTextContents();
-  expect(grupos.map((g) => g.toLowerCase())).toEqual(['prioridad: inglés hacia english iv', 'repaso', 'academias', 'información', 'biblioteca']);
+  expect(grupos.map((g) => g.toLowerCase())).toEqual(['prioridad: inglés hacia english iv', 'dirección del trimestre', 'repaso', 'academias', 'información', 'biblioteca']);
   await expect(page.getByRole('link', { name: /Chronos/ })).toHaveCount(1);
   await expect(page.getByText('Mis libros')).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Biblioteca' }).getByRole('link', { name: /Catálogo verificado/ })).toBeVisible();

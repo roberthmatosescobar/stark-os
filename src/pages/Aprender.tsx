@@ -40,6 +40,13 @@ export function Aprender() {
         </Link>
       </Grupo>
 
+      <Grupo titulo="Dirección del trimestre">
+        <Link to="/aprender/consejo" className={tarjeta}>
+          <h3 className="font-display text-[20px] font-semibold leading-snug">🧭 OKR y Consejo de mentores</h3>
+          <p className="mt-1 text-[14px] text-muted">Tus metas del trimestre con números, y cinco mentores virtuales para pensarlas.</p>
+        </Link>
+      </Grupo>
+
       <Grupo titulo="Repaso">
         <Link to="/explorar/repaso" className={`${tarjeta} border-violet-400/40`}>
           <h3 className="font-display text-[20px] font-semibold leading-snug">🗂️ Repaso diario</h3>
