@@ -230,7 +230,10 @@ export function montar(raiz, ctx) {
     C.lookAt(0, m.y, 0);
     T3.sucio = true;
   }
-  let anda = !matchMedia('(prefers-reduced-motion:reduce)').matches,
+  const MENOS = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  // Con «Reducir movimiento» activado la figura empieza quieta; se avisa y el botón ▶ la pone en marcha.
+  const avisoMov = () => (!anda && MENOS ? '<div class="m" role="note" style="text-align:center;margin:4px 0">Tu equipo tiene «Reducir movimiento» activado, por eso la figura empieza quieta. Toca ▶ para ver el ejercicio.</div>' : '');
+  let anda = !MENOS,
     t = 0,
     prev = 0,
     caja = null;
@@ -466,7 +469,7 @@ ${esHoy ? `<button class="pill" data-go="terminar" ${terminada ? 'aria-pressed="
         rec = record(id);
       return `<div class="f sb"><button data-go="dia:${dsel}" aria-label="Volver al día" class="volver">←</button><span class="m">${{ cal: 'Calentamiento', fue: 'Ejercicio', est: 'Estiramiento' }[bl]} ${i + 1} de ${arr.length}</span><span style="width:24px"></span></div>
 <div style="position:relative"><div id="mk-escena" class="escena" data-ex="${id}" role="img" aria-label="Figura 3D: ${nom(id)}"></div><button class="sm" data-go="pausa" aria-label="${anda ? 'Pausar' : 'Continuar'} el movimiento" style="position:absolute;left:0;bottom:6px">${anda ? '❚❚' : '▶'}</button><button class="sm" data-go="tec" aria-expanded="${tec}" style="position:absolute;right:0;bottom:6px">Técnica</button></div>
-<div class="m" style="text-align:center">${CON3D[id] ? 'Movimiento del ejercicio · gira la figura con el dedo' : 'Este ejercicio aún no tiene movimiento: la figura gira para mostrar los músculos que trabaja.'}</div>
+${avisoMov()}<div class="m" style="text-align:center">${CON3D[id] ? 'Movimiento del ejercicio · gira la figura con el dedo' : 'Este ejercicio aún no tiene movimiento: la figura gira para mostrar los músculos que trabaja.'}</div>
 <div class="f sb" style="margin-top:8px"><div><b style="font-size:18px">${nom(id)}</b><br><span class="m">Objetivo: ${sub(x)}${rec ? ` · récord ${textoRecord(rec)}` : ''}</span></div>${x[3] ? `<button class="sm" data-go="desc" id="mk-desc">⏱ ${descanso ?? x[3]} s</button>` : ''}</div>
 ${tec ? `<ol class="card" style="padding-left:32px">${(ES[id] || ['Sin técnica en español todavía.']).map((p) => `<li>${esc(p)}</li>`).join('')}</ol>` : ''}
 <table><thead><tr><th>SERIE</th><th>ANTERIOR</th>${kg ? '<th>KG</th>' : ''}<th>REPS / SEG</th><th></th></tr></thead><tbody>${a
@@ -484,7 +487,7 @@ ${a.length < 10 ? '<button class="sm" data-go="mas" style="width:100%;margin-top
     det: () => {
       const c = CAT[det];
       return `<button data-go="biblio" aria-label="Volver a la biblioteca" class="volver">←</button><h1>${nom(det)}</h1><div class="m">${EQN[c[4]]} · ${NIV[c[6]]} · en inglés: ${esc(c[1])}</div>
-<div id="mk-escena" data-ex="${det}" class="card escena" style="margin:10px 0;padding:0;overflow:hidden" role="img" aria-label="Figura 3D: ${nom(det)}"></div>
+<div style="position:relative;margin:10px 0"><div id="mk-escena" data-ex="${det}" class="card escena" style="margin:0;padding:0;overflow:hidden" role="img" aria-label="Figura 3D: ${nom(det)}"></div><button class="sm" data-go="pausa" aria-label="${anda ? 'Pausar' : 'Continuar'} el movimiento" style="position:absolute;left:6px;bottom:6px">${anda ? '❚❚' : '▶'}</button></div>${avisoMov()}
 <div class="m">Principal: <b style="color:#e0a52c">${c[2].map((m) => MN[m]).join(', ')}</b>${c[3].length ? `<br>Secundario: <span style="color:#efd595">${c[3].map((m) => MN[m]).join(', ')}</span>` : ''}</div>
 ${ES[det] ? `<h2>Técnica</h2><ol style="padding-left:22px">${ES[det].map((p) => `<li>${esc(p)}</li>`).join('')}</ol>` : `<h2>Instrucciones</h2><div class="m">Aún no están en español. Este es el texto original en inglés.</div><ol id="mk-en" lang="en" style="padding-left:22px"><li>Cargando…</li></ol>`}`;
     },
