@@ -7,6 +7,7 @@ import { ntfy } from './seguimientos';
 import { calcular, soles, alMismoCorte } from './argos-calculo';
 import { hoyLima, seguimiento } from './argos';
 import { tocaAvisar } from './argos-seguimiento';
+import { decidirPropuesta } from './argos-compromisos';
 import { cobranza, cobroDeGrupo } from './argos-cobranza-db';
 import { leerPartes } from './argos-almacen';
 import { botonesCorreo, buscarCorreos, correoPorRid, detalleCorreo, hiloOrganizacion, lineasHilo, partir, preguntaDeCorreo, preguntaDeHilo, textoBusqueda } from './argos-busqueda';
@@ -85,6 +86,12 @@ async function enviar(env: Env, texto: string, botones?: unknown[][]): Promise<u
 }
 
 /** Aviso del sistema (sesión vencida, alerta de lectura). Por el bot si está listo; si no, por ntfy. */
+/** Mensaje del bot con botones (para quien lo llama desde otro módulo). false si el bot no está listo o falló. */
+export async function enviarArgos(env: Env, texto: string, botones?: unknown[][]): Promise<boolean> {
+  if (!listo(env) || !env.ARGOS_TELEGRAM_CHAT) return false;
+  return Boolean(await enviar(env, texto, botones));
+}
+
 export async function avisarArgos(env: Env, texto: string): Promise<void> {
   if (listo(env) && env.ARGOS_TELEGRAM_CHAT && (await enviar(env, `<b>ARGOS</b>\n${esc(texto)}`))) return;
   await ntfy(env, { clase: 'urgente', title: 'ARGOS', message: texto, click: `${env.APP_URL}/argos`, tags: ['briefcase'] });
@@ -246,6 +253,11 @@ async function procesar(env: Env, u: any) {
       if (fallos || solo)
         await enviar(env, [fallos ? `No pude enviar ${fallos} archivo(s); ábrelos con el enlace del correo.` : '', solo ? `${solo} adjunto(s) siguen solo en el correo.` : ''].filter(Boolean).join(' '));
       return;
+    }
+    const cp = String(cb.data ?? '').match(/^cp:(si|no):(pc-[0-9a-f]{14})$/);
+    if (cp) {
+      const r = await decidirPropuesta(env, { id: cp[2], accion: cp[1] === 'si' ? 'confirmar' : 'descartar' });
+      return void (await enviar(env, 'error' in r ? r.error : r.estado === 'pendiente' ? '✅ Confirmado: ya cuenta en el seguimiento de ARGOS.' : '✖ Descartado.'));
     }
     const g = String(cb.data ?? '').match(/^org:([A-Za-z0-9-]{1,40})$/);
     if (g) {

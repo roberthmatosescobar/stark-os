@@ -18,6 +18,7 @@ import {
 } from './argos-calculo';
 import { dominioEmpresa, nivel, sinRespuesta, type CorreoHilo } from './argos-seguimiento';
 import { guardarPartes, leerParte, leerPartes, PARTE } from './argos-almacen';
+import { decidirPropuesta, propuestos } from './argos-compromisos';
 import { cobranza, cobroDeGrupo, decidirCobro, procesarTexto, textosPendientes } from './argos-cobranza-db';
 
 const iso = () => new Date().toISOString();
@@ -235,7 +236,7 @@ async function ficha(env: Env, grupo: string) {
   const [org, docs, obl, contactos, correos] = await Promise.all([
     env.DB.prepare('SELECT * FROM ar_org WHERE grupo = ?').bind(grupo).first<Record<string, unknown>>(),
     env.DB.prepare('SELECT * FROM ar_documento WHERE grupo = ? ORDER BY fecha IS NULL, fecha').bind(grupo).all<Record<string, unknown>>(),
-    env.DB.prepare('SELECT * FROM ar_obligacion WHERE grupo = ? ORDER BY fecha IS NULL, fecha').bind(grupo).all<Record<string, unknown>>(),
+    env.DB.prepare("SELECT * FROM ar_obligacion WHERE grupo = ? AND estado NOT IN ('propuesto','descartado') ORDER BY fecha IS NULL, fecha").bind(grupo).all<Record<string, unknown>>(),
     env.DB.prepare('SELECT * FROM ar_contacto WHERE grupo = ? ORDER BY nombre').bind(grupo).all<Record<string, unknown>>(),
     env.DB.prepare(
       `SELECT c.id, c.buzon, c.responsable, c.carpeta, c.direccion, c.fecha, c.de_nombre, c.de_correo, c.asunto, c.extracto, c.etiquetas,
@@ -588,6 +589,11 @@ export async function rutasArgos(request: Request, env: Env, path: string): Prom
   if (sub === '/seguimiento/atendido' && m === 'POST') {
     const r = await atender(env, await cuerpo());
     return 'error' in r ? error(400, 'invalid', 'private', String(r.error)) : ok(r);
+  }
+  if (sub === '/propuestos' && m === 'GET') return ok({ propuestos: await propuestos(env) });
+  if (sub === '/propuesto' && m === 'POST') {
+    const r = await decidirPropuesta(env, await cuerpo());
+    return 'error' in r ? error(400, 'invalid', 'private', r.error) : ok(r);
   }
   if (sub === '/cobranza' && m === 'GET') {
     const a = Number(url.searchParams.get('anio'));
