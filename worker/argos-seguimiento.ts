@@ -79,7 +79,7 @@ export interface SinRespuesta {
 }
 
 /** Remitentes automáticos: nunca esperan respuesta. */
-const AUTOMATICO = /(^|[._-])(no-?reply|do-?not-?reply|noresponder|no-?responder|notificaciones?|notifications?|mailer-daemon|postmaster|alertas?|newsletter|boletin)([._-]|@)/i;
+export const AUTOMATICO = /(^|[._-])(no-?reply|do-?not-?reply|noresponder|no-?responder|notificaciones?|notifications?|mailer-daemon|postmaster|alertas?|newsletter|boletin)([._-]|@)/i;
 
 const ASUNTO_AUTOMATICO = /^\s*(respuesta autom[aá]tica|autom[aá]tica:|out of office|fuera de (la )?oficina|auto(matic)?[- ]?reply|sistema de recepci[oó]n|ebiz\b)|^invitaci[oó]n:.*@/i;
 const REACCION = /reacted to your message|reaccion[oó] a trav[eé]s de|^\s*\[like\]/i;
