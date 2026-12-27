@@ -111,6 +111,9 @@ export function Expo() {
           <Link to="/mostrar/simulador" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
             Simulador de preguntas →
           </Link>
+          <Link to="/mostrar/mapa" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
+            Mapa de autoridad →
+          </Link>
         </div>
       </header>
 
