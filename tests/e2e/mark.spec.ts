@@ -74,3 +74,21 @@ test.describe('MARK 0.58.2 con «Reducir movimiento»', () => {
     expect(Buffer.compare(a, await lienzo.screenshot())).not.toBe(0);
   });
 });
+
+test('MARK 0.64: calentamiento y estiramiento con movimiento; el estiramiento pide sostener', async ({ page }) => {
+  await page.route('**/api/private/mark', (route) => route.fulfill({ json: estado(null) }));
+  await page.goto('/explorar/mark');
+  await page.getByRole('button', { name: 'Biblioteca' }).click();
+  for (const [buscar, id, estira] of [['círculos de tobillo', 20, false], ['postura del niño', 162, true]] as const) {
+    await page.getByLabel('Buscar ejercicio').fill(buscar);
+    await page.locator(`[data-go="det:${id}"]`).first().click();
+    if (estira) await expect(page.getByText(/sostén el tiempo de tu rutina/)).toBeVisible();
+    const lienzo = page.locator('.mk canvas').first();
+    await page.waitForTimeout(estira ? 2200 : 600);
+    const a = await lienzo.screenshot();
+    await page.waitForTimeout(estira ? 2000 : 900);
+    const b = await lienzo.screenshot({ path: `test-results/mov-${id}.png` });
+    expect(Buffer.compare(a, b)).not.toBe(0);
+    await page.getByRole('button', { name: 'Volver a la biblioteca' }).click();
+  }
+});

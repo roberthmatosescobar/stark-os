@@ -15,6 +15,10 @@ const CON3D = {
   // 0.59.1: cuerpo completo (ejercicios de la rutina) y variantes que usan el movimiento de su ejercicio base
   195: 'bicho', 86: 'remo', 809: 'peso_muerto', 616: 'peso_muerto', 772: 'talones', 770: 'talones', 868: 'caminata',
   250: 'sentadilla', 306: 'sentadilla', 233: 'zancada', 243: 'zancada', 750: 'zancada',
+  // 0.64: calentamiento y estiramiento
+  25: 'circ_brazos', 20: 'circ_tobillo', 782: 'circ_cadera', 354: 'flex_inclinada',
+  156: 'est_pecho', 676: 'est_hombro', 850: 'est_triceps', 765: 'est_biceps', 162: 'postura_nino',
+  409: 'flexor_cadera', 494: 'cuadriceps_lado', 652: 'isquios_sentado', 143: 'pantorrilla_pared', 400: 'rodilla_cruza',
 };
 const DC = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'];
 const fecha = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -244,9 +248,10 @@ export function montar(raiz, ctx) {
     T3.id = id;
     T3.an = CON3D[id] || null;
     T3.k = -1;
-    t = 0;
-    T3.giro = T3.an ? ({ triceps1: 2.4, triceps2: 2.4 }[T3.an] ?? -0.6) : ATRAS.includes(CAT[id][2][0]) ? Math.PI - 0.35 : 0.35;
-    T3.alt = T3.an ? ({ superman: 0.42, puente: -0.18, plancha: -0.22, bicho: 0.3 }[T3.an] ?? 0.3) : 0.08;
+    // Un estiramiento quieto (sin movimiento o con «reducir movimiento») se muestra en la postura sostenida.
+    t = CON3D[id] && ANIM[CON3D[id]]?.p === 'e' ? 3 : 0;
+    T3.giro = T3.an ? ({ triceps1: 2.4, triceps2: 2.4, est_triceps: 2.4, est_biceps: 2.6, cuadriceps_lado: -1.2 }[T3.an] ?? -0.6) : ATRAS.includes(CAT[id][2][0]) ? Math.PI - 0.35 : 0.35;
+    T3.alt = T3.an ? ({ superman: 0.42, puente: -0.18, plancha: -0.22, bicho: 0.3, postura_nino: 0.45, cuadriceps_lado: 0.75, rodilla_cruza: 0.75, isquios_sentado: 0.3, flexor_cadera: 0.2 }[T3.an] ?? 0.3) : 0.08;
     const c = colores(tintes(id));
     T3.mat.userData.mc.value.forEach((m, i) => m.copy(c[i]));
     if (T3.an) postura(T3.an, 0);
@@ -297,8 +302,18 @@ export function montar(raiz, ctx) {
       camara();
     }
     if (e) {
-      if (anda) t = (t + dt) % 4.2;
-      const k = e === 'plancha' ? 0.5 - 0.5 * Math.cos((t / 4.2) * 2 * Math.PI) : t < 2 ? suave(t / 2) : t < 2.4 ? 1 : t < 3.6 ? 1 - suave((t - 2.4) / 1.2) : 0;
+      // Ritmo según el movimiento: cíclico (círculos), estiramiento (entra, sostiene y sale) o fuerza.
+      const p = ANIM[e].p;
+      const ciclo = p === 'c' ? 3.2 : p === 'e' ? 7 : 4.2;
+      if (anda) t = (t + dt) % ciclo;
+      const k =
+        p === 'c'
+          ? t / ciclo
+          : p === 'e'
+            ? t < 1.6 ? suave(t / 1.6) : t < 5.2 ? 1 : t < 6.6 ? 1 - suave((t - 5.2) / 1.4) : 0
+            : e === 'plancha'
+              ? 0.5 - 0.5 * Math.cos((t / 4.2) * 2 * Math.PI)
+              : t < 2 ? suave(t / 2) : t < 2.4 ? 1 : t < 3.6 ? 1 - suave((t - 2.4) / 1.2) : 0;
       if (Math.abs(k - T3.k) > 0.002) {
         T3.k = k;
         postura(e, k);
@@ -472,7 +487,7 @@ ${esHoy ? `<button class="pill" data-go="terminar" ${terminada ? 'aria-pressed="
         rec = record(id);
       return `<div class="f sb"><button data-go="dia:${dsel}" aria-label="Volver al día" class="volver">←</button><span class="m">${{ cal: 'Calentamiento', fue: 'Ejercicio', est: 'Estiramiento' }[bl]} ${i + 1} de ${arr.length}</span><span style="width:24px"></span></div>
 <div style="position:relative"><div id="mk-escena" class="escena" data-ex="${id}" role="img" aria-label="Figura 3D: ${nom(id)}"></div><button class="sm" data-go="pausa" aria-label="${anda ? 'Pausar' : 'Continuar'} el movimiento" style="position:absolute;left:0;bottom:6px">${anda ? '❚❚' : '▶'}</button><button class="sm" data-go="tec" aria-expanded="${tec}" style="position:absolute;right:0;bottom:6px">Técnica</button></div>
-${avisoMov()}<div class="m" style="text-align:center">${CON3D[id] ? 'Movimiento del ejercicio · gira la figura con el dedo' : 'Este ejercicio aún no tiene movimiento: la figura solo marca los músculos que trabaja, no la postura. Guíate por la técnica de abajo.'}</div>
+${avisoMov()}<div class="m" style="text-align:center">${CON3D[id] ? (ANIM[CON3D[id]]?.p === 'e' ? 'Estiramiento: entra suave, sostén el tiempo de tu rutina sin rebotes y sal despacio · gira la figura con el dedo' : 'Movimiento del ejercicio · gira la figura con el dedo') : 'Este ejercicio aún no tiene movimiento: la figura solo marca los músculos que trabaja, no la postura. Guíate por la técnica de abajo.'}</div>
 <div class="f sb" style="margin-top:8px"><div><b style="font-size:18px">${nom(id)}</b><br><span class="m">Objetivo: ${sub(x)}${rec ? ` · récord ${textoRecord(rec)}` : ''}</span></div>${x[3] ? `<button class="sm" data-go="desc" id="mk-desc">⏱ ${descanso ?? x[3]} s</button>` : ''}</div>
 ${tec ? `<ol class="card" style="padding-left:32px">${(ES[id] || ['Sin técnica en español todavía.']).map((p) => `<li>${esc(p)}</li>`).join('')}</ol>` : ''}
 <table><thead><tr><th>SERIE</th><th>ANTERIOR</th>${kg ? '<th>KG</th>' : ''}<th>REPS / SEG</th><th></th></tr></thead><tbody>${a
@@ -490,7 +505,7 @@ ${a.length < 10 ? '<button class="sm" data-go="mas" style="width:100%;margin-top
     det: () => {
       const c = CAT[det];
       return `<button data-go="biblio" aria-label="Volver a la biblioteca" class="volver">←</button><h1>${nom(det)}</h1><div class="m">${EQN[c[4]]} · ${NIV[c[6]]} · en inglés: ${esc(c[1])}</div>
-<div style="position:relative;margin:10px 0"><div id="mk-escena" data-ex="${det}" class="card escena" style="margin:0;padding:0;overflow:hidden" role="img" aria-label="Figura 3D: ${nom(det)}"></div><button class="sm" data-go="pausa" aria-label="${anda ? 'Pausar' : 'Continuar'} el movimiento" style="position:absolute;left:6px;bottom:6px">${anda ? '❚❚' : '▶'}</button></div>${avisoMov()}
+<div style="position:relative;margin:10px 0"><div id="mk-escena" data-ex="${det}" class="card escena" style="margin:0;padding:0;overflow:hidden" role="img" aria-label="Figura 3D: ${nom(det)}"></div><button class="sm" data-go="pausa" aria-label="${anda ? 'Pausar' : 'Continuar'} el movimiento" style="position:absolute;left:6px;bottom:6px">${anda ? '❚❚' : '▶'}</button></div>${avisoMov()}${CON3D[det] && ANIM[CON3D[det]]?.p === 'e' ? '<div class="m" style="text-align:center">Estiramiento: entra suave, sostén el tiempo de tu rutina sin rebotes y sal despacio.</div>' : ''}
 <div class="m">Principal: <b style="color:#e0a52c">${c[2].map((m) => MN[m]).join(', ')}</b>${c[3].length ? `<br>Secundario: <span style="color:#efd595">${c[3].map((m) => MN[m]).join(', ')}</span>` : ''}</div>
 ${ES[det] ? `<h2>Técnica</h2><ol style="padding-left:22px">${ES[det].map((p) => `<li>${esc(p)}</li>`).join('')}</ol>` : `<h2>Instrucciones</h2><div class="m">Aún no están en español. Este es el texto original en inglés.</div><ol id="mk-en" lang="en" style="padding-left:22px"><li>Cargando…</li></ol>`}`;
     },
