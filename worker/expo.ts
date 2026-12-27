@@ -14,6 +14,7 @@ import { avisarExpo, botExpoListo, type AccionesBot } from './expo-bot';
 import { capturar } from './captura';
 import { de, diaSemana, entero, fechaOk, hoyLima, iso, leerJson, lunesDe, pulir, sumarDias, t, ultimosMartes } from './expo-util';
 import { calidadBorrador, estadoMarca, promptCarrusel, rutasMarca, type Pilar } from './expo-marca';
+import { leerVetados, riesgoBorrador } from './radar';
 
 export const TIPOS_PIEZA = ['semana_ia', 'criterio', 'libro_mes', 'newsletter', 'post', 'articulo', 'infografia'] as const;
 export const ESTADOS_PIEZA = ['pendiente', 'borrador', 'listo', 'publicado', 'descartado'] as const;
@@ -195,6 +196,7 @@ export function resumenSemana(d: {
 async function estado(env: Env) {
   await asegurarCalendario(env);
   const hoy = hoyLima();
+  const vetados = await leerVetados(env).catch(() => [] as string[]);
   const [metas, registros, piezas, charlas, ensayos, eventos, libros, marca] = await Promise.all([
     env.DB.prepare('SELECT id, metrica, objetivo, fecha FROM ex_meta ORDER BY fecha').all<{ id: string; metrica: string; objetivo: number; fecha: string }>(),
     env.DB.prepare('SELECT metrica, valor, fecha FROM ex_registro ORDER BY fecha DESC, id DESC LIMIT 200').all<{ metrica: string; valor: number; fecha: string }>(),
@@ -212,7 +214,10 @@ async function estado(env: Env) {
     hoy,
     metas: avance,
     registros: registros.results.slice(0, 30),
-    piezas: piezas.results.map((p) => ({ ...p, calidad: p.estado === 'publicado' || p.estado === 'descartado' ? [] : calidadBorrador(p.borrador) })),
+    piezas: piezas.results.map((p) => ({
+      ...p,
+      calidad: p.estado === 'publicado' || p.estado === 'descartado' ? [] : [...calidadBorrador(p.borrador), ...riesgoBorrador(p.borrador, vetados)],
+    })),
     resultados: resumenResultados(piezas.results, marca.pilares),
     semana: resumenSemana({ hoy, metas: avance, piezas: piezas.results, comentarios_semana: marca.comentarios_semana, meta_comentarios: marca.meta_comentarios, convocatorias: marca.convocatorias as never }),
     charlas: charlas.results,
