@@ -29,6 +29,7 @@ import { rutasIndicePublico } from './expo-indice';
 import { avisoBriefing, rutaCalendario, rutasRitmo } from './ritmo';
 import { rutasMark } from './mark';
 import { avisoCierre, rutasCaptura } from './captura';
+import { rutasCasos } from './casos';
 import { avisoRevisionSemanal, rutasRevision } from './revision';
 import { pregenerarAudios, rutasIngles, sincronizarIngles } from './ingles';
 import { avisosIngles, resumenSemanalAuto } from './ingles-extra';
@@ -80,6 +81,7 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
     (await rutasRitmo(request, env, path)) ??
     (await rutasMark(request, env, path)) ??
     (await rutasCaptura(request, env, path)) ??
+    (await rutasCasos(request, env, path)) ??
     (await rutasRevision(request, env, path));
   if (seguimientos) return seguimientos;
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'private', 'Método no permitido.');
