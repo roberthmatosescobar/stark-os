@@ -15,12 +15,14 @@ const llamar = (ruta: string, init: RequestInit = {}) =>
     body: (await r.json().catch(() => ({}))) as any,
   }));
 const enviar = (ruta: string, cuerpo: unknown, metodo = 'POST') => llamar(ruta, { method: metodo, body: JSON.stringify(cuerpo) });
-const hoy = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+// La fecha y la hora del Worker (cerca de la medianoche de Lima va con el reloj corrido; ver tests/server.mjs).
+let hoy = '';
 const ultimoPrompt = () => server.ediciones.gemini.at(-1).cuerpo.contents[0].parts[0].text as string;
 
 beforeAll(async () => {
   server = await startServer(8898);
   cookie = server.crearSesion();
+  hoy = new Date(server.ahora() - 5 * 3600e3).toISOString().slice(0, 10);
 }, 120_000);
 afterAll(() => server?.stop());
 
@@ -121,7 +123,7 @@ describe('EXPO 0.50 en la app', () => {
   it('hora dorada por el bot propio de EXPO', async () => {
     const r = await enviar('/api/private/expo/pieza', { tipo: 'post', titulo: 'Post recién publicado', fecha: hoy, nota: 'x' });
     const p = r.body.piezas.find((x: any) => x.titulo === 'Post recién publicado');
-    server.sql(`UPDATE ex_pieza SET estado = 'publicado', publicado = '${hoy}', publicado_ts = '${new Date(Date.now() - 30 * 60e3).toISOString()}' WHERE id = ${p.id}`);
+    server.sql(`UPDATE ex_pieza SET estado = 'publicado', publicado = '${hoy}', publicado_ts = '${new Date(server.ahora() - 30 * 60e3).toISOString()}' WHERE id = ${p.id}`);
     const antes = server.ediciones.telegram.length;
     await fetch(`${server.url}/__scheduled?cron=${encodeURIComponent('*/30 * * * *')}`);
     await new Promise((res) => setTimeout(res, 2500));
@@ -212,10 +214,10 @@ describe('automatización: encuesta pública, señal de la semana y bot', () => 
     expect(g.body.preguntas[0]).not.toHaveProperty('dimension');
     const enviarR = (respuestas: string[], boleto: string) => publico('/api/indice/indice-2031/respuesta', { method: 'POST', body: JSON.stringify({ respuestas, boleto }) });
     expect((await enviarR(['Banca', '4', ''], g.body.boleto)).status).toBe(400); // demasiado rápido
-    const viejo = firmar('indice-2031', Date.now() - 60_000);
+    const viejo = firmar('indice-2031', server.ahora() - 60_000);
     expect((await enviarR(['Banca', '9', ''], viejo)).status).toBe(400); // escala inválida
     expect((await enviarR(['Retail', '4', ''], viejo)).status).toBe(400); // opción inexistente
-    expect((await enviarR(['Banca', '4', 'Talento'], `${Date.now() - 60_000}.falso`)).status).toBe(400);
+    expect((await enviarR(['Banca', '4', 'Talento'], `${server.ahora() - 60_000}.falso`)).status).toBe(400);
     const antesTg = server.ediciones.telegram.length;
     expect((await enviarR(['Banca', '4', 'Talento'], viejo)).status).toBe(201);
     expect(server.ediciones.telegram.slice(antesTg).some((t: any) => t.url.includes(TEST_EXPO_BOT_TOKEN) && t.cuerpo.text?.includes('primera respuesta'))).toBe(true);
@@ -230,7 +232,7 @@ describe('automatización: encuesta pública, señal de la semana y bot', () => 
   });
 
   it('«La señal de la semana»: una sola señal, con radar, acción y pregunta; y otra señal a pedido', async () => {
-    const ayer = new Date(Date.now() - 30 * 3600e3).toISOString();
+    const ayer = new Date(server.ahora() - 30 * 3600e3).toISOString();
     server.sql(`INSERT INTO articulo (id, titulo, resumen, idioma, url, enlace, medio, fuente_id, fuente_nombre, categoria, publicado, region, temas, relacionadas, primera_edicion, ultima_edicion)
       VALUES ('a0e0000000000011', 'Señal principal sintética', 'Una empresa reordenó procesos.', 'es', 'https://ejemplo.test/s1', 'directo', 'Medio A', 'f1', 'Fuente', 'ia', '${ayer}', 'PE', '[]', '[]', 'e9', 'e9'),
              ('a0e0000000000012', 'Segunda señal sintética', 'Un regulador publicó una guía.', 'es', 'https://ejemplo.test/s2', 'directo', 'Medio B', 'f1', 'Fuente', 'ia', '${ayer}', 'PE', '[]', '[]', 'e9', 'e9');
