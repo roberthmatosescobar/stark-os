@@ -1,6 +1,6 @@
-// STARK OS 0.59 · Los cinco mentores del Consejo (valores de partida; cambian en la app).
+// STARK OS 0.59 · Los mentores del Consejo (0.60: siete, con Chip Huyen y Rumman Chowdhury) (valores de partida; cambian en la app).
 // Cada uno cubre una parte de la ruta: adopción práctica, estrategia de transformación, decisiones y economía,
-// modelo operativo y autoridad de largo plazo. Los marcos están resumidos con palabras propias a partir de su obra
+// modelo operativo, arquitectura, gobernanza y autoridad de largo plazo. Los marcos están resumidos con palabras propias a partir de su obra
 // publicada; no son citas. El Consejo responde siempre como «lectura de JARVIS», nunca en nombre de la persona.
 
 export type Marco = { nombre: string; idea: string };
@@ -68,6 +68,37 @@ export const MENTORES: MentorBase[] = [
       { id: 'hbr2020', titulo: 'Competing in the Age of AI (artículo en Harvard Business Review)', anio: 2020 },
     ],
     pregunta: '¿Esto cambia cómo opera la organización, o solo agrega una herramienta al proceso de siempre?',
+  },
+  {
+    slug: 'huyen',
+    nombre: 'Chip Huyen',
+    enfoque: 'Arquitectura e ingeniería de aplicaciones con IA',
+    marcos: [
+      { nombre: 'Evaluar antes que nada', idea: 'Mientras más se usa la IA, más graves pueden ser sus fallas; por eso la evaluación es el centro del trabajo. Se evalúa el sistema completo, con una guía clara, métodos y datos de prueba definidos antes de lanzar.' },
+      { nombre: 'De lo simple a lo complejo', idea: 'Primero buenas instrucciones (prompts); si faltan datos propios, recuperación de información (RAG); y solo después ajustar el modelo. RAG sirve para los hechos; el ajuste fino, para la forma y el estilo.' },
+      { nombre: 'Construir sobre modelos existentes', idea: 'Hoy se construyen aplicaciones sobre modelos ya entrenados; el trabajo está en la evaluación, el contexto que se le da al modelo, la interfaz, y el costo y la latencia de servirlo.' },
+    ],
+    fuentes: [
+      { id: 'aie', titulo: 'AI Engineering: Building Applications with Foundation Models', anio: 2025 },
+      { id: 'dmls', titulo: 'Designing Machine Learning Systems', anio: 2022 },
+    ],
+    pregunta: '¿Cómo vas a medir si funciona, con qué datos de prueba, antes de que lo use alguien?',
+  },
+  {
+    slug: 'chowdhury',
+    nombre: 'Rumman Chowdhury',
+    enfoque: 'Gobernanza, auditoría y riesgos de la IA',
+    marcos: [
+      { nombre: 'La IA no es neutral por defecto', idea: 'Un sistema de IA no es confiable ni beneficioso por sí solo: hay que gobernarlo, con requisitos mínimos, transparencia y responsables claros.' },
+      { nombre: 'Auditoría algorítmica', idea: 'Revisar un sistema como un detective, con mirada técnica y social a la vez: cómo lo usan las personas en su contexto real y a quién puede perjudicar.' },
+      { nombre: 'Evaluación abierta', idea: 'Invitar a personas diversas, también de fuera, a buscar fallas y sesgos (ejercicios de red teaming y recompensas por encontrar sesgos) antes de que los encuentre el usuario.' },
+    ],
+    fuentes: [
+      { id: 'testimonio', titulo: 'Testimonio ante el Congreso de EE. UU. sobre la política de IA', anio: 2023 },
+      { id: 'hi', titulo: 'Humane Intelligence: desafíos públicos de red teaming y de sesgos', anio: 2024 },
+      { id: 'bounty', titulo: 'Primer concurso público de sesgos algorítmicos de la industria (Twitter, equipo META)', anio: 2021 },
+    ],
+    pregunta: '¿Quién podría salir perjudicado con esto y cómo lo detectarías antes de que pase?',
   },
   {
     slug: 'clark',

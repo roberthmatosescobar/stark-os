@@ -99,9 +99,9 @@ describe('API de OKR y consejo', () => {
     expect(r.body.objetivos.find((x: any) => x.id === o.id).krs).toHaveLength(1);
   });
 
-  it('el consejo trae cinco mentores y descarta lecturas sin marco o fuente reales', async () => {
+  it('el consejo trae siete mentores y descarta lecturas sin marco o fuente reales', async () => {
     let r = await llamar('/api/private/consejo');
-    expect(r.body.mentores.map((m: any) => m.slug)).toEqual(['mollick', 'ng', 'agrawal', 'lakhani', 'clark']);
+    expect(r.body.mentores.map((m: any) => m.slug)).toEqual(['mollick', 'ng', 'agrawal', 'lakhani', 'huyen', 'chowdhury', 'clark']);
     expect((await llamar('/api/private/consejo/pregunta', 'POST', { pregunta: 'corta' })).status).toBe(400);
     r = await llamar('/api/private/consejo/pregunta', 'POST', { pregunta: '¿Por dónde empiezo a usar IA en la organización de prueba?' });
     expect(r.status).toBe(201);

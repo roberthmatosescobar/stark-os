@@ -68,10 +68,12 @@ const leerJson = <T>(s: string, d: T): T => {
 
 async function mentores(env: Env): Promise<Mentor[]> {
   let f = await env.DB.prepare('SELECT * FROM mn_mentor ORDER BY orden, id').all<FilaMentor>();
-  if (!f.results.length) {
+  // Los mentores de partida que falten se agregan (así llegan los nuevos sin tocar los que ya cambiaste).
+  const faltan = MENTORES.map((m, i) => ({ m, i })).filter(({ m }) => !f.results.some((x) => x.slug === m.slug));
+  if (faltan.length) {
     const ahora = iso();
     await env.DB.batch(
-      MENTORES.map((m, i) =>
+      faltan.map(({ m, i }) =>
         env.DB.prepare('INSERT OR IGNORE INTO mn_mentor (slug, nombre, enfoque, marcos, fuentes, pregunta, activo, propio, orden, creado, actualizado) VALUES (?,?,?,?,?,?,1,0,?,?,?)').bind(
           m.slug, m.nombre, m.enfoque, JSON.stringify(m.marcos), JSON.stringify(m.fuentes), m.pregunta, i, ahora, ahora,
         ),
@@ -337,7 +339,7 @@ export async function rutasConsejo(request: Request, env: Env, path: string): Pr
       pregunta = 'Sesión trimestral: revisa mis OKR. ¿Qué está funcionando, qué debo cambiar o dejar, y qué objetivo propondrías para el próximo trimestre?';
     } else if (pregunta.length < 10) return mal('Escribe tu pregunta para el consejo (10 caracteres o más).');
     if ((await usoDelDia(env)) >= LIMITE_DIARIO) return error(429, 'limite', 'private', 'Se agotó el límite diario de JARVIS. Mañana el consejo vuelve a estar disponible.');
-    const r = await gemini(env, prompt(elegidos, pregunta, textoOkr(datos)), { json: true, max: 2600 });
+    const r = await gemini(env, prompt(elegidos, pregunta, textoOkr(datos)), { json: true, max: 3800 });
     if (!r.ok) return error(502, 'ia', 'private', 'JARVIS no respondió. Inténtalo de nuevo en un momento.');
     await sumarUso(env);
     let resp: Respuesta | null = null;
