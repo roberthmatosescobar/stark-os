@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-27T09:53:24.140Z",
+ "generado": "2026-12-27T13:22:41.819Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -38,14 +38,14 @@
    "nombre": "El Comercio",
    "ok": true,
    "notas": 100,
-   "vigentes": 11,
+   "vigentes": 10,
    "error": null
   },
   {
    "id": "elcomercio-tec",
    "nombre": "El Comercio Tecnología",
    "ok": true,
-   "notas": 21,
+   "notas": 20,
    "vigentes": 9,
    "error": null
   },
@@ -54,15 +54,15 @@
    "nombre": "Gestión",
    "ok": true,
    "notas": 100,
-   "vigentes": 30,
+   "vigentes": 31,
    "error": null
   },
   {
    "id": "gestion-economia",
    "nombre": "Gestión Economía",
    "ok": true,
-   "notas": 41,
-   "vigentes": 23,
+   "notas": 33,
+   "vigentes": 19,
    "error": null
   },
   {
@@ -70,7 +70,7 @@
    "nombre": "Infobae Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 7,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -126,7 +126,7 @@
    "nombre": "Empresas peruanas e IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 8,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -134,7 +134,7 @@
    "nombre": "Prensa peruana · búsqueda de IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 9,
+   "vigentes": 8,
    "error": null
   },
   {
@@ -142,7 +142,7 @@
    "nombre": "Bloomberg Línea",
    "ok": true,
    "notas": 100,
-   "vigentes": 52,
+   "vigentes": 51,
    "error": null
   },
   {
@@ -230,7 +230,7 @@
    "nombre": "Reuters",
    "ok": true,
    "notas": 100,
-   "vigentes": 15,
+   "vigentes": 14,
    "error": null
   },
   {
@@ -286,7 +286,7 @@
    "nombre": "South China Morning Post",
    "ok": true,
    "notas": 100,
-   "vigentes": 17,
+   "vigentes": 18,
    "error": null
   },
   {
@@ -294,7 +294,7 @@
    "nombre": "Nikkei Asia",
    "ok": true,
    "notas": 100,
-   "vigentes": 23,
+   "vigentes": 24,
    "error": null
   },
   {
@@ -302,7 +302,7 @@
    "nombre": "VentureBeat",
    "ok": true,
    "notas": 100,
-   "vigentes": 11,
+   "vigentes": 10,
    "error": null
   },
   {
@@ -542,7 +542,7 @@
    "nombre": "Simon Willison",
    "ok": true,
    "notas": 30,
-   "vigentes": 16,
+   "vigentes": 19,
    "error": null
   },
   {
@@ -662,7 +662,7 @@
    "nombre": "Andina · Economía",
    "ok": true,
    "notas": 8,
-   "vigentes": 6,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -670,14 +670,14 @@
    "nombre": "Forbes Perú",
    "ok": true,
    "notas": 100,
-   "vigentes": 4,
+   "vigentes": 5,
    "error": null
   },
   {
    "id": "expansion-mx",
    "nombre": "Expansión (México)",
    "ok": true,
-   "notas": 46,
+   "notas": 45,
    "vigentes": 16,
    "error": null
   },
@@ -694,7 +694,7 @@
    "nombre": "Diario Financiero (Chile)",
    "ok": true,
    "notas": 100,
-   "vigentes": 16,
+   "vigentes": 17,
    "error": null
   },
   {
@@ -726,7 +726,7 @@
    "nombre": "Exame",
    "ok": true,
    "notas": 25,
-   "vigentes": 3,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -734,7 +734,7 @@
    "nombre": "InfoMoney",
    "ok": true,
    "notas": 10,
-   "vigentes": 1,
+   "vigentes": 2,
    "error": null
   },
   {
@@ -742,7 +742,7 @@
    "nombre": "StartSe",
    "ok": true,
    "notas": 100,
-   "vigentes": 12,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -766,7 +766,7 @@
    "nombre": "DW en español",
    "ok": true,
    "notas": 11,
-   "vigentes": 1,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -790,7 +790,7 @@
    "nombre": "Reuters · Negocios",
    "ok": true,
    "notas": 100,
-   "vigentes": 17,
+   "vigentes": 19,
    "error": null
   },
   {
@@ -806,7 +806,7 @@
    "nombre": "Fortune",
    "ok": true,
    "notas": 10,
-   "vigentes": 5,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -846,7 +846,7 @@
    "nombre": "Andreessen Horowitz (a16z)",
    "ok": true,
    "notas": 100,
-   "vigentes": 14,
+   "vigentes": 13,
    "error": null
   },
   {
@@ -854,7 +854,7 @@
    "nombre": "Foro Económico Mundial · IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 7,
+   "vigentes": 6,
    "error": null
   },
   {
@@ -885,8 +885,8 @@
    "id": "import-ai",
    "nombre": "Import AI (Jack Clark)",
    "ok": true,
-   "notas": 40,
-   "vigentes": 1,
+   "notas": 39,
+   "vigentes": 0,
    "error": null
   },
   {
@@ -990,7 +990,7 @@
    "nombre": "OIT · IA y empleo",
    "ok": true,
    "notas": 100,
-   "vigentes": 1,
+   "vigentes": 2,
    "error": null
   },
   {
