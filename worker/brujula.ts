@@ -53,7 +53,7 @@ export function armarBrujula(d: {
 }
 
 export async function brujula(env: Env, r: Rango): Promise<Brujula> {
-  const [bloques, pendientes, logros, piezas, charlas, ingles, mediciones] = await Promise.all([
+  const [bloques, pendientes, logros, piezas, charlas, ingles, mediciones, avancesOkr] = await Promise.all([
     env.DB.prepare(
       `SELECT a.frente AS frente, p.clase_id AS clase_id, p.tema AS tema, COALESCE(SUM(${MINUTOS_SQL.replace(/\b(fin|inicio|pausa_ms)\b/g, 'p.$1')}), 0) AS m
        FROM pomodoro p LEFT JOIN aviso a ON a.id = p.aviso_id
@@ -68,10 +68,15 @@ export async function brujula(env: Env, r: Rango): Promise<Brujula> {
     env.DB.prepare('SELECT COUNT(*) AS n FROM ex_dictado WHERE fecha >= ?1 AND fecha <= ?2').bind(r.desde, r.hasta).first<{ n: number }>(),
     datosSemana(env, r.desde).catch(() => null),
     env.DB.prepare('SELECT COUNT(*) AS n FROM cs_medicion WHERE fecha >= ?1 AND fecha < ?2').bind(r.ini, r.fin).first<{ n: number }>().catch(() => null),
+    // 0.59: cada avance registrado en un resultado clave cuenta como acción del frente de su objetivo.
+    env.DB.prepare('SELECT o.frente AS frente, COUNT(*) AS n FROM ok_avance a JOIN ok_kr k ON k.id = a.kr_id JOIN ok_objetivo o ON o.id = k.objetivo_id WHERE o.frente IS NOT NULL AND a.creado >= ?1 AND a.creado < ?2 GROUP BY o.frente')
+      .bind(r.ini, r.fin)
+      .all<{ frente: string; n: number }>()
+      .catch(() => ({ results: [] as { frente: string; n: number }[] })),
   ]);
   return armarBrujula({
     bloques: bloques.results,
-    acciones: [...pendientes.results, ...logros.results, { frente: 'presencia', n: piezas?.n ?? 0 }, { frente: 'escenario', n: charlas?.n ?? 0 }, { frente: 'prueba', n: mediciones?.n ?? 0 }],
+    acciones: [...pendientes.results, ...logros.results, { frente: 'presencia', n: piezas?.n ?? 0 }, { frente: 'escenario', n: charlas?.n ?? 0 }, { frente: 'prueba', n: mediciones?.n ?? 0 }, ...avancesOkr.results],
     ingles: { minutos: ingles?.estudio_min ?? 0, plan: ingles?.plan_min ?? 0 },
   });
 }
