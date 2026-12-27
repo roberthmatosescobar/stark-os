@@ -32,7 +32,7 @@ export function montar(raiz, ctx) {
   const { THREE, D, ANIM, CAT, ES, api, irA } = ctx;
   const RUT = ctx.estado.rutina;
   const HOY = (new Date().getDay() + 6) % 7;
-  const G = { lugar: ctx.estado.ajustes.lugar, series: ctx.estado.ajustes.series, log: ctx.estado.log || {}, pesos: ctx.estado.pesos || [], sesiones: new Set(ctx.estado.sesiones || []) };
+  const G = { lugar: ctx.estado.ajustes.lugar, series: ctx.estado.ajustes.series, aviso: ctx.estado.ajustes.aviso !== false, avisoHora: ctx.estado.ajustes.aviso_hora || '07:00', log: ctx.estado.log || {}, pesos: ctx.estado.pesos || [], sesiones: new Set(ctx.estado.sesiones || []) };
   const lugarNombre = (l) => (l === 'sf' ? RUT?.nombres?.sf || 'Gimnasio' : RUT?.nombres?.casa || 'Casa');
   raiz.innerHTML = '<nav class="mk-tabs" aria-label="Secciones de MARK"></nav><p class="mk-aviso" role="status" aria-live="polite"></p><div class="mk-v"></div>';
   const v = raiz.querySelector('.mk-v');
@@ -512,6 +512,10 @@ export function montar(raiz, ctx) {
     `<div class="f" style="margin-top:10px"><button class="sm ${G.lugar === 'casa' ? 'on' : ''}" data-go="lugar:casa" aria-pressed="${G.lugar === 'casa'}" style="flex:1 1 0">${esc(lugarNombre('casa'))}</button><button class="sm ${G.lugar === 'sf' ? 'on' : ''}" data-go="lugar:sf" aria-pressed="${G.lugar === 'sf'}" style="flex:1 1 0">${esc(lugarNombre('sf'))}</button></div>`;
   const nivel = () =>
     `<div class="f" style="margin-top:8px"><button class="sm ${G.series !== 4 ? 'on' : ''}" data-go="series:3" style="flex:1 1 0">Base · 3 series</button><button class="sm ${G.series === 4 ? 'on' : ''}" data-go="series:4" style="flex:1 1 0">Avanzar · 4 series</button></div><div class="m" style="margin-top:6px">Pasa a 4 series tras dos semanas, solo si te recuperas bien.${G.lugar === 'casa' && RUT?.nota_casa ? ' ' + esc(RUT.nota_casa) : ''}</div>`;
+  // M4.4: aviso diario por ntfy con la sesión de hoy (no llega si ya terminaste la sesión).
+  const HORAS = Array.from({ length: 40 }, (_, i) => `${String(4 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+  const tarjetaAviso = () =>
+    `<h2>Aviso diario</h2><div class="card"><div class="f sb"><span>Recordarme la sesión de hoy</span><button class="sm ${G.aviso ? 'on' : ''}" data-go="aviso:${G.aviso ? 'no' : 'si'}" aria-pressed="${G.aviso}">${G.aviso ? 'Activado' : 'Apagado'}</button></div>${G.aviso ? `<div class="f sb" style="margin-top:8px"><label for="mk-avh">Hora</label><select id="mk-avh" class="campo" aria-label="Hora del aviso">${HORAS.map((h) => `<option value="${h}" ${h === G.avisoHora ? 'selected' : ''}>${h}</option>`).join('')}</select></div>` : ''}<div class="m" style="margin-top:6px">Llega a tu iPhone por ntfy con el título de la sesión, los ejercicios y las series. Si ya terminaste la sesión, no llega.</div></div>`;
   const nom = (id) => esc(CAT[id][0]);
   /** Músculos principales de una lista de ejercicios, sin repetir, en orden de aparición. */
   const musculos = (arr) => [...new Set(arr.flatMap((x) => CAT[x[0]][2].map((m) => MN[m])))].slice(0, 5);
@@ -559,7 +563,8 @@ export function montar(raiz, ctx) {
 <button data-go="dia:${HOY}" class="card" style="width:100%;text-align:left"><span class="m">${esc(d.d).toUpperCase()}</span><br><b style="font-size:20px">${esc(d.t)}</b><br><span class="m">${l.length} ejercicios${d.c ? ' · con calentamiento y estiramiento' : ' · día suave'}${G.sesiones.has(fecha()) ? ' · sesión terminada ✓' : ''}</span><br><span style="font-size:14px">${resumenDia(d)}</span></button>
 <button class="pill" data-go="dia:${HOY}">Ver sesión de hoy</button>
 <h2>Esta semana</h2><div class="card">${semana()}</div>
-<div class="card m">Las dos primeras semanas: termina cada serie con 2–3 repeticiones de reserva. Si aparece dolor agudo, dolor en el pecho o mareo, detente. Rutina y posturas auditadas por Claude con las guías del ACSM y la NSCA; no reemplaza a un entrenador que te vea moverte.</div>`;
+<div class="card m">Las dos primeras semanas: termina cada serie con 2–3 repeticiones de reserva. Si aparece dolor agudo, dolor en el pecho o mareo, detente. Rutina y posturas auditadas por Claude con las guías del ACSM y la NSCA; no reemplaza a un entrenador que te vea moverte.</div>
+${tarjetaAviso()}`;
     },
     plan: () =>
       RUT
@@ -661,6 +666,12 @@ ${a.length < 10 ? '<button class="sm" data-go="mas" style="width:100%;margin-top
     navEl.innerHTML = NAV.map(([k, n]) => `<button data-go="${k}" ${k === act ? 'aria-current="page"' : ''}>${n}</button>`).join('');
     const es = $('escena');
     if (es) monta(es);
+    const avh = $('avh');
+    if (avh)
+      avh.onchange = () => {
+        G.avisoHora = avh.value;
+        guardar(api.ajustes({ aviso_hora: avh.value }));
+      };
     const q = $('q');
     if (q) {
       const fl = $('fl'),
@@ -747,6 +758,10 @@ ${a.length < 10 ? '<button class="sm" data-go="mas" style="width:100%;margin-top
     } else if (a === 'series') {
       G.series = +x;
       guardar(api.ajustes({ series: G.series }));
+      arriba = false;
+    } else if (a === 'aviso') {
+      G.aviso = x === 'si';
+      guardar(api.ajustes({ aviso: G.aviso }));
       arriba = false;
     } else if (a === 'lugar') {
       G.lugar = x;

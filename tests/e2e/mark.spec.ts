@@ -145,3 +145,20 @@ test('MARK 0.67: correcciones de la auditoría (goblet con mancuerna, búlgara c
     await page.getByRole('button', { name: 'Volver a la biblioteca' }).click();
   }
 });
+
+test('MARK 0.68: aviso diario, se apaga y cambia de hora', async ({ page }) => {
+  const puts: unknown[] = [];
+  await page.route('**/api/private/mark**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/ajustes')) puts.push(route.request().postDataJSON());
+    if (url.pathname === '/api/private/mark') return route.fulfill({ json: { ...estado(rutina), ajustes: { lugar: 'casa', series: 3, equipo: '', aviso: true, aviso_hora: '07:00' } } });
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto('/explorar/mark');
+  await expect(page.getByRole('heading', { name: 'Aviso diario' })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel('Hora del aviso').selectOption('06:30');
+  await expect.poll(() => JSON.stringify(puts)).toContain('"aviso_hora":"06:30"');
+  await page.getByRole('button', { name: 'Activado' }).click();
+  await expect.poll(() => JSON.stringify(puts)).toContain('"aviso":false');
+  await expect(page.getByRole('button', { name: 'Apagado' })).toBeVisible();
+});
