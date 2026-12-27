@@ -182,6 +182,16 @@ function servirEdiciones(port) {
           for (const [prefijo, cuerpo] of Object.entries(expoJson))
             if (textoPrompt.startsWith(prefijo))
               return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(cuerpo) }] } }] }));
+          // Compromisos de ARGOS: una buena, una con cita inventada, una con fecha que el correo no dice y una fuera de rango.
+          if (textoPrompt.startsWith('STARK-ARGOS-COMPROMISOS')) {
+            const en3 = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+            return fijo({ compromisos: [
+              { n: 1, parte: 'caene', tipo: 'entregable', descripcion: 'Enviar la cotización sintética del taller', fecha: en3, cita: 'envíen la cotización del taller el próximo viernes' },
+              { n: 1, parte: 'caene', tipo: 'cobro', descripcion: 'Cobrar algo inventado', fecha: en3, cita: 'esta frase no está en el correo' },
+              { n: 2, parte: 'contraparte', tipo: 'documento', descripcion: 'Recibir la OC sintética firmada', fecha: en3, cita: 'Les enviaremos la OC firmada' },
+              { n: 9, parte: 'caene', tipo: 'entregable', descripcion: 'Correo que no existe', fecha: null, cita: 'nada de nada aquí' },
+            ] });
+          }
           if (textoPrompt.startsWith('STARK-EXPO-MEDIO') || textoPrompt.startsWith('STARK-EXPO-FICHA')) {
             const texto = textoPrompt.startsWith('STARK-EXPO-MEDIO')
               ? 'Asunto: Propuesta de columna sobre inteligencia artificial en la gerencia\n\nEstimado equipo, les escribo para proponer una columna sobre cómo las empresas peruanas pueden pasar de probar herramientas a rediseñar procesos con inteligencia artificial, un tema que hoy preocupa a gerentes de todos los sectores. Mi ángulo es práctico, desde la experiencia de liderar equipos. Propongo una columna de unas 700 palabras que puedo entregar en 7 días. Quedo atento.'

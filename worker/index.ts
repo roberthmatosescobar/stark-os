@@ -27,6 +27,7 @@ import { accionesExpo, avisosExpo, rutasExpo } from './expo';
 import { rutaExpoTelegram } from './expo-bot';
 import { rutasIndicePublico } from './expo-indice';
 import { avisoBriefing, rutaCalendario, rutasRitmo } from './ritmo';
+import { analizarCompromisos } from './argos-compromisos';
 import { avisoMark, rutasMark } from './mark';
 import { avisoCierre, rutasCaptura } from './captura';
 import { rutasCasos } from './casos';
@@ -190,6 +191,7 @@ export default {
         ['ritmo', () => avisoBriefing(env)],
         ['cierre', () => avisoCierre(env)],
         ['mark', () => avisoMark(env)],
+        ['compromisos', () => analizarCompromisos(env)],
       ];
       ctx.waitUntil(
         (async () => {
