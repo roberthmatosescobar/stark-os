@@ -105,6 +105,9 @@ export function Expo() {
           <Link to="/mostrar/laboratorio" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
             Laboratorio de casos →
           </Link>
+          <Link to="/mostrar/radar" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
+            Radar de preguntas →
+          </Link>
         </div>
       </header>
 

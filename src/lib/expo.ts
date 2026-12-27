@@ -54,6 +54,7 @@ export interface Pieza {
   publicado_ts: string | null;
   pilar: string | null;
   carrusel: string | null;
+  evaluacion?: string | null;
   calidad: string[];
   guardados: number | null;
   envios: number | null;

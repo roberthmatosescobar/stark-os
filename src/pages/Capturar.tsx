@@ -96,7 +96,9 @@ export function Capturar() {
           {b && b.preguntas.length > 0 && (
             <section aria-label="Preguntas de gerentes" className="mt-6">
               <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted">Preguntas de gerentes ({b.preguntas.length})</h2>
-              <p className="mt-1 text-[13px] text-muted">Material para tus piezas, charlas y el radar de preguntas.</p>
+              <p className="mt-1 text-[13px] text-muted">
+                Están en tu <Link to="/mostrar/radar" className="text-accent">radar de preguntas</Link>, agrupadas por tema.
+              </p>
               <ul className="mt-2 space-y-2">
                 {b.preguntas.map((q) => (
                   <li key={q.id} className="rounded-xl bg-surface p-3 text-[15px]">
