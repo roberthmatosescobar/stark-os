@@ -18,6 +18,7 @@ const Guardados = lazy(() => import('./pages/Guardados').then((m) => ({ default:
 const Jarvis = lazy(() => import('./pages/Jarvis').then((m) => ({ default: m.Jarvis })));
 const Aprender = lazy(() => import('./pages/Aprender').then((m) => ({ default: m.Aprender })));
 const Personal = lazy(() => import('./pages/Personal').then((m) => ({ default: m.Personal })));
+const Escalera = lazy(() => import('./pages/Escalera').then((m) => ({ default: m.Escalera })));
 const Mapa = lazy(() => import('./pages/Mapa').then((m) => ({ default: m.Mapa })));
 const Simulador = lazy(() => import('./pages/Simulador').then((m) => ({ default: m.Simulador })));
 const CaeneIa = lazy(() => import('./pages/CaeneIa').then((m) => ({ default: m.CaeneIa })));
@@ -88,6 +89,7 @@ const routes: Record<string, React.ComponentType> = {
   '/mostrar/radar': RadarPreguntas,
   '/mostrar/simulador': Simulador,
   '/mostrar/mapa': Mapa,
+  '/mostrar/escalera': Escalera,
   '/cierre': Cierre,
   '/explorar/academia': RutaRetirada,
   '/explorar/repaso': Repaso,
