@@ -14,9 +14,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verificar:
+  # Las pruebas corren en paralelo en varias máquinas: la verificación tarda lo que la parte más lenta, no la suma.
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,18 +33,85 @@ jobs:
         run: npm run scan:leaks
       - name: Peso de arranque (no puede crecer más de 5 KB)
         run: npm run peso:arranque
-      - name: Pruebas de la API (Worker local + D1 temporal)
-        run: npm test
-      - name: Pruebas de extremo a extremo (iPhone 13 Pro Max, passkey virtual)
+
+  api:
+    name: api (${{ matrix.parte }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Pruebas de la API (Worker local + D1 temporal), parte ${{ matrix.parte }} de 4
+        run: npx vitest run --shard=${{ matrix.parte }}/4
+
+  e2e:
+    name: e2e (${{ matrix.parte }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Pruebas de extremo a extremo (iPhone 13 Pro Max, passkey virtual), parte ${{ matrix.parte }} de 3
         env:
           CHROME_PATH: /usr/bin/google-chrome
-        run: npm run test:e2e
+        run: npx playwright test --shard=${{ matrix.parte }}/3
+
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
       - name: Diseño en el motor de Safari (WebKit, como el iPhone)
         env:
           NAVEGADOR: webkit
         run: |
           npx playwright install --with-deps webkit
           npx playwright test -g "ensancha"
+
+  # Resultado único: pasa solo si pasaron todas las partes.
+  verificar:
+    if: always()
+    needs: [build, api, e2e, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Todas las partes pasaron
+        run: |
+          echo "build=${{ needs.build.result }} api=${{ needs.api.result }} e2e=${{ needs.e2e.result }} webkit=${{ needs.webkit.result }}"
+          test "${{ needs.build.result }}" = success && test "${{ needs.api.result }}" = success && test "${{ needs.e2e.result }}" = success && test "${{ needs.webkit.result }}" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          persist-credentials: false
       - name: Avisar por ntfy si la CI falla en main
         if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
