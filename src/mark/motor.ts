@@ -559,7 +559,7 @@ export function montar(raiz, ctx) {
 <button data-go="dia:${HOY}" class="card" style="width:100%;text-align:left"><span class="m">${esc(d.d).toUpperCase()}</span><br><b style="font-size:20px">${esc(d.t)}</b><br><span class="m">${l.length} ejercicios${d.c ? ' · con calentamiento y estiramiento' : ' · día suave'}${G.sesiones.has(fecha()) ? ' · sesión terminada ✓' : ''}</span><br><span style="font-size:14px">${resumenDia(d)}</span></button>
 <button class="pill" data-go="dia:${HOY}">Ver sesión de hoy</button>
 <h2>Esta semana</h2><div class="card">${semana()}</div>
-<div class="card m">Las dos primeras semanas: termina cada serie con 2–3 repeticiones de reserva. Si aparece dolor agudo o mareo, detente. Ningún entrenador ha revisado aún esta rutina ni las posturas.</div>`;
+<div class="card m">Las dos primeras semanas: termina cada serie con 2–3 repeticiones de reserva. Si aparece dolor agudo, dolor en el pecho o mareo, detente. Rutina y posturas auditadas por Claude con las guías del ACSM y la NSCA; no reemplaza a un entrenador que te vea moverte.</div>`;
     },
     plan: () =>
       RUT
