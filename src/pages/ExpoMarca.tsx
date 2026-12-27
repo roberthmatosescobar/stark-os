@@ -344,10 +344,44 @@ export function ExtrasPieza({ pieza, datos, hacer }: { pieza: Pieza } & Props) {
   );
 }
 
+/** Revisión de JARVIS por criterios (0.58): se guarda en la pieza; la de huella y riesgo es automática y está arriba. */
+function RevisionJarvis({ pieza, hacer, ocupado }: { pieza: Pieza; hacer: Hacer; ocupado: boolean }) {
+  let ev: { criterios: { nombre: string; ok: boolean; nota: string }[]; resumen: string; fecha: string } | null = null;
+  try {
+    ev = pieza.evaluacion ? JSON.parse(pieza.evaluacion) : null;
+  } catch {
+    ev = null;
+  }
+  return (
+    <div className="mt-2">
+      {ev && (
+        <div aria-label="Revisión de JARVIS" className="rounded-xl border border-white/10 bg-bg/60 p-3 text-[14px]">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Revisión de JARVIS</p>
+          <ul className="mt-1.5 space-y-1">
+            {ev.criterios.map((c) => (
+              <li key={c.nombre}>
+                <span aria-label={c.ok ? 'Cumple' : 'No cumple'} className={c.ok ? 'text-accent' : 'text-red-300'}>
+                  {c.ok ? '✓' : '✕'}
+                </span>{' '}
+                <b className="font-medium">{c.nombre}:</b> {c.nota}
+              </li>
+            ))}
+          </ul>
+          {ev.resumen && <p className="mt-1.5 text-muted">{ev.resumen}</p>}
+        </div>
+      )}
+      <button type="button" className={`${boton} mt-2`} disabled={ocupado} onClick={() => hacer(() => api.post(`/api/private/expo/pieza/${pieza.id}/calidad`), 'Revisión lista: mira qué cumple y qué no.')}>
+        {ev ? 'Revisar de nuevo con JARVIS' : 'Revisar calidad con JARVIS'}
+      </button>
+    </div>
+  );
+}
+
 export function RevisionPieza({ pieza, hacer, ocupado }: { pieza: Pieza; hacer: Hacer; ocupado: boolean }) {
   const diapos = pieza.carrusel ? (JSON.parse(pieza.carrusel) as { titulo: string; texto: string }[]) : null;
   return (
     <>
+      {pieza.borrador && pieza.estado !== 'publicado' && <RevisionJarvis pieza={pieza} hacer={hacer} ocupado={ocupado} />}
       {pieza.calidad.length > 0 && (
         <ul className="mt-2 space-y-1 rounded-xl border border-amber-300/25 bg-amber-300/5 p-3 text-[14px]">
           {pieza.calidad.map((c) => (

@@ -9,6 +9,7 @@ import { gemini, usoDelDia, sumarUso, LIMITE_DIARIO } from './jarvis';
 import { crearAviso } from './avisos';
 import { esTema } from './arc-texto';
 import { ntfy } from './seguimientos';
+import { preguntaDesdeCaptura } from './radar';
 
 export const TIPOS = ['pendiente', 'logro', 'pregunta', 'idea'] as const;
 export type Tipo = (typeof TIPOS)[number];
@@ -177,7 +178,7 @@ async function confirmar(env: Env, id: number, b: Record<string, unknown>) {
       .bind(titulo.slice(0, 200), e.texto !== titulo ? e.texto.slice(0, 1000) : '', ahora)
       .first<{ id: number }>();
     destino = r ? `idea:${r.id}` : 'idea';
-  } else destino = 'pregunta';
+  } else destino = `pregunta:${await preguntaDesdeCaptura(env, id, titulo, frente)}`;
   await env.DB.prepare("UPDATE cp_entrada SET estado = 'confirmada', tipo = ?1, titulo = ?2, frente = ?3, destino = ?4, actualizado = ?5 WHERE id = ?6")
     .bind(tipo, titulo, frente, destino, iso(), id)
     .run();

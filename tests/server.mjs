@@ -135,6 +135,14 @@ function servirEdiciones(port) {
             return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ candidates: [{ content: { parts: [{ text: texto }] } }] }));
           }
           const expoJson = {
+            'STARK-CALIDAD': { criterios: [
+              { nombre: 'Gancho claro', ok: true, nota: 'La primera línea engancha.' },
+              { nombre: 'Una sola idea central', ok: true, nota: 'Una idea.' },
+              { nombre: 'Evidencia o experiencia propia', ok: false, nota: 'Falta un dato o caso.' },
+              { nombre: 'Opinión marcada como opinión', ok: true, nota: 'Bien.' },
+              { nombre: 'Inventado', ok: true, nota: 'Se descarta.' },
+            ], resumen: 'Buen gancho; falta evidencia.' },
+            'STARK-RADAR': { temas: [{ tema: 'Retorno de la IA', ids: [1, 2] }, { tema: 'Primeros pasos', ids: [3, 999] }] },
             'STARK-CAPTURA': { items: [{ tipo: 'pendiente', titulo: 'Llamar al gremio de prueba', frente: 'red', cuando: '2030-01-07T10:00' }] },
             'STARK-CIERRE': { items: [
               { tipo: 'logro', titulo: 'Di una clase de prueba', frente: 'escenario', cuando: null },
