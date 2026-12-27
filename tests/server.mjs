@@ -142,6 +142,13 @@ function servirEdiciones(port) {
               { nombre: 'Opinión marcada como opinión', ok: true, nota: 'Bien.' },
               { nombre: 'Inventado', ok: true, nota: 'Se descarta.' },
             ], resumen: 'Buen gancho; falta evidencia.' },
+            'STARK-SIMPREG': { preguntas: [
+              { texto: '¿Cuánto cuesta implementar esto en una empresa mediana de prueba?', tipo: 'costo' },
+              { texto: '¿Qué pasa con los datos personales de mis clientes sintéticos?', tipo: 'riesgo' },
+              { texto: 'corta', tipo: 'x' },
+              { texto: '¿Cuánto cuesta implementar esto en una empresa mediana de prueba?', tipo: 'costo' },
+            ] },
+            'STARK-SIMEVAL': { puntajes: { directo: 3, evidencia: 2, limites: 4, claridad: 3, mensaje: 2 }, comentario: 'Respondes directo; falta un caso propio.', mejor: 'Depende del proceso. En nuestro caso [dato a completar].', seguimiento: '¿Y si no tengo datos ordenados?' },
             'STARK-CONSEJO': { lecturas: [
               { mentor: 'mollick', marco: 'La frontera irregular', lectura: 'Prueba la herramienta en tres tareas reales antes de decidir; lo que funcione en una no garantiza la otra.', pregunta: '¿Qué probaste esta semana?', fuente: 'coint' },
               { mentor: 'ng', marco: 'Pilotos que ganan impulso', lectura: 'Elige un piloto pequeño con resultado visible en pocos meses para ganar apoyo de los socios.', pregunta: '¿Cuál es el piloto?', fuente: 'playbook' },
