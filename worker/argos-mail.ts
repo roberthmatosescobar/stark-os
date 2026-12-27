@@ -6,7 +6,7 @@ import type { Env } from './env';
 import { error, json } from './http/headers';
 import { guardarArchivo, recibirTextos, servirArchivo } from './argos';
 import { guardarTrozo, leerParte, PARTE } from './argos-almacen';
-import { procesarCuerpo } from './argos-cobranza-db';
+import { procesarCuerpo, textosPendientes } from './argos-cobranza-db';
 import { marcarRevisada, propuestasPendientes, reemplazarPropuesta } from './argos-propuestas';
 import { claveHilo, datosDeFirma, dominioEmpresa } from './argos-seguimiento';
 import { avisarArgos } from './argos-bot';
@@ -365,6 +365,11 @@ export async function rutasArgosMail(request: Request, env: Env, path: string): 
       .map(([x, id]) => (filaTexto(id, x) ?? ((e: Env) => e.DB.prepare("INSERT INTO ar_correo_texto (correo_id, texto, adjuntos, office) VALUES (?, NULL, '[]', 1) ON CONFLICT(correo_id) DO NOTHING").bind(id)))(env));
     if (validos.length) await env.DB.batch(validos);
     return ok({ guardados: validos.length });
+  }
+  // PDF guardados que aún no tienen su texto (por ejemplo, de antes de que la laptop los leyera): la laptop los baja y los lee.
+  if (sub === '/pdf-pendientes' && request.method === 'POST') {
+    const b = await body();
+    return ok(await textosPendientes(env, Math.min(200, Math.max(1, Number(b.limite) || 60))));
   }
   if (sub === '/texto' && request.method === 'POST') return ok(await recibirTextos(env, await body()));
   // Facturas y notas de crédito desde el XML oficial que llega en un ZIP junto al PDF (0.45).
