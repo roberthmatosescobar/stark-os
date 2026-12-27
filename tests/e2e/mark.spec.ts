@@ -38,3 +38,20 @@ test('MARK con rutina: registra una serie y muestra la técnica', async ({ page 
   await page.getByRole('button', { name: 'Técnica' }).click();
   await expect(page.locator('.mk ol.card')).toBeVisible();
 });
+
+test('MARK 0.58.1: el curl de bíceps y la extensión de tríceps se mueven', async ({ page }) => {
+  await page.route('**/api/private/mark', (route) => route.fulfill({ json: estado(null) }));
+  await page.goto('/explorar/mark');
+  await page.getByRole('button', { name: 'Biblioteca' }).click();
+  for (const [buscar, id] of [['curl de bíceps con mancuernas', 227], ['extensión de tríceps de pie', 776]] as const) {
+    await page.getByLabel('Buscar ejercicio').fill(buscar);
+    await page.locator(`[data-go="det:${id}"]`).first().click();
+    const lienzo = page.locator('.mk canvas').first();
+    await page.waitForTimeout(600);
+    const a = await lienzo.screenshot();
+    await page.waitForTimeout(900);
+    const b = await lienzo.screenshot({ path: `test-results/mov-${id}.png` });
+    expect(Buffer.compare(a, b)).not.toBe(0);
+    await page.getByRole('button', { name: 'Volver a la biblioteca' }).click();
+  }
+});
