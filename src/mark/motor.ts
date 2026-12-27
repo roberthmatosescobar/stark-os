@@ -7,7 +7,12 @@ const MZ = [[1], [21], [20], [20], [22], [3], [4], [2], [30, 31, 32], [10, 11, 1
 const ATRAS = [1, 2, 3, 4, 7, 10, 12, 13];
 const EQN = ['Sin equipo', 'Mancuerna', 'Barra', 'Polea', 'Máquina', 'Pesa rusa', 'Banda', 'Balón medicinal', 'Balón suizo', 'Rodillo', 'Barra Z', 'Otro', 'Sin equipo'];
 const NIV = ['Principiante', 'Intermedio', 'Avanzado'];
-const CON3D = { 580: 'flexion', 96: 'sentadilla', 97: 'zancada', 111: 'puente', 820: 'superman', 551: 'plancha' };
+const CON3D = {
+  580: 'flexion', 574: 'flexion', 96: 'sentadilla', 97: 'zancada', 111: 'puente', 820: 'superman', 551: 'plancha',
+  // 0.58.1: brazos y hombros
+  227: 'curl', 46: 'curl', 895: 'curl', 313: 'martillo', 117: 'martillo', 776: 'triceps2', 129: 'triceps2', 239: 'triceps1',
+  163: 'dominada', 572: 'dominada', 682: 'lateral', 244: 'escapular', 773: 'press', 247: 'press', 471: 'press',
+};
 const DC = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'];
 const fecha = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -234,7 +239,7 @@ export function montar(raiz, ctx) {
     T3.an = CON3D[id] || null;
     T3.k = -1;
     t = 0;
-    T3.giro = T3.an ? -0.6 : ATRAS.includes(CAT[id][2][0]) ? Math.PI - 0.35 : 0.35;
+    T3.giro = T3.an ? ({ triceps1: 2.4, triceps2: 2.4 }[T3.an] ?? -0.6) : ATRAS.includes(CAT[id][2][0]) ? Math.PI - 0.35 : 0.35;
     T3.alt = T3.an ? ({ superman: 0.42, puente: -0.18, plancha: -0.22 }[T3.an] ?? 0.3) : 0.08;
     const c = colores(tintes(id));
     T3.mat.userData.mc.value.forEach((m, i) => m.copy(c[i]));
@@ -461,7 +466,7 @@ ${esHoy ? `<button class="pill" data-go="terminar" ${terminada ? 'aria-pressed="
         rec = record(id);
       return `<div class="f sb"><button data-go="dia:${dsel}" aria-label="Volver al día" class="volver">←</button><span class="m">${{ cal: 'Calentamiento', fue: 'Ejercicio', est: 'Estiramiento' }[bl]} ${i + 1} de ${arr.length}</span><span style="width:24px"></span></div>
 <div style="position:relative"><div id="mk-escena" class="escena" data-ex="${id}" role="img" aria-label="Figura 3D: ${nom(id)}"></div><button class="sm" data-go="pausa" aria-label="${anda ? 'Pausar' : 'Continuar'} el movimiento" style="position:absolute;left:0;bottom:6px">${anda ? '❚❚' : '▶'}</button><button class="sm" data-go="tec" aria-expanded="${tec}" style="position:absolute;right:0;bottom:6px">Técnica</button></div>
-<div class="m" style="text-align:center">${CON3D[id] ? 'Movimiento del ejercicio · gira la figura con el dedo' : 'La figura gira para mostrar los músculos que trabaja. Con movimiento completo por ahora: flexiones, sentadilla, zancada, puente, superman y plancha.'}</div>
+<div class="m" style="text-align:center">${CON3D[id] ? 'Movimiento del ejercicio · gira la figura con el dedo' : 'Este ejercicio aún no tiene movimiento: la figura gira para mostrar los músculos que trabaja.'}</div>
 <div class="f sb" style="margin-top:8px"><div><b style="font-size:18px">${nom(id)}</b><br><span class="m">Objetivo: ${sub(x)}${rec ? ` · récord ${textoRecord(rec)}` : ''}</span></div>${x[3] ? `<button class="sm" data-go="desc" id="mk-desc">⏱ ${descanso ?? x[3]} s</button>` : ''}</div>
 ${tec ? `<ol class="card" style="padding-left:32px">${(ES[id] || ['Sin técnica en español todavía.']).map((p) => `<li>${esc(p)}</li>`).join('')}</ol>` : ''}
 <table><thead><tr><th>SERIE</th><th>ANTERIOR</th>${kg ? '<th>KG</th>' : ''}<th>REPS / SEG</th><th></th></tr></thead><tbody>${a
