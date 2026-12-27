@@ -8,7 +8,6 @@ import '../mark/mark.css';
 import urlCatalogo from '../mark/datos/mark-catalogo.json?url';
 import urlMalla from '../mark/datos/mark-malla.json?url';
 import urlAnim from '../mark/datos/mark-anim.json?url';
-import urlInstr from '../mark/datos/mark-instr.json?url';
 
 const traer = (url: string) =>
   fetch(url).then((r) => {
@@ -23,7 +22,6 @@ export function Mark() {
   useEffect(() => {
     let limpiar: (() => void) | null = null;
     let vivo = true;
-    let instr: Promise<string[][]> | null = null;
     Promise.all([markApi.estado(), import('three'), import('../mark/motor'), traer(urlCatalogo), traer(urlMalla), traer(urlAnim)])
       .then(([est, THREE, motor, catalogo, malla, anim]) => {
         if (!vivo || !raiz.current) return;
@@ -36,7 +34,6 @@ export function Mark() {
           ES: catalogo.es,
           estado: est,
           api: markApi,
-          instr: () => instr ?? (instr = traer(urlInstr).catch((e) => ((instr = null), Promise.reject(e)))),
           irA: (ruta: string) => go(ruta),
         });
       })

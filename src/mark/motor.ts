@@ -27,7 +27,7 @@ const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,
 const suave = (x) => x * x * (3 - 2 * x);
 
 export function montar(raiz, ctx) {
-  const { THREE, D, ANIM, CAT, ES, api, instr, irA } = ctx;
+  const { THREE, D, ANIM, CAT, ES, api, irA } = ctx;
   const RUT = ctx.estado.rutina;
   const HOY = (new Date().getDay() + 6) % 7;
   const G = { lugar: ctx.estado.ajustes.lugar, series: ctx.estado.ajustes.series, log: ctx.estado.log || {}, pesos: ctx.estado.pesos || [], sesiones: new Set(ctx.estado.sesiones || []) };
@@ -580,10 +580,10 @@ ${a.length < 10 ? '<button class="sm" data-go="mas" style="width:100%;margin-top
 <div class="f"><select id="mk-fl" class="campo" aria-label="Lugar"><option value="">Todo</option><option value="casa">En casa</option></select><select id="mk-fm" class="campo" aria-label="Músculo"><option value="">Todo músculo</option>${MN.map((n, i) => `<option value="${i}">${n}</option>`).join('')}</select></div><div id="mk-res"></div>`,
     det: () => {
       const c = CAT[det];
-      return `<button data-go="biblio" aria-label="Volver a la biblioteca" class="volver">←</button><h1>${nom(det)}</h1><div class="m">${EQN[c[4]]} · ${NIV[c[6]]} · en inglés: ${esc(c[1])}</div>
+      return `<button data-go="biblio" aria-label="Volver a la biblioteca" class="volver">←</button><h1>${nom(det)}</h1><div class="m">${EQN[c[4]]} · ${NIV[c[6]]}</div>
 <div style="position:relative;margin:10px 0"><div id="mk-escena" data-ex="${det}" class="card escena" style="margin:0;padding:0;overflow:hidden" role="img" aria-label="Figura 3D: ${nom(det)}"></div><button class="sm" data-go="pausa" aria-label="${anda ? 'Pausar' : 'Continuar'} el movimiento" style="position:absolute;left:6px;bottom:6px">${anda ? '❚❚' : '▶'}</button></div>${avisoMov()}${CON3D[det] && ANIM[CON3D[det]]?.p === 'e' ? '<div class="m" style="text-align:center">Estiramiento: entra suave, sostén el tiempo de tu rutina sin rebotes y sal despacio.</div>' : ''}
 <div class="m">Principal: <b style="color:#e0a52c">${c[2].map((m) => MN[m]).join(', ')}</b>${c[3].length ? `<br>Secundario: <span style="color:#efd595">${c[3].map((m) => MN[m]).join(', ')}</span>` : ''}</div>
-${ES[det] ? `<h2>Técnica</h2><ol style="padding-left:22px">${ES[det].map((p) => `<li>${esc(p)}</li>`).join('')}</ol>` : `<h2>Instrucciones</h2><div class="m">Aún no están en español. Este es el texto original en inglés.</div><ol id="mk-en" lang="en" style="padding-left:22px"><li>Cargando…</li></ol>`}`;
+<h2>Técnica</h2><ol style="padding-left:22px">${(ES[det] || ['Sin técnica en español todavía.']).map((p) => `<li>${esc(p)}</li>`).join('')}</ol>`;
     },
     progreso: () => {
       const fs = semanaFechas(),
@@ -655,17 +655,6 @@ ${ES[det] ? `<h2>Técnica</h2><ol style="padding-left:22px">${ES[det].map((p) =>
         resultados();
       };
       resultados();
-    }
-    const en = $('en');
-    if (en) {
-      const id = det;
-      instr()
-        .then((tx) => {
-          if (en.isConnected && id === det) en.innerHTML = tx[id]?.length ? tx[id].map((p) => `<li>${esc(p)}</li>`).join('') : '<li>Sin instrucciones en la fuente.</li>';
-        })
-        .catch(() => {
-          if (en.isConnected) en.innerHTML = '<li>No se pudieron cargar.</li>';
-        });
     }
     v.querySelectorAll('input.n').forEach(
       (i) =>
