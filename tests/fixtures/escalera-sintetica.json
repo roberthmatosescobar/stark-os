@@ -1,0 +1,35 @@
+{
+  "version": "0.0-prueba",
+  "peldanos": [
+    { "nombre": "Uno", "descripcion": "Descripción sintética uno", "paso": "Paso sintético uno" },
+    { "nombre": "Dos", "descripcion": "Descripción sintética dos", "paso": "Paso sintético dos" },
+    { "nombre": "Tres", "descripcion": "Descripción sintética tres", "paso": "Paso sintético tres" },
+    { "nombre": "Cuatro", "descripcion": "Descripción sintética cuatro", "paso": "Paso sintético cuatro" }
+  ],
+  "barandas": [
+    { "id": "A", "nombre": "Baranda sintética A", "descripcion": "Texto A" },
+    { "id": "B", "nombre": "Baranda sintética B", "descripcion": "Texto B" }
+  ],
+  "preguntas": [
+    { "id": "q1", "eje": "p1", "texto": "Pregunta sintética 1" },
+    { "id": "q2", "eje": "p1", "texto": "Pregunta sintética 2" },
+    { "id": "q3", "eje": "p2", "texto": "Pregunta sintética 3" },
+    { "id": "q4", "eje": "p2", "texto": "Pregunta sintética 4" },
+    { "id": "q5", "eje": "p3", "texto": "Pregunta sintética 5" },
+    { "id": "q6", "eje": "p3", "texto": "Pregunta sintética 6" },
+    { "id": "q7", "eje": "p4", "texto": "Pregunta sintética 7" },
+    { "id": "q8", "eje": "p4", "texto": "Pregunta sintética 8" },
+    { "id": "q9", "eje": "A", "texto": "Pregunta sintética 9" },
+    { "id": "q10", "eje": "A", "texto": "Pregunta sintética 10" },
+    { "id": "q11", "eje": "B", "texto": "Pregunta sintética 11" },
+    { "id": "q12", "eje": "B", "texto": "Pregunta sintética 12" }
+  ],
+  "pasos": {
+    "p1": ["Acción p1 a", "Acción p1 b"],
+    "p2": ["Acción p2 a", "Acción p2 b"],
+    "p3": ["Acción p3 a", "Acción p3 b"],
+    "p4": ["Acción p4 a", "Acción p4 b"],
+    "A": ["Acción A a", "Acción A b"],
+    "B": ["Acción B a", "Acción B b"]
+  }
+}
