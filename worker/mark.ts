@@ -4,6 +4,7 @@
 import type { Env } from './env';
 import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
+import { ntfy } from './seguimientos';
 
 const iso = () => new Date().toISOString();
 const fechaOk = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T12:00:00Z`));
@@ -19,7 +20,7 @@ const leer = <T>(s: string | null | undefined, d: T): T => {
 };
 
 export type Serie = { kg: string; n: string; ok: boolean };
-type Rutina = { dias: { d: string; t: string; casa?: unknown; sf?: unknown }[] } & Record<string, unknown>;
+export type Rutina = { dias: { d: string; t: string; casa?: unknown; sf?: unknown }[] } & Record<string, unknown>;
 
 /** Una rutina mínima válida: siete días con nombre y título. El resto lo interpreta la app. */
 export function rutinaValida(r: unknown): r is Rutina {
@@ -73,12 +74,51 @@ async function ajustes(env: Env) {
   const a = Object.fromEntries(filas.results.map((f) => [f.clave, f.valor]));
   const rutina = leer<unknown>(a.rutina, null);
   return {
-    lugar: a.lugar === 'sf' ? 'sf' : 'casa',
+    lugar: (a.lugar === 'sf' ? 'sf' : 'casa') as 'casa' | 'sf',
     series: a.series === '4' ? 4 : 3,
     rutina: rutinaValida(rutina) ? rutina : null,
     rutina_invalida: !!a.rutina && !rutinaValida(rutina),
     equipo: typeof a.equipo === 'string' ? a.equipo.slice(0, 500) : '',
+    aviso: a.aviso !== 'no',
+    aviso_hora: horaAvisoOk(a.aviso_hora) ? a.aviso_hora : AVISO_HORA,
   };
+}
+// M4.4: aviso diario de entrenamiento por ntfy (por defecto a las 7:00 de Lima; se puede apagar o mover en medias horas).
+export const AVISO_HORA = '07:00';
+export const horaAvisoOk = (v: unknown): v is string => typeof v === 'string' && /^(0[4-9]|1\d|2[0-3]):(00|30)$/.test(v);
+const aMin = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+
+/** Texto del aviso con lo que trae la rutina de hoy (sin datos privados más allá del título y los conteos). */
+export function textoAviso(r: Rutina, diaSemana: number, lugar: 'casa' | 'sf') {
+  const d = r.dias[diaSemana] as Rutina['dias'][number] & { casa?: unknown[][] | null; sf?: unknown[][]; suave?: number; c?: string };
+  if (!d) return null;
+  const lista = (lugar === 'casa' && Array.isArray(d.casa) ? d.casa : Array.isArray(d.sf) ? d.sf : []) as unknown[][];
+  const series = lista.reduce((n, x) => n + (Number(x[1]) || 0), 0);
+  const detalle = d.suave ? `Día suave · ${lista.length} ejercicios.` : `${lista.length} ejercicios · ${series} series${d.c ? ' · con calentamiento y estiramiento' : ''}.`;
+  return { title: `MARK · Hoy: ${String(d.t).slice(0, 80)}`, message: detalle };
+}
+
+/** Cron cada 30 min: desde la hora elegida, un solo aviso al día; no avisa si la sesión de hoy ya está terminada. */
+export async function avisoMark(env: Env, ahoraMs = Date.now()): Promise<boolean> {
+  const lima = new Date(ahoraMs - 5 * 3600e3);
+  const fecha = lima.toISOString().slice(0, 10);
+  const a = await ajustes(env);
+  if (!a.aviso || !a.rutina) return false;
+  const min = lima.getUTCHours() * 60 + lima.getUTCMinutes();
+  // Solo en la ventana de 3 h desde la hora elegida: si el aviso falló temprano, no llega de noche.
+  if (min < aMin(a.aviso_hora) || min > aMin(a.aviso_hora) + 180) return false;
+  const ya = await env.DB.prepare("SELECT valor FROM sistema_estado WHERE clave = 'mark_aviso'").first<{ valor: string }>();
+  if (ya?.valor === fecha) return false;
+  const hecha = await env.DB.prepare('SELECT 1 AS x FROM mk_sesion WHERE fecha = ?').bind(fecha).first();
+  const texto = hecha ? null : textoAviso(a.rutina, (lima.getUTCDay() + 6) % 7, a.lugar);
+  const enviado = texto ? await ntfy(env, { clase: 'urgente', ...texto, click: `${env.APP_URL}/explorar/mark`, tags: ['muscle'] }) : false;
+  if (enviado || !texto)
+    await env.DB.prepare(
+      "INSERT INTO sistema_estado (clave, valor, actualizado) VALUES ('mark_aviso', ?1, ?2) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor, actualizado = excluded.actualizado",
+    )
+      .bind(fecha, new Date(ahoraMs).toISOString())
+      .run();
+  return enviado;
 }
 async function guardarAjuste(env: Env, clave: string, valor: string) {
   await env.DB.prepare('INSERT INTO mk_ajuste (clave, valor, actualizado) VALUES (?1, ?2, ?3) ON CONFLICT(clave) DO UPDATE SET valor = ?2, actualizado = ?3').bind(clave, valor, iso()).run();
@@ -134,7 +174,7 @@ export async function rutasMark(request: Request, env: Env, path: string): Promi
       {
         ok: true,
         hoy,
-        ajustes: { lugar: a.lugar, series: a.series, equipo: a.equipo },
+        ajustes: { lugar: a.lugar, series: a.series, equipo: a.equipo, aviso: a.aviso, aviso_hora: a.aviso_hora },
         rutina: a.rutina,
         rutina_invalida: a.rutina_invalida,
         log,
@@ -156,6 +196,14 @@ export async function rutasMark(request: Request, env: Env, path: string): Promi
     if ('series' in b) {
       if (b.series !== 3 && b.series !== 4) return mal('Las series deben ser 3 o 4.');
       await guardarAjuste(env, 'series', String(b.series));
+    }
+    if ('aviso' in b) {
+      if (typeof b.aviso !== 'boolean') return mal('Aviso no válido.');
+      await guardarAjuste(env, 'aviso', b.aviso ? 'si' : 'no');
+    }
+    if ('aviso_hora' in b) {
+      if (!horaAvisoOk(b.aviso_hora)) return mal('Elige una hora entre las 4:00 y las 23:30, en punto o y media.');
+      await guardarAjuste(env, 'aviso_hora', b.aviso_hora);
     }
     return json({ ok: true }, { surface: 'private' });
   }
