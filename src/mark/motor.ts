@@ -8,13 +8,13 @@ const ATRAS = [1, 2, 3, 4, 7, 10, 12, 13];
 const EQN = ['Sin equipo', 'Mancuerna', 'Barra', 'Polea', 'Máquina', 'Pesa rusa', 'Banda', 'Balón medicinal', 'Balón suizo', 'Rodillo', 'Barra Z', 'Otro', 'Sin equipo'];
 const NIV = ['Principiante', 'Intermedio', 'Avanzado'];
 const CON3D = {
-  580: 'flexion', 574: 'flexion', 96: 'sentadilla', 97: 'zancada', 111: 'puente', 820: 'superman', 551: 'plancha',
+  580: 'flexion', 574: 'flex_cerrada', 96: 'sentadilla', 97: 'zancada', 111: 'puente', 820: 'superman', 551: 'plancha',
   // 0.58.1: brazos y hombros
   227: 'curl', 46: 'curl', 895: 'curl', 313: 'martillo', 117: 'martillo', 776: 'triceps2', 129: 'triceps2', 239: 'triceps1',
-  163: 'dominada', 572: 'dominada', 682: 'lateral', 244: 'escapular', 773: 'press', 247: 'press', 471: 'press',
+  163: 'dominada', 572: 'dominada_prono', 682: 'lateral', 244: 'escapular', 773: 'press', 247: 'press', 471: 'press',
   // 0.59.1: cuerpo completo (ejercicios de la rutina) y variantes que usan el movimiento de su ejercicio base
   195: 'bicho', 86: 'remo', 809: 'peso_muerto', 616: 'peso_muerto', 772: 'talones', 770: 'talones', 868: 'caminata',
-  250: 'sentadilla', 306: 'sentadilla', 233: 'zancada', 243: 'zancada', 750: 'zancada',
+  250: 'sentadilla', 306: 'goblet', 233: 'zancada', 243: 'zancada', 750: 'bulgara',
   // 0.64: calentamiento y estiramiento
   25: 'circ_brazos', 20: 'circ_tobillo', 782: 'circ_cadera', 354: 'flex_inclinada',
   156: 'est_pecho', 676: 'est_hombro', 850: 'est_triceps', 765: 'est_biceps', 162: 'postura_nino',
@@ -208,9 +208,9 @@ export function montar(raiz, ctx) {
     [18, [-0.5172, 0.1547, 0.3014], [-0.6237, -0.4368, -0.6482]],
   ];
   // Ejercicios con una sola mancuerna: tomada con ambas manos (centro) o con una mano (izquierda); sin mancuerna visible si no cuadra.
-  const UNA = { 776: 'centro', 239: 'izq', 306: 'no', 386: 'izq' };
+  const UNA = { 776: 'centro', 239: 'izq', 306: 'centro', 386: 'izq' };
   // Se muestran con mancuerna aunque el catálogo diga otro implemento (en casa se hacen con mancuerna).
-  const CON_MANCUERNA = { 386: 1 };
+  const CON_MANCUERNA = { 386: 1, 306: 1 };
   function mancuerna(metal) {
     const g = new THREE.Group();
     const mango = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.26, 12), metal);

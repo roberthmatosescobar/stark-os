@@ -126,3 +126,22 @@ test('MARK 0.66: ejercicios de casa con movimiento (escaladores, gato, peso muer
     await page.getByRole('button', { name: 'Volver a la biblioteca' }).click();
   }
 });
+
+test('MARK 0.67: correcciones de la auditoría (goblet con mancuerna, búlgara con silla, flexiones cerradas)', async ({ page }) => {
+  await page.route('**/api/private/mark', (route) => route.fulfill({ json: estado(null) }));
+  await page.goto('/explorar/mark');
+  await page.getByRole('button', { name: 'Biblioteca' }).click();
+  await page.getByLabel('Lugar').selectOption('');
+  for (const [buscar, id] of [['sentadilla goblet', 306], ['sentadilla dividida con mancuernas', 750], ['flexiones cerradas', 574]] as const) {
+    await page.getByLabel('Buscar ejercicio').fill(buscar);
+    await page.locator(`[data-go="det:${id}"]`).first().click();
+    if (id === 306) await expect(page.getByText(/con mancuerna, como lo harás en casa/)).toBeVisible();
+    const lienzo = page.locator('.mk canvas').first();
+    await page.waitForTimeout(500);
+    const a = await lienzo.screenshot();
+    await page.waitForTimeout(700);
+    const b = await lienzo.screenshot();
+    expect(Buffer.compare(a, b)).not.toBe(0);
+    await page.getByRole('button', { name: 'Volver a la biblioteca' }).click();
+  }
+});
