@@ -185,12 +185,19 @@ function servirEdiciones(port) {
           // Compromisos de ARGOS: una buena, una con cita inventada, una con fecha que el correo no dice y una fuera de rango.
           if (textoPrompt.startsWith('STARK-ARGOS-COMPROMISOS')) {
             const en3 = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
-            return fijo({ compromisos: [
-              { n: 1, parte: 'caene', tipo: 'entregable', descripcion: 'Enviar la cotización sintética del taller', fecha: en3, cita: 'envíen la cotización del taller el próximo viernes' },
-              { n: 1, parte: 'caene', tipo: 'cobro', descripcion: 'Cobrar algo inventado', fecha: en3, cita: 'esta frase no está en el correo' },
-              { n: 2, parte: 'contraparte', tipo: 'documento', descripcion: 'Recibir la OC sintética firmada', fecha: en3, cita: 'Les enviaremos la OC firmada' },
-              { n: 9, parte: 'caene', tipo: 'entregable', descripcion: 'Correo que no existe', fecha: null, cita: 'nada de nada aquí' },
-            ] });
+            // El número de correo sale de dónde está la cita (como haría el modelo); las citas inventadas usan el 1.
+            const bloques = textoPrompt.split('### CORREO ').slice(1);
+            const n = (cita) => {
+              const i = bloques.findIndex((b) => b.includes(cita));
+              return i >= 0 ? Number(bloques[i].split('\n')[0]) : 1;
+            };
+            const items = [
+              { parte: 'caene', tipo: 'entregable', descripcion: 'Enviar la cotización sintética del taller', fecha: en3, cita: 'envíen la cotización del taller el próximo viernes' },
+              { parte: 'caene', tipo: 'cobro', descripcion: 'Cobrar algo inventado', fecha: en3, cita: 'esta frase no está en el correo' },
+              { parte: 'contraparte', tipo: 'documento', descripcion: 'Recibir la OC sintética firmada', fecha: en3, cita: 'Les enviaremos la OC firmada' },
+              { parte: 'caene', tipo: 'documento', descripcion: 'Enviar el contrato sintético firmado', fecha: null, cita: 'envíen el contrato sintético firmado' },
+            ].map((x) => ({ n: n(x.cita), ...x }));
+            return fijo({ compromisos: [...items, { n: 9, parte: 'caene', tipo: 'entregable', descripcion: 'Correo que no existe', fecha: null, cita: 'nada de nada aquí' }] });
           }
           if (textoPrompt.startsWith('STARK-EXPO-MEDIO') || textoPrompt.startsWith('STARK-EXPO-FICHA')) {
             const texto = textoPrompt.startsWith('STARK-EXPO-MEDIO')
