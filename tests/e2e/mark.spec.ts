@@ -55,3 +55,22 @@ test('MARK 0.58.1: el curl de bíceps y la extensión de tríceps se mueven', as
     await page.getByRole('button', { name: 'Volver a la biblioteca' }).click();
   }
 });
+
+test.describe('MARK 0.58.2 con «Reducir movimiento»', () => {
+  test.use({ reducedMotion: 'reduce' });
+  test('avisa y el botón ▶ pone en marcha la figura', async ({ page }) => {
+    await page.route('**/api/private/mark', (route) => route.fulfill({ json: estado(null) }));
+    await page.goto('/explorar/mark');
+    await page.getByRole('button', { name: 'Biblioteca' }).click();
+    await page.getByLabel('Buscar ejercicio').fill('curl de bíceps con mancuernas');
+    await page.locator('[data-go="det:227"]').first().click();
+    await expect(page.getByRole('note')).toContainText('Reducir movimiento');
+    await page.getByRole('button', { name: 'Continuar el movimiento' }).click();
+    await expect(page.getByRole('button', { name: 'Pausar el movimiento' })).toBeVisible();
+    const lienzo = page.locator('.mk canvas').first();
+    await page.waitForTimeout(500);
+    const a = await lienzo.screenshot();
+    await page.waitForTimeout(900);
+    expect(Buffer.compare(a, await lienzo.screenshot())).not.toBe(0);
+  });
+});
