@@ -261,9 +261,13 @@ export function montar(raiz, ctx) {
     let a = null;
     el.onpointerdown = (ev) => {
       a = [ev.clientX, ev.clientY];
+      T3.arrastre = true;
       el.setPointerCapture(ev.pointerId);
     };
-    el.onpointerup = el.onpointercancel = () => (a = null);
+    el.onpointerup = el.onpointercancel = () => {
+      a = null;
+      T3.arrastre = false;
+    };
     el.onpointermove = (ev) => {
       if (!a) return;
       T3.giro -= (ev.clientX - a[0]) * 0.01;
@@ -277,6 +281,10 @@ export function montar(raiz, ctx) {
     const dt = Math.min((ms - prev) / 1000, 0.05);
     prev = ms;
     const e = T3.an;
+    if (!e && anda && !T3.arrastre) {
+      T3.giro += dt * 0.6;
+      camara();
+    }
     if (e) {
       if (anda) t = (t + dt) % 4.2;
       const k = e === 'plancha' ? 0.5 - 0.5 * Math.cos((t / 4.2) * 2 * Math.PI) : t < 2 ? suave(t / 2) : t < 2.4 ? 1 : t < 3.6 ? 1 - suave((t - 2.4) / 1.2) : 0;
@@ -379,6 +387,13 @@ export function montar(raiz, ctx) {
   const nivel = () =>
     `<div class="f" style="margin-top:8px"><button class="sm ${G.series !== 4 ? 'on' : ''}" data-go="series:3" style="flex:1 1 0">Base · 3 series</button><button class="sm ${G.series === 4 ? 'on' : ''}" data-go="series:4" style="flex:1 1 0">Avanzar · 4 series</button></div><div class="m" style="margin-top:6px">Pasa a 4 series tras dos semanas, solo si te recuperas bien.${G.lugar === 'casa' && RUT?.nota_casa ? ' ' + esc(RUT.nota_casa) : ''}</div>`;
   const nom = (id) => esc(CAT[id][0]);
+  /** Músculos principales de una lista de ejercicios, sin repetir, en orden de aparición. */
+  const musculos = (arr) => [...new Set(arr.flatMap((x) => CAT[x[0]][2].map((m) => MN[m])))].slice(0, 5);
+  const resumenDia = (d) => {
+    const l = lista(d, G.lugar);
+    const nombres = l.slice(0, 4).map((x) => nom(x[0]));
+    return `${nombres.join(' · ')}${l.length > 4 ? ` · y ${l.length - 4} más` : ''}`;
+  };
   const sub = (x) => `${x[1] > 1 ? x[1] + ' × ' : ''}${esc(x[2])}`;
   const filaEx = (x, go) => {
     const h = ((G.log[fecha()] || {})[x[0]] || []).filter((s) => s.ok).length;
@@ -415,7 +430,7 @@ export function montar(raiz, ctx) {
       const d = RUT.dias[HOY],
         l = lista(d, G.lugar);
       return `${cab}<h1>Hoy: ${esc(d.t)}</h1>${donde()}
-<button data-go="dia:${HOY}" class="card" style="width:100%;text-align:left"><span class="m">${esc(d.d).toUpperCase()}</span><br><b style="font-size:20px">${esc(d.t)}</b><br><span class="m">${l.length} ejercicios${d.c ? ' · con calentamiento y estiramiento' : ' · día suave'}${G.sesiones.has(fecha()) ? ' · sesión terminada ✓' : ''}</span></button>
+<button data-go="dia:${HOY}" class="card" style="width:100%;text-align:left"><span class="m">${esc(d.d).toUpperCase()}</span><br><b style="font-size:20px">${esc(d.t)}</b><br><span class="m">${l.length} ejercicios${d.c ? ' · con calentamiento y estiramiento' : ' · día suave'}${G.sesiones.has(fecha()) ? ' · sesión terminada ✓' : ''}</span><br><span style="font-size:14px">${resumenDia(d)}</span></button>
 <button class="pill" data-go="dia:${HOY}">Ver sesión de hoy</button>
 <h2>Esta semana</h2><div class="card">${semana()}</div>
 <div class="card m">Las dos primeras semanas: termina cada serie con 2–3 repeticiones de reserva. Si aparece dolor agudo o mareo, detente. Ningún entrenador ha revisado aún esta rutina ni las posturas.</div>`;
@@ -423,14 +438,14 @@ export function montar(raiz, ctx) {
     plan: () =>
       RUT
         ? `<h1>Tu semana</h1>${RUT.nota ? `<div class="m">${esc(RUT.nota)}</div>` : ''}${donde()}
-${RUT.dias.map((d, i) => `<button data-go="dia:${i}" class="card f" style="width:100%;text-align:left;${i === HOY ? 'border-color:var(--mk-g)' : ''}"><span class="dia ${hecho(semanaFechas()[i]) ? 'si' : ''}">${DC[i]}</span><span style="flex:1"><b>${esc(d.t)}</b><br><span class="m">${lista(d, G.lugar).length} ejercicios</span></span><span class="m">›</span></button>`).join('')}`
+${RUT.dias.map((d, i) => `<button data-go="dia:${i}" class="card f" style="width:100%;text-align:left;${i === HOY ? 'border-color:var(--mk-g)' : ''}"><span class="dia ${hecho(semanaFechas()[i]) ? 'si' : ''}">${DC[i]}</span><span style="flex:1;min-width:0"><b>${esc(d.t)}</b><br><span class="m">${d.suave ? 'Día suave' : `Trabajas: ${esc(musculos(lista(d, G.lugar)).join(', '))}`}</span><br><span style="font-size:13px">${resumenDia(d)}</span></span><span class="m">›</span></button>`).join('')}`
         : `<h1>Tu semana</h1>${sinRutina()}`,
     dia: () => {
       const d = RUT.dias[dsel],
         b = bloques(),
         esHoy = dsel === HOY,
         terminada = esHoy && G.sesiones.has(fecha());
-      return `<button data-go="plan" aria-label="Volver a tu semana" class="volver">←</button><h1>${esc(d.t)}</h1><div class="m">${esc(d.d)}${esHoy ? ' · hoy' : ''}</div>${d.suave ? '' : donde() + nivel()}
+      return `<button data-go="plan" aria-label="Volver a tu semana" class="volver">←</button><h1>${esc(d.t)}</h1><div class="m">${esc(d.d)}${esHoy ? ' · hoy' : ''} · ${b.fue.length} ejercicios${b.fue.some((x) => CON3D[x[0]]) ? ` · ${b.fue.filter((x) => CON3D[x[0]]).length} con movimiento 3D` : ''}</div>${b.fue.length ? `<div class="card" style="margin-top:8px"><span class="m">Hoy trabajas</span><br><b>${esc(musculos(b.fue).join(', '))}</b></div>` : ''}${d.suave ? '' : donde() + nivel()}
 ${bloque('1 · Calentamiento', '8–10 min, aparte de la sesión', b.cal, 'cal')}${bloque(d.suave ? 'Sesión' : '2 · Ejercicios', d.suave ? '' : 'Antes de cada ejercicio pesado, una serie ligera.', b.fue, 'fue')}${bloque('3 · Estiramiento', '8–10 min, sin rebotes ni dolor', b.est, 'est')}
 ${esHoy ? `<button class="pill" data-go="terminar" ${terminada ? 'aria-pressed="true"' : ''}>${terminada ? 'Sesión terminada ✓' : 'Terminar sesión de hoy'}</button><div class="m" style="margin-top:6px;text-align:center">Al terminar se marca «Ejercicio» en Tu mañana.</div>` : ''}`;
     },
@@ -445,8 +460,8 @@ ${esHoy ? `<button class="pill" data-go="terminar" ${terminada ? 'aria-pressed="
         ant = p ? G.log[p][id] : [],
         rec = record(id);
       return `<div class="f sb"><button data-go="dia:${dsel}" aria-label="Volver al día" class="volver">←</button><span class="m">${{ cal: 'Calentamiento', fue: 'Ejercicio', est: 'Estiramiento' }[bl]} ${i + 1} de ${arr.length}</span><span style="width:24px"></span></div>
-<div style="position:relative"><div id="mk-escena" class="escena" data-ex="${id}" role="img" aria-label="Figura 3D: ${nom(id)}"></div>${CON3D[id] ? `<button class="sm" data-go="pausa" aria-label="${anda ? 'Pausar' : 'Continuar'} la animación" style="position:absolute;left:0;bottom:6px">${anda ? '❚❚' : '▶'}</button>` : ''}<button class="sm" data-go="tec" aria-expanded="${tec}" style="position:absolute;right:0;bottom:6px">Técnica</button></div>
-<div class="m" style="text-align:center">${CON3D[id] ? 'Gira la figura con el dedo' : 'Músculos que trabaja · la animación de este ejercicio llegará por tandas'}</div>
+<div style="position:relative"><div id="mk-escena" class="escena" data-ex="${id}" role="img" aria-label="Figura 3D: ${nom(id)}"></div><button class="sm" data-go="pausa" aria-label="${anda ? 'Pausar' : 'Continuar'} el movimiento" style="position:absolute;left:0;bottom:6px">${anda ? '❚❚' : '▶'}</button><button class="sm" data-go="tec" aria-expanded="${tec}" style="position:absolute;right:0;bottom:6px">Técnica</button></div>
+<div class="m" style="text-align:center">${CON3D[id] ? 'Movimiento del ejercicio · gira la figura con el dedo' : 'La figura gira para mostrar los músculos que trabaja. Con movimiento completo por ahora: flexiones, sentadilla, zancada, puente, superman y plancha.'}</div>
 <div class="f sb" style="margin-top:8px"><div><b style="font-size:18px">${nom(id)}</b><br><span class="m">Objetivo: ${sub(x)}${rec ? ` · récord ${textoRecord(rec)}` : ''}</span></div>${x[3] ? `<button class="sm" data-go="desc" id="mk-desc">⏱ ${descanso ?? x[3]} s</button>` : ''}</div>
 ${tec ? `<ol class="card" style="padding-left:32px">${(ES[id] || ['Sin técnica en español todavía.']).map((p) => `<li>${esc(p)}</li>`).join('')}</ol>` : ''}
 <table><thead><tr><th>SERIE</th><th>ANTERIOR</th>${kg ? '<th>KG</th>' : ''}<th>REPS / SEG</th><th></th></tr></thead><tbody>${a
