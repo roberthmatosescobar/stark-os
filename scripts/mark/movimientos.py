@@ -141,3 +141,67 @@ if __name__=='__main__' and len(sys.argv)>1 and sys.argv[1]=='mas':
     for n in sys.argv[2:]:
         d,a=construir(n); out[n]=d; dibujar(a,f'/tmp/{n}.png'); print(n,d['w'],d['h'])
     json.dump(out,open('/tmp/nuevas.json','w'))
+
+# ── 0.59.1: cuerpo completo (tronco, piernas y brazos) en el marco «de pie», más una rotación global ──────────────
+JL={s:dict(hip=joint('lo','th'+s),kn=joint('th'+s,'sh'+s),an=joint('sh'+s,'ft'+s),toe=joint('ft'+s,'toe'+s)) for s in 'LR'}
+WAIST=joint('lo','hi'); NECK=joint('hi','hd'); HIPC=(JL['L']['hip']+JL['R']['hip'])/2
+FWD_R=np.array([0,0,1.]); UP_R=np.array([0,1.,0])
+def flexion_tronco(a): return rot(np.array([0,0,1.]),np.radians(a))@Rb   # + inclina hacia adelante
+def pierna(h,kf,abd=.06,s='L'):
+    """h: flexión de cadera (+ adelante), kf: flexión de rodilla. Devuelve direcciones y polos (frente de la rodilla)."""
+    dt,pt=sag(np.radians(h)); ds,ps=sag(np.radians(h-kf))
+    return lat(dt,SIDE[s],abd),-pt,lat(ds,SIDE[s],abd*.6),-ps
+def cuerpo(lo=0,hi=0,hd=0,brazos=None,piernas=None,pie=None,Rg=np.eye(3),tb=np.zeros(3)):
+    Rlo=flexion_tronco(lo); Rhi=flexion_tronco(lo+hi); Rhd=flexion_tronco(lo+hi+hd)
+    T=[None]*NS; I=SEGS.index
+    tlo=-Rlo@HIPC; T[I('lo')]=(Rlo,tlo)
+    W=Rlo@WAIST+tlo; thi=W-Rhi@WAIST; T[I('hi')]=(Rhi,thi)
+    N=Rhi@NECK+thi; T[I('hd')]=(Rhd,N-Rhd@NECK)
+    for s in 'LR':
+        j=J[s]; S=Rhi@j['sh']+thi
+        du,pu,df,pf,tw=(brazos or {}).get(s) or colgado(s)
+        Ru=frame(du,pu)@frame(j['el']-j['sh'],BACK).T; E=S+L1[s]*unit(du)
+        Rf=frame(df,pf)@frame(fdir[s],BACK).T; Wr=E+L2[s]*unit(df)
+        T[I('up'+s)]=(Ru,S-Ru@j['sh'])
+        Rfa=rot(df,tw*.3)@Rf; Rfb=rot(df,tw*.7)@Rf; Rh=rot(df,tw)@Rf
+        T[I('fa'+s)]=(Rfa,E-Rfa@j['el']); T[I('fb'+s)]=(Rfb,E-Rfb@j['el']); T[I('ha'+s)]=(Rh,Wr-Rh@j['wr'])
+        l=JL[s]; H=Rlo@l['hip']+tlo
+        dt,pt,ds,ps=(piernas or {}).get(s) or pierna(0,0,s=s)
+        Rt=frame(dt,pt)@frame(l['kn']-l['hip'],FWD_R).T; K=H+np.linalg.norm(l['kn']-l['hip'])*unit(dt)
+        Rs=frame(ds,ps)@frame(l['an']-l['kn'],FWD_R).T; A=K+np.linalg.norm(l['an']-l['kn'])*unit(ds)
+        fd,fp=(pie or {}).get(s) or (unit(FWD*1+DOWN*.45),UP)
+        Rp=frame(fd,fp)@frame(l['toe']-l['an'],UP_R).T
+        T[I('th'+s)]=(Rt,H-Rt@l['hip']); T[I('sh'+s)]=(Rs,K-Rs@l['kn'])
+        T[I('ft'+s)]=(Rp,A-Rp@l['an']); T[I('toe'+s)]=(Rp,A-Rp@l['an'])
+    return [(Rg@R,Rg@t+tb) for R,t in T]
+SUP=rot(np.array([0,0,1.]),np.radians(-90))  # boca arriba: la cabeza hacia +x, la cara al techo
+def bicho(k):
+    a={'L':(*sag(np.radians(90+75*k)),*sag(np.radians(90+75*k)),0.),'R':(*sag(np.radians(90)),*sag(np.radians(90)),0.)}
+    a={s:(lat(v[0],SIDE[s],.12),v[1],lat(v[2],SIDE[s],.12),v[3],0.) for s,v in a.items()}
+    p={'L':pierna(90,90,.1,'L'),'R':pierna(90-78*k,90-88*k,.1,'R')}
+    return cuerpo(brazos=a,piernas=p,pie={s:(unit(UP+FWD*.3),BK) for s in 'LR'},Rg=SUP)
+def remo(k):
+    lo,hi=45,10; tronco=flexion_tronco(lo+hi)
+    a={}
+    for s in 'LR':
+        du=unit(rot(np.array([0,0,1.]),np.radians(70*k))@DOWN+np.array([0,0,SIDE[s]*.1])); df=unit(DOWN+FWD*.15*k+np.array([0,0,SIDE[s]*.05]))
+        a[s]=(du,unit(np.cross(du,np.array([0,0,1.]))*-1),df,unit(np.cross(df,np.array([0,0,1.]))*-1),SIDE[s]*np.radians(-80))
+    p={s:pierna(22,25,.07,s) for s in 'LR'}
+    return cuerpo(lo=lo,hi=hi,hd=-20,brazos=a,piernas=p)
+def peso_muerto(k):
+    lo=72*k; a={}
+    for s in 'LR':
+        d=unit(DOWN+np.array([0,0,SIDE[s]*.08])); a[s]=(d,unit(np.cross(d,np.array([0,0,1.]))*-1),d,unit(np.cross(d,np.array([0,0,1.]))*-1),SIDE[s]*np.radians(-80))
+    p={s:pierna(14*k,6*k,.07,s) for s in 'LR'}
+    return cuerpo(lo=lo*.8,hi=lo*.2,hd=-15*k,brazos=a,piernas=p)
+def talones(k):
+    ang=.45+1.6*k
+    return cuerpo(pie={s:(unit(FWD+DOWN*ang),UP) for s in 'LR'},tb=np.array([0,0.075*k,0]))
+def caminata(k):
+    sw=np.radians(-24+48*k); p={'L':pierna(-24+48*k,max(0,40*np.sin(np.pi*k))*0+12,.05,'L'),'R':pierna(24-48*k,12,.05,'R')}
+    a={}
+    for s,signo in (('L',-1),('R',1)):
+        ang=np.radians(signo*(-18+36*k)); du,pu=sag(ang); df,pf=sag(ang+np.radians(25))
+        a[s]=(lat(du,SIDE[s],.1),pu,lat(df,SIDE[s],.06),pf,0.)
+    return cuerpo(brazos=a,piernas=p)
+EX.update({'bicho':(bicho,{10:1,11:1,12:1,13:1,15:1}),'remo':(remo,{21:1,20:2,4:2}),'peso_muerto':(peso_muerto,{43:1,22:1,23:2}),'talones':(talones,{44:1,45:1}),'caminata':(caminata,{40:2,43:2,44:2})})
