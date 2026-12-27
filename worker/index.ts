@@ -34,6 +34,7 @@ import { rutasRadar } from './radar';
 import { rutasConsejo } from './consejo';
 import { rutasCaeneIa } from './caene-ia';
 import { rutasSimulador } from './simulador';
+import { rutasMapa } from './mapa';
 import { avisoRevisionSemanal, rutasRevision } from './revision';
 import { pregenerarAudios, rutasIngles, sincronizarIngles } from './ingles';
 import { avisosIngles, resumenSemanalAuto } from './ingles-extra';
@@ -85,6 +86,7 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
     (await rutasConsejo(request, env, path)) ??
     (await rutasCaeneIa(request, env, path)) ??
     (await rutasSimulador(request, env, path)) ??
+    (await rutasMapa(request, env, path)) ??
     (await rutasExpo(request, env, path)) ??
     (await rutasRitmo(request, env, path)) ??
     (await rutasMark(request, env, path)) ??
