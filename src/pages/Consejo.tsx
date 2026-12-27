@@ -1,6 +1,6 @@
 // 0.59 OKR y Consejo de mentores (Aprender › Consejo).
 // OKR: pocos objetivos por trimestre, cada uno con resultados clave medibles; la nota sale del avance.
-// Consejo: cinco mentores virtuales leen tu pregunta con los marcos de su obra publicada. Es una interpretación de
+// Consejo: siete mentores virtuales leen tu pregunta con los marcos de su obra publicada. Es una interpretación de
 // JARVIS, rotulada como tal: no son palabras de esas personas.
 import { useEffect, useState } from 'react';
 import { Link } from '../lib/router';

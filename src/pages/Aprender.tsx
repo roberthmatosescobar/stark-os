@@ -43,7 +43,7 @@ export function Aprender() {
       <Grupo titulo="Dirección del trimestre">
         <Link to="/aprender/consejo" className={tarjeta}>
           <h3 className="font-display text-[20px] font-semibold leading-snug">🧭 OKR y Consejo de mentores</h3>
-          <p className="mt-1 text-[14px] text-muted">Tus metas del trimestre con números, y cinco mentores virtuales para pensarlas.</p>
+          <p className="mt-1 text-[14px] text-muted">Tus metas del trimestre con números, y siete mentores virtuales para pensarlas.</p>
         </Link>
       </Grupo>
 

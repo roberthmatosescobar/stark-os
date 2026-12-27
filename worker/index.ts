@@ -32,6 +32,7 @@ import { avisoCierre, rutasCaptura } from './captura';
 import { rutasCasos } from './casos';
 import { rutasRadar } from './radar';
 import { rutasConsejo } from './consejo';
+import { rutasCaeneIa } from './caene-ia';
 import { avisoRevisionSemanal, rutasRevision } from './revision';
 import { pregenerarAudios, rutasIngles, sincronizarIngles } from './ingles';
 import { avisosIngles, resumenSemanalAuto } from './ingles-extra';
@@ -81,6 +82,7 @@ async function handlePrivate(request: Request, env: Env, path: string): Promise<
     (await rutasArgos(request, env, path)) ??
     (await rutasRadar(request, env, path)) ??
     (await rutasConsejo(request, env, path)) ??
+    (await rutasCaeneIa(request, env, path)) ??
     (await rutasExpo(request, env, path)) ??
     (await rutasRitmo(request, env, path)) ??
     (await rutasMark(request, env, path)) ??
