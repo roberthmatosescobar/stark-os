@@ -1,6 +1,6 @@
 # Datos de MARK
 
-- `mark-catalogo.json` y `mark-instr.json`: catálogo free-exercise-db (Unlicense, dominio público), con nombres en español e instrucciones propias en español para los ejercicios más usados.
+- `mark-catalogo.json`: catálogo free-exercise-db (Unlicense, dominio público), con nombres e instrucciones en español para los 897 ejercicios, redactadas a partir de la fuente original (los nombres en inglés se conservan solo para la búsqueda).
 - `mark-malla.json` y `mark-anim.json`: figura humana generada con MakeHuman (malla y pesos CC0) y movimientos propios.
 - La biblioteca 3D es three.js r128 (licencia MIT), instalada como dependencia.
 

@@ -92,3 +92,18 @@ test('MARK 0.64: calentamiento y estiramiento con movimiento; el estiramiento pi
     await page.getByRole('button', { name: 'Volver a la biblioteca' }).click();
   }
 });
+
+test('MARK 0.65: todo en español; el nombre en inglés sirve para buscar', async ({ page }) => {
+  await page.route('**/api/private/mark', (route) => route.fulfill({ json: estado(null) }));
+  await page.goto('/explorar/mark');
+  await page.getByRole('button', { name: 'Biblioteca' }).click();
+  await page.getByLabel('Lugar').selectOption('');
+  for (const [buscar, id, nombre] of [['crunches', 192, 'Abdominales cortos'], ['shuttle', 677, 'Carreras de ida y vuelta'], ['zottman', 896, 'Curl Zottman predicador']] as const) {
+    await page.getByLabel('Buscar ejercicio').fill(buscar);
+    await page.locator(`[data-go="det:${id}"]`).first().click();
+    await expect(page.getByRole('heading', { name: nombre })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Técnica' })).toBeVisible();
+    await expect(page.locator('.mk')).not.toContainText('inglés');
+    await page.getByRole('button', { name: 'Volver a la biblioteca' }).click();
+  }
+});
