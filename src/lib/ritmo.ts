@@ -6,6 +6,7 @@ export type Meta = { tipo: TipoMeta; texto: string; enlace: string; hecha: boole
 export type Paso = { id: string; titulo: string; minutos: number };
 export type Bloque = { dias: number[]; inicio: string; fin: string; desde?: string };
 export type Disponibilidad = { despertar: string; dormir: string; caene: Bloque; universidad: Bloque };
+export type Presupuesto = { max: number; silencioInicio: string; silencioFin: string };
 export type Tarjeta = { id: string; titulo: string; texto: string; enlace?: string; nivel?: 'verde' | 'amarillo' | 'rojo'; items?: string[] };
 export type Ritmo = {
   fecha: string;
@@ -13,7 +14,8 @@ export type Ritmo = {
   metas: Meta[];
   tarjetas: Tarjeta[];
   util: Record<string, number>;
-  ajustes: { hora_briefing: string; hora_cierre?: string; disponibilidad: Disponibilidad };
+  ajustes: { hora_briefing: string; hora_cierre?: string; disponibilidad: Disponibilidad; avisos?: Presupuesto };
+  avisos_hoy?: { enviado?: number; guardado?: number };
   calendario_url: string;
 };
 
@@ -28,7 +30,7 @@ export const ritmoApi = {
   meta: (tipo: TipoMeta, cambio: { texto?: string; hecha?: boolean }) => api.request<Ritmo>(`${B}/meta/${tipo}`, 'PUT', cambio),
   util: (tarjeta: string, util: 1 | -1) => api.post<Ritmo>(`${B}/util`, { tarjeta, util }),
   actualizar: () => api.post<Ritmo>(`${B}/actualizar`),
-  ajustes: (cambio: { hora_briefing?: string; hora_cierre?: string; disponibilidad?: Partial<Disponibilidad>; rutina?: { titulo: string; minutos: number }[] }) =>
+  ajustes: (cambio: { avisos?: Partial<Presupuesto>; hora_briefing?: string; hora_cierre?: string; disponibilidad?: Partial<Disponibilidad>; rutina?: { titulo: string; minutos: number }[] }) =>
     api.request<Ritmo>(`${B}/ajustes`, 'PUT', cambio),
   renovarCalendario: () => api.post<Ritmo>(`${B}/calendario/renovar`),
 };

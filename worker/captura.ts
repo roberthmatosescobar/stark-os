@@ -12,8 +12,8 @@ import { ntfy } from './seguimientos';
 
 export const TIPOS = ['pendiente', 'logro', 'pregunta', 'idea'] as const;
 export type Tipo = (typeof TIPOS)[number];
-export const FRENTES = ['competencia', 'prueba', 'pensamiento', 'presencia', 'escenario', 'red', 'trayectoria'] as const;
-export type Frente = (typeof FRENTES)[number];
+import { FRENTES, esFrente, type Frente } from './frentes';
+export { FRENTES };
 export const ORIGENES = ['app', 'siri', 'telegram', 'cierre'] as const;
 export type Propuesta = { tipo: Tipo; titulo: string; frente: Frente | null; cuando: string | null };
 
@@ -21,7 +21,6 @@ const iso = () => new Date().toISOString();
 const hoyLima = (ms = Date.now()) => new Date(ms - 5 * 3600e3).toISOString().slice(0, 10);
 const sumarDias = (f: string, n: number) => new Date(Date.parse(`${f}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const esTipo = (v: unknown): v is Tipo => typeof v === 'string' && (TIPOS as readonly string[]).includes(v);
-const esFrente = (v: unknown): v is Frente => typeof v === 'string' && (FRENTES as readonly string[]).includes(v);
 const limpio = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 /** «YYYY-MM-DDTHH:MM» en hora de Lima → ISO; null si no es válida. */
 export function cuandoIso(v: unknown): string | null {
@@ -160,7 +159,7 @@ async function confirmar(env: Env, id: number, b: Record<string, unknown>) {
   if (tipo === 'pendiente') {
     const evento = 'cuando' in b ? cuandoIso(b.cuando) : cuandoIso(e.cuando);
     const tema = esTema(b.tema) ? b.tema : null;
-    const a = await crearAviso(env, { origen: 'arc', titulo, detalle: e.texto !== titulo ? e.texto.slice(0, 500) : null, evento, tema, previos: evento ? [15] : [] });
+    const a = await crearAviso(env, { origen: 'arc', titulo, detalle: e.texto !== titulo ? e.texto.slice(0, 500) : null, evento, tema, frente, previos: evento ? [15] : [] });
     destino = `arc:${a.id}`;
   } else if (tipo === 'logro') {
     if (!frente) return { error: 'Elige el frente del logro.' };
@@ -199,7 +198,7 @@ export async function avisoCierre(env: Env, ahora = Date.now()) {
   const [h, m] = (/^\d{2}:\d{2}$/.test(a.hora_cierre ?? '') ? a.hora_cierre : '23:30').split(':').map(Number);
   const d = new Date(ahora - 5 * 3600e3);
   if (d.getUTCHours() * 60 + d.getUTCMinutes() < h * 60 + m || a.cierre_avisado === fecha) return false;
-  const enviado = await ntfy(env, { title: 'Cierra tu día', message: 'Dos minutos: cuenta qué lograste y qué queda para mañana. Tú confirmas cada cosa.', click: `${env.APP_URL}/cierre`, tags: ['crescent_moon'] });
+  const enviado = await ntfy(env, { clase: 'urgente', title: 'Cierra tu día', message: 'Dos minutos: cuenta qué lograste y qué queda para mañana. Tú confirmas cada cosa.', click: `${env.APP_URL}/cierre`, tags: ['crescent_moon'] });
   await env.DB.prepare("INSERT INTO rt_ajuste (clave, valor, actualizado) VALUES ('cierre_avisado', ?1, ?2) ON CONFLICT(clave) DO UPDATE SET valor = ?1, actualizado = ?2").bind(fecha, iso()).run();
   return enviado;
 }

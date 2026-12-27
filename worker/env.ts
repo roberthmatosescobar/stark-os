@@ -27,6 +27,8 @@ export interface Env {
   GEMINI_API?: string;
   /** Solo para pruebas locales; en producción es https://ntfy.sh. */
   NTFY_URL?: string;
+  /** Solo pruebas: 'off' desactiva el presupuesto de avisos (el silencio depende de la hora real). */
+  AVISOS_PRESUPUESTO?: string;
   /** Token del bot de Telegram de ARC. Secreto del Worker; nunca en el repositorio. */
   TELEGRAM_BOT_TOKEN?: string;
   /** Número del chat privado del propietario con el bot. Secreto del Worker. */

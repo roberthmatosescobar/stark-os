@@ -369,7 +369,7 @@ export async function rutasInglesExtra(request: Request, env: Env, path: string)
     return ok({ avisos: nuevo });
   }
   if (path === '/api/private/ingles/avisos/probar' && request.method === 'POST') {
-    const enviado = await ntfy(env, { title: 'Stark English · prueba', message: 'Así te llegarán los recordatorios de inglés.', tags: ['gb'], click: `${env.APP_URL}/explorar/ingles` });
+    const enviado = await ntfy(env, { clase: 'urgente', title: 'Stark English · prueba', message: 'Así te llegarán los recordatorios de inglés.', tags: ['gb'], click: `${env.APP_URL}/explorar/ingles` });
     return enviado ? ok({ enviado }) : error(503, 'sin_ntfy', 'private', 'No se pudo enviar: ntfy no está configurado o no respondió.');
   }
   return null;

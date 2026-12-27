@@ -8,7 +8,7 @@
 import type { Env } from './env';
 import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
-import { ntfy } from './seguimientos';
+import { leerPresupuesto, ntfy } from './seguimientos';
 
 export const TIPOS_META = ['aprender', 'probar', 'mostrar'] as const;
 export type TipoMeta = (typeof TIPOS_META)[number];
@@ -106,7 +106,7 @@ export async function armarDia(env: Env, fecha: string, disp: Disponibilidad) {
   const finDia = new Date(Date.parse(`${fecha}T23:59:59-05:00`)).toISOString();
   const lunes = sumarDias(fecha, -((diaSemana(fecha) + 6) % 7));
   const inicioSemana = new Date(Date.parse(`${lunes}T00:00:00-05:00`)).toISOString();
-  const [cursor, avisos, pieza, comentarios, metaCom, repasoIngles, repasoAcad, enfoque] = await Promise.all([
+  const [cursor, avisos, pieza, comentarios, metaCom, repasoIngles, repasoAcad, enfoque, guardados] = await Promise.all([
     env.DB.prepare("SELECT l.titulo FROM in_cursor c JOIN in_leccion l ON l.id = c.leccion_id AND l.vigente = 1 WHERE c.clave = 'actual'").first<{ titulo: string }>(),
     env.DB.prepare("SELECT id, titulo, tema, evento FROM aviso WHERE origen = 'arc' AND estado NOT IN ('cancelado', 'confirmado') AND evento >= ?1 AND evento <= ?2 ORDER BY evento LIMIT 30")
       .bind(inicioDia, finDia)
@@ -117,6 +117,7 @@ export async function armarDia(env: Env, fecha: string, disp: Disponibilidad) {
     env.DB.prepare('SELECT COUNT(*) AS n FROM in_tarjeta WHERE vence <= ?1').bind(fecha).first<{ n: number }>(),
     env.DB.prepare('SELECT COUNT(*) AS n FROM ac_tarjeta WHERE vence <= ?1').bind(fecha).first<{ n: number }>(),
     env.DB.prepare("SELECT COALESCE(SUM(minutos), 0) AS m FROM pomodoro WHERE tipo = 'enfoque' AND estado = 'completado' AND inicio >= ?1").bind(inicioSemana).first<{ m: number }>(),
+    env.DB.prepare("SELECT titulo, mensaje FROM av_envio WHERE estado = 'guardado' AND entregado IS NULL ORDER BY id LIMIT 12").all<{ titulo: string; mensaje: string }>(),
   ]);
   const trabajo = avisos.results.find((a) => a.tema === 'corpcaene' || a.tema === 'caeneeducacion' || a.tema === 'ele');
   const metas: Meta[] = [
@@ -156,6 +157,14 @@ export async function armarDia(env: Env, fecha: string, disp: Disponibilidad) {
       enlace: '/mostrar?vista=red',
     },
   ];
+  // Presupuesto de avisos: lo que no se envió (silencio o máximo del día) llega aquí, junto.
+  if (guardados.results.length)
+    tarjetas.push({
+      id: 'guardados',
+      titulo: `${guardados.results.length} avisos guardados`,
+      texto: 'Llegaron en horas de silencio o pasaban tu máximo diario.',
+      items: guardados.results.map((g) => `${g.titulo}: ${g.mensaje}`.slice(0, 160)),
+    });
   return { metas, tarjetas };
 }
 
@@ -180,15 +189,20 @@ export async function avisoBriefing(env: Env, ahora = Date.now()) {
   const dia = await diaDe(env, fecha);
   if (dia.avisado) return false;
   const metas = leer<Meta[]>(dia.metas, []);
-  const tarjetas = leer<Tarjeta[]>(dia.briefing, []);
+  // Las tarjetas se rearman a la hora del briefing para incluir lo último (agenda y avisos guardados).
+  const { tarjetas } = await armarDia(env, fecha, a.disponibilidad);
+  await env.DB.prepare('UPDATE rt_dia SET briefing = ?1, actualizado = ?2 WHERE fecha = ?3').bind(JSON.stringify(tarjetas), iso(), fecha).run();
   const carga = tarjetas.find((t) => t.id === 'carga');
   const enviado = await ntfy(env, {
+    clase: 'urgente',
     title: 'Tu día en STARK OS',
-    message: [`${carga?.titulo ?? 'Tu día'}.`, ...metas.map((m) => `• ${m.texto}`)].join('\n').slice(0, 600),
+    message: [`${carga?.titulo ?? 'Tu día'}.`, ...metas.map((m) => `• ${m.texto}`), ...(tarjetas.find((t) => t.id === 'guardados') ? [`+ ${tarjetas.find((t) => t.id === 'guardados')!.titulo}`] : [])].join('\n').slice(0, 600),
     click: `${env.APP_URL}/`,
     tags: ['sunrise'],
   });
   await env.DB.prepare('UPDATE rt_dia SET avisado = ?1 WHERE fecha = ?2').bind(enviado ? iso() : 'sin-canal', fecha).run();
+  // Los avisos guardados que el briefing de hoy ya muestra quedan entregados.
+  if (tarjetas.some((t) => t.id === 'guardados')) await env.DB.prepare("UPDATE av_envio SET entregado = ?1 WHERE estado = 'guardado' AND entregado IS NULL AND creado <= ?1").bind(iso()).run();
   return enviado;
 }
 
@@ -299,7 +313,8 @@ export async function rutasRitmo(request: Request, env: Env, path: string): Prom
         metas: leer<Meta[]>(dia.metas, []),
         tarjetas: leer<Tarjeta[]>(dia.briefing, []),
         util: leer<Record<string, number>>(dia.util, {}),
-        ajustes: { hora_briefing: a.hora_briefing, hora_cierre: a.hora_cierre, disponibilidad: a.disponibilidad },
+        ajustes: { hora_briefing: a.hora_briefing, hora_cierre: a.hora_cierre, disponibilidad: a.disponibilidad, avisos: await leerPresupuesto(env) },
+        avisos_hoy: await env.DB.prepare('SELECT estado, COUNT(*) AS n FROM av_envio WHERE fecha = ?1 GROUP BY estado').bind(fecha).all<{ estado: string; n: number }>().then((r) => Object.fromEntries(r.results.map((x) => [x.estado, x.n]))),
         calendario_url: `${env.APP_URL}/api/calendario/${await claveCalendario(env, a.calendario_version)}.ics`,
       },
       { surface: 'private' },
@@ -376,6 +391,20 @@ export async function rutasRitmo(request: Request, env: Env, path: string): Prom
       const h = horaOk(b.hora_briefing);
       if (!h) return mal('La hora debe tener el formato HH:MM.');
       await guardarAjuste(env, 'hora_briefing', h);
+    }
+    if ('avisos' in b) {
+      const v = (b.avisos ?? {}) as Record<string, unknown>;
+      if ('max' in v) {
+        const max = Number(v.max);
+        if (!Number.isInteger(max) || max < 1 || max > 30) return mal('El máximo de avisos va de 1 a 30.');
+        await guardarAjuste(env, 'max_avisos', String(max));
+      }
+      for (const [k, clave] of [['silencioInicio', 'silencio_inicio'], ['silencioFin', 'silencio_fin']] as const)
+        if (k in v) {
+          const h = horaOk(v[k]);
+          if (!h) return mal('Las horas de silencio deben tener el formato HH:MM.');
+          await guardarAjuste(env, clave, h);
+        }
     }
     if ('hora_cierre' in b) {
       const h = horaOk(b.hora_cierre);

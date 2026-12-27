@@ -87,7 +87,7 @@ async function enviar(env: Env, texto: string, botones?: unknown[][]): Promise<u
 /** Aviso del sistema (sesión vencida, alerta de lectura). Por el bot si está listo; si no, por ntfy. */
 export async function avisarArgos(env: Env, texto: string): Promise<void> {
   if (listo(env) && env.ARGOS_TELEGRAM_CHAT && (await enviar(env, `<b>ARGOS</b>\n${esc(texto)}`))) return;
-  await ntfy(env, { title: 'ARGOS', message: texto, click: `${env.APP_URL}/argos`, tags: ['briefcase'] });
+  await ntfy(env, { clase: 'urgente', title: 'ARGOS', message: texto, click: `${env.APP_URL}/argos`, tags: ['briefcase'] });
 }
 
 const whatsapp = (nombre: string, items: string[]) =>

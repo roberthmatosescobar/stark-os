@@ -41,6 +41,74 @@ export interface RevisionSemanal {
     por_hacer: number;
     por_responsable: Por;
   };
+  brujula?: {
+    frentes: { id: string; minutos: number; acciones: number }[];
+    sin_frente_min: number;
+    ingles: { minutos: number; plan: number };
+    alertas: string[];
+  };
+}
+
+const NOMBRE_FRENTE: Record<string, string> = {
+  competencia: "Competencia",
+  prueba: "Prueba",
+  pensamiento: "Pensamiento propio",
+  presencia: "Presencia",
+  escenario: "Escenario y docencia",
+  red: "Red y validación",
+  trayectoria: "Trayectoria ejecutiva",
+};
+
+/** Brújula: barras horizontales de tiempo por frente, con las acciones al lado y las alertas arriba. */
+function Brujula({ b }: { b: NonNullable<RevisionSemanal["brujula"]> }) {
+  const max = Math.max(1, ...b.frentes.map((f) => f.minutos));
+  return (
+    <Bloque titulo="Brújula · en qué frentes se fue tu semana">
+      {b.alertas.length > 0 && (
+        <ul className="mt-2 space-y-1" aria-label="Alertas">
+          {b.alertas.map((a) => (
+            <li key={a} className="text-[14px]" style={{ color: "var(--arc-p3)" }}>
+              ⚠ {a}
+            </li>
+          ))}
+        </ul>
+      )}
+      <table className="mt-3 w-full text-[14px]">
+        <caption className="sr-only">Minutos y acciones por frente</caption>
+        <thead className="sr-only">
+          <tr>
+            <th>Frente</th>
+            <th>Tiempo</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {b.frentes.map((f) => (
+            <tr key={f.id}>
+              <th scope="row" className="w-[42%] py-1.5 pr-2 text-left font-normal">
+                {NOMBRE_FRENTE[f.id] ?? f.id}
+              </th>
+              <td className="py-1.5">
+                <div className="flex items-center gap-2">
+                  <div className="h-2.5 flex-1 rounded-full bg-white/5">
+                    <div className="h-full rounded-full bg-accent" style={{ width: `${(f.minutos / max) * 100}%`, minWidth: f.minutos ? 4 : 0 }} />
+                  </div>
+                  <span className="w-16 text-right tabular-nums text-muted">{f.minutos ? horas(f.minutos) : "—"}</span>
+                </div>
+              </td>
+              <td className="w-20 py-1.5 text-right tabular-nums text-muted">
+                {f.acciones ? `${f.acciones} acc.` : ""}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-2 text-[12px] text-muted">
+        Tiempo: enfoque con Pomodoro e inglés. Acciones: pendientes completados, logros, piezas publicadas y charlas.
+        {b.sin_frente_min ? ` ${horas(b.sin_frente_min)} de enfoque sin frente: etiqueta tus pendientes para verlos aquí.` : ""}
+      </p>
+    </Bloque>
+  );
 }
 
 const sumarDias = (f: string, n: number) =>
@@ -157,6 +225,7 @@ export function Revision() {
       {err ? <p className="mt-4 text-[15px]">{err}</p> : null}
       {r ? (
         <>
+          {r.brujula && <Brujula b={r.brujula} />}
           <Bloque titulo="CAENE">
             <div className="grid grid-cols-2 gap-x-4">
               <Cifra
