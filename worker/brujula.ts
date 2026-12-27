@@ -1,5 +1,5 @@
 // STARK OS 0.56 · Brújula: en qué frentes se fue tu semana. Suma minutos de enfoque (Pomodoro) e inglés, y acciones
-// (pendientes completados, logros, piezas publicadas y charlas) por cada uno de los 7 frentes. Avisa si un frente clave
+// (pendientes completados, logros, piezas publicadas, charlas y mediciones de casos) por cada uno de los 7 frentes. Avisa si un frente clave
 // queda en cero o si el inglés va por debajo de lo planificado. Todo sale de tus datos, sin IA.
 import type { Env } from './env';
 import { FRENTES, esFrente, type Frente } from './frentes';
@@ -53,7 +53,7 @@ export function armarBrujula(d: {
 }
 
 export async function brujula(env: Env, r: Rango): Promise<Brujula> {
-  const [bloques, pendientes, logros, piezas, charlas, ingles] = await Promise.all([
+  const [bloques, pendientes, logros, piezas, charlas, ingles, mediciones] = await Promise.all([
     env.DB.prepare(
       `SELECT a.frente AS frente, p.clase_id AS clase_id, p.tema AS tema, COALESCE(SUM(${MINUTOS_SQL.replace(/\b(fin|inicio|pausa_ms)\b/g, 'p.$1')}), 0) AS m
        FROM pomodoro p LEFT JOIN aviso a ON a.id = p.aviso_id
@@ -67,10 +67,11 @@ export async function brujula(env: Env, r: Rango): Promise<Brujula> {
     env.DB.prepare("SELECT COUNT(*) AS n FROM ex_pieza WHERE estado = 'publicado' AND fecha >= ?1 AND fecha <= ?2").bind(r.desde, r.hasta).first<{ n: number }>(),
     env.DB.prepare('SELECT COUNT(*) AS n FROM ex_dictado WHERE fecha >= ?1 AND fecha <= ?2').bind(r.desde, r.hasta).first<{ n: number }>(),
     datosSemana(env, r.desde).catch(() => null),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM cs_medicion WHERE fecha >= ?1 AND fecha < ?2').bind(r.ini, r.fin).first<{ n: number }>().catch(() => null),
   ]);
   return armarBrujula({
     bloques: bloques.results,
-    acciones: [...pendientes.results, ...logros.results, { frente: 'presencia', n: piezas?.n ?? 0 }, { frente: 'escenario', n: charlas?.n ?? 0 }],
+    acciones: [...pendientes.results, ...logros.results, { frente: 'presencia', n: piezas?.n ?? 0 }, { frente: 'escenario', n: charlas?.n ?? 0 }, { frente: 'prueba', n: mediciones?.n ?? 0 }],
     ingles: { minutos: ingles?.estudio_min ?? 0, plan: ingles?.plan_min ?? 0 },
   });
 }

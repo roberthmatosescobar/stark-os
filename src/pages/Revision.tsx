@@ -104,7 +104,7 @@ function Brujula({ b }: { b: NonNullable<RevisionSemanal["brujula"]> }) {
         </tbody>
       </table>
       <p className="mt-2 text-[12px] text-muted">
-        Tiempo: enfoque con Pomodoro e inglés. Acciones: pendientes completados, logros, piezas publicadas y charlas.
+        Tiempo: enfoque con Pomodoro e inglés. Acciones: pendientes completados, logros, piezas publicadas, charlas y mediciones de casos.
         {b.sin_frente_min ? ` ${horas(b.sin_frente_min)} de enfoque sin frente: etiqueta tus pendientes para verlos aquí.` : ""}
       </p>
     </Bloque>

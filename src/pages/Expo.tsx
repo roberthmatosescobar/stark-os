@@ -98,9 +98,14 @@ export function Expo() {
         <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Mostrar · EXPO</p>
         <h1 className="font-display text-[30px] font-bold leading-tight">Tu marca personal</h1>
         <p className="mt-1 text-[15px] text-muted">Tu meta 3 del día: tu red, lo que publicas y tu camino a speaker. JARVIS redacta en tu voz; publicas tú.</p>
-        <Link to="/explorar/ideas" className="mt-2 inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
-          Banco de ideas →
-        </Link>
+        <div className="mt-2 flex flex-wrap gap-x-5">
+          <Link to="/explorar/ideas" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
+            Banco de ideas →
+          </Link>
+          <Link to="/mostrar/laboratorio" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
+            Laboratorio de casos →
+          </Link>
+        </div>
       </header>
 
       {error === 'sin_sesion' && (
