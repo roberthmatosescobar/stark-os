@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from '../lib/router';
 import { ApiError } from '../lib/api';
-import { DIAS, ritmoApi, type Bloque, type Ritmo } from '../lib/ritmo';
+import { DIAS, ritmoApi, type Bloque, type Presupuesto, type Ritmo } from '../lib/ritmo';
 
 const caja = 'mt-5 rounded-2xl border border-white/10 bg-surface p-4';
 const h2 = 'text-[12px] font-semibold uppercase tracking-[0.14em] text-muted';
@@ -41,12 +41,14 @@ export function AjustesRitmo() {
   const [aviso, setAviso] = useState('');
   const [hora, setHora] = useState('08:00');
   const [cierre, setCierre] = useState('23:30');
+  const [avisos, setAvisos] = useState<Presupuesto>({ max: 8, silencioInicio: '00:00', silencioFin: '07:00' });
   const [disp, setDisp] = useState<Ritmo['ajustes']['disponibilidad'] | null>(null);
   const [pasos, setPasos] = useState<{ titulo: string; minutos: number }[]>([]);
   const cargar = (d: Ritmo) => {
     setR(d);
     setHora(d.ajustes.hora_briefing);
     setCierre(d.ajustes.hora_cierre ?? '23:30');
+    if (d.ajustes.avisos) setAvisos(d.ajustes.avisos);
     setDisp(d.ajustes.disponibilidad);
     setPasos(d.rutina.pasos.map((p) => ({ titulo: p.titulo, minutos: p.minutos })));
   };
@@ -133,6 +135,33 @@ export function AjustesRitmo() {
         <p className="mt-2 text-[13px] text-muted">Con esto se calculan tus horas libres de cada día. La universidad cuenta solo desde la fecha que pongas.</p>
         <button type="button" onClick={() => guardar(ritmoApi.ajustes({ hora_briefing: hora, hora_cierre: cierre, disponibilidad: disp }), 'Horarios guardados.')} className="mt-3 min-h-11 rounded-full bg-accent px-4 text-[14px] font-semibold text-bg">
           Guardar horarios
+        </button>
+      </section>
+
+      <section aria-label="Presupuesto de avisos" className={caja}>
+        <h2 className={h2}>Presupuesto de avisos</h2>
+        <p className="mt-2 text-[14px] text-muted">
+          Los recordatorios de ARC con hora, el briefing y el cierre siempre llegan. El resto respeta tu máximo diario y tus horas de silencio; lo que no cabe llega junto en el siguiente briefing.
+        </p>
+        <p className="mt-2 text-[14px]">
+          Hoy: {r.avisos_hoy?.enviado ?? 0} enviados{r.avisos_hoy?.guardado ? ` · ${r.avisos_hoy.guardado} guardados para el briefing` : ''}
+        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-[14px]">
+          <label className="flex items-center gap-2">
+            Máximo al día
+            <input type="number" min={1} max={30} value={avisos.max} onChange={(e) => setAvisos({ ...avisos, max: Number(e.target.value) })} className={`${campo} w-20`} />
+          </label>
+          <label className="flex items-center gap-2">
+            Silencio de
+            <input type="time" value={avisos.silencioInicio} onChange={(e) => setAvisos({ ...avisos, silencioInicio: e.target.value })} className={campo} />
+          </label>
+          <label className="flex items-center gap-2">
+            a
+            <input type="time" value={avisos.silencioFin} onChange={(e) => setAvisos({ ...avisos, silencioFin: e.target.value })} className={campo} />
+          </label>
+        </div>
+        <button type="button" onClick={() => guardar(ritmoApi.ajustes({ avisos }), 'Presupuesto de avisos guardado.')} className="mt-3 min-h-11 rounded-full bg-accent px-4 text-[14px] font-semibold text-bg">
+          Guardar avisos
         </button>
       </section>
 

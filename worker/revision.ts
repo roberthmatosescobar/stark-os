@@ -7,6 +7,7 @@ import type { Env } from "./env";
 import { error, json } from "./http/headers";
 import { seguimiento } from "./argos";
 import { MINUTOS_SQL } from "./pomodoro";
+import { brujula } from "./brujula";
 import { ntfy } from "./seguimientos";
 
 const LIMA_MS = -5 * 3_600_000;
@@ -153,13 +154,14 @@ async function caene(env: Env, r: Rango) {
 export async function revision(env: Env, lunes: string) {
   const r = rango(lunes);
   const ant = rango(sumarDias(lunes, -7));
-  const [e, eAnt, f, fAnt, p, c] = await Promise.all([
+  const [e, eAnt, f, fAnt, p, c, b] = await Promise.all([
     estudio(env, r),
     estudio(env, ant),
     finanzas(env, r),
     finanzas(env, ant),
     productividad(env, r),
     caene(env, r),
+    brujula(env, r),
   ]);
   return {
     semana: { desde: r.desde, hasta: r.hasta },
@@ -167,6 +169,7 @@ export async function revision(env: Env, lunes: string) {
     finanzas: { ...f, gastos_anterior: fAnt.gastos },
     productividad: p,
     caene: c,
+    brujula: b,
   };
 }
 

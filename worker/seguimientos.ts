@@ -34,7 +34,39 @@ export async function buscarCoincidencias(env: Env, edicionId: string): Promise<
   return r.meta.changes ?? 0;
 }
 
-/** Envía un aviso por ntfy (con reintentos). El tema vive solo en el secreto NTFY_TOPIC. */
+export type Presupuesto = { max: number; silencioInicio: string; silencioFin: string };
+export const PRESUPUESTO_BASE: Presupuesto = { max: 8, silencioInicio: '00:00', silencioFin: '07:00' };
+const aMinutos = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+/** ¿Está el minuto del día dentro del silencio? Admite rangos que cruzan la medianoche (23:00 a 06:00). Inicio = fin: sin silencio. */
+export function enSilencio(min: number, p: Presupuesto) {
+  const a = aMinutos(p.silencioInicio);
+  const b = aMinutos(p.silencioFin);
+  if (a === b) return false;
+  return a < b ? min >= a && min < b : min >= a || min < b;
+}
+/** Decisión pura: los urgentes siempre salen; los demás, solo fuera del silencio y dentro del máximo diario. */
+export function decidirEnvio(clase: 'urgente' | 'normal', min: number, enviadosHoy: number, p: Presupuesto): 'enviar' | 'guardar' {
+  if (clase === 'urgente') return 'enviar';
+  return enSilencio(min, p) || enviadosHoy >= p.max ? 'guardar' : 'enviar';
+}
+export async function leerPresupuesto(env: Env): Promise<Presupuesto> {
+  const filas = await env.DB.prepare("SELECT clave, valor FROM rt_ajuste WHERE clave IN ('max_avisos', 'silencio_inicio', 'silencio_fin')").all<{ clave: string; valor: string }>();
+  const a = Object.fromEntries(filas.results.map((f) => [f.clave, f.valor]));
+  const hora = (v: string | undefined, d: string) => (v && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : d);
+  const max = Number(a.max_avisos);
+  return {
+    max: Number.isInteger(max) && max >= 1 && max <= 30 ? max : PRESUPUESTO_BASE.max,
+    silencioInicio: hora(a.silencio_inicio, PRESUPUESTO_BASE.silencioInicio),
+    silencioFin: hora(a.silencio_fin, PRESUPUESTO_BASE.silencioFin),
+  };
+}
+
+/**
+ * Envía un aviso por ntfy (con reintentos). El tema vive solo en el secreto NTFY_TOPIC.
+ * Presupuesto de avisos: los «urgentes» (recordatorios de ARC con hora, briefing, cierre, sesión de ARGOS, pruebas)
+ * siempre salen. Los demás se guardan si caen en horas de silencio o superan el máximo del día, y llegan juntos en el
+ * siguiente briefing. Guardar cuenta como entregado (devuelve true) para que nadie lo reintente.
+ */
 export async function ntfy(
   env: Env,
   aviso: {
@@ -43,15 +75,42 @@ export async function ntfy(
     click: string;
     tags: string[];
     priority?: number;
+    clase?: 'urgente' | 'normal';
   },
 ): Promise<boolean> {
   if (!env.NTFY_TOPIC || env.NTFY_TOPIC.length < 20) return false;
-  const horaLima = (new Date().getUTCHours() + 24 - 5) % 24;
-  const silencio = horaLima >= 23 || horaLima < 6;
+  const { clase = 'normal', ...resto } = aviso;
+  const ahoraMs = Date.now();
+  const lima = new Date(ahoraMs - 5 * 3600e3);
+  const fecha = lima.toISOString().slice(0, 10);
+  const min = lima.getUTCHours() * 60 + lima.getUTCMinutes();
+  let silencio = false;
+  const registrar = (estado: 'enviado' | 'guardado') =>
+    env.DB.prepare('INSERT INTO av_envio (fecha, clase, estado, titulo, mensaje, click, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)')
+      .bind(fecha, clase, estado, resto.title.slice(0, 200), resto.message.slice(0, 600), resto.click, new Date(ahoraMs).toISOString())
+      .run()
+      .catch(() => undefined);
+  if (env.AVISOS_PRESUPUESTO !== 'off') {
+    try {
+      const p = await leerPresupuesto(env);
+      silencio = enSilencio(min, p);
+      const enviados = await env.DB.prepare("SELECT COUNT(*) AS n FROM av_envio WHERE fecha = ?1 AND estado = 'enviado'").bind(fecha).first<{ n: number }>();
+      if (decidirEnvio(clase, min, enviados?.n ?? 0, p) === 'guardar') {
+        // El mismo aviso guardado dos veces el mismo día (un motor que reintenta) no se duplica.
+        const ya = await env.DB.prepare("SELECT 1 FROM av_envio WHERE fecha = ?1 AND estado = 'guardado' AND titulo = ?2 AND mensaje = ?3 AND entregado IS NULL")
+          .bind(fecha, resto.title.slice(0, 200), resto.message.slice(0, 600))
+          .first();
+        if (!ya) await registrar('guardado');
+        return true;
+      }
+    } catch {
+      /* sin tablas o sin datos: se envía como antes */
+    }
+  }
   const cuerpo = {
     topic: env.NTFY_TOPIC,
     priority: silencio ? 2 : 3,
-    ...aviso,
+    ...resto,
   };
   for (let intento = 1; intento <= 3; intento++) {
     try {
@@ -60,7 +119,10 @@ export async function ntfy(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(cuerpo),
       });
-      if (res.ok) return true;
+      if (res.ok) {
+        await registrar('enviado');
+        return true;
+      }
     } catch {
       /* se reintenta */
     }

@@ -5,6 +5,7 @@
 // - respaldo discreto por ntfy si un pendiente de ARC no se confirma en 30 minutos,
 // - un latido que el vigía (GitHub Actions) comprueba cada hora.
 // Las horas se guardan en UTC; Lima es UTC−5 todo el año.
+import { esFrente } from './frentes';
 import type { Env } from './env';
 import { error, json } from './http/headers';
 import { sameOrigin } from './auth/guards';
@@ -26,6 +27,7 @@ export const ACCIONES = ['hecho', 'cerrar', 'posponer1h', 'manana', 'reabrir'] a
 export type Accion = (typeof ACCIONES)[number];
 
 export interface FilaAviso {
+  frente?: string | null;
   id: string;
   origen: 'arc' | 'academia' | 'sistema';
   canal: 'telegram' | 'ntfy';
@@ -150,9 +152,10 @@ async function entregar(env: Env, f: FilaAviso, tipo: 'previo' | 'evento'): Prom
       return r.ok ? { ok: true, mensaje: r.mensaje, via: 'telegram' } : { ok: false, error: r.error };
     }
     // Telegram aún sin configurar: aviso discreto por ntfy para que nada se pierda.
-    return (await ntfy(env, AVISO_DISCRETO(env, f.id))) ? { ok: true, via: 'ntfy' } : { ok: false, error: 'sin_canal' };
+    return (await ntfy(env, { ...AVISO_DISCRETO(env, f.id), clase: 'urgente' })) ? { ok: true, via: 'ntfy' } : { ok: false, error: 'sin_canal' };
   }
   const ok = await ntfy(env, {
+    clase: 'urgente',
     title: f.titulo,
     message: f.detalle ?? 'Toca para abrirlo en STARK OS.',
     click: enlaceAviso(env, f.id),
@@ -226,6 +229,7 @@ export async function ejecutarMotor(env: Env, ahoraMs = Date.now()) {
         .bind(f.id, intentos, r.error, ahora)
         .run();
       await ntfy(env, {
+        clase: 'urgente',
         title: 'STARK OS · Un aviso no se pudo entregar',
         message: 'Se intentó 5 veces. Toca para revisarlo en STARK OS.',
         click: enlaceAviso(env, f.id),
@@ -257,7 +261,7 @@ export async function ejecutarMotor(env: Env, ahoraMs = Date.now()) {
     .bind(limite)
     .all<{ id: string }>();
   for (const { id } of sinRespuesta.results) {
-    if (await ntfy(env, AVISO_DISCRETO(env, id))) {
+    if (await ntfy(env, { ...AVISO_DISCRETO(env, id), clase: 'urgente' })) {
       resumen.respaldos++;
       await env.DB.prepare('UPDATE aviso SET respaldo = ?2 WHERE id = ?1').bind(id, ahora).run();
       await registrar(env, id, 'ntfy', 'respaldo', null, ahora);
@@ -340,6 +344,7 @@ export interface NuevoAviso {
   confirmar?: boolean;
   repetir?: Repetir | null;
   prioridad?: Prioridad;
+  frente?: string | null;
 }
 
 /** Valida y guarda un aviso. ARC sale por Telegram; la Academia, por ntfy (decisión del propietario). */
@@ -352,8 +357,8 @@ export async function crearAviso(env: Env, datos: NuevoAviso, ahoraMs = Date.now
   const repetir = datos.evento ? (datos.repetir ?? null) : null;
   const p = programar(datos.evento, previos, repetir, ahoraMs);
   await env.DB.prepare(
-    `INSERT INTO aviso (id, origen, canal, tema, titulo, detalle, evento, previos, programado, estado, confirmar, repetir, prioridad, creado, actualizado)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14)`,
+    `INSERT INTO aviso (id, origen, canal, tema, titulo, detalle, evento, previos, programado, estado, confirmar, repetir, prioridad, creado, actualizado, frente)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14, ?15)`,
   )
     .bind(
       id,
@@ -370,6 +375,7 @@ export async function crearAviso(env: Env, datos: NuevoAviso, ahoraMs = Date.now
       repetir,
       datos.prioridad ?? 0,
       ahora,
+      esFrente(datos.frente) ? datos.frente : null,
     )
     .run();
   return (await env.DB.prepare('SELECT * FROM aviso WHERE id = ?1').bind(id).first<FilaAviso>())!;
@@ -455,6 +461,7 @@ export function validarNuevo(body: unknown, ahoraMs = Date.now()): NuevoAviso | 
     confirmar: b.confirmar as boolean | undefined,
     repetir: (b.repetir as Repetir | null) ?? null,
     prioridad: (b.prioridad as Prioridad | undefined) ?? 0,
+    frente: esFrente(b.frente) ? b.frente : null,
   };
 }
 
@@ -482,6 +489,10 @@ export async function editarAviso(env: Env, id: string, body: unknown, ahoraMs =
   if ('prioridad' in b) {
     if (!esPrioridad(b.prioridad)) return 'Prioridad no válida (0 a 3).';
     campos.prioridad = b.prioridad;
+  }
+  if ('frente' in b) {
+    if (b.frente !== null && !esFrente(b.frente)) return 'Frente no válido.';
+    campos.frente = b.frente;
   }
   if ('pomodoros' in b) {
     if (!Number.isInteger(b.pomodoros) || (b.pomodoros as number) < 0 || (b.pomodoros as number) > 50) return 'Los pomodoros estimados van de 0 a 50.';

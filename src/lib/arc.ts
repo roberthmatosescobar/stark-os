@@ -14,6 +14,7 @@ export interface Pendiente {
   id: string;
   origen: 'arc' | 'academia' | 'sistema';
   tema: Tema | null;
+  frente?: string | null;
   titulo: string;
   detalle: string | null;
   evento: string | null;

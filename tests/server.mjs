@@ -493,6 +493,8 @@ export async function startServer(port) {
       '--var',
       `NTFY_URL:http://127.0.0.1:${port + 1000}/ntfy`,
       '--var',
+      'AVISOS_PRESUPUESTO:off',
+      '--var',
       `WHISPER_API:http://127.0.0.1:${port + 1000}`,
       '--var',
       `DICCIONARIO_API:http://127.0.0.1:${port + 1000}/diccionario`,

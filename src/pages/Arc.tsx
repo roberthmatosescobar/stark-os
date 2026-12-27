@@ -1,6 +1,7 @@
 // ARC en STARK OS (0.11): tus pendientes al estilo Focus To-Do y Todoist.
 // Vencidos (y sin fecha) · Hoy (con Vencidos y Reprogramar) · Próximo (semana o mes) · Hechos.
 // Prioridad con color, temas con color, subtareas, nota y botón + con lenguaje natural.
+import { FRENTES } from '../lib/captura';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError } from '../lib/api';
 import { Link } from '../lib/router';
@@ -1006,6 +1007,7 @@ function Detalle({
   const [titulo, setTitulo] = useState(p.titulo);
   const [detalle, setDetalle] = useState(p.detalle ?? '');
   const [tema, setTema] = useState<Tema | null>(p.tema);
+  const [frente, setFrente] = useState<string | null>(p.frente ?? null);
   const [prioridad, setPrioridad] = useState<Prioridad>(p.prioridad);
   const [fecha, setFecha] = useState<{ dia: string | null; hora: string }>({
     dia: p.evento ? diaLima(p.evento) : null,
@@ -1023,6 +1025,7 @@ function Detalle({
   if (titulo.trim() !== p.titulo) cambios.titulo = titulo;
   if ((detalle.trim() || null) !== p.detalle) cambios.detalle = detalle;
   if (tema !== p.tema) cambios.tema = tema;
+  if (frente !== (p.frente ?? null)) cambios.frente = frente;
   if (prioridad !== p.prioridad) cambios.prioridad = prioridad;
   if (pomodoros !== p.pomodoros) cambios.pomodoros = pomodoros;
   if (diaHora(evento) !== diaHora(p.evento)) cambios.evento = evento;
@@ -1100,6 +1103,20 @@ function Detalle({
       <ElegirPrioridad valor={prioridad} cambiar={setPrioridad} />
       <Etiqueta>Tema</Etiqueta>
       <ElegirTema valor={tema} cambiar={setTema} />
+      <Etiqueta>Frente (Brújula)</Etiqueta>
+      <select
+        value={frente ?? ''}
+        onChange={(e) => setFrente(e.target.value || null)}
+        aria-label="Frente estratégico"
+        className="min-h-11 w-full rounded-2xl border border-white/15 bg-bg px-3 text-[15px]"
+      >
+        <option value="">Sin frente</option>
+        {FRENTES.map((f) => (
+          <option key={f.id} value={f.id}>
+            {f.nombre}
+          </option>
+        ))}
+      </select>
 
       <Etiqueta>Pomodoros</Etiqueta>
       <div className="flex flex-wrap items-center gap-3">
