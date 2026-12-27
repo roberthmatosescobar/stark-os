@@ -199,6 +199,68 @@ export function montar(raiz, ctx) {
     S.add(m);
     return [S, m];
   }
+  // 0.64.1 Implementos: mancuernas en las manos (ejercicios con mancuerna) y mesa bajo las flexiones inclinadas.
+  // Agarre de cada mano en la figura en reposo: centro de la palma y eje del mango (cruza la palma).
+  const MANOS = [
+    [10, [0.5172, 0.1547, 0.3014], [-0.6237, 0.4368, 0.6482]],
+    [18, [-0.5172, 0.1547, 0.3014], [-0.6237, -0.4368, -0.6482]],
+  ];
+  // Ejercicios con una sola mancuerna: tomada con ambas manos (centro) o con una mano (izquierda); sin mancuerna visible si no cuadra.
+  const UNA = { 776: 'centro', 239: 'izq', 306: 'no' };
+  function mancuerna(metal) {
+    const g = new THREE.Group();
+    const mango = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.26, 12), metal);
+    g.add(mango);
+    for (const y of [-0.1, 0.1]) {
+      const disco = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.06, 20), metal);
+      disco.position.y = y;
+      g.add(disco);
+    }
+    g.visible = false;
+    return g;
+  }
+  function implementos(S) {
+    const metal = new THREE.MeshStandardMaterial({ color: 0x2f3136, metalness: 0.55, roughness: 0.45 });
+    const madera = new THREE.MeshStandardMaterial({ color: 0x5a4632, metalness: 0, roughness: 0.8 });
+    const pesas = [mancuerna(metal), mancuerna(metal)];
+    pesas.forEach((p) => S.add(p));
+    const mesa = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1, 0.95), madera);
+    mesa.visible = false;
+    S.add(mesa);
+    return { pesas, mesa, modo: 'no' };
+  }
+  const Y = new THREE.Vector3(0, 1, 0),
+    VA = new THREE.Vector3(),
+    VB = new THREE.Vector3();
+  function agarre(j, out, eje) {
+    const [b, c, a] = MANOS[j],
+      s = b * 12;
+    out.set(
+      T12[s] * c[0] + T12[s + 1] * c[1] + T12[s + 2] * c[2] + T12[s + 9],
+      T12[s + 3] * c[0] + T12[s + 4] * c[1] + T12[s + 5] * c[2] + T12[s + 10],
+      T12[s + 6] * c[0] + T12[s + 7] * c[1] + T12[s + 8] * c[2] + T12[s + 11],
+    );
+    eje.set(T12[s] * a[0] + T12[s + 1] * a[1] + T12[s + 2] * a[2], T12[s + 3] * a[0] + T12[s + 4] * a[1] + T12[s + 5] * a[2], T12[s + 6] * a[0] + T12[s + 7] * a[1] + T12[s + 8] * a[2]).normalize();
+  }
+  function colocaImplementos() {
+    const I = T3?.I;
+    if (!I || I.modo === 'no') return;
+    const [p0, p1] = I.pesas;
+    if (I.modo === 'centro') {
+      // Una mancuerna tomada con ambas manos: entre las dos palmas, en vertical.
+      agarre(0, VA, VB);
+      agarre(1, p0.position, VB);
+      p0.position.add(VA).multiplyScalar(0.5);
+      p0.quaternion.identity();
+      return;
+    }
+    agarre(0, p0.position, VB);
+    p0.quaternion.setFromUnitVectors(Y, VB);
+    if (I.modo === 'dos') {
+      agarre(1, p1.position, VB);
+      p1.quaternion.setFromUnitVectors(Y, VB);
+    }
+  }
   const tintes = (id) => {
     const t = {};
     CAT[id][3].forEach((m) => MZ[m].forEach((z) => (t[z] = '#efd595')));
@@ -217,7 +279,7 @@ export function montar(raiz, ctx) {
         mat = material({}),
         [S] = escena(mat, geo),
         C = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-      T3 = { R, S, C, geo, mat, id: null, an: null, giro: 0, alt: 0.1, k: -1, sucio: true };
+      T3 = { R, S, C, geo, mat, id: null, an: null, giro: 0, alt: 0.1, k: -1, sucio: true, I: implementos(S) };
       R.setAnimationLoop(bucle);
       return true;
     } catch (e) {
@@ -254,8 +316,21 @@ export function montar(raiz, ctx) {
     T3.alt = T3.an ? ({ superman: 0.42, puente: -0.18, plancha: -0.22, bicho: 0.3, postura_nino: 0.45, cuadriceps_lado: 0.75, rodilla_cruza: 0.75, isquios_sentado: 0.3, flexor_cadera: 0.2 }[T3.an] ?? 0.3) : 0.08;
     const c = colores(tintes(id));
     T3.mat.userData.mc.value.forEach((m, i) => m.copy(c[i]));
-    if (T3.an) postura(T3.an, 0);
-    else dePie();
+    const I = T3.I,
+      una = UNA[id];
+    I.modo = T3.an && CAT[id][4] === 1 ? (una === 'centro' || una === 'izq' || una === 'no' ? una : 'dos') : 'no';
+    I.pesas[0].visible = I.modo !== 'no';
+    I.pesas[1].visible = I.modo === 'dos';
+    const ms = T3.an ? ANIM[T3.an].mesa : null;
+    I.mesa.visible = !!ms;
+    if (ms) {
+      I.mesa.scale.y = ms[2];
+      I.mesa.position.set(ms[0] - 0.12, ms[2] / 2, ms[1]);
+    }
+    if (T3.an) {
+      postura(T3.an, 0);
+      colocaImplementos();
+    } else dePie();
     T3.geo.attributes.position.needsUpdate = true;
     T3.geo.computeVertexNormals();
   }
@@ -317,6 +392,7 @@ export function montar(raiz, ctx) {
       if (Math.abs(k - T3.k) > 0.002) {
         T3.k = k;
         postura(e, k);
+        colocaImplementos();
         T3.geo.attributes.position.needsUpdate = true;
         T3.geo.computeVertexNormals();
         T3.sucio = true;

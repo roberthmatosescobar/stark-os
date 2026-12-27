@@ -8,3 +8,4 @@ playwright-report/
 .env*
 wrangler.pruebas.jsonc
 .tmp/
+scripts/mark/__pycache__/
