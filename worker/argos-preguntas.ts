@@ -72,6 +72,7 @@ export function armarBase(filas: Fila[], org: { grupo: string; nombre_comercial:
   for (const f of [...fe.values()].sort((a, b) => a.fecha.localeCompare(b.fecha))) {
     const base = f.total_c - f.igv_c - (notas.get(f.id) ?? 0);
     if (!nombres.has(f.grupo)) nombres.set(f.grupo, f.cliente);
+    if (base <= 0) continue; // anulada por completo con nota de crédito: no se cuenta ni se lista
     const al = alias.get(f.grupo) ?? [];
     if (!al.includes(f.cliente)) al.push(f.cliente);
     if (!al.includes(f.ruc)) al.push(f.ruc);
@@ -163,10 +164,20 @@ export function ejecutar(b: Base, c: Consulta, hoy: string): { datos: Record<str
     if (grupos && !grupos.length) return { datos: { error: `No encontré la empresa «${a.empresa}» en ARGOS.` }, facturas: [] };
     const orden = a.orden === 'mayor' ? [...l].sort((x, y) => y.soles - x.soles) : a.orden === 'antigua' ? l : [...l].reverse();
     const items = orden.slice(0, lim);
+    // Sin facturas en el periodo pedido: se da el contexto de la empresa (su última factura y los años con facturas).
+    const contexto =
+      !l.length && grupos?.length
+        ? grupos.map((g) => {
+            const ls = b.lineas.filter((x) => x.grupo === g);
+            const u = ls.at(-1);
+            return { empresa: b.nombres.get(g), ultima_factura: u ? { id: u.id, fecha: u.fecha, soles_sin_igv: u.soles } : null, anios_con_facturas: porAnio(ls) };
+          })
+        : undefined;
     return {
       datos: {
         consulta: 'facturas',
         empresas: grupos?.map((g) => b.nombres.get(g)),
+        ...(contexto ? { sin_facturas_en_el_periodo: true, contexto } : {}),
         facturas: l.length,
         total_soles_sin_igv: S(l.reduce((s, x) => s + x.soles, 0)),
         por_anio: porAnio(l),
@@ -287,6 +298,10 @@ export function textoArgos(resultados: Record<string, unknown>[]): string {
         `Ranking por ${({ facturado: 'monto facturado', anios: 'años con facturas', anios_seguidos: 'años seguidos', facturas: 'número de facturas' } as any)[r.metrica]}:`,
         ...r.top.map((t: any, i: number) => `${i + 1}. ${t.empresa}: ${r.metrica === 'facturado' ? sol(t.total_soles_sin_igv) : r.metrica === 'facturas' ? `${t.facturas} facturas` : r.metrica === 'anios_seguidos' ? `${t.anios_seguidos} años seguidos (${t.racha})` : `${t.anios_con_facturas} años (${t.anios.join(', ')})`}`),
       );
+    else if (r.consulta === 'facturas' && r.sin_facturas_en_el_periodo)
+      out.push(
+        ...r.contexto.map((c: any) => `${c.empresa}: sin facturas en ese periodo.${c.ultima_factura ? ` Su última factura fue la ${c.ultima_factura.id} del ${fec(c.ultima_factura.fecha)} por ${sol(c.ultima_factura.soles_sin_igv)}.` : ''} Años con facturas: ${Object.keys(c.anios_con_facturas).join(', ') || 'ninguno'}.`),
+      );
     else if (r.consulta === 'facturas')
       out.push(`${r.facturas} facturas por ${sol(r.total_soles_sin_igv)} sin IGV.`, ...r.mostradas.map((m: any) => `• ${m.id} del ${fec(m.fecha)} · ${m.empresa} · ${sol(m.soles_sin_igv)}`));
     else if (r.consulta === 'empresa')
@@ -326,6 +341,7 @@ export function promptRedactar(pregunta: string, resultados: unknown, desde: str
     'STARK-ARGOS-PREGUNTA-RESPUESTA',
     'Responde en español, breve y directo (máximo 8 líneas), la pregunta usando SOLO estos resultados de ARGOS.',
     'Reglas: no inventes ni calcules cifras nuevas; copia los montos tal cual (en soles, sin IGV) y las fechas como DD/MM/AAAA. Si los resultados no alcanzan para responder, dilo.',
+    'Nombra siempre la empresa de la que hablas. Si no hay facturas en el periodo pedido (sin_facturas_en_el_periodo), dilo así y da su contexto: la última factura y los años en que sí facturó.',
     `Los datos de ARGOS empiezan el ${desde ?? '—'}. Sin saludos ni despedidas. Texto plano, sin markdown.`,
     `Pregunta: ${pregunta}`,
     `Resultados: ${JSON.stringify(resultados)}`,

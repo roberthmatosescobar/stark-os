@@ -540,7 +540,7 @@ function Preguntar() {
         }}
       >
         <input
-          className="min-h-11 min-w-0 flex-1 rounded-lg border border-white/15 bg-black/20 px-3 text-[15px]"
+          className="min-h-11 min-w-0 flex-1 rounded-lg border border-white/15 bg-black/20 px-3 text-[16px]"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           maxLength={500}

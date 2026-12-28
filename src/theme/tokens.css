@@ -192,3 +192,13 @@ input[type='date'].campo::-webkit-date-and-time-value {
   text-transform: uppercase;
   color: var(--color-muted);
 }
+
+/* 0.71.1 · En el iPhone, una caja de texto con letra menor de 16 px hace zoom al tocarla y la página queda corrida.
+   En pantallas táctiles todas las cajas usan 16 px. */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

@@ -39,6 +39,13 @@ describe('Motor de consultas (puro)', () => {
     const c = ejecutar(b, { h: 'cartera', a: { anio: 2025 } }, '2026-12-27').datos as any;
     expect(c).toMatchObject({ nuevas: ['SPP'], regresan: ['Empresa Sintética Dos S.A.C.'], dejaron_de_facturar: [] });
     expect(textoArgos([r])).toContain('3 años seguidos (2021-2023)');
+    // Sin facturas en el año pedido: nombra la empresa y da su última factura.
+    const vacio = ejecutar(b, { h: 'facturas', a: { empresa: 'sintetica uno', anio: 2026 } }, '2026-12-27').datos as any;
+    expect(vacio).toMatchObject({ facturas: 0, sin_facturas_en_el_periodo: true });
+    expect(textoArgos([vacio])).toContain('Empresa Sintética Uno S.A.: sin facturas en ese periodo. Su última factura fue la CC-E001-3 del 01/03/2023');
+    // Una factura anulada por completo con nota de crédito no se cuenta.
+    const anulada = armarBase([...filas, f('CC-E001-20', '2025-08-01', '2', 'Empresa Sintética Dos S.A.C.', 100), { ...f('CC-E001-21', '2025-08-02', '2', 'Empresa Sintética Dos S.A.C.', 100), tipo: 'NC', referencia: 'CC-E001-20' }] as any[]);
+    expect((ejecutar(anulada, { h: 'facturas', a: { empresa: 'sintetica dos' } }, '2026-12-27').datos as any).facturas).toBe(2);
   });
   it('solo deja pasar respuestas cuyas cifras salen de los datos', () => {
     const datos = [{ total_soles_sin_igv: 437500, fecha: '2026-12-10', anios_seguidos: 7 }];
