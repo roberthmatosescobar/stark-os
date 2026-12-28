@@ -327,3 +327,33 @@ export async function decidirCobro(env: Env, b: Record<string, unknown>, hoy: st
   }
   return { error: 'Acción no válida.' };
 }
+
+/** 0.72 Para las preguntas libres: estado de cobro y pagos con evidencia de cada factura (montos en céntimos). */
+export interface CobroFactura {
+  estado: string;
+  moneda: string;
+  esperado_c: number;
+  cobrado_c: number;
+  falta_c: number;
+  pagos: { tipo: string; fecha: string | null; monto_c: number | null; moneda: string | null; seguro: boolean }[];
+}
+export async function cobrosTodos(env: Env, hoy: string): Promise<Map<string, CobroFactura>> {
+  const fs = (await env.DB.prepare(SQL_FACTURAS).all<FilaFactura>()).results;
+  const evs = await evidenciasPor(env);
+  const out = new Map<string, CobroFactura>();
+  for (const f of fs) {
+    const e = evs.get(f.id) ?? [];
+    const st = estadoCobro(comoFactura(f), e, hoy);
+    out.set(f.id, {
+      estado: st.estado,
+      moneda: f.moneda,
+      esperado_c: st.esperado_c,
+      cobrado_c: st.cobrado_c,
+      falta_c: st.falta_c,
+      pagos: e
+        .filter((x) => x.estado !== 'descartado' && x.tipo !== 'programado')
+        .map((x) => ({ tipo: x.tipo, fecha: x.fecha, monto_c: x.monto_c, moneda: x.moneda, seguro: x.confianza === 'alta' || x.estado === 'confirmado' })),
+    });
+  }
+  return out;
+}
