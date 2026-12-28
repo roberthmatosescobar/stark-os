@@ -183,6 +183,17 @@ function servirEdiciones(port) {
             if (textoPrompt.startsWith(prefijo))
               return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(cuerpo) }] } }] }));
           // Compromisos de ARGOS: una buena, una con cita inventada, una con fecha que el correo no dice y una fuera de rango.
+          // Preguntas libres de ARGOS: el plan según la pregunta; la redacción sin cifras, o con una inventada si se pide.
+          if (textoPrompt.startsWith('STARK-ARGOS-PREGUNTA-PLAN')) {
+            const p = textoPrompt.split('Pregunta: ').pop();
+            if (/pag[oó]/.test(p)) return fijo({ consultas: [], fuera: 'pagos' });
+            if (/m[aá]s a[nñ]os/.test(p)) return fijo({ consultas: [{ h: 'ranking', a: { metrica: 'anios_seguidos', limite: 3 } }], fuera: null });
+            return fijo({ consultas: [{ h: 'facturas', a: { empresa: 'Sintética Dos', limite: 3 } }], fuera: null });
+          }
+          if (textoPrompt.startsWith('STARK-ARGOS-PREGUNTA-RESPUESTA')) {
+            const texto = textoPrompt.includes('INVENTA') ? 'Facturó S/ 999,999.00 en total.' : 'Según ARGOS, la primera del ranking es la que más años lleva.';
+            return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ candidates: [{ content: { parts: [{ text: texto }] } }] }));
+          }
           if (textoPrompt.startsWith('STARK-ARGOS-COMPROMISOS')) {
             const en3 = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
             // El número de correo sale de dónde está la cita (como haría el modelo); las citas inventadas usan el 1.

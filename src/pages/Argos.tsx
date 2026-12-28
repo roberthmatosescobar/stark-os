@@ -481,6 +481,108 @@ function Vigencia({ f }: { f: NonNullable<ResumenArgos['frescura']> }) {
   );
 }
 
+/** 0.71 Preguntas libres: ARGOS responde con sus datos (Gemini solo entiende y redacta) y adjunta las facturas citadas. */
+interface RespuestaArgos {
+  texto: string;
+  facturas: { id: string; fecha: string; empresa: string; soles: number; sha: string | null }[];
+  fuente: 'gemini' | 'argos';
+}
+function Compartir({ sha, nombre }: { sha: string; nombre: string }) {
+  const [msg, setMsg] = useState<string | null>(null);
+  const compartir = async () => {
+    setMsg(null);
+    try {
+      const r = await fetch(`/api/private/argos/archivo/${sha}?descargar=1`, { credentials: 'same-origin' });
+      if (!r.ok) throw new Error('archivo');
+      const archivo = new File([await r.blob()], `${nombre}.pdf`, { type: 'application/pdf' });
+      if (navigator.canShare?.({ files: [archivo] })) await navigator.share({ files: [archivo], title: nombre });
+      else setMsg('Este equipo no permite compartir archivos: usa Descargar.');
+    } catch (e) {
+      if ((e as Error)?.name !== 'AbortError') setMsg('No se pudo compartir.');
+    }
+  };
+  return (
+    <>
+      <button type="button" onClick={() => void compartir()} className="inline-flex min-h-11 items-center rounded-full border border-white/15 px-3 text-[13px]" aria-label={`Compartir ${nombre}`}>
+        Compartir
+      </button>
+      {msg ? <span className="text-[12px] text-muted">{msg}</span> : null}
+    </>
+  );
+}
+function Preguntar() {
+  const [q, setQ] = useState('');
+  const [r, setR] = useState<RespuestaArgos | null>(null);
+  const [espera, setEspera] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const enviar = async () => {
+    if (q.trim().length < 3) return setMsg('Escribe tu pregunta.');
+    setMsg(null);
+    setEspera(true);
+    try {
+      setR(await api.post<RespuestaArgos>('/api/private/argos/pregunta', { pregunta: q.trim() }));
+    } catch (x) {
+      setMsg(x instanceof ApiError ? x.message : 'No se pudo responder ahora.');
+    } finally {
+      setEspera(false);
+    }
+  };
+  return (
+    <section className={tarjeta} aria-labelledby="t-preg">
+      <h2 id="t-preg" className="font-semibold">
+        Pregúntale a ARGOS
+      </h2>
+      <form
+        className="mt-2 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void enviar();
+        }}
+      >
+        <input
+          className="min-h-11 min-w-0 flex-1 rounded-lg border border-white/15 bg-black/20 px-3 text-[15px]"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          maxLength={500}
+          placeholder="¿Quién nos auspicia hace más años?"
+          aria-label="Tu pregunta a ARGOS"
+          aria-describedby="preg-msg"
+        />
+        <button type="submit" disabled={espera} className="min-h-11 rounded-lg bg-accent px-4 font-medium text-bg disabled:opacity-50">
+          {espera ? 'Pensando…' : 'Preguntar'}
+        </button>
+      </form>
+      <p id="preg-msg" className="mt-1 text-[13px] text-red-300" aria-live="polite">
+        {msg}
+      </p>
+      {r ? (
+        <div className="mt-2" aria-live="polite">
+          <p className="whitespace-pre-line text-[15px]">{r.texto}</p>
+          {r.facturas.length ? (
+            <ul className="mt-2 space-y-2">
+              {r.facturas.map((f) => (
+                <li key={f.id} className="text-[14px]">
+                  <span className="block">
+                    {f.id} · {fechaCorta(f.fecha)} · {dinero(f.soles)}
+                  </span>
+                  {f.sha ? (
+                    <span className="mt-1 flex flex-wrap items-center gap-2">
+                      <BotonesArchivo sha={f.sha} nombre={f.id} />
+                      <Compartir sha={f.sha} nombre={f.id} />
+                    </span>
+                  ) : (
+                    <span className="text-[12px] text-muted">Sin PDF en ARGOS</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista) => void }) {
   const anios = r.anios ?? [];
   const ultimo = anios.at(-1);
@@ -496,6 +598,7 @@ function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista
   }, [r.cartera]);
   return (
     <div className="mt-4 space-y-4">
+      <Preguntar />
       <section className={tarjeta} aria-labelledby="t-total">
         <p id="t-total" className="text-[13px] uppercase tracking-wide text-muted">
           Facturado sin IGV · {anios[0]?.anio}–{ultimo?.anio}
