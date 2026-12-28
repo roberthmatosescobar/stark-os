@@ -12,7 +12,14 @@ export interface AnioArgos {
   por_emisor: { HIST: number; CC: number; CEE: number };
   cartera: number;
 }
+export interface FrescuraArgos {
+  ultima: { id: string; fecha: string } | null;
+  correo: { fecha: string; estado: string } | null;
+  dias_sin_correo: number | null;
+  sin_importar: { id: string; fecha: string }[];
+}
 export interface ResumenArgos {
+  frescura?: FrescuraArgos;
   importado: boolean;
   corte?: string;
   hoy?: string;

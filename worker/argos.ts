@@ -19,6 +19,7 @@ import {
 import { dominioEmpresa, nivel, sinRespuesta, type CorreoHilo } from './argos-seguimiento';
 import { guardarPartes, leerParte, leerPartes, PARTE } from './argos-almacen';
 import { decidirPropuesta, propuestos } from './argos-compromisos';
+import { frescura } from './argos-frescura';
 import { cobranza, cobroDeGrupo, decidirCobro, procesarTexto, textosPendientes } from './argos-cobranza-db';
 
 const iso = () => new Date().toISOString();
@@ -156,7 +157,7 @@ async function resumen(env: Env) {
   const nombre = new Map(calc.grupos.map((g) => [g.grupo, g.nombre]));
   const hoy = iso().slice(0, 10);
   const en90 = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
-  const [obl, docs, rev, imp, faltan] = await Promise.all([
+  const [obl, docs, rev, imp, faltan, fres] = await Promise.all([
     env.DB.prepare(
       "SELECT o.id, o.grupo, o.tipo, o.descripcion, o.fecha, o.monto_c, o.moneda, o.estado FROM ar_obligacion o WHERE o.estado IN ('pendiente','sin_verificar') AND (o.fecha IS NULL OR o.fecha <= ?) ORDER BY o.fecha IS NULL, o.fecha LIMIT 20",
     )
@@ -166,6 +167,7 @@ async function resumen(env: Env) {
     env.DB.prepare('SELECT COUNT(*) n FROM ar_revision WHERE resuelto = 0').first<{ n: number }>(),
     env.DB.prepare('SELECT momento, fuente, corte, filas, nuevos, repetidos, conflictos FROM ar_importacion ORDER BY momento DESC LIMIT 1').first<Record<string, unknown>>(),
     env.DB.prepare('SELECT COUNT(*) n FROM ar_comprobante c LEFT JOIN ar_archivo a ON a.sha = c.archivo_sha AND a.completo = 1 WHERE a.sha IS NULL').first<{ n: number }>(),
+    frescura(env),
   ]);
   const anioActual = calc.anios.find((a) => a.anio === ultimo)!;
   return {
@@ -197,6 +199,7 @@ async function resumen(env: Env) {
     revisiones: rev?.n ?? 0,
     sin_pdf: faltan?.n ?? 0,
     ultima_importacion: imp ?? null,
+    frescura: fres,
   };
 }
 

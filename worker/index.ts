@@ -28,6 +28,7 @@ import { rutaExpoTelegram } from './expo-bot';
 import { rutasIndicePublico } from './expo-indice';
 import { avisoBriefing, rutaCalendario, rutasRitmo } from './ritmo';
 import { analizarCompromisos } from './argos-compromisos';
+import { avisoFrescura } from './argos-frescura';
 import { avisoMark, rutasMark } from './mark';
 import { avisoCierre, rutasCaptura } from './captura';
 import { rutasCasos } from './casos';
@@ -192,6 +193,7 @@ export default {
         ['cierre', () => avisoCierre(env)],
         ['mark', () => avisoMark(env)],
         ['compromisos', () => analizarCompromisos(env)],
+        ['frescura', () => avisoFrescura(env)],
       ];
       ctx.waitUntil(
         (async () => {

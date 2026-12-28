@@ -325,3 +325,19 @@ test('ARGOS 0.69.1 · dominio nuevo: se elige la organización antes de confirma
   await expect(page.getByRole('heading', { name: /Por confirmar/ })).toHaveCount(0);
   expect(decisiones).toEqual([{ id: 'pc-00000000000003', accion: 'confirmar', grupo: 'G7' }]);
 });
+
+test('ARGOS 0.70 · vigencia: última factura, lectura del correo y facturas que faltan', async ({ page }) => {
+  const conVigencia = {
+    ...resumen,
+    frescura: { ultima: { id: 'CC-E001-9', fecha: '2026-12-10' }, correo: { fecha: '2026-12-20T18:00:00Z', estado: 'ok' }, dias_sin_correo: 3, sin_importar: [{ id: 'CC-E001-10', fecha: '2026-12-18' }] },
+  };
+  await page.route('**/api/private/argos', (r) => r.fulfill({ json: conVigencia }));
+  await page.route('**/api/private/argos/seguimiento', (r) => r.fulfill({ json: { ok: true, hoy: '2026-12-23', por_responsable: {}, compromisos: [], sin_respuesta: [], atendidos: [] } }));
+  await page.route('**/api/private/argos/propuestos', (r) => r.fulfill({ json: { ok: true, propuestos: [] } }));
+  await page.goto('/argos');
+  const v = page.getByLabel('Vigencia de los datos');
+  await expect(v).toContainText('Última factura: CC-E001-9 del 10/12/2026');
+  await expect(v).toContainText('Correo leído el 20/12/2026');
+  await expect(v).toContainText('no lee los correos desde hace 3 días');
+  await expect(v).toContainText('Llegaron al correo y faltan en ARGOS: CC-E001-10 (18/12/2026)');
+});
