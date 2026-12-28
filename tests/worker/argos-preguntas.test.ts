@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 // @ts-expect-error módulo JS de pruebas
 import { startServer, TEST_ARGOS_BOT_TOKEN, TEST_ARGOS_CHAT } from '../server.mjs';
-import { armarBase, cifrasOk, ejecutar, esPregunta, formatoMontos, resolver, textoArgos } from '../../worker/argos-preguntas';
+import { armarBase, cifrasOk, ejecutar, esPregunta, formatoMontos, persona, resolver, textoArgos } from '../../worker/argos-preguntas';
 
 const f = (id: string, fecha: string, grupo: string, cliente: string, base: number, extra: Partial<any> = {}) => ({
   id, emisor: id.split('-')[0], tipo: 'FE', fecha, ruc: '20' + grupo.padStart(9, '0'), cliente, grupo, clase: 'organizacion', moneda: 'PEN', total_c: Math.round(base * 118), igv_c: Math.round(base * 18), referencia: null, archivo_sha: null, ...extra,
@@ -96,6 +96,9 @@ describe('Motor de consultas (puro)', () => {
     const datos = [{ total_soles_sin_igv: 437500, fecha: '2026-12-10', anios_seguidos: 7 }];
     expect(cifrasOk('Hunt facturó S/ 437,500.00; la última fue el 10/12/2026 y lleva 7 años.', datos, '')).toBe(true);
     expect(cifrasOk('Hunt facturó S/ 450,000.00.', datos, '')).toBe(false);
+    expect(persona(['Juan Martín', 'Amira', 'Marcelo'], 'Juanma')).toEqual(['Juan Martín']);
+    expect(persona(['Juan Martín', 'Amira', 'Marcelo'], 'Ami')).toEqual(['Amira']);
+    expect(persona(['Juan Martín', 'Amira', 'Marcelo'], 'Franco')).toEqual([]);
     expect(formatoMontos('Factura por S/ 118000.00 y otra por 35,400.00 PEN; US$20000 el 10/12/2026.')).toBe('Factura por S/ 118,000.00 y otra por S/ 35,400.00; US$ 20,000.00 el 10/12/2026.');
   });
   it('distingue una pregunta del nombre de una empresa', () => {
@@ -144,9 +147,33 @@ describe('Preguntas libres (STARK OS y bot de ARGOS)', () => {
     expect(r.body.texto).toContain('20/05/2025 · CC-E001-3 · pago · S/ 5,900.00');
     expect(r.body.texto).toContain('pagos con IGV');
   });
-  it('lo que aún no maneja (documentos) lo dice en lugar de adivinar', async () => {
-    const r = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: 'Pásame el contrato de Sintética Dos' }) });
-    expect(r.body.texto).toContain('entrega 3');
+  it('documentos, correos y pendientes: busca en los buzones y adjunta el archivo', async () => {
+    const ahora = new Date().toISOString();
+    const correo = (id: string, buzon: string, resp: string, fecha: string, asunto: string, sha: string | null) =>
+      `INSERT INTO ar_correo (id, buzon, responsable, carpeta, uid, message_id, hilo, direccion, fecha, de_nombre, de_correo, para, dominio, grupo, asunto, extracto, etiquetas, masivo, creado)
+       VALUES ('${id}', '${buzon}', '${resp}', 'INBOX', ${id.length}, '<${id}@empresa-dos.test>', '${id}', 'entrante', '${fecha}', 'Ana Sintética', 'ana@empresa-dos.test', '["${buzon}"]', 'empresa-dos.test', '2', '${asunto}', 'Adjuntamos lo conversado.', '[]', 0, '${ahora}');` +
+      (sha
+        ? `INSERT INTO ar_archivo (sha, nombre, mime, bytes, partes, completo, origen, creado) VALUES ('${sha}', 'x.pdf', 'application/pdf', 10, 1, 1, 'correo', '${ahora}');
+           INSERT INTO ar_correo_adjunto (correo_id, sha, nombre, mime, bytes) VALUES ('${id}', '${sha}', 'Contrato ${asunto.slice(-4)}.pdf', 'application/pdf', 10);`
+        : '');
+    server.sql(
+      correo('c-viejo', 'socio.tres@caene.org.pe', 'Socio Tres', '2025-03-01T15:00:00Z', 'Contrato de auspicio 2025', 'a'.repeat(64)) +
+        correo('c-nuevo', 'socio.tres@caene.org.pe', 'Socio Tres', '2026-03-01T15:00:00Z', 'Contrato de auspicio 2026', 'b'.repeat(64)) +
+        correo('c-otro', 'socio.cuatro@caene.org.pe', 'Socio Cuatro', '2026-04-01T15:00:00Z', 'Reunión de coordinación', null),
+    );
+    const d = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: 'Pásame el último contrato de Sintética Dos' }) });
+    expect(d.body.documentos.map((x: any) => x.nombre)).toEqual(['Contrato 2026.pdf', 'Contrato 2025.pdf']);
+    expect(d.body.documentos[0].sha).toBe('b'.repeat(64));
+    expect(d.body.texto).toContain('Correos de los buzones de CAENE');
+    // Correos de un socio: solo su buzón.
+    const c = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: '¿Qué le escribió Sintética Dos a Socio Tres? INVENTA' }) });
+    expect(c.body.correos.length).toBe(2);
+    expect(c.body.correos.every((x: any) => x.responsables.join() === 'Socio Tres')).toBe(true);
+    // Pendientes por socio: también los que están al día.
+    const p = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: '¿Qué tiene pendiente cada socio? INVENTA' }) });
+    expect(p.body.texto).toMatch(/Socio Cuatro: (al día|\d+ correos sin responder)/);
+    const n = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: '¿Qué tiene pendiente Nadie? INVENTA' }) });
+    expect(n.body.texto).toContain('No encontré a «Nadie»');
   });
   it('el bot arma grupos empresariales con «/grupo»', async () => {
     const antes = delBot().length;
