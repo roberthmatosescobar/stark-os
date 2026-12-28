@@ -20,6 +20,7 @@ import { dominioEmpresa, nivel, sinRespuesta, type CorreoHilo } from './argos-se
 import { guardarPartes, leerParte, leerPartes, PARTE } from './argos-almacen';
 import { decidirPropuesta, propuestos } from './argos-compromisos';
 import { frescura } from './argos-frescura';
+import { responder } from './argos-preguntas';
 import { cobranza, cobroDeGrupo, decidirCobro, procesarTexto, textosPendientes } from './argos-cobranza-db';
 
 const iso = () => new Date().toISOString();
@@ -592,6 +593,12 @@ export async function rutasArgos(request: Request, env: Env, path: string): Prom
   if (sub === '/seguimiento/atendido' && m === 'POST') {
     const r = await atender(env, await cuerpo());
     return 'error' in r ? error(400, 'invalid', 'private', String(r.error)) : ok(r);
+  }
+  if (sub === '/pregunta' && m === 'POST') {
+    const b = await cuerpo();
+    const q = typeof b.pregunta === 'string' ? b.pregunta.trim() : '';
+    if (q.length < 3) return error(400, 'invalid', 'private', 'Escribe tu pregunta.');
+    return ok({ ...(await responder(env, q)) });
   }
   if (sub === '/propuestos' && m === 'GET') return ok({ propuestos: await propuestos(env) });
   if (sub === '/propuesto' && m === 'POST') {

@@ -341,3 +341,24 @@ test('ARGOS 0.70 · vigencia: última factura, lectura del correo y facturas que
   await expect(v).toContainText('no lee los correos desde hace 3 días');
   await expect(v).toContainText('Llegaron al correo y faltan en ARGOS: CC-E001-10 (18/12/2026)');
 });
+
+test('ARGOS 0.71 · Pregúntale a ARGOS: responde y deja ver, descargar y compartir la factura citada', async ({ page }) => {
+  await page.route('**/api/private/argos', (r) => r.fulfill({ json: resumen }));
+  await page.route('**/api/private/argos/seguimiento', (r) => r.fulfill({ json: { ok: true, hoy: '2026-12-23', por_responsable: {}, compromisos: [], sin_respuesta: [], atendidos: [] } }));
+  await page.route('**/api/private/argos/propuestos', (r) => r.fulfill({ json: { ok: true, propuestos: [] } }));
+  let pregunta = '';
+  await page.route('**/api/private/argos/pregunta', (r) => {
+    pregunta = r.request().postDataJSON().pregunta;
+    return r.fulfill({ json: { ok: true, fuente: 'gemini', texto: 'Empresa Sintética Uno lleva 3 años seguidos (2021-2023).\n\nDatos de ARGOS desde el 01/03/2021.', facturas: [{ id: 'CC-E001-3', fecha: '2023-03-01', empresa: 'Empresa Sintética Uno S.A.', soles: 1000, sha: 'a'.repeat(64) }] } });
+  });
+  await page.goto('/argos');
+  await page.getByRole('button', { name: 'Preguntar' }).click();
+  await expect(page.locator('#preg-msg')).toHaveText('Escribe tu pregunta.');
+  await page.getByLabel('Tu pregunta a ARGOS').fill('¿Quién nos auspicia hace más años?');
+  await page.getByRole('button', { name: 'Preguntar' }).click();
+  await expect(page.getByText('lleva 3 años seguidos')).toBeVisible();
+  expect(pregunta).toBe('¿Quién nos auspicia hace más años?');
+  await expect(page.getByRole('link', { name: 'Ver CC-E001-3' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Descargar CC-E001-3' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Compartir CC-E001-3' })).toBeVisible();
+});

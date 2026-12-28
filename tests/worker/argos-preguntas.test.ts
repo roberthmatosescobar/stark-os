@@ -1,0 +1,98 @@
+// ARGOS 0.71 · Preguntas libres (facturación). Datos 100 % sintéticos; Gemini simulado.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+// @ts-expect-error módulo JS de pruebas
+import { startServer, TEST_ARGOS_BOT_TOKEN, TEST_ARGOS_CHAT } from '../server.mjs';
+import { armarBase, cifrasOk, ejecutar, esPregunta, resolver, textoArgos } from '../../worker/argos-preguntas';
+
+const f = (id: string, fecha: string, grupo: string, cliente: string, base: number, extra: Partial<any> = {}) => ({
+  id, emisor: id.split('-')[0], tipo: 'FE', fecha, ruc: '20' + grupo.padStart(9, '0'), cliente, grupo, clase: 'organizacion', moneda: 'PEN', total_c: Math.round(base * 118), igv_c: Math.round(base * 18), referencia: null, archivo_sha: null, ...extra,
+});
+const filas = [
+  f('CC-E001-1', '2021-03-01', '1', 'Empresa Sintética Uno S.A.', 1000),
+  f('CC-E001-2', '2022-03-01', '1', 'Empresa Sintética Uno S.A.', 1000),
+  f('CC-E001-3', '2023-03-01', '1', 'Empresa Sintética Uno S.A.', 1000),
+  f('CC-E001-4', '2023-05-01', '2', 'Empresa Sintética Dos S.A.C.', 5000),
+  f('CC-E001-5', '2025-05-01', '2', 'Empresa Sintética Dos S.A.C.', 3000),
+  f('CC-E001-6', '2025-06-01', '3', 'Sociedad Peruana de Pruebas', 2000, { moneda: 'USD' }),
+  { ...f('CC-E001-7', '2025-07-01', '2', 'Empresa Sintética Dos S.A.C.', 500), tipo: 'NC', referencia: 'CC-E001-5' },
+] as any[];
+const b = armarBase(filas, [{ grupo: '3', nombre_comercial: 'SPP' }]);
+
+describe('Motor de consultas (puro)', () => {
+  it('reconoce empresas por nombre, nombre comercial, siglas y RUC', () => {
+    expect(resolver(b, 'sintética dos')).toEqual(['2']);
+    expect(resolver(b, 'SPP')).toEqual(['3']);
+    expect(resolver(b, '20000000001')).toEqual(['1']);
+    expect(resolver(b, 'x')).toEqual([]);
+    const otra = armarBase([f('CC-E001-9', '2025-01-01', '9', 'ERNST & YOUNG ASESORES S.CIVIL DE R. L.', 100), f('CC-E001-8', '2025-01-01', '8', 'BANCO DE CREDITO DEL PERU', 100)] as any[]);
+    expect(resolver(otra, 'EY')).toEqual(['9']);
+    expect(resolver(otra, 'BCP')).toEqual(['8']);
+  });
+  it('ranking por años seguidos, totales con notas de crédito y dólares, y cartera del año', () => {
+    const r = ejecutar(b, { h: 'ranking', a: { metrica: 'anios_seguidos' } }, '2026-12-27').datos as any;
+    expect(r.top[0]).toMatchObject({ empresa: 'Empresa Sintética Uno S.A.', anios_seguidos: 3, racha: '2021-2023' });
+    const dos = ejecutar(b, { h: 'facturas', a: { empresa: 'sintetica dos' } }, '2026-12-27').datos as any;
+    expect(dos).toMatchObject({ facturas: 2, total_soles_sin_igv: 7500 }); // 5000 + 3000 − 500 de la nota
+    const usd = ejecutar(b, { h: 'empresa', a: { empresa: 'SPP' } }, '2026-12-27').datos as any;
+    expect(usd.fichas[0].total_soles_sin_igv).toBe(6942); // US$ 2,000 al tipo de cambio del informe
+    const c = ejecutar(b, { h: 'cartera', a: { anio: 2025 } }, '2026-12-27').datos as any;
+    expect(c).toMatchObject({ nuevas: ['SPP'], regresan: ['Empresa Sintética Dos S.A.C.'], dejaron_de_facturar: [] });
+    expect(textoArgos([r])).toContain('3 años seguidos (2021-2023)');
+  });
+  it('solo deja pasar respuestas cuyas cifras salen de los datos', () => {
+    const datos = [{ total_soles_sin_igv: 437500, fecha: '2026-12-10', anios_seguidos: 7 }];
+    expect(cifrasOk('Hunt facturó S/ 437,500.00; la última fue el 10/12/2026 y lleva 7 años.', datos, '')).toBe(true);
+    expect(cifrasOk('Hunt facturó S/ 450,000.00.', datos, '')).toBe(false);
+  });
+  it('distingue una pregunta del nombre de una empresa', () => {
+    expect(esPregunta('Jarvis tengo una consulta que empresa ha sido la que más años viene auspiciándonos?')).toBe(true);
+    expect(esPregunta('cuánto facturó Hunt en 2025')).toBe(true);
+    expect(esPregunta('Gloria')).toBe(false);
+    expect(esPregunta('20100190797')).toBe(false);
+  });
+});
+
+let server: any;
+let cookie = '';
+const priv = (ruta: string, init: RequestInit = {}) =>
+  fetch(server.url + ruta, { ...init, headers: { 'Content-Type': 'application/json', Origin: server.url, Cookie: cookie, ...(init.headers ?? {}) } }).then(async (r) => ({ status: r.status, body: (await r.json()) as any }));
+const claveBot = createHash('sha256').update(`stark-os:argos-telegram:${TEST_ARGOS_BOT_TOKEN}`).digest('base64url');
+const bot = (text: string) =>
+  fetch(server.url + '/api/argos-telegram', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Bot-Api-Secret-Token': claveBot }, body: JSON.stringify({ message: { chat: { id: Number(TEST_ARGOS_CHAT) }, text } }) });
+const delBot = () => server.ediciones.telegram.filter((m: any) => m.url.includes(TEST_ARGOS_BOT_TOKEN) && m.url.includes('sendMessage'));
+
+beforeAll(async () => {
+  server = await startServer(8941);
+  cookie = server.crearSesion();
+  const fila = (documento: string, fecha: string, grupo: string, cliente: string, total: string) => ({ empresa: 'CC', documento, tipo: 'FE', fecha, ruc: '20' + grupo.padStart(9, '0'), cliente, grupo, clase: 'organizacion', moneda: 'PEN', total, igv: String(Math.round((Number(total) / 1.18) * 0.18 * 100) / 100) });
+  await priv('/api/private/argos/importar', {
+    method: 'POST',
+    body: JSON.stringify({ filas: [fila('CC-E001-1', '2024-02-01', '1', 'Empresa Sintética Uno S.A.', '1180'), fila('CC-E001-2', '2025-02-01', '1', 'Empresa Sintética Uno S.A.', '1180'), fila('CC-E001-3', '2025-04-01', '2', 'Empresa Sintética Dos S.A.C.', '5900')] }),
+  });
+}, 120_000);
+afterAll(() => server?.stop());
+
+describe('Preguntas libres (STARK OS y bot de ARGOS)', () => {
+  it('STARK OS responde con el texto de Gemini cuando sus cifras salen de los datos, y con ARGOS si no', async () => {
+    const r = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: '¿Quién nos auspicia hace más años?' }) });
+    expect(r.body.fuente).toBe('gemini');
+    expect(r.body.texto).toContain('Datos de ARGOS desde el 01/02/2024');
+    const inventa = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: '¿Cuánto facturó Sintética Dos? INVENTA' }) });
+    expect(inventa.body.fuente).toBe('argos');
+    expect(inventa.body.texto).not.toContain('999');
+    expect(inventa.body.texto).toContain('S/ 5,000.00');
+    expect(inventa.body.facturas.map((x: any) => x.id)).toEqual(['CC-E001-3']);
+  });
+  it('lo que aún no maneja (pagos) lo dice en lugar de adivinar', async () => {
+    const r = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: '¿Cuándo nos pagó Sintética Dos?' }) });
+    expect(r.body.texto).toContain('entrega 2');
+  });
+  it('el bot trata las preguntas como preguntas (no como nombres de empresa)', async () => {
+    const antes = delBot().length;
+    await bot('Jarvis tengo una consulta que empresa ha sido la que más años viene auspiciándonos?');
+    const m = delBot().slice(antes);
+    expect(m.at(-1).cuerpo.text).toContain('Datos de ARGOS desde');
+    expect(m.at(-1).cuerpo.text).not.toContain('No encontré');
+  });
+});

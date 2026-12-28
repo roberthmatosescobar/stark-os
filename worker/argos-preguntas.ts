@@ -1,0 +1,380 @@
+// ARGOS 0.71 · Preguntas libres (entrega 1: facturación). Gemini solo entiende la pregunta (elige consultas) y redacta
+// con lo que ARGOS calculó; las cifras siempre salen de los comprobantes. Antes de mostrar la respuesta se comprueba
+// que cada número del texto esté en los resultados: si no, se muestra la respuesta armada por ARGOS sin Gemini.
+import type { Env } from './env';
+import { gemini } from './jarvis';
+import { alMismoCorte, equivalente, soles, type Comprobante } from './argos-calculo';
+import { hoyLima } from './argos';
+
+type Fila = Comprobante & { archivo_sha: string | null };
+export const TOPE_DIA = 100;
+const HERRAMIENTAS = ['facturas', 'ranking', 'empresa', 'cartera', 'totales'] as const;
+type Herramienta = (typeof HERRAMIENTAS)[number];
+export interface Consulta {
+  h: Herramienta;
+  a: Record<string, unknown>;
+}
+export interface FacturaCitada {
+  id: string;
+  fecha: string;
+  empresa: string;
+  soles: number;
+  sha: string | null;
+}
+export interface Respuesta {
+  texto: string;
+  facturas: FacturaCitada[];
+  fuente: 'gemini' | 'argos';
+  datos_desde: string | null;
+  fuera?: string | null;
+}
+
+export const norm = (s: string | null | undefined) =>
+  String(s ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9& ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+const S = (n: number) => Math.round(n * 100) / 100;
+const anioDe = (f: string) => Number(f.slice(0, 4));
+
+/** Una factura con su base sin IGV en soles (las notas de crédito restan a su factura). */
+interface Linea {
+  id: string;
+  fecha: string;
+  grupo: string;
+  nombre: string;
+  soles: number;
+  moneda: string;
+  original: number;
+  sha: string | null;
+  emisor: string;
+}
+export interface Base {
+  lineas: Linea[];
+  nombres: Map<string, string>;
+  alias: Map<string, string[]>;
+  filas: Fila[];
+  desde: string | null;
+  hasta: string | null;
+}
+
+export function armarBase(filas: Fila[], org: { grupo: string; nombre_comercial: string | null }[] = []): Base {
+  const fe = new Map(filas.filter((f) => f.tipo === 'FE').map((f) => [f.id, f]));
+  const notas = new Map<string, number>();
+  for (const n of filas.filter((f) => f.tipo === 'NC' && f.referencia && fe.has(f.referencia)))
+    notas.set(n.referencia!, (notas.get(n.referencia!) ?? 0) + (n.total_c - n.igv_c));
+  const nombres = new Map<string, string>();
+  const alias = new Map<string, string[]>();
+  const lineas: Linea[] = [];
+  for (const f of [...fe.values()].sort((a, b) => a.fecha.localeCompare(b.fecha))) {
+    const base = f.total_c - f.igv_c - (notas.get(f.id) ?? 0);
+    if (!nombres.has(f.grupo)) nombres.set(f.grupo, f.cliente);
+    const al = alias.get(f.grupo) ?? [];
+    if (!al.includes(f.cliente)) al.push(f.cliente);
+    if (!al.includes(f.ruc)) al.push(f.ruc);
+    alias.set(f.grupo, al);
+    lineas.push({ id: f.id, fecha: f.fecha, grupo: f.grupo, nombre: f.cliente, soles: soles(equivalente(base, f.moneda)), moneda: f.moneda, original: base / 100, sha: f.archivo_sha, emisor: f.emisor });
+  }
+  for (const o of org) if (o.nombre_comercial && alias.has(o.grupo)) {
+    alias.get(o.grupo)!.push(o.nombre_comercial);
+    nombres.set(o.grupo, o.nombre_comercial);
+  }
+  return { lineas, nombres, alias, filas, desde: lineas[0]?.fecha ?? null, hasta: lineas.at(-1)?.fecha ?? null };
+}
+
+const VACIAS = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'y', 'e', '&', 's', 'a', 'c', 'l', 'r', 'sac', 'saa', 'srl', 'eirl', 'sa']);
+/** Sigla de un nombre: «Banco de Crédito del Perú» → bcp; «Ernst & Young Consultores» → eyc. */
+const sigla = (n: string) =>
+  n
+    .split(' ')
+    .filter((p) => p && !VACIAS.has(p))
+    .map((p) => p[0])
+    .join('');
+/** Empresas que coinciden con lo escrito (nombre, razón social, nombre comercial o RUC). Las siglas cortas van por palabra. */
+export function resolver(b: Base, texto: unknown): string[] {
+  const q = norm(String(texto ?? ''));
+  if (q.length < 2) return [];
+  const corta = q.length <= 4 && !/\d/.test(q);
+  const re = new RegExp(`(^| )${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`);
+  const out: string[] = [];
+  for (const [g, al] of b.alias) {
+    const ok = al.some((a) => {
+      const n = norm(a);
+      return corta ? re.test(n) || sigla(n).startsWith(q) : n.includes(q);
+    });
+    if (ok || norm(g) === q) out.push(g);
+  }
+  return out;
+}
+
+function filtrar(b: Base, a: Record<string, unknown>) {
+  let l = b.lineas;
+  const grupos = a.empresa ? resolver(b, a.empresa) : null;
+  if (grupos) l = l.filter((x) => grupos.includes(x.grupo));
+  const anio = Number(a.anio) || null;
+  if (anio) l = l.filter((x) => anioDe(x.fecha) === anio);
+  const desdeA = Number(a.desde_anio) || null,
+    hastaA = Number(a.hasta_anio) || null;
+  if (desdeA) l = l.filter((x) => anioDe(x.fecha) >= desdeA);
+  if (hastaA) l = l.filter((x) => anioDe(x.fecha) <= hastaA);
+  const mes = Number(a.mes) || null;
+  if (mes) l = l.filter((x) => Number(x.fecha.slice(5, 7)) === mes);
+  if (typeof a.desde === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.desde)) l = l.filter((x) => x.fecha >= (a.desde as string));
+  if (typeof a.hasta === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.hasta)) l = l.filter((x) => x.fecha <= (a.hasta as string));
+  if (a.emisor && ['HIST', 'CC', 'CEE'].includes(String(a.emisor))) l = l.filter((x) => x.emisor === a.emisor);
+  return { l, grupos };
+}
+const porAnio = (l: Linea[]) => {
+  const m: Record<string, number> = {};
+  for (const x of l) m[x.fecha.slice(0, 4)] = S((m[x.fecha.slice(0, 4)] ?? 0) + x.soles);
+  return m;
+};
+const seguidos = (anios: number[]) => {
+  let mejor = 0,
+    act = 0,
+    prev = -9;
+  let rango: [number, number] = [0, 0],
+    ini = 0;
+  for (const y of anios) {
+    if (y === prev + 1) act++;
+    else {
+      act = 1;
+      ini = y;
+    }
+    if (act > mejor) {
+      mejor = act;
+      rango = [ini, y];
+    }
+    prev = y;
+  }
+  return { anios: mejor, desde: rango[0], hasta: rango[1] };
+};
+const cita = (x: Linea): FacturaCitada => ({ id: x.id, fecha: x.fecha, empresa: x.nombre, soles: x.soles, sha: x.sha });
+
+/** Ejecuta una consulta. Devuelve datos (para redactar) y las facturas que la sostienen (para adjuntar). */
+export function ejecutar(b: Base, c: Consulta, hoy: string): { datos: Record<string, unknown>; facturas: FacturaCitada[] } {
+  const a = c.a ?? {};
+  const lim = Math.min(10, Math.max(1, Number(a.limite) || 5));
+  if (c.h === 'facturas') {
+    const { l, grupos } = filtrar(b, a);
+    if (grupos && !grupos.length) return { datos: { error: `No encontré la empresa «${a.empresa}» en ARGOS.` }, facturas: [] };
+    const orden = a.orden === 'mayor' ? [...l].sort((x, y) => y.soles - x.soles) : a.orden === 'antigua' ? l : [...l].reverse();
+    const items = orden.slice(0, lim);
+    return {
+      datos: {
+        consulta: 'facturas',
+        empresas: grupos?.map((g) => b.nombres.get(g)),
+        facturas: l.length,
+        total_soles_sin_igv: S(l.reduce((s, x) => s + x.soles, 0)),
+        por_anio: porAnio(l),
+        mostradas: items.map((x) => ({ id: x.id, fecha: x.fecha, empresa: x.nombre, soles_sin_igv: x.soles, ...(x.moneda === 'USD' ? { dolares_sin_igv: x.original } : {}) })),
+      },
+      facturas: items.slice(0, 5).map(cita),
+    };
+  }
+  if (c.h === 'ranking') {
+    const metrica = ['facturado', 'anios', 'anios_seguidos', 'facturas'].includes(String(a.metrica)) ? String(a.metrica) : 'facturado';
+    const { l } = filtrar(b, { ...a, empresa: undefined });
+    const g = new Map<string, Linea[]>();
+    for (const x of l) (g.get(x.grupo) ?? g.set(x.grupo, []).get(x.grupo)!).push(x);
+    const filas = [...g.entries()].map(([grupo, ls]) => {
+      const anios = [...new Set(ls.map((x) => anioDe(x.fecha)))].sort();
+      const sg = seguidos(anios);
+      return {
+        grupo,
+        empresa: b.nombres.get(grupo),
+        total_soles_sin_igv: S(ls.reduce((s, x) => s + x.soles, 0)),
+        facturas: ls.length,
+        anios_con_facturas: anios.length,
+        anios,
+        anios_seguidos: sg.anios,
+        racha: sg.anios ? `${sg.desde}-${sg.hasta}` : null,
+        ultima: ls.at(-1)!.fecha,
+      };
+    });
+    const clave = { facturado: 'total_soles_sin_igv', anios: 'anios_con_facturas', anios_seguidos: 'anios_seguidos', facturas: 'facturas' }[metrica] as 'facturas';
+    filas.sort((x, y) => (y[clave] as number) - (x[clave] as number) || y.total_soles_sin_igv - x.total_soles_sin_igv);
+    return { datos: { consulta: 'ranking', metrica, empresas: filas.length, top: filas.slice(0, lim).map(({ grupo, ...r }) => r) }, facturas: [] };
+  }
+  if (c.h === 'empresa') {
+    const grupos = resolver(b, a.empresa);
+    if (!grupos.length) return { datos: { error: `No encontré la empresa «${a.empresa}» en ARGOS.` }, facturas: [] };
+    if (grupos.length > 4) return { datos: { error: `«${a.empresa}» coincide con ${grupos.length} empresas; sé más específico.`, opciones: grupos.slice(0, 8).map((g) => b.nombres.get(g)) }, facturas: [] };
+    const fichas = grupos.map((g) => {
+      const ls = b.lineas.filter((x) => x.grupo === g);
+      const anios = [...new Set(ls.map((x) => anioDe(x.fecha)))].sort();
+      const sg = seguidos(anios);
+      return {
+        empresa: b.nombres.get(g),
+        primera_factura: ls[0]?.fecha ?? null,
+        ultima_factura: ls.at(-1) ? { id: ls.at(-1)!.id, fecha: ls.at(-1)!.fecha, soles_sin_igv: ls.at(-1)!.soles } : null,
+        facturas: ls.length,
+        total_soles_sin_igv: S(ls.reduce((s, x) => s + x.soles, 0)),
+        por_anio: porAnio(ls),
+        anios_seguidos: sg.anios,
+        racha: sg.anios ? `${sg.desde}-${sg.hasta}` : null,
+        factura_este_anio: anios.includes(anioDe(hoy)),
+      };
+    });
+    const ultimas = b.lineas.filter((x) => grupos.includes(x.grupo)).slice(-3).reverse();
+    return { datos: { consulta: 'empresa', fichas }, facturas: ultimas.map(cita) };
+  }
+  if (c.h === 'cartera') {
+    const y = Number(a.anio) || anioDe(hoy);
+    const de = (anio: number) => new Set(b.lineas.filter((x) => anioDe(x.fecha) === anio).map((x) => x.grupo));
+    const este = de(y),
+      antes = de(y - 1),
+      previos = new Set(b.lineas.filter((x) => anioDe(x.fecha) < y - 1).map((x) => x.grupo));
+    const nom = (gs: string[]) => gs.map((g) => b.nombres.get(g)).sort();
+    const dejaron = [...antes].filter((g) => !este.has(g));
+    const nuevas = [...este].filter((g) => !antes.has(g) && !previos.has(g));
+    const regresan = [...este].filter((g) => !antes.has(g) && previos.has(g));
+    return {
+      datos: {
+        consulta: 'cartera',
+        anio: y,
+        con_facturas: este.size,
+        siguen_del_anio_anterior: [...este].filter((g) => antes.has(g)).length,
+        nuevas: nom(nuevas),
+        regresan: nom(regresan),
+        dejaron_de_facturar: nom(dejaron),
+        nota: y === anioDe(hoy) ? `El año ${y} va en curso: «dejaron de facturar» puede cambiar.` : undefined,
+      },
+      facturas: [],
+    };
+  }
+  // totales
+  const { l } = filtrar(b, a);
+  const anios = porAnio(l);
+  const conteo: Record<string, number> = {};
+  for (const x of l) conteo[x.fecha.slice(0, 4)] = (conteo[x.fecha.slice(0, 4)] ?? 0) + 1;
+  const mismo = a.mismo_corte && b.hasta ? alMismoCorte(b.filas, b.hasta).map((x) => ({ anio: x.anio, hasta: x.corte, soles_sin_igv: soles(x.eq_mc) })) : undefined;
+  return { datos: { consulta: 'totales', total_soles_sin_igv: S(l.reduce((s, x) => s + x.soles, 0)), facturas: l.length, por_anio: anios, facturas_por_anio: conteo, mismo_corte: mismo }, facturas: [] };
+}
+
+/** Cifras permitidas en la respuesta: todas las que salen en los resultados (y sus formas redondeadas). */
+export function numerosDe(v: unknown, out = new Set<string>()): Set<string> {
+  if (typeof v === 'number') {
+    for (const x of [v, Math.round(v), Math.round(v * 10) / 10, Math.round(v / 1000), Math.round(v / 100) / 10, Math.round(v / 1e5) / 10]) out.add(String(x));
+  } else if (typeof v === 'string') for (const m of v.match(/\d+(?:\.\d+)?/g) ?? []) out.add(String(Number(m)));
+  else if (Array.isArray(v)) v.forEach((x) => numerosDe(x, out));
+  else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => (numerosDe(k, out), numerosDe(x, out)));
+  return out;
+}
+/** Números del texto: «S/ 1,234.50» → 1234.5; «12 %» → 12; fechas 10/12/2026 → 10, 12, 2026. */
+export function numerosDelTexto(t: string): string[] {
+  return (t.replace(/(\d),(\d{3})/g, '$1$2').match(/\d+(?:\.\d+)?/g) ?? []).map((m) => String(Number(m)));
+}
+export function cifrasOk(texto: string, datos: unknown, pregunta: string): boolean {
+  const ok = numerosDe(datos);
+  numerosDe(pregunta, ok);
+  for (const n of ['1', '2', '3', '4', '5', '10', '100', '1000', '0']) ok.add(n);
+  return numerosDelTexto(texto).every((n) => ok.has(n));
+}
+
+const sol = (n: number) => `S/ ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fec = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`;
+/** Respuesta armada solo por ARGOS (sin Gemini): se usa si Gemini no está o si su texto trae una cifra que no sale de los datos. */
+export function textoArgos(resultados: Record<string, unknown>[]): string {
+  const out: string[] = [];
+  for (const r of resultados as any[]) {
+    if (r.error) out.push(r.error);
+    else if (r.consulta === 'ranking')
+      out.push(
+        `Ranking por ${({ facturado: 'monto facturado', anios: 'años con facturas', anios_seguidos: 'años seguidos', facturas: 'número de facturas' } as any)[r.metrica]}:`,
+        ...r.top.map((t: any, i: number) => `${i + 1}. ${t.empresa}: ${r.metrica === 'facturado' ? sol(t.total_soles_sin_igv) : r.metrica === 'facturas' ? `${t.facturas} facturas` : r.metrica === 'anios_seguidos' ? `${t.anios_seguidos} años seguidos (${t.racha})` : `${t.anios_con_facturas} años (${t.anios.join(', ')})`}`),
+      );
+    else if (r.consulta === 'facturas')
+      out.push(`${r.facturas} facturas por ${sol(r.total_soles_sin_igv)} sin IGV.`, ...r.mostradas.map((m: any) => `• ${m.id} del ${fec(m.fecha)} · ${m.empresa} · ${sol(m.soles_sin_igv)}`));
+    else if (r.consulta === 'empresa')
+      for (const f of r.fichas)
+        out.push(`${f.empresa}: ${f.facturas} facturas por ${sol(f.total_soles_sin_igv)} sin IGV, del ${f.primera_factura ? fec(f.primera_factura) : '—'} al ${f.ultima_factura ? fec(f.ultima_factura.fecha) : '—'}${f.racha ? `; ${f.anios_seguidos} años seguidos (${f.racha})` : ''}.`);
+    else if (r.consulta === 'cartera')
+      out.push(`${r.anio}: ${r.con_facturas} empresas con facturas. Nuevas: ${r.nuevas.join(', ') || 'ninguna'}. Regresan: ${r.regresan.join(', ') || 'ninguna'}. Dejaron de facturar: ${r.dejaron_de_facturar.join(', ') || 'ninguna'}.`);
+    else if (r.consulta === 'totales') out.push(`Total: ${sol(r.total_soles_sin_igv)} sin IGV en ${r.facturas} facturas.`, ...Object.entries(r.por_anio).map(([y, v]) => `• ${y}: ${sol(v as number)}`));
+  }
+  return out.join('\n');
+}
+
+const FUERA: Record<string, string> = {
+  pagos: 'Los pagos y abonos llegan en la entrega 2 de las preguntas libres; por ahora respondo solo con lo facturado.',
+  documentos: 'Los contratos, OC y otros documentos llegan en la entrega 3; por ahora respondo con facturas.',
+  correos: 'Las preguntas sobre correos llegan en la entrega 4; mientras, usa «/correo» o «/hilo» con el nombre de la empresa.',
+};
+
+export function promptPlan(pregunta: string, hoy: string, desde: string | null) {
+  return [
+    'STARK-ARGOS-PREGUNTA-PLAN',
+    `Eres el analista de ARGOS, la memoria de facturación de CAENE (Perú). Hoy es ${hoy}. Hay facturas desde ${desde ?? '—'}.`,
+    'Convierte la pregunta en 1 a 3 consultas de esta lista (no calcules nada tú):',
+    '- facturas {empresa?, anio?, mes?, desde?, hasta?, emisor?, orden?: "reciente"|"mayor"|"antigua", limite?}: lista y suma facturas.',
+    '- ranking {metrica: "facturado"|"anios"|"anios_seguidos"|"facturas", anio?, desde_anio?, hasta_anio?, limite?}: qué empresas encabezan.',
+    '- empresa {empresa}: ficha de una empresa (primera y última factura, total, por año, años seguidos).',
+    '- cartera {anio}: empresas nuevas, que regresan y que dejaron de facturar ese año.',
+    '- totales {anio?, desde_anio?, hasta_anio?, emisor?, mismo_corte?}: totales por año; mismo_corte compara cada año hasta la misma fecha.',
+    'emisor: HIST (Centro de Altos Estudios), CC (Corporación CAENE), CEE (CAENE Educación Ejecutiva). «Auspicio» o «nos pagó/facturó» se responde con facturas.',
+    'Si la pregunta es sobre pagos/abonos, contratos/OC/documentos o correos, pon "fuera": "pagos"|"documentos"|"correos" (y si además sirve algo de facturas, inclúyelo).',
+    'Responde SOLO JSON: {"consultas":[{"h":"...","a":{...}}],"fuera":null}',
+    `Pregunta: ${pregunta}`,
+  ].join('\n');
+}
+export function promptRedactar(pregunta: string, resultados: unknown, desde: string | null) {
+  return [
+    'STARK-ARGOS-PREGUNTA-RESPUESTA',
+    'Responde en español, breve y directo (máximo 8 líneas), la pregunta usando SOLO estos resultados de ARGOS.',
+    'Reglas: no inventes ni calcules cifras nuevas; copia los montos tal cual (en soles, sin IGV) y las fechas como DD/MM/AAAA. Si los resultados no alcanzan para responder, dilo.',
+    `Los datos de ARGOS empiezan el ${desde ?? '—'}. Sin saludos ni despedidas. Texto plano, sin markdown.`,
+    `Pregunta: ${pregunta}`,
+    `Resultados: ${JSON.stringify(resultados)}`,
+  ].join('\n');
+}
+
+async function cargarBase(env: Env): Promise<Base> {
+  const [f, o] = await Promise.all([
+    env.DB.prepare('SELECT id, emisor, tipo, fecha, ruc, cliente, grupo, clase, moneda, total_c, igv_c, referencia, archivo_sha FROM ar_comprobante ORDER BY fecha, id').all<Fila>(),
+    env.DB.prepare('SELECT grupo, nombre_comercial FROM ar_org').all<{ grupo: string; nombre_comercial: string | null }>(),
+  ]);
+  return armarBase(f.results, o.results);
+}
+
+/** ¿Parece una pregunta (y no el nombre de una empresa)? */
+export const esPregunta = (t: string) => /[¿?]/.test(t) || /^(jarvis[, ]+)?(qu[eé]|cu[aá]l|cu[aá]nt|qui[eé]n|c[oó]mo|cu[aá]ndo|d[oó]nde|dame|d[ií]me|p[aá]same|mu[eé]strame|lista|compara|ranking|top)\b/i.test(t.trim()) || t.trim().split(/\s+/).length >= 5;
+
+export async function responder(env: Env, preguntaCruda: string, ahoraMs = Date.now()): Promise<Respuesta> {
+  const pregunta = preguntaCruda.replace(/^\s*jarvis[,:]?\s*/i, '').trim().slice(0, 500);
+  const hoy = hoyLima(ahoraMs);
+  const b = await cargarBase(env);
+  if (!b.lineas.length) return { texto: 'ARGOS aún no tiene facturas importadas.', facturas: [], fuente: 'argos', datos_desde: null };
+  // Tope diario (protege la cuota gratuita de Gemini).
+  const est = await env.DB.prepare("SELECT valor FROM sistema_estado WHERE clave = 'argos_preguntas'").first<{ valor: string }>();
+  const [dia, n] = (est?.valor ?? '').split('|');
+  const usadas = dia === hoy ? Number(n) || 0 : 0;
+  if (usadas >= TOPE_DIA) return { texto: `Llegaste al tope de ${TOPE_DIA} preguntas de hoy. Vuelve a intentarlo mañana.`, facturas: [], fuente: 'argos', datos_desde: b.desde };
+  await env.DB.prepare("INSERT INTO sistema_estado (clave, valor, actualizado) VALUES ('argos_preguntas', ?1, ?2) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor, actualizado = excluded.actualizado")
+    .bind(`${hoy}|${usadas + 1}`, new Date(ahoraMs).toISOString())
+    .run();
+
+  const plan = await gemini(env, promptPlan(pregunta, hoy, b.desde), { json: true, max: 500 });
+  if (!plan.ok) return { texto: plan.motivo === 'cuota' ? 'Gemini no está disponible en este momento (cuota). Intenta en unos minutos.' : 'No pude entender la pregunta ahora. Intenta de nuevo.', facturas: [], fuente: 'argos', datos_desde: b.desde };
+  let consultas: Consulta[] = [];
+  let fuera: string | null = null;
+  try {
+    const j = JSON.parse(plan.respuesta);
+    consultas = (Array.isArray(j?.consultas) ? j.consultas : []).filter((c: any) => HERRAMIENTAS.includes(c?.h)).slice(0, 3);
+    fuera = typeof j?.fuera === 'string' && FUERA[j.fuera] ? j.fuera : null;
+  } catch {
+    consultas = [];
+  }
+  if (!consultas.length)
+    return { texto: fuera ? FUERA[fuera] : 'No supe qué consultar en ARGOS para esa pregunta. Prueba nombrando la empresa, el año o lo que quieres comparar.', facturas: [], fuente: 'argos', datos_desde: b.desde, fuera };
+  const salidas = consultas.map((c) => ejecutar(b, c, hoy));
+  const resultados = salidas.map((s) => s.datos);
+  const facturas = salidas.flatMap((s) => s.facturas).slice(0, 5);
+  const pie = `\n\nDatos de ARGOS desde el ${fec(b.desde!)} hasta el ${fec(b.hasta!)} · montos sin IGV.${fuera ? `\n${FUERA[fuera]}` : ''}`;
+  const red = await gemini(env, promptRedactar(pregunta, resultados, b.desde), { max: 700 });
+  if (red.ok && cifrasOk(red.respuesta, resultados, pregunta)) return { texto: red.respuesta.replace(/\*\*/g, '').trim() + pie, facturas, fuente: 'gemini', datos_desde: b.desde, fuera };
+  return { texto: textoArgos(resultados) + pie, facturas, fuente: 'argos', datos_desde: b.desde, fuera };
+}

@@ -8,6 +8,7 @@ import { calcular, soles, alMismoCorte } from './argos-calculo';
 import { hoyLima, seguimiento } from './argos';
 import { tocaAvisar } from './argos-seguimiento';
 import { decidirPropuesta } from './argos-compromisos';
+import { esPregunta, responder } from './argos-preguntas';
 import { cobranza, cobroDeGrupo } from './argos-cobranza-db';
 import { leerPartes } from './argos-almacen';
 import { botonesCorreo, buscarCorreos, correoPorRid, detalleCorreo, hiloOrganizacion, lineasHilo, partir, preguntaDeCorreo, preguntaDeHilo, textoBusqueda } from './argos-busqueda';
@@ -222,6 +223,8 @@ const AYUDA = [
   '/resumen — facturación al corte y seguimiento',
   '/cobranza — quién debe, según la evidencia de cobro',
   '/ayuda — esta ayuda',
+  '',
+  'También puedes preguntarme lo que quieras de la facturación: «¿quién nos auspicia hace más años?», «¿cuánto facturó Hunt en 2025?», «¿qué empresas dejaron de auspiciar este año?».',
 ].join('\n');
 
 async function procesar(env: Env, u: any) {
@@ -252,6 +255,14 @@ async function procesar(env: Env, u: any) {
       const solo = c.adjuntos.filter((a) => !a.sha).length;
       if (fallos || solo)
         await enviar(env, [fallos ? `No pude enviar ${fallos} archivo(s); ábrelos con el enlace del correo.` : '', solo ? `${solo} adjunto(s) siguen solo en el correo.` : ''].filter(Boolean).join(' '));
+      return;
+    }
+    // Factura citada en una respuesta: se envía su PDF (se abre, se descarga o se reenvía desde el chat).
+    const fa = String(cb.data ?? '').match(/^fa:([A-Z]{2,4}-[A-Z0-9]{4}-\d{1,8})$/);
+    if (fa) {
+      const f = await env.DB.prepare('SELECT archivo_sha, cliente, fecha FROM ar_comprobante WHERE id = ?').bind(fa[1]).first<{ archivo_sha: string | null; cliente: string; fecha: string }>();
+      if (!f?.archivo_sha || !(await enviarDocumento(env, f.archivo_sha, `${fa[1]} · ${f?.cliente ?? ''}`)))
+        await enviar(env, `No tengo el PDF de ${esc(fa[1])} en ARGOS.`);
       return;
     }
     const cp = String(cb.data ?? '').match(/^cp:(si|no):(pc-[0-9a-f]{14})$/);
@@ -297,8 +308,16 @@ async function procesar(env: Env, u: any) {
   }
   const q = txt.replace(/^\/empresa(@\w+)?\s*/, '');
   if (q.length < 2) return void (await enviar(env, AYUDA));
+  // Preguntas libres: «¿quién nos auspicia hace más años?», «cuánto facturó Hunt en 2025».
+  const preguntar = async () => {
+    const r = await responder(env, q);
+    const botones = r.facturas.filter((f) => f.sha).map((f) => [{ text: `📄 ${f.id} · ${f.fecha.slice(8, 10)}/${f.fecha.slice(5, 7)}/${f.fecha.slice(0, 4)}`, callback_data: `fa:${f.id}` }]);
+    await enviar(env, esc(r.texto), botones);
+  };
+  if (!q.startsWith('/') && esPregunta(q)) return void (await preguntar());
   const res = await buscar(env, q);
-  if (!res.length) return void (await enviar(env, `No encontré «${esc(q)}» en ARGOS. Prueba con otra parte del nombre o el RUC.`));
+  if (!res.length && !q.startsWith('/') && q.split(/\s+/).length >= 2) return void (await preguntar());
+  if (!res.length) return void (await enviar(env, `No encontré «${esc(q)}» en ARGOS. Prueba con otra parte del nombre o el RUC, o hazme una pregunta.`));
   if (res.length === 1) {
     const r = await fichaTexto(env, res[0][0]);
     return void (await enviar(env, r.texto, r.botones));
