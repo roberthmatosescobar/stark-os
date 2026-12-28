@@ -159,7 +159,12 @@ describe('Preguntas libres (STARK OS y bot de ARGOS)', () => {
     server.sql(
       correo('c-viejo', 'socio.tres@caene.org.pe', 'Socio Tres', '2025-03-01T15:00:00Z', 'Contrato de auspicio 2025', 'a'.repeat(64)) +
         correo('c-nuevo', 'socio.tres@caene.org.pe', 'Socio Tres', '2026-03-01T15:00:00Z', 'Contrato de auspicio 2026', 'b'.repeat(64)) +
-        correo('c-otro', 'socio.cuatro@caene.org.pe', 'Socio Cuatro', '2026-04-01T15:00:00Z', 'Reunión de coordinación', null),
+        correo('c-otro', 'socio.cuatro@caene.org.pe', 'Socio Cuatro', '2026-04-01T15:00:00Z', 'Reunión de coordinación', null) +
+        // Otra empresa con Sintética Dos solo en copia: su contrato no es de Sintética Dos.
+        `INSERT INTO ar_correo (id, buzon, responsable, carpeta, uid, message_id, hilo, direccion, fecha, de_nombre, de_correo, para, dominio, grupo, asunto, extracto, etiquetas, masivo, creado)
+         VALUES ('c-copia', 'socio.tres@caene.org.pe', 'Socio Tres', 'INBOX', 99, '<c-copia@otra.test>', 'c-copia', 'entrante', '2026-06-01T15:00:00Z', 'Otra', 'luis@otra.test', '["socio.tres@caene.org.pe","ana@empresa-dos.test"]', 'otra.test', NULL, 'Contrato de membresía', 'Adjunto.', '[]', 0, '${ahora}');
+         INSERT INTO ar_archivo (sha, nombre, mime, bytes, partes, completo, origen, creado) VALUES ('${'c'.repeat(64)}', 'x.pdf', 'application/pdf', 10, 1, 1, 'correo', '${ahora}');
+         INSERT INTO ar_correo_adjunto (correo_id, sha, nombre, mime, bytes) VALUES ('c-copia', '${'c'.repeat(64)}', 'Contrato ajeno.pdf', 'application/pdf', 10);`,
     );
     const d = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: 'Pásame el último contrato de Sintética Dos' }) });
     expect(d.body.documentos.map((x: any) => x.nombre)).toEqual(['Contrato 2026.pdf', 'Contrato 2025.pdf']);
@@ -172,6 +177,9 @@ describe('Preguntas libres (STARK OS y bot de ARGOS)', () => {
     // Pendientes por socio: también los que están al día.
     const p = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: '¿Qué tiene pendiente cada socio? INVENTA' }) });
     expect(p.body.texto).toMatch(/Socio Cuatro: (al día|\d+ correos sin responder)/);
+    // Si el modelo pone una empresa como «persona», se busca como texto (no es un error).
+    const f = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: 'FALLBACK INVENTA' }) });
+    expect(f.body.correos.length).toBeGreaterThanOrEqual(2);
     const n = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: '¿Qué tiene pendiente Nadie? INVENTA' }) });
     expect(n.body.texto).toContain('No encontré a «Nadie»');
   });

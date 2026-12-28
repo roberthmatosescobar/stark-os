@@ -188,6 +188,7 @@ function servirEdiciones(port) {
             const p = textoPrompt.split('Pregunta: ').pop();
             if (/contrato/.test(p)) return fijo({ consultas: [{ h: 'documentos', a: { consulta: 'contrato Sintética Dos' } }] });
             if (/pendiente/.test(p)) return fijo({ consultas: [{ h: 'pendientes', a: { persona: p.includes('Nadie') ? 'Nadie' : 'Soci' } }] });
+            if (/FALLBACK/.test(p)) return fijo({ consultas: [{ h: 'correos', a: { persona: 'Sintética Dos' } }] });
             if (/escribi/.test(p)) return fijo({ consultas: [{ h: 'correos', a: { consulta: 'Sintética Dos', persona: 'Socio Tres' } }] });
             if (/pag[oó]/.test(p)) return fijo({ consultas: [{ h: 'pagos', a: { empresa: 'Sintética Dos' } }], fuera: null });
             if (/m[aá]s a[nñ]os/.test(p)) return fijo({ consultas: [{ h: 'ranking', a: { metrica: 'anios_seguidos', limite: 3 } }], fuera: null });
