@@ -13,10 +13,12 @@ const llamar = (ruta: string, init: RequestInit = {}, conSesion = true) =>
     headers: { 'Content-Type': 'application/json', Origin: server.url, ...(conSesion ? { Cookie: cookie } : {}), ...(init.headers ?? {}) },
   }).then(async (r) => ({ status: r.status, body: (await r.json().catch(() => ({}))) as any }));
 const enviar = (ruta: string, cuerpo: unknown, metodo = 'POST') => llamar(ruta, { method: metodo, body: JSON.stringify(cuerpo) });
-const hoy = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+let hoy = '';
 
 beforeAll(async () => {
   server = await startServer(8897);
+  // Mismo reloj que el Worker (cerca de la medianoche de Lima va corrido).
+  hoy = new Date(server.ahora() - 5 * 3600e3).toISOString().slice(0, 10);
   cookie = server.crearSesion();
   const ayer = new Date(Date.now() - 29 * 3600e3).toISOString();
   server.sql(
