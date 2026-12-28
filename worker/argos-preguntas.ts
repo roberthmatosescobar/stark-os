@@ -495,8 +495,9 @@ export function textoArgos(resultados: Record<string, unknown>[]): string {
       );
     else if (r.consulta === 'correos')
       out.push(
-        r.correos.length ? `${r.total} correos${r.organizaciones?.length ? ` con ${r.organizaciones.join(', ')}` : ''}; los más relevantes:` : 'No encontré correos con esa búsqueda.',
-        ...r.correos.map((x: any) => `• ${fec(x.fecha)} · ${x.de} · «${x.asunto ?? 'sin asunto'}»: ${x.resumen}`),
+        ...(r.ninguno_desde ? [`Desde el ${fec(r.ninguno_desde)} no hay correos; estos son los más recientes:`] : []),
+        ...(r.ninguno_desde && r.correos.length ? [] : [r.correos.length ? `${r.total} correos${r.organizaciones?.length ? ` con ${r.organizaciones.join(', ')}` : ''}; los más relevantes:` : 'No encontré correos con esa búsqueda.']),
+        ...r.correos.map((x: any) => `• ${fec(x.fecha)} · ${x.de} · «${x.asunto ?? 'sin asunto'}»${x.resumen ? `: ${x.resumen.length > 140 ? `${x.resumen.slice(0, 140).trimEnd()}…` : x.resumen}` : ''}`),
       );
     else if (r.consulta === 'documentos')
       out.push(
@@ -600,6 +601,15 @@ const TIPOS_DOC: [RegExp, RegExp, string][] = [
   [/carta/, /carta/, 'carta'],
 ];
 const deCorreo = (c: CorreoHallado) => c.de_nombre || c.de_correo || '—';
+/** Resumen de un correo sin enlaces, claves de reuniones ni firmas de teléfono. */
+const resumenLimpio = (t: string, largo: number) =>
+  resumenCorto(
+    t
+      .replace(/https?:\/\/\S+|<https?:[^>]+>/g, '')
+      .replace(/\b(passcode|contrase[nñ]a|password|clave|meeting id|id de reuni[oó]n|c[oó]digo de acceso)\s*:?\s*\S+(\s\d{3})*/gi, '')
+      .replace(/\[cid:[^\]]+\]|_{5,}|-{3,}/g, ' '),
+    largo,
+  );
 
 /** Consultas sobre correos, documentos y pendientes: leen la base (no las facturas cargadas). */
 export async function ejecutarCorreo(
@@ -711,7 +721,7 @@ export async function ejecutarCorreo(
         direccion: x.direccion === 'saliente' ? 'enviado por CAENE' : 'recibido',
         buzon_de: responsablesDe(x.buzones),
         asunto: x.asunto,
-        resumen: resumenCorto(x.texto, 300),
+        resumen: resumenLimpio(x.texto, 300),
         adjuntos: x.adjuntos.map((j) => j.nombre),
       })),
       leido_hasta: r.leido_hasta,
