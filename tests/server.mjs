@@ -186,7 +186,8 @@ function servirEdiciones(port) {
           // Preguntas libres de ARGOS: el plan según la pregunta; la redacción sin cifras, o con una inventada si se pide.
           if (textoPrompt.startsWith('STARK-ARGOS-PREGUNTA-PLAN')) {
             const p = textoPrompt.split('Pregunta: ').pop();
-            if (/pag[oó]/.test(p)) return fijo({ consultas: [], fuera: 'pagos' });
+            if (/contrato/.test(p)) return fijo({ consultas: [], fuera: 'documentos' });
+            if (/pag[oó]/.test(p)) return fijo({ consultas: [{ h: 'pagos', a: { empresa: 'Sintética Dos' } }], fuera: null });
             if (/m[aá]s a[nñ]os/.test(p)) return fijo({ consultas: [{ h: 'ranking', a: { metrica: 'anios_seguidos', limite: 3 } }], fuera: null });
             if (p.includes('Marca Sintética')) return fijo({ consultas: [{ h: 'facturas', a: { empresa: 'Marca Sintética', limite: 3 } }], fuera: null });
             return fijo({ consultas: [{ h: 'facturas', a: { empresa: 'Sintética Dos', limite: 3 } }], fuera: null });

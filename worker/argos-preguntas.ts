@@ -5,10 +5,11 @@ import type { Env } from './env';
 import { gemini } from './jarvis';
 import { alMismoCorte, equivalente, soles, type Comprobante } from './argos-calculo';
 import { hoyLima } from './argos';
+import { cobrosTodos, type CobroFactura } from './argos-cobranza-db';
 
 type Fila = Comprobante & { archivo_sha: string | null };
 export const TOPE_DIA = 100;
-const HERRAMIENTAS = ['facturas', 'ranking', 'empresa', 'cartera', 'totales'] as const;
+const HERRAMIENTAS = ['facturas', 'ranking', 'empresa', 'cartera', 'totales', 'pagos'] as const;
 type Herramienta = (typeof HERRAMIENTAS)[number];
 export interface Consulta {
   h: Herramienta;
@@ -64,6 +65,8 @@ export interface Base {
   /** Grupo empresarial de cada organización (si factura por una marca con varias razones sociales). */
   corp: Map<string, string>;
   corps: Map<string, string[]>;
+  /** Estado de cobro y pagos con evidencia por factura (se carga solo si la pregunta es sobre pagos). */
+  cobros?: Map<string, CobroFactura>;
 }
 
 export function armarBase(filas: Fila[], org: { grupo: string; nombre_comercial: string | null }[] = [], corporaciones: { nombre: string; grupo: string }[] = []): Base {
@@ -339,6 +342,54 @@ export function ejecutar(b: Base, c: Consulta, hoy: string): { datos: Record<str
       facturas: [],
     };
   }
+  if (c.h === 'pagos') {
+    const { l, grupos } = filtrar(b, { ...a, anio: a.anio_factura ?? undefined });
+    if (grupos && !grupos.length) return { datos: { error: `No encontré la empresa «${a.empresa}» en ARGOS.` }, facturas: [] };
+    if (!b.cobros) return { datos: { error: 'No pude leer la cobranza ahora.' }, facturas: [] };
+    const anioP = Number(a.anio_pago) || null,
+      mesP = Number(a.mes_pago) || null;
+    const m2 = (n: number) => S(n / 100);
+    const pagos: { factura: string; empresa: string; fecha_pago: string | null; tipo: string; monto: number | null; moneda: string | null }[] = [];
+    const porEstado: Record<string, number> = {};
+    const porMes: Record<string, Record<string, number>> = {};
+    const sinEvidencia: { id: string; fecha: string; empresa: string; monto_con_igv: number; moneda: string }[] = [];
+    for (const x of l) {
+      const cf = b.cobros.get(x.id);
+      if (!cf) continue;
+      porEstado[cf.estado] = (porEstado[cf.estado] ?? 0) + 1;
+      if (cf.estado === 'sin_evidencia' || cf.estado === 'vencida' || cf.estado === 'por_vencer') sinEvidencia.push({ id: x.id, fecha: x.fecha, empresa: marca(b, x.grupo), monto_con_igv: m2(cf.esperado_c), moneda: cf.moneda });
+      for (const p of cf.pagos.filter((y) => y.seguro)) {
+        if (anioP && Number((p.fecha ?? '').slice(0, 4)) !== anioP) continue;
+        if (mesP && Number((p.fecha ?? '').slice(5, 7)) !== mesP) continue;
+        pagos.push({ factura: x.id, empresa: marca(b, x.grupo), fecha_pago: p.fecha, tipo: p.tipo === 'detraccion' ? 'detracción (Banco de la Nación)' : 'pago', monto: p.monto_c == null ? null : m2(p.monto_c), moneda: p.moneda });
+        if (p.fecha && p.monto_c != null) {
+          const k = p.fecha.slice(0, 7);
+          porMes[k] ??= {};
+          porMes[k][p.moneda ?? 'PEN'] = S((porMes[k][p.moneda ?? 'PEN'] ?? 0) + p.monto_c / 100);
+        }
+      }
+    }
+    pagos.sort((x, y) => String(y.fecha_pago).localeCompare(String(x.fecha_pago)));
+    return {
+      datos: {
+        consulta: 'pagos',
+        empresas: grupos?.map((g) => b.nombres.get(g)),
+        grupo_empresarial: grupos?.length ? [...new Set(grupos.map((g) => b.corp.get(g)).filter(Boolean))] : undefined,
+        facturas_revisadas: l.length,
+        facturas_por_estado_de_cobro: porEstado,
+        pagos_con_evidencia: pagos.slice(0, 15),
+        total_pagos_con_evidencia: pagos.length,
+        pagado_por_mes: porMes,
+        facturas_sin_evidencia_de_pago: sinEvidencia.slice(-5).reverse(),
+        cobertura: {
+          facturas_con_evidencia_de_pago_en_argos: [...b.cobros.values()].filter((x) => x.pagos.some((y) => y.seguro)).length,
+          facturas_en_argos: b.cobros.size,
+        },
+        nota: 'Los pagos son montos con IGV tal como entraron (el pago del cliente y la detracción van por separado). «Sin evidencia» no significa que no se pagó: ARGOS solo cuenta constancias y avisos de pago leídos de los correos.',
+      },
+      facturas: l.filter((x) => pagos.some((p) => p.factura === x.id)).slice(-5).reverse().map(cita),
+    };
+  }
   // totales
   const { l } = filtrar(b, a);
   const anios = porAnio(l);
@@ -398,13 +449,19 @@ export function textoArgos(resultados: Record<string, unknown>[]): string {
         out.push(`${f.empresa}: ${f.facturas} facturas por ${sol(f.total_soles_sin_igv)} sin IGV, del ${f.primera_factura ? fec(f.primera_factura) : '—'} al ${f.ultima_factura ? fec(f.ultima_factura.fecha) : '—'}${f.racha ? `; ${f.anios_seguidos} años seguidos (${f.racha})` : ''}.`);
     else if (r.consulta === 'cartera')
       out.push(`${r.anio}: ${r.con_facturas} empresas con facturas. Nuevas: ${r.nuevas.join(', ') || 'ninguna'}. Regresan: ${r.regresan.join(', ') || 'ninguna'}. Dejaron de facturar: ${r.dejaron_de_facturar.join(', ') || 'ninguna'}.`);
-    else if (r.consulta === 'totales') out.push(`Total: ${sol(r.total_soles_sin_igv)} sin IGV en ${r.facturas} facturas.`, ...Object.entries(r.por_anio).map(([y, v]) => `• ${y}: ${sol(v as number)}`));
+    else if (r.consulta === 'pagos') {
+      const est = Object.entries(r.facturas_por_estado_de_cobro).map(([k, v]) => `${v} ${({ cobrada: 'cobradas', parcial: 'con pago parcial', por_confirmar: 'por confirmar', programada: 'con pago programado', vencida: 'vencidas sin evidencia de pago', por_vencer: 'por vencer', sin_evidencia: 'sin evidencia de pago', anulada: 'anuladas' } as any)[k] ?? k}`);
+      out.push(`Evidencia de pago disponible en ARGOS: ${r.cobertura.facturas_con_evidencia_de_pago_en_argos} de ${r.cobertura.facturas_en_argos} facturas.`, `${r.facturas_revisadas} facturas consultadas: ${est.join(', ')}.`);
+      if (r.pagos_con_evidencia.length)
+        out.push('Pagos con evidencia:', ...r.pagos_con_evidencia.map((p: any) => `• ${p.fecha_pago ? fec(p.fecha_pago) : 'sin fecha'} · ${p.factura} · ${p.tipo} · ${p.monto == null ? 'monto no indicado' : p.moneda === 'USD' ? usd(p.monto) : sol(p.monto)}`));
+      else out.push('No hay pagos con evidencia en ese periodo.');
+      if (r.facturas_sin_evidencia_de_pago.length) out.push(`Sin evidencia de pago: ${r.facturas_sin_evidencia_de_pago.map((f: any) => f.id).join(', ')} (no significa que no se pagó).`);
+    } else if (r.consulta === 'totales') out.push(`Total: ${sol(r.total_soles_sin_igv)} sin IGV en ${r.facturas} facturas.`, ...Object.entries(r.por_anio).map(([y, v]) => `• ${y}: ${sol(v as number)}`));
   }
   return out.join('\n');
 }
 
 const FUERA: Record<string, string> = {
-  pagos: 'Los pagos y abonos llegan en la entrega 2 de las preguntas libres; por ahora respondo solo con lo facturado.',
   documentos: 'Los contratos, OC y otros documentos llegan en la entrega 3; por ahora respondo con facturas.',
   correos: 'Las preguntas sobre correos llegan en la entrega 4; mientras, usa «/correo» o «/hilo» con el nombre de la empresa.',
 };
@@ -420,8 +477,10 @@ export function promptPlan(pregunta: string, hoy: string, desde: string | null) 
     'Una marca puede facturar con varias razones sociales (grupo empresarial): ARGOS ya las junta; pasa el nombre tal como lo escribe el usuario.',
     '- cartera {anio}: empresas nuevas, que regresan y que dejaron de facturar ese año.',
     '- totales {anio?, desde_anio?, hasta_anio?, emisor?, mismo_corte?}: totales por año; mismo_corte compara cada año hasta la misma fecha.',
+    '- pagos {empresa?, anio_factura?, anio_pago?, mes_pago?}: cuándo y cuánto pagaron (constancias y avisos de pago leídos de los correos), qué facturas están cobradas y cuáles no tienen evidencia de pago. Úsala para «cuánto pagó», «en qué mes pagó», «nos pagó», «qué nos deben».',
     'emisor: HIST (Centro de Altos Estudios), CC (Corporación CAENE), CEE (CAENE Educación Ejecutiva). «Auspicio» o «nos pagó/facturó» se responde con facturas.',
-    'Si la pregunta es sobre pagos/abonos, contratos/OC/documentos o correos, pon "fuera": "pagos"|"documentos"|"correos" (y si además sirve algo de facturas, inclúyelo).',
+    '«Auspició», «facturó» o «cuánto nos da» se responde con facturas; «pagó», «abonó», «depositó» o «nos debe» con pagos.',
+    'Si la pregunta es sobre contratos/OC/documentos o correos, pon "fuera": "documentos"|"correos" (y si además sirve algo de facturas o pagos, inclúyelo).',
     'Responde SOLO JSON: {"consultas":[{"h":"...","a":{...}}],"fuera":null}',
     `Pregunta: ${pregunta}`,
   ].join('\n');
@@ -432,6 +491,7 @@ export function promptRedactar(pregunta: string, resultados: unknown, desde: str
     'Responde en español, breve y directo (máximo 8 líneas), la pregunta usando SOLO estos resultados de ARGOS.',
     'Reglas: no inventes ni calcules cifras nuevas; copia los montos tal cual (sin IGV) y las fechas como DD/MM/AAAA. Si los resultados no alcanzan para responder, dilo.',
     'Montos en dólares: si hay dolares_sin_igv, total_dolares_sin_igv o dolares_por_anio, da primero el monto en US$ y luego su equivalente en soles entre paréntesis, p. ej. «US$ 20,000.00 (S/ 69,420.00 al tipo de cambio del informe, 3.471)». Escribe S/ y US$ con dos decimales.',
+    'En pagos: empieza diciendo la cobertura (de cuántas facturas de ARGOS hay evidencia de pago) si es baja; di la fecha y el monto de cada pago (con IGV, en su moneda), separa la detracción del pago del cliente, y si hay facturas sin evidencia de pago dilo tal cual, con la nota de que eso no significa que no se pagó.',
     'Si hay empatados_en_primer_lugar, di que están empatados y nómbralos a todos; no elijas uno.',
     'Si hay grupo_empresarial o razones_sociales, explica por qué razón social facturó (p. ej. «EY, a través de su estudio X»).',
     'Nombra siempre la empresa de la que hablas. Si no hay facturas en el periodo pedido (sin_facturas_en_el_periodo), dilo así y da su contexto: la última factura y los años en que sí facturó.',
@@ -480,10 +540,12 @@ export async function responder(env: Env, preguntaCruda: string, ahoraMs = Date.
   }
   if (!consultas.length)
     return { texto: fuera ? FUERA[fuera] : 'No supe qué consultar en ARGOS para esa pregunta. Prueba nombrando la empresa, el año o lo que quieres comparar.', facturas: [], fuente: 'argos', datos_desde: b.desde, fuera };
+  if (consultas.some((c) => c.h === 'pagos')) b.cobros = await cobrosTodos(env, hoy);
   const salidas = consultas.map((c) => ejecutar(b, c, hoy));
   const resultados = salidas.map((s) => s.datos);
   const facturas = salidas.flatMap((s) => s.facturas).slice(0, 5);
-  const pie = `\n\nDatos de ARGOS desde el ${fec(b.desde!)} hasta el ${fec(b.hasta!)} · montos sin IGV.${fuera ? `\n${FUERA[fuera]}` : ''}`;
+  const conPagos = consultas.some((c) => c.h === 'pagos');
+  const pie = `\n\nDatos de ARGOS desde el ${fec(b.desde!)} hasta el ${fec(b.hasta!)} · facturado sin IGV${conPagos ? '; pagos con IGV tal como entraron' : ''}.${fuera ? `\n${FUERA[fuera]}` : ''}`;
   const red = await gemini(env, promptRedactar(pregunta, resultados, b.desde), { max: 700 });
   if (red.ok && cifrasOk(red.respuesta, resultados, pregunta)) return { texto: red.respuesta.replace(/\*\*/g, '').trim() + pie, facturas, fuente: 'gemini', datos_desde: b.desde, fuera };
   return { texto: textoArgos(resultados) + pie, facturas, fuente: 'argos', datos_desde: b.desde, fuera };

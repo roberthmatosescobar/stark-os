@@ -77,6 +77,21 @@ describe('Motor de consultas (puro)', () => {
     const solo = ejecutar(g, { h: 'facturas', a: { empresa: 'estudio juridico', anio: 2022 } }, '2026-12-27').datos as any;
     expect(solo).toMatchObject({ facturas: 1, total_soles_sin_igv: 2000 });
   });
+  it('pagos: fechas y montos con evidencia, detracción aparte y facturas sin evidencia', () => {
+    const bp = { ...b, cobros: new Map<string, any>([
+      ['CC-E001-4', { estado: 'cobrada', moneda: 'PEN', esperado_c: 590000, cobrado_c: 590000, falta_c: 0, pagos: [{ tipo: 'pago', fecha: '2023-06-15', monto_c: 543800, moneda: 'PEN', seguro: true }, { tipo: 'detraccion', fecha: '2023-06-10', monto_c: 70800, moneda: 'PEN', seguro: true }, { tipo: 'pago', fecha: '2023-06-01', monto_c: 1, moneda: 'PEN', seguro: false }] }],
+      ['CC-E001-5', { estado: 'sin_evidencia', moneda: 'PEN', esperado_c: 354000, cobrado_c: 0, falta_c: 354000, pagos: [] }],
+    ]) };
+    const r = ejecutar(bp, { h: 'pagos', a: { empresa: 'sintetica dos' } }, '2026-12-27');
+    const d = r.datos as any;
+    expect(d.facturas_por_estado_de_cobro).toEqual({ cobrada: 1, sin_evidencia: 1 });
+    expect(d.pagos_con_evidencia.map((p: any) => [p.fecha_pago, p.tipo, p.monto])).toEqual([['2023-06-15', 'pago', 5438], ['2023-06-10', 'detracción (Banco de la Nación)', 708]]); // la detectada sin confirmar no cuenta
+    expect(d.pagado_por_mes).toEqual({ '2023-06': { PEN: 6146 } });
+    expect(d.facturas_sin_evidencia_de_pago.map((f: any) => f.id)).toEqual(['CC-E001-5']);
+    expect(textoArgos([d])).toContain('Sin evidencia de pago: CC-E001-5 (no significa que no se pagó)');
+    expect(textoArgos([d])).toContain('Evidencia de pago disponible en ARGOS: 1 de 2 facturas.');
+    expect(r.facturas.map((f) => f.id)).toEqual(['CC-E001-4']);
+  });
   it('solo deja pasar respuestas cuyas cifras salen de los datos', () => {
     const datos = [{ total_soles_sin_igv: 437500, fecha: '2026-12-10', anios_seguidos: 7 }];
     expect(cifrasOk('Hunt facturó S/ 437,500.00; la última fue el 10/12/2026 y lleva 7 años.', datos, '')).toBe(true);
@@ -121,9 +136,16 @@ describe('Preguntas libres (STARK OS y bot de ARGOS)', () => {
     expect(inventa.body.texto).toContain('S/ 5,000.00');
     expect(inventa.body.facturas.map((x: any) => x.id)).toEqual(['CC-E001-3']);
   });
-  it('lo que aún no maneja (pagos) lo dice en lugar de adivinar', async () => {
-    const r = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: '¿Cuándo nos pagó Sintética Dos?' }) });
-    expect(r.body.texto).toContain('entrega 2');
+  it('pagos: responde con la evidencia registrada', async () => {
+    expect((await priv('/api/private/argos/cobro', { method: 'POST', body: JSON.stringify({ accion: 'registrar', comprobante_id: 'CC-E001-3', monto: 5900, fecha: '2025-05-20', nota: 'estado de cuenta sintético' }) })).status).toBe(200);
+    const r = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: '¿Cuándo nos pagó Sintética Dos? INVENTA' }) });
+    expect(r.body.fuente).toBe('argos');
+    expect(r.body.texto).toContain('20/05/2025 · CC-E001-3 · pago · S/ 5,900.00');
+    expect(r.body.texto).toContain('pagos con IGV');
+  });
+  it('lo que aún no maneja (documentos) lo dice en lugar de adivinar', async () => {
+    const r = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: 'Pásame el contrato de Sintética Dos' }) });
+    expect(r.body.texto).toContain('entrega 3');
   });
   it('el bot arma grupos empresariales con «/grupo»', async () => {
     const antes = delBot().length;
