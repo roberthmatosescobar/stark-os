@@ -183,6 +183,7 @@ describe('Preguntas libres (STARK OS y bot de ARGOS)', () => {
     // «Esta semana» sin correos: lo dice y muestra los más recientes.
     const w = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: 'SEMANA INVENTA' }) });
     expect(w.body.correos.length).toBeGreaterThanOrEqual(2);
+    expect(w.body.texto).toMatch(/^Desde el \d{2}\/\d{2}\/\d{4} no hay correos; estos son los más recientes:/);
     // Una OC sin el archivo de la OC (solo la factura de CAENE adjunta): no se da la factura como OC; se nombra el correo.
     server.sql(
       `INSERT INTO ar_correo (id, buzon, responsable, carpeta, uid, message_id, hilo, direccion, fecha, de_nombre, de_correo, para, dominio, grupo, asunto, extracto, etiquetas, masivo, creado)
