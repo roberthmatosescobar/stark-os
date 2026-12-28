@@ -507,7 +507,7 @@ export function textoArgos(resultados: Record<string, unknown>[]): string {
         out.push(
           p.sin_respuesta || p.criticos || p.atrasados || p.por_vencer
             ? `${p.socio}: ${p.sin_respuesta} correos sin responder, ${p.criticos + p.atrasados} compromisos vencidos y ${p.por_vencer} por vencer.${p.sin_responder.length ? ` Lo más urgente: ${p.sin_responder.slice(0, 3).map((x: any) => `«${x.asunto ?? 'sin asunto'}» de ${x.empresa ?? '—'} (desde el ${fec(x.desde)})`).join('; ')}.` : ''}`
-            : `${p.socio}: al día.${p.correos_30_dias ? ` ${p.correos_30_dias.recibidos} correos recibidos y ${p.correos_30_dias.enviados} enviados en 30 días.` : ''}`,
+            : `${p.socio}: al día.${p.correos_ultimos_30_dias ? ` ${p.correos_ultimos_30_dias.recibidos} correos recibidos y ${p.correos_ultimos_30_dias.enviados} enviados en 30 días.` : ''}`,
         );
     else if (r.consulta === 'pagos') {
       const est = Object.entries(r.facturas_por_estado_de_cobro).map(([k, v]) => `${v} ${({ cobrada: 'cobradas', parcial: 'con pago parcial', por_confirmar: 'por confirmar', programada: 'con pago programado', vencida: 'vencidas sin evidencia de pago', por_vencer: 'por vencer', sin_evidencia: 'sin evidencia de pago', anulada: 'anuladas' } as any)[k] ?? k}`);
@@ -526,7 +526,7 @@ export function textoArgos(resultados: Record<string, unknown>[]): string {
 
 const FUERA: Record<string, string> = {};
 
-export function promptPlan(pregunta: string, hoy: string, desde: string | null) {
+export function promptPlan(pregunta: string, hoy: string, desde: string | null, socios: string[] = []) {
   return [
     'STARK-ARGOS-PREGUNTA-PLAN',
     `Eres el analista de ARGOS, la memoria de CAENE (Perú): facturas, pagos, correos de todos los socios y sus documentos. Hoy es ${hoy}. Hay facturas desde ${desde ?? '—'}.`,
@@ -540,8 +540,9 @@ export function promptPlan(pregunta: string, hoy: string, desde: string | null) 
     '- pagos {empresa?, anio_factura?, anio_pago?, mes_pago?}: cuándo y cuánto pagaron (constancias y avisos de pago leídos de los correos), qué facturas están cobradas y cuáles no tienen evidencia de pago. Úsala para «cuánto pagó», «en qué mes pagó», «nos pagó», «qué nos deben».',
     'emisor: HIST (Centro de Altos Estudios), CC (Corporación CAENE), CEE (CAENE Educación Ejecutiva). «Auspicio» o «nos pagó/facturó» se responde con facturas.',
     '«Auspició», «facturó» o «cuánto nos da» se responde con facturas; «pagó», «abonó», «depositó» o «nos debe» con pagos.',
-    '- correos {consulta, persona?}: busca en los correos de todos los buzones de CAENE (consulta: empresa y palabras clave, p. ej. "Hunt factura 2026"; persona: socio dueño del buzón, p. ej. "Amira").',
-    '- documentos {consulta, persona?}: contratos, OC, HES, propuestas, convenios, cotizaciones y otros archivos adjuntos (consulta: tipo de documento y empresa, p. ej. "contrato EY").',
+    '- correos {consulta?, persona?, desde?}: busca en los correos de todos los buzones de CAENE (consulta: empresa y palabras clave, p. ej. "Hunt factura 2026"; desde: AAAA-MM-DD para «hoy», «esta semana», «este mes»).',
+    '- documentos {consulta, persona?, desde?}: contratos, OC, HES, propuestas, convenios, cotizaciones y otros archivos adjuntos (consulta: tipo de documento y empresa, p. ej. "contrato EY").',
+    `persona es SOLO un socio de CAENE dueño de un buzón (${socios.join(', ') || 'los socios'}); una empresa nunca va en persona, va en consulta.`,
     '- pendientes {persona?}: correos de empresas sin responder y compromisos por vencer o vencidos, por socio responsable.',
     'Usa correos para «qué escribió», «qué le respondimos», «hablamos con»; documentos para «pásame/muéstrame el contrato, la OC, la propuesta»; pendientes para «qué tiene pendiente X», «quién está atrasado».',
     'Responde SOLO JSON: {"consultas":[{"h":"...","a":{...}}]}',
@@ -557,8 +558,10 @@ export function promptRedactar(pregunta: string, resultados: unknown, desde: str
     'En pagos: empieza diciendo la cobertura (si es de una empresa, de cuántas de SUS facturas hay evidencia de pago; nunca digas que la cifra de todo ARGOS es de la empresa) si es baja; los montos de facturas_sin_evidencia_de_pago son CON IGV: dilo; di la fecha y el monto de cada pago (con IGV, en su moneda), separa la detracción del pago del cliente, y si hay facturas sin evidencia de pago dilo tal cual, con la nota de que eso no significa que no se pagó.',
     'En cartera, las personas_naturales (RUC 10) van aparte: no las llames auspiciadores ni empresas.',
     'En correos y documentos: di de qué fecha es cada uno, quién lo envió y de qué trata (resumen), sin copiar el correo; si piden «el último», da el más reciente; los archivos se muestran debajo de tu respuesta para verlos, descargarlos o compartirlos. Si no hay resultados, dilo.',
+    'En documentos: si solo_en_copia, aclara que esos archivos vienen de correos donde la empresa solo estaba en copia; si piden un tipo (tipo_pedido) y ningún archivo lo dice en su nombre, dilo.',
     'En pendientes: por cada socio, cuántos correos sin responder y compromisos tiene, con los más urgentes (empresa, asunto y desde cuándo); si un socio no tiene pendientes, di que está al día.',
-    'Si hay empatados_en_primer_lugar, di que están empatados y nómbralos a todos; no elijas uno.',
+    'Los correos_ultimos_30_dias son de 30 días, no de la semana: dilo así. Para «esta semana» o «hoy» solo vale una consulta correos con desde.',
+    'En ranking, si hay empatados_en_primer_lugar, di que están empatados y nómbralos a todos; no elijas uno.',
     'Si hay grupo_empresarial o razones_sociales, explica por qué razón social facturó (p. ej. «EY, a través de su estudio X»).',
     'Nombra siempre la empresa de la que hablas. Si no hay facturas en el periodo pedido (sin_facturas_en_el_periodo), dilo así y da su contexto: la última factura y los años en que sí facturó.',
     `Los datos de ARGOS empiezan el ${desde ?? '—'}. Sin saludos ni despedidas. Texto plano, sin markdown.`,
@@ -579,7 +582,18 @@ export function persona(nombres: string[], texto: unknown): string[] {
   });
 }
 
-const DOC = /contrat|adenda|orden|\boc\b|\bos\b|\bpo\b|hes|conformidad|propuesta|convenio|cotiz|acta|carta|brochure|ficha|anexo|acuerdo/;
+/** Tipo de documento pedido → qué archivos lo son (por su nombre o el asunto del correo). */
+const TIPOS_DOC: [RegExp, RegExp, string][] = [
+  [/contrat|adenda/, /contrat|adenda/, 'contrato'],
+  [/\b(oc|orden(es)? de compra|purchase order|po)\b/, /\b(oc|po)\b|orden de compra|purchase order|\boc\d/, 'orden de compra'],
+  [/\b(os|orden(es)? de servicio)\b/, /\bos\b|orden de servicio/, 'orden de servicio'],
+  [/\bhes\b|conformidad/, /\bhes\b|conformidad/, 'HES'],
+  [/propuesta|brochure/, /propuesta|brochure|deck/, 'propuesta'],
+  [/convenio/, /convenio/, 'convenio'],
+  [/cotiz/, /cotiz/, 'cotización'],
+  [/\bacta/, /\bacta/, 'acta'],
+  [/carta/, /carta/, 'carta'],
+];
 const deCorreo = (c: CorreoHallado) => c.de_nombre || c.de_correo || '—';
 
 /** Consultas sobre correos, documentos y pendientes: leen la base (no las facturas cargadas). */
@@ -592,11 +606,16 @@ export async function ejecutarCorreo(
   const a = c.a ?? {};
   const socios = [...new Set(buzones.map((b) => b.responsable))];
   const quien = a.persona ? persona(socios, a.persona) : [];
-  if (a.persona && !quien.length) return { datos: { error: `No encontré a «${a.persona}» entre los socios cuyos buzones lee ARGOS (${socios.join(', ')}).` }, correos: [], documentos: [] };
+  // Si «persona» no es un socio (p. ej. el modelo puso una empresa), se busca como parte del texto.
+  if (a.persona && !quien.length) {
+    if (c.h === 'pendientes') return { datos: { error: `No encontré a «${a.persona}» entre los socios cuyos buzones lee ARGOS (${socios.join(', ')}).` }, correos: [], documentos: [] };
+    a.consulta = `${a.persona} ${a.consulta ?? ''}`.trim();
+  }
   const responsablesDe = (bz: string[]) => [...new Set(bz.map((b) => buzones.find((x) => x.buzon === b)?.responsable).filter((x): x is string => !!x))];
   if (c.h === 'pendientes') {
     const s = await seguimiento(env, hoy);
-    const nombres = quien.length ? quien : [...new Set([...Object.keys(s.por_responsable), ...Object.keys(s.buzones)])].sort();
+    const carga = (n: string) => (s.por_responsable[n]?.sin_respuesta ?? 0) + (s.por_responsable[n]?.criticos ?? 0) + (s.por_responsable[n]?.atrasados ?? 0);
+    const nombres = (quien.length ? quien : [...new Set([...Object.keys(s.por_responsable), ...Object.keys(s.buzones)])]).sort((x, y) => carga(y) - carga(x) || x.localeCompare(y, 'es'));
     return {
       datos: {
         consulta: 'pendientes',
@@ -604,7 +623,7 @@ export async function ejecutarCorreo(
         socios: nombres.map((n) => ({
           socio: n,
           ...(s.por_responsable[n] ?? { atrasados: 0, criticos: 0, por_vencer: 0, sin_respuesta: 0 }),
-          correos_30_dias: s.buzones[n] ? { recibidos: s.buzones[n].recibidos_30d, enviados: s.buzones[n].enviados_30d, ultimo: s.buzones[n].ultimo.slice(0, 10) } : null,
+          correos_ultimos_30_dias: s.buzones[n] ? { recibidos: s.buzones[n].recibidos_30d, enviados: s.buzones[n].enviados_30d, ultimo: s.buzones[n].ultimo.slice(0, 10) } : null,
           sin_responder: s.sin_respuesta
             .filter((p) => p.responsables.includes(n))
             .slice(0, 6)
@@ -621,7 +640,8 @@ export async function ejecutarCorreo(
   }
   const consulta = String(a.consulta ?? '').slice(0, 200);
   const bz = quien.length ? buzones.filter((b) => quien.includes(b.responsable)).map((b) => b.buzon) : [];
-  const r = await buscarCorreos(env, consulta, c.h === 'documentos' ? 10 : 6, { buzones: bz });
+  const desde = typeof a.desde === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.desde) && a.desde <= hoy ? a.desde : undefined;
+  const r = await buscarCorreos(env, consulta, c.h === 'documentos' ? 15 : 6, { buzones: bz, desde });
   if (!r) return { datos: { consulta: c.h, error: 'Dime de qué empresa o tema: por ejemplo «contrato EY» o «Hunt factura».' }, correos: [], documentos: [] };
   const correos: CorreoCitado[] = r.correos.map((x) => ({
     rid: x.rid,
@@ -632,18 +652,27 @@ export async function ejecutarCorreo(
     adjuntos: x.adjuntos.map((j) => ({ nombre: j.nombre, sha: j.sha ?? null })),
   }));
   if (c.h === 'documentos') {
-    const pideTipo = DOC.test(norm(consulta));
+    // Tipo pedido («contrato», «OC»…): solo archivos de ese tipo (por su nombre o el asunto de su correo).
+    const q = norm(consulta);
+    const tipo = TIPOS_DOC.find(([re]) => re.test(q))?.[1] ?? null;
+    // Empresa pedida: primero los correos con ella (su organización o su dominio), no los que solo la tienen en copia.
+    const deEmpresa = (x: CorreoHallado) => !r.grupos?.length || (!!x.grupo && r.grupos.includes(x.grupo)) || (!!x.dominio && !!r.dominios?.includes(x.dominio));
+    const propios = r.correos.filter(deEmpresa);
+    const fuente = propios.length ? propios : r.correos;
     const documentos: DocumentoCitado[] = [];
-    for (const x of r.correos)
+    for (const x of fuente)
       for (const j of x.adjuntos)
-        if (j.sha && !/\.(png|jpe?g|gif|ics)$/i.test(j.nombre) && (!pideTipo || DOC.test(norm(j.nombre)) || DOC.test(norm(x.asunto ?? ''))) && !documentos.some((d) => d.sha === j.sha))
+        if (j.sha && !/\.(png|jpe?g|gif|ics)$/i.test(j.nombre) && (!tipo || tipo.test(norm(j.nombre)) || tipo.test(norm(x.asunto ?? ''))) && !documentos.some((d) => d.sha === j.sha))
           documentos.push({ rid: x.rid, nombre: j.nombre, sha: j.sha, fecha: x.fecha, asunto: x.asunto, de: deCorreo(x) });
-    documentos.sort((d1, d2) => d2.fecha.localeCompare(d1.fecha));
+    // Con un tipo pedido, primero los archivos que lo dicen en su nombre.
+    documentos.sort((d1, d2) => (tipo ? Number(tipo.test(norm(d2.nombre))) - Number(tipo.test(norm(d1.nombre))) : 0) || d2.fecha.localeCompare(d1.fecha));
     return {
       datos: {
         consulta: 'documentos',
         busqueda: consulta,
         organizaciones: r.organizaciones,
+        tipo_pedido: tipo ? TIPOS_DOC.find(([, t]) => t === tipo)![2] : null,
+        solo_en_copia: !propios.length && !!r.grupos?.length,
         documentos: documentos.slice(0, 6).map((d) => ({ archivo: d.nombre, fecha: d.fecha.slice(0, 10), correo: d.asunto, enviado_por: d.de })),
         total_documentos: documentos.length,
         aproximado: r.parcial,
@@ -702,7 +731,10 @@ export async function responder(env: Env, preguntaCruda: string, ahoraMs = Date.
     .bind(`${hoy}|${usadas + 1}`, new Date(ahoraMs).toISOString())
     .run();
 
-  const plan = await gemini(env, promptPlan(pregunta, hoy, b.desde), { json: true, max: 500 });
+  const buzones = (
+    await env.DB.prepare('SELECT buzon, responsable FROM ar_correo WHERE rowid IN (SELECT MAX(rowid) FROM ar_correo GROUP BY buzon) AND responsable IS NOT NULL').all<{ buzon: string; responsable: string }>()
+  ).results;
+  const plan = await gemini(env, promptPlan(pregunta, hoy, b.desde, [...new Set(buzones.map((x) => x.responsable))]), { json: true, max: 500 });
   if (!plan.ok) return { texto: plan.motivo === 'cuota' ? 'Gemini no está disponible en este momento (cuota). Intenta en unos minutos.' : 'No pude entender la pregunta ahora. Intenta de nuevo.', facturas: [], fuente: 'argos', datos_desde: b.desde };
   let consultas: Consulta[] = [];
   let fuera: string | null = null;
@@ -716,11 +748,6 @@ export async function responder(env: Env, preguntaCruda: string, ahoraMs = Date.
   if (!consultas.length)
     return { texto: fuera ? FUERA[fuera] : 'No supe qué consultar en ARGOS para esa pregunta. Prueba nombrando la empresa, el año o lo que quieres comparar.', facturas: [], fuente: 'argos', datos_desde: b.desde, fuera };
   if (consultas.some((c) => c.h === 'pagos')) b.cobros = await cobrosTodos(env, hoy);
-  const buzones = consultas.some((c) => DE_CORREO.includes(c.h))
-    ? (
-        await env.DB.prepare('SELECT buzon, responsable FROM ar_correo WHERE rowid IN (SELECT MAX(rowid) FROM ar_correo GROUP BY buzon) AND responsable IS NOT NULL').all<{ buzon: string; responsable: string }>()
-      ).results
-    : [];
   const salidas = await Promise.all(
     consultas.map(async (c) =>
       DE_CORREO.includes(c.h) ? { facturas: [] as FacturaCitada[], ...(await ejecutarCorreo(env, c, hoy, buzones)) } : { ...ejecutar(b, c, hoy), correos: [] as CorreoCitado[], documentos: [] as DocumentoCitado[] },

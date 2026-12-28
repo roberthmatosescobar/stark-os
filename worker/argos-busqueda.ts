@@ -65,10 +65,14 @@ export type CorreoHallado = {
   masivo: boolean;
   etiquetas: string[];
   adjuntos: { nombre: string; bytes: number | null; sha?: string }[];
+  grupo?: string | null;
+  dominio?: string | null;
 };
 export type Busqueda = {
   consulta: string;
   organizaciones: string[];
+  grupos?: string[];
+  dominios?: string[];
   palabras: string[];
   parcial: boolean;
   total: number;
@@ -173,8 +177,10 @@ type Fila = {
   masivo: number;
   message_id: string | null;
   n_adj: number;
+  grupo?: string | null;
+  dominio?: string | null;
 };
-const columnas = (largo: number) => `c.rowid rid, c.id, c.buzon, c.direccion, c.fecha, c.de_nombre, c.de_correo, c.para, c.asunto, c.extracto, c.responsable, c.etiquetas, c.masivo, c.message_id,
+const columnas = (largo: number) => `c.rowid rid, c.id, c.buzon, c.direccion, c.fecha, c.grupo, c.dominio, c.de_nombre, c.de_correo, c.para, c.asunto, c.extracto, c.responsable, c.etiquetas, c.masivo, c.message_id,
   substr(x.texto, 1, ${largo}) texto, x.adjuntos, (SELECT COUNT(*) FROM ar_correo_adjunto a WHERE a.correo_id = c.id) n_adj`;
 
 // Los valores van escritos en la consulta (D1 admite como máximo 100 parámetros). Solo pasan valores con caracteres
@@ -305,13 +311,15 @@ async function completar(env: Env, elegidos: (Fila & { buzones: string[] })[]): 
       masivo: f.masivo === 1,
       etiquetas: parse<string[]>(f.etiquetas, []),
       adjuntos: adj,
+      grupo: f.grupo ?? null,
+      dominio: f.dominio ?? null,
     };
   });
 }
 
 const leidoHasta = async (env: Env) => (await env.DB.prepare("SELECT MAX(fin) fin FROM ar_mail_corrida WHERE estado = 'ok'").first<{ fin: string | null }>())?.fin ?? null;
 
-export async function buscarCorreos(env: Env, consulta: string, max = 5, opciones: { buzones?: string[] } = {}): Promise<Busqueda | null> {
+export async function buscarCorreos(env: Env, consulta: string, max = 5, opciones: { buzones?: string[]; desde?: string } = {}): Promise<Busqueda | null> {
   const e = await entender(env, consulta);
   const ent = filtroEntidad(e);
   // Solo los buzones de una persona (p. ej. «correos de Amira»): sus direcciones vienen de la base, nunca del texto.
@@ -319,7 +327,8 @@ export async function buscarCorreos(env: Env, consulta: string, max = 5, opcione
   const deBuzon = bz.length ? { sql: `c.buzon IN (${bz.map((b) => `'${b}'`).join(',')})`, args: [] as unknown[] } : null;
   if (!ent && !e.palabras.length && !deBuzon) return null;
   const anio = filtroAnio(e.anio);
-  const conds = [...(ent ? [ent] : []), ...(anio ? [anio] : []), ...(deBuzon ? [deBuzon] : [])];
+  const desde = opciones.desde && /^\d{4}-\d{2}-\d{2}$/.test(opciones.desde) ? { sql: 'c.fecha >= ?', args: [opciones.desde] as unknown[] } : null;
+  const conds = [...(ent ? [ent] : []), ...(anio ? [anio] : []), ...(deBuzon ? [deBuzon] : []), ...(desde ? [desde] : [])];
   const n = e.palabras.length;
   let lista: Liviana[];
   let parcial = false;
@@ -356,7 +365,7 @@ export async function buscarCorreos(env: Env, consulta: string, max = 5, opcione
     })
     .filter((x): x is Fila & { buzones: string[] } => !!x);
   const correos = await completar(env, ordenadas);
-  return { consulta, organizaciones: e.nombres, palabras: e.originales, parcial, total: unicos.length, correos, leido_hasta: await leidoHasta(env) };
+  return { consulta, organizaciones: e.nombres, grupos: e.grupos, dominios: e.dominios, palabras: e.originales, parcial, total: unicos.length, correos, leido_hasta: await leidoHasta(env) };
 }
 
 /** Un correo por su número interno (para «ver otro» desde el bot). */
