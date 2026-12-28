@@ -36,6 +36,10 @@ describe('Motor de consultas (puro)', () => {
     expect(dos).toMatchObject({ facturas: 2, total_soles_sin_igv: 7500 }); // 5000 + 3000 − 500 de la nota
     const usd = ejecutar(b, { h: 'empresa', a: { empresa: 'SPP' } }, '2026-12-27').datos as any;
     expect(usd.fichas[0].total_soles_sin_igv).toBe(6942); // US$ 2,000 al tipo de cambio del informe
+    expect(usd.fichas[0]).toMatchObject({ total_dolares_sin_igv: 2000, dolares_por_anio: { '2025': 2000 } });
+    const fu = ejecutar(b, { h: 'facturas', a: { empresa: 'SPP' } }, '2026-12-27');
+    expect(textoArgos([fu.datos])).toContain('US$ 2,000.00 (S/ 6,942.00)');
+    expect(fu.facturas[0]).toMatchObject({ dolares: 2000, soles: 6942 });
     const c = ejecutar(b, { h: 'cartera', a: { anio: 2025 } }, '2026-12-27').datos as any;
     expect(c).toMatchObject({ nuevas: ['SPP'], regresan: ['Empresa Sintética Dos S.A.C.'], dejaron_de_facturar: [] });
     expect(textoArgos([r])).toContain('3 años seguidos (2021-2023)');

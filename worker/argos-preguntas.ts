@@ -19,6 +19,8 @@ export interface FacturaCitada {
   fecha: string;
   empresa: string;
   soles: number;
+  /** Si se facturó en dólares: el monto en US$ sin IGV (soles es su equivalente al tipo de cambio del informe). */
+  dolares?: number;
   sha: string | null;
 }
 export interface Respuesta {
@@ -180,6 +182,16 @@ const porAnio = (l: Linea[]) => {
   for (const x of l) m[x.fecha.slice(0, 4)] = S((m[x.fecha.slice(0, 4)] ?? 0) + x.soles);
   return m;
 };
+/** Lo facturado en dólares (US$ sin IGV), por año; vacío si todo fue en soles. */
+const dolaresPorAnio = (l: Linea[]) => {
+  const m: Record<string, number> = {};
+  for (const x of l.filter((y) => y.moneda === 'USD')) m[x.fecha.slice(0, 4)] = S((m[x.fecha.slice(0, 4)] ?? 0) + x.original);
+  return Object.keys(m).length ? m : undefined;
+};
+const dolares = (l: Linea[]) => {
+  const u = l.filter((y) => y.moneda === 'USD');
+  return u.length ? S(u.reduce((s2, x) => s2 + x.original, 0)) : undefined;
+};
 const seguidos = (anios: number[]) => {
   let mejor = 0,
     act = 0,
@@ -200,7 +212,7 @@ const seguidos = (anios: number[]) => {
   }
   return { anios: mejor, desde: rango[0], hasta: rango[1] };
 };
-const cita = (x: Linea): FacturaCitada => ({ id: x.id, fecha: x.fecha, empresa: x.nombre, soles: x.soles, sha: x.sha });
+const cita = (x: Linea): FacturaCitada => ({ id: x.id, fecha: x.fecha, empresa: x.nombre, soles: x.soles, ...(x.moneda === 'USD' ? { dolares: S(x.original) } : {}), sha: x.sha });
 
 /** Ejecuta una consulta. Devuelve datos (para redactar) y las facturas que la sostienen (para adjuntar). */
 export function ejecutar(b: Base, c: Consulta, hoy: string): { datos: Record<string, unknown>; facturas: FacturaCitada[] } {
@@ -229,7 +241,9 @@ export function ejecutar(b: Base, c: Consulta, hoy: string): { datos: Record<str
         ...(contexto ? { sin_facturas_en_el_periodo: true, contexto } : {}),
         facturas: l.length,
         total_soles_sin_igv: S(l.reduce((s, x) => s + x.soles, 0)),
+        total_dolares_sin_igv: dolares(l),
         por_anio: porAnio(l),
+        dolares_por_anio: dolaresPorAnio(l),
         mostradas: items.map((x) => ({ id: x.id, fecha: x.fecha, empresa: x.nombre, soles_sin_igv: x.soles, ...(x.moneda === 'USD' ? { dolares_sin_igv: x.original } : {}) })),
       },
       facturas: items.slice(0, 5).map(cita),
@@ -285,7 +299,9 @@ export function ejecutar(b: Base, c: Consulta, hoy: string): { datos: Record<str
         ultima_factura: ls.at(-1) ? { id: ls.at(-1)!.id, fecha: ls.at(-1)!.fecha, soles_sin_igv: ls.at(-1)!.soles } : null,
         facturas: ls.length,
         total_soles_sin_igv: S(ls.reduce((s, x) => s + x.soles, 0)),
+        total_dolares_sin_igv: dolares(ls),
         por_anio: porAnio(ls),
+        dolares_por_anio: dolaresPorAnio(ls),
         anios_seguidos: sg.anios,
         racha: sg.anios ? `${sg.desde}-${sg.hasta}` : null,
         factura_este_anio: anios.includes(anioDe(hoy)),
@@ -343,11 +359,14 @@ export function numerosDelTexto(t: string): string[] {
 export function cifrasOk(texto: string, datos: unknown, pregunta: string): boolean {
   const ok = numerosDe(datos);
   numerosDe(pregunta, ok);
-  for (const n of ['1', '2', '3', '4', '5', '10', '100', '1000', '0']) ok.add(n);
+  for (const n of ['1', '2', '3', '4', '5', '10', '100', '1000', '0', '3.471']) ok.add(n); // 3.471: tipo de cambio del informe
   return numerosDelTexto(texto).every((n) => ok.has(n));
 }
 
 const sol = (n: number) => `S/ ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const usd = (n: number) => `US$ ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** «US$ 20,000.00 (S/ 69,420.00)» si fue en dólares; «S/ 69,420.00» si fue en soles. */
+const monto = (soles: number, dolares?: number) => (dolares ? `${usd(dolares)} (${sol(soles)})` : sol(soles));
 const fec = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`;
 /** Respuesta armada solo por ARGOS (sin Gemini): se usa si Gemini no está o si su texto trae una cifra que no sale de los datos. */
 export function textoArgos(resultados: Record<string, unknown>[]): string {
@@ -364,7 +383,10 @@ export function textoArgos(resultados: Record<string, unknown>[]): string {
         ...r.contexto.map((c: any) => `${c.empresa}: sin facturas en ese periodo.${c.ultima_factura ? ` Su última factura fue la ${c.ultima_factura.id} del ${fec(c.ultima_factura.fecha)} por ${sol(c.ultima_factura.soles_sin_igv)}.` : ''} Años con facturas: ${Object.keys(c.anios_con_facturas).join(', ') || 'ninguno'}.`),
       );
     else if (r.consulta === 'facturas')
-      out.push(`${r.facturas} facturas por ${sol(r.total_soles_sin_igv)} sin IGV.`, ...r.mostradas.map((m: any) => `• ${m.id} del ${fec(m.fecha)} · ${m.empresa} · ${sol(m.soles_sin_igv)}`));
+      out.push(
+        `${r.facturas} facturas por ${sol(r.total_soles_sin_igv)} sin IGV${r.total_dolares_sin_igv ? ` (de ello, ${usd(r.total_dolares_sin_igv)} facturados en dólares al tipo de cambio del informe)` : ''}.`,
+        ...r.mostradas.map((m: any) => `• ${m.id} del ${fec(m.fecha)} · ${m.empresa} · ${monto(m.soles_sin_igv, m.dolares_sin_igv)}`),
+      );
     else if (r.consulta === 'empresa')
       for (const f of r.fichas)
         out.push(`${f.empresa}: ${f.facturas} facturas por ${sol(f.total_soles_sin_igv)} sin IGV, del ${f.primera_factura ? fec(f.primera_factura) : '—'} al ${f.ultima_factura ? fec(f.ultima_factura.fecha) : '—'}${f.racha ? `; ${f.anios_seguidos} años seguidos (${f.racha})` : ''}.`);
@@ -402,7 +424,8 @@ export function promptRedactar(pregunta: string, resultados: unknown, desde: str
   return [
     'STARK-ARGOS-PREGUNTA-RESPUESTA',
     'Responde en español, breve y directo (máximo 8 líneas), la pregunta usando SOLO estos resultados de ARGOS.',
-    'Reglas: no inventes ni calcules cifras nuevas; copia los montos tal cual (en soles, sin IGV) y las fechas como DD/MM/AAAA. Si los resultados no alcanzan para responder, dilo.',
+    'Reglas: no inventes ni calcules cifras nuevas; copia los montos tal cual (sin IGV) y las fechas como DD/MM/AAAA. Si los resultados no alcanzan para responder, dilo.',
+    'Montos en dólares: si hay dolares_sin_igv, total_dolares_sin_igv o dolares_por_anio, da primero el monto en US$ y luego su equivalente en soles entre paréntesis, p. ej. «US$ 20,000.00 (S/ 69,420.00 al tipo de cambio del informe, 3.471)». Escribe S/ y US$ con dos decimales.',
     'Si hay grupo_empresarial o razones_sociales, explica por qué razón social facturó (p. ej. «EY, a través de su estudio X»).',
     'Nombra siempre la empresa de la que hablas. Si no hay facturas en el periodo pedido (sin_facturas_en_el_periodo), dilo así y da su contexto: la última factura y los años en que sí facturó.',
     `Los datos de ARGOS empiezan el ${desde ?? '—'}. Sin saludos ni despedidas. Texto plano, sin markdown.`,
