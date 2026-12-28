@@ -7,6 +7,7 @@ import { alMismoCorte, equivalente, soles, type Comprobante } from './argos-calc
 import { hoyLima, seguimiento } from './argos';
 import { buscarCorreos, resumenCorto, type CorreoHallado } from './argos-busqueda';
 import { cobrosTodos, type CobroFactura } from './argos-cobranza-db';
+import { comprobanteDeAdjunto } from './argos-frescura';
 
 type Fila = Comprobante & { archivo_sha: string | null };
 export const TOPE_DIA = 100;
@@ -526,10 +527,12 @@ export function textoArgos(resultados: Record<string, unknown>[]): string {
 
 const FUERA: Record<string, string> = {};
 
+const diasAtras = (f: string, n: number) => new Date(Date.parse(`${f}T12:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
 export function promptPlan(pregunta: string, hoy: string, desde: string | null, socios: string[] = []) {
   return [
     'STARK-ARGOS-PREGUNTA-PLAN',
     `Eres el analista de ARGOS, la memoria de CAENE (Perú): facturas, pagos, correos de todos los socios y sus documentos. Hoy es ${hoy}. Hay facturas desde ${desde ?? '—'}.`,
+    `Fechas para desde: «esta semana» = ${diasAtras(hoy, (new Date(`${hoy}T12:00:00Z`).getUTCDay() + 6) % 7)}; «últimos 7 días» o «la última semana» = ${diasAtras(hoy, 7)}; «este mes» = ${hoy.slice(0, 8)}01; «hoy» = ${hoy}.`,
     'Convierte la pregunta en 1 a 3 consultas de esta lista (no calcules nada tú):',
     '- facturas {empresa?, anio?, mes?, desde?, hasta?, emisor?, orden?: "reciente"|"mayor"|"antigua", limite?}: lista y suma facturas.',
     '- ranking {metrica: "facturado"|"anios"|"anios_seguidos"|"facturas", anio?, desde_anio?, hasta_anio?, limite?}: qué empresas encabezan.',
@@ -557,10 +560,12 @@ export function promptRedactar(pregunta: string, resultados: unknown, desde: str
     'Montos en dólares: si hay dolares_sin_igv, total_dolares_sin_igv o dolares_por_anio, da primero el monto en US$ y luego su equivalente en soles entre paréntesis, p. ej. «US$ 20,000.00 (S/ 69,420.00 al tipo de cambio del informe, 3.471)». Escribe S/ y US$ con dos decimales.',
     'En pagos: empieza diciendo la cobertura (si es de una empresa, de cuántas de SUS facturas hay evidencia de pago; nunca digas que la cifra de todo ARGOS es de la empresa) si es baja; los montos de facturas_sin_evidencia_de_pago son CON IGV: dilo; di la fecha y el monto de cada pago (con IGV, en su moneda), separa la detracción del pago del cliente, y si hay facturas sin evidencia de pago dilo tal cual, con la nota de que eso no significa que no se pagó.',
     'En cartera, las personas_naturales (RUC 10) van aparte: no las llames auspiciadores ni empresas.',
-    'En correos y documentos: di de qué fecha es cada uno, quién lo envió y de qué trata (resumen), sin copiar el correo; si piden «el último», da el más reciente; los archivos se muestran debajo de tu respuesta para verlos, descargarlos o compartirlos. Si no hay resultados, dilo.',
+    'En correos y documentos: di de qué fecha es cada uno, quién lo envió y de qué trata (resumen), sin copiar el correo; si piden «el último», da el más reciente. Si no hay resultados, dilo.',
     'En documentos: si solo_en_copia, aclara que esos archivos vienen de correos donde la empresa solo estaba en copia; si piden un tipo (tipo_pedido) y ningún archivo lo dice en su nombre, dilo.',
     'En pendientes: por cada socio, cuántos correos sin responder y compromisos tiene, con los más urgentes (empresa, asunto y desde cuándo); si un socio no tiene pendientes, di que está al día.',
-    'Los correos_ultimos_30_dias son de 30 días, no de la semana: dilo así. Para «esta semana» o «hoy» solo vale una consulta correos con desde.',
+    'Los correos_ultimos_30_dias son de 30 días, no de la semana: dilo así. Si hay ninguno_desde, di que desde esa fecha no hay correos y luego da los más recientes con su fecha. Si la pregunta pide un periodo y desde_aplicado está vacío, da los correos más recientes con su fecha.',
+    'Di «los archivos se muestran debajo» solo si hay documentos o facturas.',
+    'En documentos: si no hay archivos del tipo pedido pero hay correos_relacionados, dilo y nombra esos correos (fecha, quién y asunto).',
     'En ranking, si hay empatados_en_primer_lugar, di que están empatados y nómbralos a todos; no elijas uno.',
     'Si hay grupo_empresarial o razones_sociales, explica por qué razón social facturó (p. ej. «EY, a través de su estudio X»).',
     'Nombra siempre la empresa de la que hablas. Si no hay facturas en el periodo pedido (sin_facturas_en_el_periodo), dilo así y da su contexto: la última factura y los años en que sí facturó.',
@@ -641,7 +646,13 @@ export async function ejecutarCorreo(
   const consulta = String(a.consulta ?? '').slice(0, 200);
   const bz = quien.length ? buzones.filter((b) => quien.includes(b.responsable)).map((b) => b.buzon) : [];
   const desde = typeof a.desde === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.desde) && a.desde <= hoy ? a.desde : undefined;
-  const r = await buscarCorreos(env, consulta, c.h === 'documentos' ? 15 : 6, { buzones: bz, desde });
+  let r = await buscarCorreos(env, consulta, c.h === 'documentos' ? 15 : 6, { buzones: bz, desde });
+  // Nada desde esa fecha: se dice así y se muestran los más recientes (para no responder «no hay datos»).
+  let sinDesde = false;
+  if (desde && r && !r.correos.length) {
+    r = await buscarCorreos(env, consulta, c.h === 'documentos' ? 15 : 6, { buzones: bz });
+    sinDesde = true;
+  }
   if (!r) return { datos: { consulta: c.h, error: 'Dime de qué empresa o tema: por ejemplo «contrato EY» o «Hunt factura».' }, correos: [], documentos: [] };
   const correos: CorreoCitado[] = r.correos.map((x) => ({
     rid: x.rid,
@@ -662,7 +673,7 @@ export async function ejecutarCorreo(
     const documentos: DocumentoCitado[] = [];
     for (const x of fuente)
       for (const j of x.adjuntos)
-        if (j.sha && !/\.(png|jpe?g|gif|ics)$/i.test(j.nombre) && (!tipo || tipo.test(norm(j.nombre)) || tipo.test(norm(x.asunto ?? ''))) && !documentos.some((d) => d.sha === j.sha))
+        if (j.sha && !/\.(png|jpe?g|gif|ics|xml|zip)$/i.test(j.nombre) && !comprobanteDeAdjunto(j.nombre) && (!tipo || tipo.test(norm(j.nombre)) || tipo.test(norm(x.asunto ?? ''))) && !documentos.some((d) => d.sha === j.sha))
           documentos.push({ rid: x.rid, nombre: j.nombre, sha: j.sha, fecha: x.fecha, asunto: x.asunto, de: deCorreo(x) });
     // Con un tipo pedido, primero los archivos que lo dicen en su nombre.
     documentos.sort((d1, d2) => (tipo ? Number(tipo.test(norm(d2.nombre))) - Number(tipo.test(norm(d1.nombre))) : 0) || d2.fecha.localeCompare(d1.fecha));
@@ -673,11 +684,14 @@ export async function ejecutarCorreo(
         organizaciones: r.organizaciones,
         tipo_pedido: tipo ? TIPOS_DOC.find(([, t]) => t === tipo)![2] : null,
         solo_en_copia: !propios.length && !!r.grupos?.length,
+        ...(sinDesde ? { ninguno_desde: desde } : {}),
+        // Sin archivo del tipo pedido: los correos donde se habló de él (p. ej. «Fwd: OC…» sin la OC adjunta).
+        correos_relacionados: documentos.length ? undefined : fuente.slice(0, 4).map((x) => ({ fecha: x.fecha.slice(0, 10), de: deCorreo(x), asunto: x.asunto })),
         documentos: documentos.slice(0, 6).map((d) => ({ archivo: d.nombre, fecha: d.fecha.slice(0, 10), correo: d.asunto, enviado_por: d.de })),
         total_documentos: documentos.length,
         aproximado: r.parcial,
       },
-      correos: [],
+      correos: documentos.length ? [] : fuente.slice(0, 4).map((x) => ({ rid: x.rid, fecha: x.fecha, de: deCorreo(x), asunto: x.asunto, responsables: responsablesDe(x.buzones), adjuntos: x.adjuntos.map((j) => ({ nombre: j.nombre, sha: j.sha ?? null })) })),
       documentos: documentos.slice(0, 6),
     };
   }
@@ -687,6 +701,8 @@ export async function ejecutarCorreo(
       busqueda: consulta,
       organizaciones: r.organizaciones,
       socios: quien.length ? quien : undefined,
+      desde_aplicado: sinDesde ? null : (desde ?? null),
+      ...(sinDesde ? { ninguno_desde: desde } : {}),
       total: r.total,
       aproximado: r.parcial,
       correos: r.correos.map((x) => ({

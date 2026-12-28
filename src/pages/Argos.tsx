@@ -91,6 +91,15 @@ function Marco({ children, volver }: { children: ReactNode; volver?: { a: string
   );
 }
 
+/** Lo último que se leyó de cada ruta en esta sesión: al volver a una pantalla se muestra al instante y se refresca detrás. */
+const memo = new Map<string, unknown>();
+const leer = <T,>(ruta: string) =>
+  api.get<T>(ruta).then((d) => {
+    memo.set(ruta, d);
+    return d;
+  });
+const guardado = <T,>(ruta: string) => memo.get(ruta) as T | undefined;
+
 function BotonesArchivo({ sha, nombre }: { sha: string; nombre: string }) {
   return (
     <span className="flex gap-2">
@@ -184,13 +193,12 @@ interface Propuesto {
   recibido: string | null;
 }
 function PorConfirmar({ alCambiar }: { alCambiar: () => void }) {
-  const [lista, setLista] = useState<Propuesto[] | null>(null);
+  const [lista, setLista] = useState<Propuesto[] | null>(() => guardado<{ propuestos: Propuesto[] }>('/api/private/argos/propuestos')?.propuestos ?? null);
   const [fechas, setFechas] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
   const [orgs, setOrgs] = useState<Record<string, { grupo: string; nombre: string }>>({});
   const cargar = useCallback(() => {
-    void api
-      .get<{ propuestos: Propuesto[] }>('/api/private/argos/propuestos')
+    void leer<{ propuestos: Propuesto[] }>('/api/private/argos/propuestos')
       .then((r) => setLista(r.propuestos))
       .catch(() => setLista(null));
   }, []);
@@ -323,10 +331,9 @@ function ElegirOrganizacion({
 }
 
 function Seguimiento() {
-  const [s, setS] = useState<SeguimientoArgos | null>(null);
+  const [s, setS] = useState<SeguimientoArgos | null>(() => guardado<SeguimientoArgos>('/api/private/argos/seguimiento') ?? null);
   const cargar = useCallback(() => {
-    void api
-      .get<SeguimientoArgos>('/api/private/argos/seguimiento')
+    void leer<SeguimientoArgos>('/api/private/argos/seguimiento')
       .then(setS)
       .catch(() => setS(null));
   }, []);
@@ -942,13 +949,15 @@ function LectorDocumentos({ porLeer, alTerminar }: { porLeer: number; alTerminar
 
 function Cobranza() {
   const [anio, setAnio] = useState<number | null>(new Date().getFullYear());
-  const [c, setC] = useState<CobranzaArgos | null>(null);
+  const rutaC = (a: number | null) => `/api/private/argos/cobranza${a ? `?anio=${a}` : ''}`;
+  const [c, setC] = useState<CobranzaArgos | null>(() => guardado<CobranzaArgos>(rutaC(anio)) ?? null);
   const [err, setErr] = useState<string | null>(null);
   const [vez, setVez] = useState(0);
   useEffect(() => {
     setErr(null);
-    void api
-      .get<CobranzaArgos>(`/api/private/argos/cobranza${anio ? `?anio=${anio}` : ''}`)
+    const antes = guardado<CobranzaArgos>(rutaC(anio));
+    if (antes) setC(antes);
+    void leer<CobranzaArgos>(rutaC(anio))
       .then((d) => {
         setC(d);
         if (anio && d.anios.length && !d.anios.includes(anio)) setAnio(d.anios.at(-1)!);
@@ -1235,17 +1244,17 @@ function FilaContacto({ c: inicial }: { c: Contacto }) {
 }
 
 function Ficha({ grupo }: { grupo: string }) {
-  const [f, setF] = useState<FichaArgos | null>(null);
+  const rutaF = `/api/private/argos/org/${encodeURIComponent(grupo)}`;
+  const [f, setF] = useState<FichaArgos | null>(() => guardado<FichaArgos>(rutaF) ?? null);
   const [err, setErr] = useState<string | null>(null);
   const [vez, setVez] = useState(0);
   useEffect(() => {
-    if (!vez) setF(null);
+    if (!vez) setF(guardado<FichaArgos>(rutaF) ?? null);
     setErr(null);
-    void api
-      .get<FichaArgos>(`/api/private/argos/org/${encodeURIComponent(grupo)}`)
+    void leer<FichaArgos>(rutaF)
       .then(setF)
       .catch((e) => setErr(e instanceof ApiError ? e.message : 'No se pudo abrir la ficha.'));
-  }, [grupo, vez]);
+  }, [grupo, vez, rutaF]);
   if (err) return <p className={`${tarjeta} mt-4 text-muted`}>{err}</p>;
   if (!f)
     return (
@@ -1532,14 +1541,18 @@ export function Argos() {
   const params = new URLSearchParams(ubicacion.split('?')[1] ?? '');
   const org = params.get('org');
   const [vista, setVista] = useState<Vista>((VISTAS.find((v) => v.id === params.get('vista'))?.id as Vista) ?? 'resumen');
-  const [r, setR] = useState<ResumenArgos | null>(null);
-  const [carga, setCarga] = useState<'cargando' | 'ok' | 'sin_sesion' | 'error'>('cargando');
+  const [r, setR] = useState<ResumenArgos | null>(() => guardado<ResumenArgos>('/api/private/argos') ?? null);
+  const [carga, setCarga] = useState<'cargando' | 'ok' | 'sin_sesion' | 'error'>(() => (guardado('/api/private/argos') ? 'ok' : 'cargando'));
   const cargar = useCallback(async () => {
     try {
-      setR(await api.get<ResumenArgos>('/api/private/argos'));
+      setR(await leer<ResumenArgos>('/api/private/argos'));
       setCarga('ok');
     } catch (e) {
-      setCarga(e instanceof ApiError && e.status === 401 ? 'sin_sesion' : 'error');
+      // Sin red, lo ya leído en esta sesión sigue a la vista; sin sesión, nunca.
+      if (e instanceof ApiError && e.status === 401) {
+        memo.clear();
+        setCarga('sin_sesion');
+      } else if (!guardado('/api/private/argos')) setCarga('error');
     }
   }, []);
   useEffect(() => {
