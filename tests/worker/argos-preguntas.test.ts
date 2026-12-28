@@ -65,6 +65,11 @@ describe('Motor de consultas (puro)', () => {
     expect(resolver(g, 'estudio juridico')).toEqual(['32']); // la razón social sola
     const r = ejecutar(g, { h: 'ranking', a: { metrica: 'anios_seguidos' } }, '2026-12-27').datos as any;
     expect(r.top[0]).toMatchObject({ empresa: 'CS', anios_seguidos: 4, racha: '2019-2022' });
+    // Empate en el primer lugar: se nombran ambos.
+    const emp = armarBase([...fs, f('CC-E001-36', '2019-01-01', '50', 'Empresa Empate', 1), f('CC-E001-37', '2020-01-01', '50', 'Empresa Empate', 1), f('CC-E001-38', '2021-01-01', '50', 'Empresa Empate', 1), f('CC-E001-39', '2022-01-01', '50', 'Empresa Empate', 1)] as any[], [], [{ nombre: 'CS', grupo: '30' }, { nombre: 'CS', grupo: '31' }, { nombre: 'CS', grupo: '32' }]);
+    const re = ejecutar(emp, { h: 'ranking', a: { metrica: 'anios_seguidos' } }, '2026-12-27').datos as any;
+    expect(re.empatados_en_primer_lugar).toEqual(['CS', 'Empresa Empate']);
+    expect(textoArgos([re])).toContain('Empatados en el primer lugar: CS y Empresa Empate.');
     const ficha = ejecutar(g, { h: 'empresa', a: { empresa: 'CS' } }, '2026-12-27').datos as any;
     expect(ficha.fichas).toHaveLength(1);
     expect(ficha.fichas[0]).toMatchObject({ empresa: 'CS', total_soles_sin_igv: 6000, primera_factura: '2019-04-01' });
