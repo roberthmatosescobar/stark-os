@@ -47,6 +47,17 @@ import { relojDePruebas } from './lib/reloj';
 async function handlePublic(request: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
   if (request.method !== 'GET') return error(405, 'method_not_allowed', 'public', 'Método no permitido.');
   if (path === '/api/public/health') {
+    // ?d1=1 comprueba también la base (una lectura mínima) y dice si falla por el límite diario del plan gratuito.
+    if (new URL(request.url).searchParams.get('d1') === '1') {
+      let d1 = 'ok';
+      try {
+        await env.DB.prepare('SELECT 1').first();
+      } catch (err) {
+        const m = err instanceof Error ? err.message : '';
+        d1 = /limit|exceed|quota|daily/i.test(m) ? `limite: ${m.replace(/[^\w .:,()-]/g, '').slice(0, 160)}` : 'error';
+      }
+      return json({ ok: true, version: env.APP_VERSION, time: new Date().toISOString(), d1 }, { surface: 'public' });
+    }
     return json({ ok: true, version: env.APP_VERSION, time: new Date().toISOString() }, { surface: 'public' });
   }
   if (path === '/api/public/motor') return estadoMotor(env);
