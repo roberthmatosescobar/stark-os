@@ -3,7 +3,7 @@
 // que cada número del texto esté en los resultados: si no, se muestra la respuesta armada por ARGOS sin Gemini.
 import type { Env } from './env';
 import { gemini } from './jarvis';
-import { alMismoCorte, equivalente, soles, type Comprobante } from './argos-calculo';
+import { alMismoCorte, equivalente, esEmpresa, soles, UMBRAL_CARTERA_C, type Comprobante } from './argos-calculo';
 import { hoyLima, seguimiento } from './argos';
 import { buscarCorreos, resumenCorto, type CorreoHallado } from './argos-busqueda';
 import { cobrosTodos, type CobroFactura } from './argos-cobranza-db';
@@ -188,6 +188,23 @@ export async function grupos(env: Env, texto: string): Promise<string> {
 /** Nombre con el que se reporta una organización: su grupo empresarial si lo tiene. */
 const marca = (b: Base, g: string) => b.corp.get(g) ?? b.nombres.get(g) ?? g;
 
+/** Criterio de CAENE para contar a un cliente en un año: empresa (RUC 20) con más de S/ 3,000 sin IGV facturados ese año. */
+const UMBRAL = UMBRAL_CARTERA_C / 100;
+const CRITERIO = 'Solo empresas con RUC 20 y más de S/ 3,000.00 sin IGV facturados en el año (grupos empresariales sumados).';
+const unidadDe = (b: Base, g: string) => (b.corp.has(g) ? `corp:${b.corp.get(g)}` : g);
+/** Por año, las organizaciones (o grupos empresariales) que cumplen el criterio. */
+function cuentanPorAnio(b: Base): Map<number, Set<string>> {
+  const suma = new Map<string, number>();
+  for (const x of b.lineas) if (esEmpresa(x.ruc)) suma.set(`${anioDe(x.fecha)}|${unidadDe(b, x.grupo)}`, (suma.get(`${anioDe(x.fecha)}|${unidadDe(b, x.grupo)}`) ?? 0) + x.soles);
+  const out = new Map<number, Set<string>>();
+  for (const [k, v] of suma)
+    if (v > UMBRAL) {
+      const [y, g] = [Number(k.split('|')[0]), k.slice(k.indexOf('|') + 1)];
+      (out.get(y) ?? out.set(y, new Set()).get(y)!).add(g);
+    }
+  return out;
+}
+
 function filtrar(b: Base, a: Record<string, unknown>) {
   let l = b.lineas;
   const grupos = a.empresa ? resolver(b, a.empresa) : null;
@@ -281,13 +298,15 @@ export function ejecutar(b: Base, c: Consulta, hoy: string): { datos: Record<str
     const metrica = ['facturado', 'anios', 'anios_seguidos', 'facturas'].includes(String(a.metrica)) ? String(a.metrica) : 'facturado';
     const { l } = filtrar(b, { ...a, empresa: undefined });
     const g = new Map<string, Linea[]>();
-    // Los grupos empresariales cuentan como una sola organización (todas sus razones sociales juntas).
-    for (const x of l) {
-      const k = b.corp.has(x.grupo) ? `corp:${b.corp.get(x.grupo)}` : x.grupo;
+    const cuentan = cuentanPorAnio(b);
+    // Los grupos empresariales cuentan como una sola organización (todas sus razones sociales juntas). Solo empresas (RUC 20).
+    for (const x of l.filter((y) => esEmpresa(y.ruc))) {
+      const k = unidadDe(b, x.grupo);
       (g.get(k) ?? g.set(k, []).get(k)!).push(x);
     }
     const filas = [...g.entries()].map(([grupo, ls]) => {
-      const anios = [...new Set(ls.map((x) => anioDe(x.fecha)))].sort();
+      // Un año cuenta si ese año pasó el umbral de S/ 3,000 sin IGV.
+      const anios = [...new Set(ls.map((x) => anioDe(x.fecha)))].filter((y) => cuentan.get(y)?.has(grupo)).sort();
       const sg = seguidos(anios);
       return {
         grupo,
@@ -301,13 +320,13 @@ export function ejecutar(b: Base, c: Consulta, hoy: string): { datos: Record<str
         racha: sg.anios ? `${sg.desde}-${sg.hasta}` : null,
         ultima: ls.at(-1)!.fecha,
       };
-    });
+    }).filter((f) => f.anios_con_facturas > 0);
     const clave = { facturado: 'total_soles_sin_igv', anios: 'anios_con_facturas', anios_seguidos: 'anios_seguidos', facturas: 'facturas' }[metrica] as 'facturas';
     filas.sort((x, y) => (y[clave] as number) - (x[clave] as number) || y.total_soles_sin_igv - x.total_soles_sin_igv);
     // Empates en el primer lugar: se nombran todos (el orden por monto no es un desempate que deba ocultarse).
     const empatados = filas.filter((f) => f[clave] === filas[0]?.[clave]).map((f) => f.empresa);
     return {
-      datos: { consulta: 'ranking', metrica, empresas: filas.length, ...(empatados.length > 1 ? { empatados_en_primer_lugar: empatados } : {}), top: filas.slice(0, lim).map(({ grupo, ...r }) => r) },
+      datos: { consulta: 'ranking', metrica, criterio: CRITERIO, empresas: filas.length, ...(empatados.length > 1 ? { empatados_en_primer_lugar: empatados } : {}), top: filas.slice(0, lim).map(({ grupo, ...r }) => r) },
       facturas: [],
     };
   }
@@ -345,14 +364,12 @@ export function ejecutar(b: Base, c: Consulta, hoy: string): { datos: Record<str
   }
   if (c.h === 'cartera') {
     const y = Number(a.anio) || anioDe(hoy);
-    const de = (anio: number) => new Set(b.lineas.filter((x) => anioDe(x.fecha) === anio).map((x) => x.grupo));
+    const cuentan = cuentanPorAnio(b);
+    const de = (anio: number) => cuentan.get(anio) ?? new Set<string>();
     const este = de(y),
       antes = de(y - 1),
-      previos = new Set(b.lineas.filter((x) => anioDe(x.fecha) < y - 1).map((x) => x.grupo));
-    // RUC 10: persona natural (alumnos o profesionales que pagaron un programa), no un auspiciador.
-    const natural = new Set(b.lineas.filter((x) => x.ruc.startsWith('10')).map((x) => x.grupo));
-    const nom = (gs: string[]) => [...new Set(gs.filter((g) => !natural.has(g)).map((g) => marca(b, g)))].sort();
-    const nat = (gs: string[]) => [...new Set(gs.filter((g) => natural.has(g)).map((g) => marca(b, g)))].sort();
+      previos = new Set([...cuentan.entries()].filter(([an]) => an < y - 1).flatMap(([, gs]) => [...gs]));
+    const nom = (gs: string[]) => [...new Set(gs.map((g) => (g.startsWith('corp:') ? g.slice(5) : marca(b, g))))].sort();
     const dejaron = [...antes].filter((g) => !este.has(g));
     const nuevas = [...este].filter((g) => !antes.has(g) && !previos.has(g));
     const regresan = [...este].filter((g) => !antes.has(g) && previos.has(g));
@@ -365,7 +382,7 @@ export function ejecutar(b: Base, c: Consulta, hoy: string): { datos: Record<str
         nuevas: nom(nuevas),
         regresan: nom(regresan),
         dejaron_de_facturar: nom(dejaron),
-        personas_naturales: { nuevas: nat(nuevas), regresan: nat(regresan), dejaron_de_facturar: nat(dejaron) },
+        criterio: CRITERIO,
         nota: y === anioDe(hoy) ? `El año ${y} va en curso: «dejaron de facturar» puede cambiar.` : undefined,
       },
       facturas: [],
@@ -490,8 +507,8 @@ export function textoArgos(resultados: Record<string, unknown>[]): string {
         out.push(`${f.empresa}: ${f.facturas} facturas por ${sol(f.total_soles_sin_igv)} sin IGV, del ${f.primera_factura ? fec(f.primera_factura) : '—'} al ${f.ultima_factura ? fec(f.ultima_factura.fecha) : '—'}${f.racha ? `; ${f.anios_seguidos} años seguidos (${f.racha})` : ''}.`);
     else if (r.consulta === 'cartera')
       out.push(
-        `${r.anio}: ${r.con_facturas} clientes con facturas. Nuevas: ${r.nuevas.join(', ') || 'ninguna'}. Regresan: ${r.regresan.join(', ') || 'ninguna'}. Dejaron de facturar: ${r.dejaron_de_facturar.join(', ') || 'ninguna'}.`,
-        ...(r.personas_naturales.dejaron_de_facturar.length ? [`Personas naturales que no volvieron: ${r.personas_naturales.dejaron_de_facturar.join(', ')}.`] : []),
+        `${r.anio}: ${r.con_facturas} empresas en cartera. Nuevas: ${r.nuevas.join(', ') || 'ninguna'}. Regresan: ${r.regresan.join(', ') || 'ninguna'}. Dejaron de facturar: ${r.dejaron_de_facturar.join(', ') || 'ninguna'}.`,
+        r.criterio,
       );
     else if (r.consulta === 'correos')
       out.push(
@@ -560,7 +577,7 @@ export function promptRedactar(pregunta: string, resultados: unknown, desde: str
     'Reglas: no inventes ni calcules cifras nuevas; copia los montos tal cual (sin IGV) y las fechas como DD/MM/AAAA. Si los resultados no alcanzan para responder, dilo.',
     'Montos en dólares: si hay dolares_sin_igv, total_dolares_sin_igv o dolares_por_anio, da primero el monto en US$ y luego su equivalente en soles entre paréntesis, p. ej. «US$ 20,000.00 (S/ 69,420.00 al tipo de cambio del informe, 3.471)». Escribe S/ y US$ con dos decimales.',
     'En pagos: empieza diciendo la cobertura (si es de una empresa, de cuántas de SUS facturas hay evidencia de pago; nunca digas que la cifra de todo ARGOS es de la empresa) si es baja; los montos de facturas_sin_evidencia_de_pago son CON IGV: dilo; di la fecha y el monto de cada pago (con IGV, en su moneda), separa la detracción del pago del cliente, y si hay facturas sin evidencia de pago dilo tal cual, con la nota de que eso no significa que no se pagó.',
-    'En cartera, las personas_naturales (RUC 10) van aparte: no las llames auspiciadores ni empresas.',
+    'En cartera y ranking, di el criterio en una línea al final (empresas con RUC 20 y más de S/ 3,000.00 sin IGV en el año).',
     'En correos y documentos: di de qué fecha es cada uno, quién lo envió y de qué trata (resumen), sin copiar el correo; si piden «el último», da el más reciente. Si no hay resultados, dilo.',
     'En documentos: si solo_en_copia, aclara que esos archivos vienen de correos donde la empresa solo estaba en copia; si piden un tipo (tipo_pedido) y ningún archivo lo dice en su nombre, dilo.',
     'En pendientes: por cada socio, cuántos correos sin responder y compromisos tiene, con los más urgentes (empresa, asunto y desde cuándo); si un socio no tiene pendientes, di que está al día.',

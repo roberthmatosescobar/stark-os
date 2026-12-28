@@ -9,11 +9,14 @@ const f = (id: string, fecha: string, grupo: string, cliente: string, base: numb
   id, emisor: id.split('-')[0], tipo: 'FE', fecha, ruc: '20' + grupo.padStart(9, '0'), cliente, grupo, clase: 'organizacion', moneda: 'PEN', total_c: Math.round(base * 118), igv_c: Math.round(base * 18), referencia: null, archivo_sha: null, ...extra,
 });
 const filas = [
-  f('CC-E001-1', '2021-03-01', '1', 'Empresa Sintética Uno S.A.', 1000),
-  f('CC-E001-2', '2022-03-01', '1', 'Empresa Sintética Uno S.A.', 1000),
-  f('CC-E001-3', '2023-03-01', '1', 'Empresa Sintética Uno S.A.', 1000),
+  f('CC-E001-1', '2021-03-01', '1', 'Empresa Sintética Uno S.A.', 3500),
+  f('CC-E001-2', '2022-03-01', '1', 'Empresa Sintética Uno S.A.', 3500),
+  f('CC-E001-3', '2023-03-01', '1', 'Empresa Sintética Uno S.A.', 3500),
   f('CC-E001-4', '2023-05-01', '2', 'Empresa Sintética Dos S.A.C.', 5000),
-  f('CC-E001-5', '2025-05-01', '2', 'Empresa Sintética Dos S.A.C.', 3000),
+  f('CC-E001-5', '2025-05-01', '2', 'Empresa Sintética Dos S.A.C.', 4000),
+  // No entran en la cartera: persona natural (RUC 10) y empresa por debajo de S/ 3,000.
+  { ...f('CC-E001-10', '2025-02-01', '10', 'Persona Sintética', 9000), ruc: '10000000010' },
+  f('CC-E001-11', '2025-02-01', '11', 'Empresa Chica Sintética', 2900),
   f('CC-E001-6', '2025-06-01', '3', 'Sociedad Peruana de Pruebas', 2000, { moneda: 'USD' }),
   { ...f('CC-E001-7', '2025-07-01', '2', 'Empresa Sintética Dos S.A.C.', 500), tipo: 'NC', referencia: 'CC-E001-5' },
 ] as any[];
@@ -33,7 +36,7 @@ describe('Motor de consultas (puro)', () => {
     const r = ejecutar(b, { h: 'ranking', a: { metrica: 'anios_seguidos' } }, '2026-12-27').datos as any;
     expect(r.top[0]).toMatchObject({ empresa: 'Empresa Sintética Uno S.A.', anios_seguidos: 3, racha: '2021-2023' });
     const dos = ejecutar(b, { h: 'facturas', a: { empresa: 'sintetica dos' } }, '2026-12-27').datos as any;
-    expect(dos).toMatchObject({ facturas: 2, total_soles_sin_igv: 7500 }); // 5000 + 3000 − 500 de la nota
+    expect(dos).toMatchObject({ facturas: 2, total_soles_sin_igv: 8500 }); // 5000 + 4000 − 500 de la nota
     const usd = ejecutar(b, { h: 'empresa', a: { empresa: 'SPP' } }, '2026-12-27').datos as any;
     expect(usd.fichas[0].total_soles_sin_igv).toBe(6942); // US$ 2,000 al tipo de cambio del informe
     expect(usd.fichas[0]).toMatchObject({ total_dolares_sin_igv: 2000, dolares_por_anio: { '2025': 2000 } });
@@ -42,6 +45,8 @@ describe('Motor de consultas (puro)', () => {
     expect(fu.facturas[0]).toMatchObject({ dolares: 2000, soles: 6942 });
     const c = ejecutar(b, { h: 'cartera', a: { anio: 2025 } }, '2026-12-27').datos as any;
     expect(c).toMatchObject({ nuevas: ['SPP'], regresan: ['Empresa Sintética Dos S.A.C.'], dejaron_de_facturar: [] });
+    expect(c.criterio).toContain('RUC 20');
+    expect((ejecutar(b, { h: 'ranking', a: { metrica: 'facturado', limite: 10 } }, '2026-12-27').datos as any).top.map((t: any) => t.empresa)).not.toContain('Persona Sintética');
     expect(textoArgos([r])).toContain('3 años seguidos (2021-2023)');
     // Sin facturas en el año pedido: nombra la empresa y da su última factura.
     const vacio = ejecutar(b, { h: 'facturas', a: { empresa: 'sintetica uno', anio: 2026 } }, '2026-12-27').datos as any;
@@ -53,10 +58,10 @@ describe('Motor de consultas (puro)', () => {
   });
   it('grupos empresariales: la marca suma sus razones sociales; una razón social responde sola', () => {
     const fs = [
-      f('CC-E001-30', '2019-04-01', '30', 'Consultora Sintética Asesores', 1000),
-      f('CC-E001-31', '2020-04-01', '31', 'Consultora Sintética Consultores', 1000),
-      f('CC-E001-32', '2021-04-01', '32', 'Estudio Jurídico Prueba & Asociados', 2000),
-      f('CC-E001-33', '2022-04-01', '32', 'Estudio Jurídico Prueba & Asociados', 2000),
+      f('CC-E001-30', '2019-04-01', '30', 'Consultora Sintética Asesores', 4000),
+      f('CC-E001-31', '2020-04-01', '31', 'Consultora Sintética Consultores', 4000),
+      f('CC-E001-32', '2021-04-01', '32', 'Estudio Jurídico Prueba & Asociados', 4000),
+      f('CC-E001-33', '2022-04-01', '32', 'Estudio Jurídico Prueba & Asociados', 4000),
       f('CC-E001-34', '2022-05-01', '40', 'Otra Empresa Sintética', 9000),
       f('CC-E001-35', '2023-05-01', '40', 'Otra Empresa Sintética', 9000),
     ] as any[];
@@ -66,16 +71,16 @@ describe('Motor de consultas (puro)', () => {
     const r = ejecutar(g, { h: 'ranking', a: { metrica: 'anios_seguidos' } }, '2026-12-27').datos as any;
     expect(r.top[0]).toMatchObject({ empresa: 'CS', anios_seguidos: 4, racha: '2019-2022' });
     // Empate en el primer lugar: se nombran ambos.
-    const emp = armarBase([...fs, f('CC-E001-36', '2019-01-01', '50', 'Empresa Empate', 1), f('CC-E001-37', '2020-01-01', '50', 'Empresa Empate', 1), f('CC-E001-38', '2021-01-01', '50', 'Empresa Empate', 1), f('CC-E001-39', '2022-01-01', '50', 'Empresa Empate', 1)] as any[], [], [{ nombre: 'CS', grupo: '30' }, { nombre: 'CS', grupo: '31' }, { nombre: 'CS', grupo: '32' }]);
+    const emp = armarBase([...fs, f('CC-E001-36', '2019-01-01', '50', 'Empresa Empate', 4000), f('CC-E001-37', '2020-01-01', '50', 'Empresa Empate', 4000), f('CC-E001-38', '2021-01-01', '50', 'Empresa Empate', 4000), f('CC-E001-39', '2022-01-01', '50', 'Empresa Empate', 4000)] as any[], [], [{ nombre: 'CS', grupo: '30' }, { nombre: 'CS', grupo: '31' }, { nombre: 'CS', grupo: '32' }]);
     const re = ejecutar(emp, { h: 'ranking', a: { metrica: 'anios_seguidos' } }, '2026-12-27').datos as any;
-    expect(re.empatados_en_primer_lugar).toEqual(['CS', 'Empresa Empate']);
-    expect(textoArgos([re])).toContain('Empatados en el primer lugar: CS y Empresa Empate.');
+    expect([...re.empatados_en_primer_lugar].sort()).toEqual(['CS', 'Empresa Empate']);
+    expect(textoArgos([re])).toMatch(/Empatados en el primer lugar: (CS y Empresa Empate|Empresa Empate y CS)\./);
     const ficha = ejecutar(g, { h: 'empresa', a: { empresa: 'CS' } }, '2026-12-27').datos as any;
     expect(ficha.fichas).toHaveLength(1);
-    expect(ficha.fichas[0]).toMatchObject({ empresa: 'CS', total_soles_sin_igv: 6000, primera_factura: '2019-04-01' });
+    expect(ficha.fichas[0]).toMatchObject({ empresa: 'CS', total_soles_sin_igv: 16000, primera_factura: '2019-04-01' });
     expect(Object.keys(ficha.fichas[0].por_razon_social)).toHaveLength(3);
     const solo = ejecutar(g, { h: 'facturas', a: { empresa: 'estudio juridico', anio: 2022 } }, '2026-12-27').datos as any;
-    expect(solo).toMatchObject({ facturas: 1, total_soles_sin_igv: 2000 });
+    expect(solo).toMatchObject({ facturas: 1, total_soles_sin_igv: 4000 });
   });
   it('pagos: fechas y montos con evidencia, detracción aparte y facturas sin evidencia', () => {
     const bp = { ...b, cobros: new Map<string, any>([
