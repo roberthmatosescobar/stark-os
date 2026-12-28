@@ -108,10 +108,30 @@ export function montar(raiz, ctx) {
     IDX = new Uint16Array(bytes(D.i)),
     WI = new Uint8Array(bytes(D.wi)),
     WW = Float32Array.from(new Uint8Array(bytes(D.ww)), (x) => x / 255);
+  // 0.70.1 Manos que agarran: la malla no tiene dedos articulados, así que hay una piel en reposo con los dedos cerrados
+  // alrededor del mango (y el pulgar por delante). Se usa en la mano que lleva mancuerna o barra.
+  const GI = D.gi ? new Uint16Array(bytes(D.gi)) : new Uint16Array(0),
+    GS = D.gs ? Float32Array.from(new Int16Array(bytes(D.gs)), (x) => x / 10000) : new Float32Array(0),
+    GN = D.gn ?? GI.length / 2;
+  const PIELES = {};
+  function piel(agarre) {
+    if (agarre === 'no' || !GI.length) return PIEL;
+    if (PIELES[agarre]) return PIELES[agarre];
+    const p = PIEL.slice();
+    for (let j = 0; j < GI.length; j++) {
+      if (agarre === 'izq' && j >= GN) continue;
+      const w = GI[j] * 3;
+      p[w] = GS[j * 3];
+      p[w + 1] = GS[j * 3 + 1];
+      p[w + 2] = GS[j * 3 + 2];
+    }
+    return (PIELES[agarre] = p);
+  }
+  let SKIN = PIEL;
   const MOV = {};
   const mov = (e) => MOV[e] || (MOV[e] = Float32Array.from(new Int16Array(bytes(ANIM[e].m)), (x, i) => (i % 12 < 9 ? x / 30000 : x / 10000)));
   const T12 = new Float32Array(D.ns * 12);
-  function postura(e, k) {
+  function postura(e, k, PIEL = SKIN) {
     const P = mov(e),
       f = ANIM[e].f,
       n = D.ns * 12,
@@ -204,8 +224,9 @@ export function montar(raiz, ctx) {
   // 0.64.1 Implementos: mancuernas en las manos (ejercicios con mancuerna) y mesa bajo las flexiones inclinadas.
   // Agarre de cada mano en la figura en reposo: centro de la palma y eje del mango (cruza la palma).
   const MANOS = [
-    [10, [0.5172, 0.1547, 0.3014], [-0.6237, 0.4368, 0.6482]],
-    [18, [-0.5172, 0.1547, 0.3014], [-0.6237, -0.4368, -0.6482]],
+    // 0.70.1: el centro es el del mango dentro de la mano cerrada (scripts/mark/agarre.py).
+    [10, [0.5103, 0.1526, 0.2963], [-0.6237, 0.4368, 0.6482]],
+    [18, [-0.5103, 0.1526, 0.2963], [-0.6237, -0.4368, -0.6482]],
   ];
   // Ejercicios con una sola mancuerna: tomada con ambas manos (centro) o con una mano (izquierda); sin mancuerna visible si no cuadra.
   const UNA = { 776: 'centro', 239: 'izq', 306: 'centro', 386: 'izq' };
@@ -331,6 +352,7 @@ export function montar(raiz, ctx) {
     const I = T3.I,
       una = UNA[id];
     I.modo = T3.an && (CAT[id][4] === 1 || CON_MANCUERNA[id]) ? (una === 'centro' || una === 'izq' || una === 'no' ? una : 'dos') : 'no';
+    SKIN = piel(I.modo === 'no' ? (T3.an && ANIM[T3.an].barra ? 'dos' : 'no') : I.modo === 'izq' ? 'izq' : 'dos');
     I.pesas[0].visible = I.modo !== 'no';
     I.pesas[1].visible = I.modo === 'dos';
     const ms = T3.an ? ANIM[T3.an].mesa : null;
@@ -443,7 +465,7 @@ export function montar(raiz, ctx) {
       (an ? CAT[id][2] : [m]).forEach((i) => MZ[i].forEach((z) => (tin[z] = '#e0a52c')));
       const C = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
       if (an) {
-        postura(an, an === 'plancha' ? 0 : 1);
+        postura(an, an === 'plancha' ? 0 : 1, PIEL);
         const a = ANIM[an],
           d = Math.max((a.w * 0.58) / 0.268, (a.h * 0.62) / 0.268) + 0.2;
         C.position.set(-0.34 * d, a.h * 0.47 + 0.16 * d, 0.93 * d);

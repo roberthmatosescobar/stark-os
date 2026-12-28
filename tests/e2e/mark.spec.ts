@@ -162,3 +162,16 @@ test('MARK 0.68: aviso diario, se apaga y cambia de hora', async ({ page }) => {
   await expect.poll(() => JSON.stringify(puts)).toContain('"aviso":false');
   await expect(page.getByRole('button', { name: 'Apagado' })).toBeVisible();
 });
+
+test('MARK 0.70.1: con mancuerna o barra la mano se cierra sobre el mango', async ({ page }) => {
+  await page.route('**/api/private/mark', (route) => route.fulfill({ json: estado(null) }));
+  await page.goto('/explorar/mark');
+  await page.getByRole('button', { name: 'Biblioteca' }).click();
+  await page.getByLabel('Lugar').selectOption('');
+  for (const [buscar, id] of [['remo inclinado con dos mancuernas', 86], ['dominadas', 572]] as const) {
+    await page.getByLabel('Buscar ejercicio').fill(buscar);
+    await page.locator(`[data-go="det:${id}"]`).first().click();
+    await expect(page.locator('.mk canvas').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Volver a la biblioteca' }).click();
+  }
+});
