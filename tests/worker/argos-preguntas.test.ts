@@ -180,6 +180,19 @@ describe('Preguntas libres (STARK OS y bot de ARGOS)', () => {
     // Si el modelo pone una empresa como «persona», se busca como texto (no es un error).
     const f = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: 'FALLBACK INVENTA' }) });
     expect(f.body.correos.length).toBeGreaterThanOrEqual(2);
+    // «Esta semana» sin correos: lo dice y muestra los más recientes.
+    const w = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: 'SEMANA INVENTA' }) });
+    expect(w.body.correos.length).toBeGreaterThanOrEqual(2);
+    // Una OC sin el archivo de la OC (solo la factura de CAENE adjunta): no se da la factura como OC; se nombra el correo.
+    server.sql(
+      `INSERT INTO ar_correo (id, buzon, responsable, carpeta, uid, message_id, hilo, direccion, fecha, de_nombre, de_correo, para, dominio, grupo, asunto, extracto, etiquetas, masivo, creado)
+       VALUES ('c-oc', 'socio.tres@caene.org.pe', 'Socio Tres', 'INBOX', 77, '<c-oc@empresa-dos.test>', 'c-oc', 'entrante', '2026-05-01T15:00:00Z', 'Ana Sintética', 'ana@empresa-dos.test', '[]', 'empresa-dos.test', '2', 'Fwd: OC4800000001', 'Va la OC.', '[]', 0, '${ahora}');
+       INSERT INTO ar_archivo (sha, nombre, mime, bytes, partes, completo, origen, creado) VALUES ('${'d'.repeat(64)}', 'x.pdf', 'application/pdf', 10, 1, 1, 'correo', '${ahora}');
+       INSERT INTO ar_correo_adjunto (correo_id, sha, nombre, mime, bytes) VALUES ('c-oc', '${'d'.repeat(64)}', 'PDF-DOC-E001-3220607075272.pdf', 'application/pdf', 10);`,
+    );
+    const oc = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: 'Pásame la OC de Sintética Dos INVENTA' }) });
+    expect(oc.body.documentos ?? []).toEqual([]);
+    expect(oc.body.correos.map((x: any) => x.asunto)).toContain('Fwd: OC4800000001');
     const n = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: '¿Qué tiene pendiente Nadie? INVENTA' }) });
     expect(n.body.texto).toContain('No encontré a «Nadie»');
   });
