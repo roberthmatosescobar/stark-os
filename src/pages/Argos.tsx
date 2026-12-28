@@ -491,6 +491,8 @@ function Vigencia({ f }: { f: NonNullable<ResumenArgos['frescura']> }) {
 interface RespuestaArgos {
   texto: string;
   facturas: { id: string; fecha: string; empresa: string; soles: number; dolares?: number; sha: string | null }[];
+  correos?: { rid: number; fecha: string; de: string; asunto: string | null; responsables: string[]; adjuntos: { nombre: string; sha: string | null }[] }[];
+  documentos?: { rid: number; nombre: string; sha: string; fecha: string; asunto: string | null; de: string }[];
   fuente: 'gemini' | 'argos';
 }
 function Compartir({ sha, nombre }: { sha: string; nombre: string }) {
@@ -500,7 +502,8 @@ function Compartir({ sha, nombre }: { sha: string; nombre: string }) {
     try {
       const r = await fetch(`/api/private/argos/archivo/${sha}?descargar=1`, { credentials: 'same-origin' });
       if (!r.ok) throw new Error('archivo');
-      const archivo = new File([await r.blob()], `${nombre}.pdf`, { type: 'application/pdf' });
+      const blob = await r.blob();
+      const archivo = new File([blob], /\.[a-z0-9]{2,5}$/i.test(nombre) ? nombre : `${nombre}.pdf`, { type: blob.type || 'application/pdf' });
       if (navigator.canShare?.({ files: [archivo] })) await navigator.share({ files: [archivo], title: nombre });
       else setMsg('Este equipo no permite compartir archivos: usa Descargar.');
     } catch (e) {
@@ -579,6 +582,41 @@ function Preguntar() {
                   ) : (
                     <span className="text-[12px] text-muted">Sin PDF en ARGOS</span>
                   )}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {r.documentos?.length ? (
+            <ul className="mt-3 space-y-2" aria-label="Documentos">
+              {r.documentos.map((d) => (
+                <li key={d.sha} className="text-[14px]">
+                  <span className="block break-words font-medium">{d.nombre}</span>
+                  <span className="block text-[12px] text-muted">
+                    {fechaCorta(d.fecha.slice(0, 10))} · {d.de} · «{d.asunto ?? 'sin asunto'}»
+                  </span>
+                  <span className="mt-1 flex flex-wrap items-center gap-2">
+                    <BotonesArchivo sha={d.sha} nombre={d.nombre} />
+                    <Compartir sha={d.sha} nombre={d.nombre} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {r.correos?.length ? (
+            <ul className="mt-3 divide-y divide-white/10" aria-label="Correos">
+              {r.correos.map((c) => (
+                <li key={c.rid} className="py-2 text-[14px]">
+                  <span className="block font-medium">{c.asunto ?? '(sin asunto)'}</span>
+                  <span className="block text-[12px] text-muted">
+                    {fechaCorta(c.fecha.slice(0, 10))} · {c.de}
+                    {c.responsables.length ? ` · buzón de ${c.responsables.join(', ')}` : ''}
+                  </span>
+                  {c.adjuntos.filter((j) => j.sha).map((j) => (
+                    <span key={j.sha} className="mt-1 flex flex-wrap items-center gap-2">
+                      <span className="w-full break-words text-[12px]">📎 {j.nombre}</span>
+                      <BotonesArchivo sha={j.sha!} nombre={j.nombre} />
+                    </span>
+                  ))}
                 </li>
               ))}
             </ul>

@@ -314,7 +314,12 @@ async function procesar(env: Env, u: any) {
   // Preguntas libres: «¿quién nos auspicia hace más años?», «cuánto facturó Hunt en 2025».
   const preguntar = async () => {
     const r = await responder(env, q);
-    const botones = r.facturas.filter((f) => f.sha).map((f) => [{ text: `📄 ${f.id} · ${f.fecha.slice(8, 10)}/${f.fecha.slice(5, 7)}/${f.fecha.slice(0, 4)}`, callback_data: `fa:${f.id}` }]);
+    const dm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`;
+    const botones = [
+      ...r.facturas.filter((f) => f.sha).map((f) => [{ text: `📄 ${f.id} · ${dm(f.fecha)}`, callback_data: `fa:${f.id}` }]),
+      ...(r.documentos ?? []).map((d) => [{ text: `📎 ${d.nombre.slice(0, 40)} · ${dm(d.fecha)}`, callback_data: `aj:${d.rid}` }]),
+      ...(r.correos ?? []).map((c) => [{ text: `✉️ ${dm(c.fecha)} · ${(c.asunto || '(sin asunto)').slice(0, 40)}`, callback_data: `co:${c.rid}` }]),
+    ].slice(0, 8);
     await enviar(env, esc(r.texto), botones);
   };
   if (!q.startsWith('/') && esPregunta(q)) return void (await preguntar());

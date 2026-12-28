@@ -311,12 +311,15 @@ async function completar(env: Env, elegidos: (Fila & { buzones: string[] })[]): 
 
 const leidoHasta = async (env: Env) => (await env.DB.prepare("SELECT MAX(fin) fin FROM ar_mail_corrida WHERE estado = 'ok'").first<{ fin: string | null }>())?.fin ?? null;
 
-export async function buscarCorreos(env: Env, consulta: string, max = 5): Promise<Busqueda | null> {
+export async function buscarCorreos(env: Env, consulta: string, max = 5, opciones: { buzones?: string[] } = {}): Promise<Busqueda | null> {
   const e = await entender(env, consulta);
   const ent = filtroEntidad(e);
-  if (!ent && !e.palabras.length) return null;
+  // Solo los buzones de una persona (p. ej. «correos de Amira»): sus direcciones vienen de la base, nunca del texto.
+  const bz = (opciones.buzones ?? []).filter((b) => SEGURO_CORREO.test(b));
+  const deBuzon = bz.length ? { sql: `c.buzon IN (${bz.map((b) => `'${b}'`).join(',')})`, args: [] as unknown[] } : null;
+  if (!ent && !e.palabras.length && !deBuzon) return null;
   const anio = filtroAnio(e.anio);
-  const conds = [...(ent ? [ent] : []), ...(anio ? [anio] : [])];
+  const conds = [...(ent ? [ent] : []), ...(anio ? [anio] : []), ...(deBuzon ? [deBuzon] : [])];
   const n = e.palabras.length;
   let lista: Liviana[];
   let parcial = false;
