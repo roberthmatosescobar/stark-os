@@ -10,8 +10,10 @@
   --color-accent: #c8a96a;
   --color-muted: #a7a196;
   --color-ink: #f3efe7;
-  --font-sans: "Inter Variable", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
+  /* 0.70.2 · Poppins en todo STARK OS (consejo de Amira); el logotipo conserva su serifa (Fraunces). */
+  --font-sans: "Poppins", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Poppins", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-marca: "Fraunces Variable", Georgia, "Times New Roman", serif;
 }
 
 :root {
@@ -53,16 +55,20 @@ body {
   min-height: 100dvh;
 }
 
-/* Títulos en Fraunces: peso contenido y tamaño óptico, para que se vean finos y no pesados. Sin capa: gana a las utilidades. */
+/* Títulos en Poppins: un poco más juntos y sin el peso máximo, para que no se vean pesados. Sin capa: gana a las utilidades. */
 .font-display {
-  font-optical-sizing: auto;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 .font-display.font-bold {
-  font-weight: 560;
+  font-weight: 600;
 }
 .font-display.font-semibold {
-  font-weight: 520;
+  font-weight: 600;
+}
+/* El logotipo STARK OS conserva su letra con serifa. */
+.font-marca {
+  font-family: var(--font-marca);
+  font-optical-sizing: auto;
 }
 
 :focus-visible {
