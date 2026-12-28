@@ -462,6 +462,25 @@ function MarcarAtendido({ p, alCambiar }: { p: SeguimientoArgos['sin_respuesta']
   );
 }
 
+/** Qué tan al día están los datos: última factura, última lectura del correo y facturas que llegaron y faltan. */
+function Vigencia({ f }: { f: NonNullable<ResumenArgos['frescura']> }) {
+  const viejo = f.dias_sin_correo != null && f.dias_sin_correo >= 2;
+  return (
+    <div className="mt-3 border-t border-white/10 pt-2 text-[13px]" aria-label="Vigencia de los datos">
+      <p className="text-muted">
+        Última factura: {f.ultima ? `${f.ultima.id} del ${fechaCorta(f.ultima.fecha)}` : 'ninguna'} · Correo leído{' '}
+        {f.correo ? `el ${fechaCorta(f.correo.fecha.slice(0, 10))}` : 'nunca'}
+      </p>
+      {viejo ? <p className="mt-1 text-amber-300">ARGOS Mail no lee los correos desde hace {f.dias_sin_correo} días: los datos pueden estar desactualizados.</p> : null}
+      {f.sin_importar.length ? (
+        <p className="mt-1 text-amber-300">
+          Llegaron al correo y faltan en ARGOS: {f.sin_importar.map((x) => `${x.id} (${fechaCorta(x.fecha)})`).join(', ')}.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista) => void }) {
   const anios = r.anios ?? [];
   const ultimo = anios.at(-1);
@@ -488,6 +507,7 @@ function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista
         <p className="mt-2">
           {r.certificado ? <Estado fuerte>Cuadra sin incidencias</Estado> : <Estado>{r.incidencias} incidencias: total no certificado</Estado>}
         </p>
+        {r.frescura ? <Vigencia f={r.frescura} /> : null}
       </section>
 
       {actual && previo ? (
