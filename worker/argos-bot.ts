@@ -8,7 +8,7 @@ import { calcular, soles, alMismoCorte } from './argos-calculo';
 import { hoyLima, seguimiento } from './argos';
 import { tocaAvisar } from './argos-seguimiento';
 import { decidirPropuesta } from './argos-compromisos';
-import { esPregunta, responder } from './argos-preguntas';
+import { esPregunta, grupos, responder } from './argos-preguntas';
 import { cobranza, cobroDeGrupo } from './argos-cobranza-db';
 import { leerPartes } from './argos-almacen';
 import { botonesCorreo, buscarCorreos, correoPorRid, detalleCorreo, hiloOrganizacion, lineasHilo, partir, preguntaDeCorreo, preguntaDeHilo, textoBusqueda } from './argos-busqueda';
@@ -222,6 +222,7 @@ const AYUDA = [
   '/atrasados — quién está atrasado y en qué',
   '/resumen — facturación al corte y seguimiento',
   '/cobranza — quién debe, según la evidencia de cobro',
+  '/grupo — grupos empresariales (una marca que paga con varias razones sociales)',
   '/ayuda — esta ayuda',
   '',
   'También puedes preguntarme lo que quieras de la facturación: «¿quién nos auspicia hace más años?», «¿cuánto facturó Hunt en 2025?», «¿qué empresas dejaron de auspiciar este año?».',
@@ -289,6 +290,8 @@ async function procesar(env: Env, u: any) {
     const r = await cobranzaTexto(env);
     return void (await enviar(env, r.texto, r.botones));
   }
+  const gq = txt.match(/^\/grupos?(@\w+)?\s*(.*)$/s);
+  if (gq) return void (await enviar(env, esc(await grupos(env, gq[2]))));
   // Hilo completo con una empresa: «/hilo Primax» o «hazme el mapeo de la comunicación con Primax este año».
   const hq = txt.match(/^\/hilo(@\w+)?\s*(.*)$/s);
   if (hq || preguntaDeHilo(txt)) {

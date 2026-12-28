@@ -59,9 +59,12 @@ export interface Base {
   filas: Fila[];
   desde: string | null;
   hasta: string | null;
+  /** Grupo empresarial de cada organización (si factura por una marca con varias razones sociales). */
+  corp: Map<string, string>;
+  corps: Map<string, string[]>;
 }
 
-export function armarBase(filas: Fila[], org: { grupo: string; nombre_comercial: string | null }[] = []): Base {
+export function armarBase(filas: Fila[], org: { grupo: string; nombre_comercial: string | null }[] = [], corporaciones: { nombre: string; grupo: string }[] = []): Base {
   const fe = new Map(filas.filter((f) => f.tipo === 'FE').map((f) => [f.id, f]));
   const notas = new Map<string, number>();
   for (const n of filas.filter((f) => f.tipo === 'NC' && f.referencia && fe.has(f.referencia)))
@@ -83,7 +86,13 @@ export function armarBase(filas: Fila[], org: { grupo: string; nombre_comercial:
     alias.get(o.grupo)!.push(o.nombre_comercial);
     nombres.set(o.grupo, o.nombre_comercial);
   }
-  return { lineas, nombres, alias, filas, desde: lineas[0]?.fecha ?? null, hasta: lineas.at(-1)?.fecha ?? null };
+  const corp = new Map<string, string>();
+  const corps = new Map<string, string[]>();
+  for (const c of corporaciones) {
+    corp.set(c.grupo, c.nombre);
+    corps.set(c.nombre, [...(corps.get(c.nombre) ?? []), c.grupo]);
+  }
+  return { lineas, nombres, alias, filas, desde: lineas[0]?.fecha ?? null, hasta: lineas.at(-1)?.fecha ?? null, corp, corps };
 }
 
 const VACIAS = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'y', 'e', '&', 's', 'a', 'c', 'l', 'r', 'sac', 'saa', 'srl', 'eirl', 'sa']);
@@ -108,8 +117,46 @@ export function resolver(b: Base, texto: unknown): string[] {
     });
     if (ok || norm(g) === q) out.push(g);
   }
+  // Un grupo empresarial (p. ej. «EY», «Breca») trae todas sus razones sociales. Si se nombra una razón social del grupo
+  // («Minsur»), se responde solo por ella.
+  for (const [nombre, gs] of b.corps) if (norm(nombre) === q) return [...gs];
   return out;
 }
+/** Grupos empresariales: lista y alta/baja desde el bot («/grupo Breca = Centria, Minsur»). */
+export async function grupos(env: Env, texto: string): Promise<string> {
+  const lista = async () => {
+    const r = await env.DB.prepare('SELECT nombre, grupo FROM ar_corporacion ORDER BY nombre').all<{ nombre: string; grupo: string }>();
+    if (!r.results.length) return 'Aún no hay grupos empresariales. Ejemplo: /grupo Breca = Centria, Minsur, Corporación Breca';
+    const b = await cargarBase(env);
+    const por = new Map<string, string[]>();
+    for (const x of r.results) por.set(x.nombre, [...(por.get(x.nombre) ?? []), b.nombres.get(x.grupo) ?? x.grupo]);
+    return ['Grupos empresariales (sus facturas se suman al preguntar por el grupo):', ...[...por].map(([n, gs]) => `• ${n}: ${gs.join('; ')}`)].join('\n');
+  };
+  const t = texto.trim();
+  if (!t) return lista();
+  const quitar = t.match(/^quitar\s+(.+?)\s*:\s*(.+)$/i);
+  const alta = t.match(/^(.+?)\s*=\s*(.+)$/);
+  if (!quitar && !alta) return 'Formato: «/grupo Breca = Centria, Minsur» para agregar, «/grupo quitar Breca: Minsur» para quitar, «/grupo» para ver la lista.';
+  const [nombre, miembros] = quitar ? [quitar[1].trim(), quitar[2]] : [alta![1].trim(), alta![2]];
+  if (nombre.length < 2 || nombre.length > 60) return 'El nombre del grupo debe tener entre 2 y 60 caracteres.';
+  const b = await cargarBase(env);
+  const hechos: string[] = [],
+    dudas: string[] = [];
+  for (const m of miembros.split(/[,;]| y /).map((x) => x.trim()).filter(Boolean)) {
+    const gs = resolver({ ...b, corps: new Map() }, m);
+    if (gs.length !== 1) {
+      dudas.push(gs.length ? `«${m}» coincide con ${gs.length}: ${gs.slice(0, 4).map((g) => b.nombres.get(g)).join('; ')}` : `«${m}» no está en ARGOS`);
+      continue;
+    }
+    if (quitar) await env.DB.prepare('DELETE FROM ar_corporacion WHERE nombre = ? AND grupo = ?').bind(nombre, gs[0]).run();
+    else await env.DB.prepare('INSERT OR IGNORE INTO ar_corporacion (nombre, grupo, fuente, creado) VALUES (?,?,?,?)').bind(nombre, gs[0], 'bot de ARGOS', new Date().toISOString()).run();
+    hechos.push(b.nombres.get(gs[0]) ?? gs[0]);
+  }
+  return [hechos.length ? `${quitar ? 'Quité de' : 'Agregué a'} ${nombre}: ${hechos.join('; ')}.` : '', dudas.length ? `Sin cambios: ${dudas.join('. ')}. Escribe una parte más precisa del nombre o el RUC.` : ''].filter(Boolean).join('\n');
+}
+
+/** Nombre con el que se reporta una organización: su grupo empresarial si lo tiene. */
+const marca = (b: Base, g: string) => b.corp.get(g) ?? b.nombres.get(g) ?? g;
 
 function filtrar(b: Base, a: Record<string, unknown>) {
   let l = b.lineas;
@@ -177,6 +224,8 @@ export function ejecutar(b: Base, c: Consulta, hoy: string): { datos: Record<str
       datos: {
         consulta: 'facturas',
         empresas: grupos?.map((g) => b.nombres.get(g)),
+        grupo_empresarial: grupos?.length ? [...new Set(grupos.map((g) => b.corp.get(g)).filter(Boolean))] : undefined,
+        por_razon_social: grupos && grupos.length > 1 ? Object.fromEntries(grupos.map((g) => [b.nombres.get(g), S(l.filter((x) => x.grupo === g).reduce((s2, x) => s2 + x.soles, 0))])) : undefined,
         ...(contexto ? { sin_facturas_en_el_periodo: true, contexto } : {}),
         facturas: l.length,
         total_soles_sin_igv: S(l.reduce((s, x) => s + x.soles, 0)),
@@ -190,13 +239,18 @@ export function ejecutar(b: Base, c: Consulta, hoy: string): { datos: Record<str
     const metrica = ['facturado', 'anios', 'anios_seguidos', 'facturas'].includes(String(a.metrica)) ? String(a.metrica) : 'facturado';
     const { l } = filtrar(b, { ...a, empresa: undefined });
     const g = new Map<string, Linea[]>();
-    for (const x of l) (g.get(x.grupo) ?? g.set(x.grupo, []).get(x.grupo)!).push(x);
+    // Los grupos empresariales cuentan como una sola organización (todas sus razones sociales juntas).
+    for (const x of l) {
+      const k = b.corp.has(x.grupo) ? `corp:${b.corp.get(x.grupo)}` : x.grupo;
+      (g.get(k) ?? g.set(k, []).get(k)!).push(x);
+    }
     const filas = [...g.entries()].map(([grupo, ls]) => {
       const anios = [...new Set(ls.map((x) => anioDe(x.fecha)))].sort();
       const sg = seguidos(anios);
       return {
         grupo,
-        empresa: b.nombres.get(grupo),
+        empresa: grupo.startsWith('corp:') ? grupo.slice(5) : b.nombres.get(grupo),
+        ...(grupo.startsWith('corp:') ? { razones_sociales: [...new Set(ls.map((x) => b.nombres.get(x.grupo)))] } : {}),
         total_soles_sin_igv: S(ls.reduce((s, x) => s + x.soles, 0)),
         facturas: ls.length,
         anios_con_facturas: anios.length,
@@ -214,12 +268,19 @@ export function ejecutar(b: Base, c: Consulta, hoy: string): { datos: Record<str
     const grupos = resolver(b, a.empresa);
     if (!grupos.length) return { datos: { error: `No encontré la empresa «${a.empresa}» en ARGOS.` }, facturas: [] };
     if (grupos.length > 4) return { datos: { error: `«${a.empresa}» coincide con ${grupos.length} empresas; sé más específico.`, opciones: grupos.slice(0, 8).map((g) => b.nombres.get(g)) }, facturas: [] };
-    const fichas = grupos.map((g) => {
-      const ls = b.lineas.filter((x) => x.grupo === g);
+    // Si todas son de un mismo grupo empresarial, se da una sola ficha (con el detalle por razón social).
+    const unidad = new Map<string, string[]>();
+    for (const g of grupos) {
+      const k = marca(b, g);
+      unidad.set(k, [...(unidad.get(k) ?? []), g]);
+    }
+    const fichas = [...unidad.entries()].map(([nombre, gs]) => {
+      const ls = b.lineas.filter((x) => gs.includes(x.grupo));
       const anios = [...new Set(ls.map((x) => anioDe(x.fecha)))].sort();
       const sg = seguidos(anios);
       return {
-        empresa: b.nombres.get(g),
+        empresa: nombre,
+        ...(gs.length > 1 ? { por_razon_social: Object.fromEntries(gs.map((g) => [b.nombres.get(g), S(ls.filter((x) => x.grupo === g).reduce((s2, x) => s2 + x.soles, 0))])) } : {}),
         primera_factura: ls[0]?.fecha ?? null,
         ultima_factura: ls.at(-1) ? { id: ls.at(-1)!.id, fecha: ls.at(-1)!.fecha, soles_sin_igv: ls.at(-1)!.soles } : null,
         facturas: ls.length,
@@ -239,7 +300,7 @@ export function ejecutar(b: Base, c: Consulta, hoy: string): { datos: Record<str
     const este = de(y),
       antes = de(y - 1),
       previos = new Set(b.lineas.filter((x) => anioDe(x.fecha) < y - 1).map((x) => x.grupo));
-    const nom = (gs: string[]) => gs.map((g) => b.nombres.get(g)).sort();
+    const nom = (gs: string[]) => [...new Set(gs.map((g) => marca(b, g)))].sort();
     const dejaron = [...antes].filter((g) => !este.has(g));
     const nuevas = [...este].filter((g) => !antes.has(g) && !previos.has(g));
     const regresan = [...este].filter((g) => !antes.has(g) && previos.has(g));
@@ -328,6 +389,7 @@ export function promptPlan(pregunta: string, hoy: string, desde: string | null) 
     '- facturas {empresa?, anio?, mes?, desde?, hasta?, emisor?, orden?: "reciente"|"mayor"|"antigua", limite?}: lista y suma facturas.',
     '- ranking {metrica: "facturado"|"anios"|"anios_seguidos"|"facturas", anio?, desde_anio?, hasta_anio?, limite?}: qué empresas encabezan.',
     '- empresa {empresa}: ficha de una empresa (primera y última factura, total, por año, años seguidos).',
+    'Una marca puede facturar con varias razones sociales (grupo empresarial): ARGOS ya las junta; pasa el nombre tal como lo escribe el usuario.',
     '- cartera {anio}: empresas nuevas, que regresan y que dejaron de facturar ese año.',
     '- totales {anio?, desde_anio?, hasta_anio?, emisor?, mismo_corte?}: totales por año; mismo_corte compara cada año hasta la misma fecha.',
     'emisor: HIST (Centro de Altos Estudios), CC (Corporación CAENE), CEE (CAENE Educación Ejecutiva). «Auspicio» o «nos pagó/facturó» se responde con facturas.',
@@ -341,6 +403,7 @@ export function promptRedactar(pregunta: string, resultados: unknown, desde: str
     'STARK-ARGOS-PREGUNTA-RESPUESTA',
     'Responde en español, breve y directo (máximo 8 líneas), la pregunta usando SOLO estos resultados de ARGOS.',
     'Reglas: no inventes ni calcules cifras nuevas; copia los montos tal cual (en soles, sin IGV) y las fechas como DD/MM/AAAA. Si los resultados no alcanzan para responder, dilo.',
+    'Si hay grupo_empresarial o razones_sociales, explica por qué razón social facturó (p. ej. «EY, a través de su estudio X»).',
     'Nombra siempre la empresa de la que hablas. Si no hay facturas en el periodo pedido (sin_facturas_en_el_periodo), dilo así y da su contexto: la última factura y los años en que sí facturó.',
     `Los datos de ARGOS empiezan el ${desde ?? '—'}. Sin saludos ni despedidas. Texto plano, sin markdown.`,
     `Pregunta: ${pregunta}`,
@@ -349,11 +412,12 @@ export function promptRedactar(pregunta: string, resultados: unknown, desde: str
 }
 
 async function cargarBase(env: Env): Promise<Base> {
-  const [f, o] = await Promise.all([
+  const [f, o, c] = await Promise.all([
     env.DB.prepare('SELECT id, emisor, tipo, fecha, ruc, cliente, grupo, clase, moneda, total_c, igv_c, referencia, archivo_sha FROM ar_comprobante ORDER BY fecha, id').all<Fila>(),
     env.DB.prepare('SELECT grupo, nombre_comercial FROM ar_org').all<{ grupo: string; nombre_comercial: string | null }>(),
+    env.DB.prepare('SELECT nombre, grupo FROM ar_corporacion').all<{ nombre: string; grupo: string }>(),
   ]);
-  return armarBase(f.results, o.results);
+  return armarBase(f.results, o.results, c.results);
 }
 
 /** ¿Parece una pregunta (y no el nombre de una empresa)? */
