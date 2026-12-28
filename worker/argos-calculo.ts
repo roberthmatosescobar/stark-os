@@ -34,6 +34,8 @@ export const EMISORES: Record<Emisor, { ruc: string; razon: string; activa: bool
 export const TC_INFORME = 3471;
 /** Umbral de cartera: S/ 3,000.00 (en céntimos). */
 export const UMBRAL_CARTERA_C = 300_000;
+/** Cartera: solo empresas (RUC 20), nunca personas naturales (RUC 10). */
+export const esEmpresa = (ruc: string) => ruc.startsWith('20');
 
 /** «94400.00» → 9440000. Solo acepta números con hasta 2 decimales: nada de redondeos ocultos. */
 export function aCentimos(s: unknown): number | null {
@@ -165,7 +167,7 @@ export function calcular(comps: Comprobante[], corte = '9999-12-31', tc = TC_INF
   }
   const cartera: Record<number, string[]> = {};
   for (const [y, a] of anios) {
-    cartera[y] = [...grupos.values()].filter((g) => g.clase === 'organizacion' && (g.anios[y] ?? 0) > UMBRAL_CARTERA_C * 1000).map((g) => g.grupo);
+    cartera[y] = [...grupos.values()].filter((g) => g.clase === 'organizacion' && g.rucs.some(esEmpresa) && (g.anios[y] ?? 0) > UMBRAL_CARTERA_C * 1000).map((g) => g.grupo);
     a.cartera = cartera[y].length;
   }
   const lista = [...anios.values()].sort((a, b) => a.anio - b.anio);
