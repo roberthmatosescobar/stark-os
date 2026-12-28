@@ -276,7 +276,12 @@ export function ejecutar(b: Base, c: Consulta, hoy: string): { datos: Record<str
     });
     const clave = { facturado: 'total_soles_sin_igv', anios: 'anios_con_facturas', anios_seguidos: 'anios_seguidos', facturas: 'facturas' }[metrica] as 'facturas';
     filas.sort((x, y) => (y[clave] as number) - (x[clave] as number) || y.total_soles_sin_igv - x.total_soles_sin_igv);
-    return { datos: { consulta: 'ranking', metrica, empresas: filas.length, top: filas.slice(0, lim).map(({ grupo, ...r }) => r) }, facturas: [] };
+    // Empates en el primer lugar: se nombran todos (el orden por monto no es un desempate que deba ocultarse).
+    const empatados = filas.filter((f) => f[clave] === filas[0]?.[clave]).map((f) => f.empresa);
+    return {
+      datos: { consulta: 'ranking', metrica, empresas: filas.length, ...(empatados.length > 1 ? { empatados_en_primer_lugar: empatados } : {}), top: filas.slice(0, lim).map(({ grupo, ...r }) => r) },
+      facturas: [],
+    };
   }
   if (c.h === 'empresa') {
     const grupos = resolver(b, a.empresa);
@@ -375,6 +380,7 @@ export function textoArgos(resultados: Record<string, unknown>[]): string {
     if (r.error) out.push(r.error);
     else if (r.consulta === 'ranking')
       out.push(
+        ...(r.empatados_en_primer_lugar ? [`Empatados en el primer lugar: ${r.empatados_en_primer_lugar.join(' y ')}.`] : []),
         `Ranking por ${({ facturado: 'monto facturado', anios: 'años con facturas', anios_seguidos: 'años seguidos', facturas: 'número de facturas' } as any)[r.metrica]}:`,
         ...r.top.map((t: any, i: number) => `${i + 1}. ${t.empresa}: ${r.metrica === 'facturado' ? sol(t.total_soles_sin_igv) : r.metrica === 'facturas' ? `${t.facturas} facturas` : r.metrica === 'anios_seguidos' ? `${t.anios_seguidos} años seguidos (${t.racha})` : `${t.anios_con_facturas} años (${t.anios.join(', ')})`}`),
       );
@@ -426,6 +432,7 @@ export function promptRedactar(pregunta: string, resultados: unknown, desde: str
     'Responde en español, breve y directo (máximo 8 líneas), la pregunta usando SOLO estos resultados de ARGOS.',
     'Reglas: no inventes ni calcules cifras nuevas; copia los montos tal cual (sin IGV) y las fechas como DD/MM/AAAA. Si los resultados no alcanzan para responder, dilo.',
     'Montos en dólares: si hay dolares_sin_igv, total_dolares_sin_igv o dolares_por_anio, da primero el monto en US$ y luego su equivalente en soles entre paréntesis, p. ej. «US$ 20,000.00 (S/ 69,420.00 al tipo de cambio del informe, 3.471)». Escribe S/ y US$ con dos decimales.',
+    'Si hay empatados_en_primer_lugar, di que están empatados y nómbralos a todos; no elijas uno.',
     'Si hay grupo_empresarial o razones_sociales, explica por qué razón social facturó (p. ej. «EY, a través de su estudio X»).',
     'Nombra siempre la empresa de la que hablas. Si no hay facturas en el periodo pedido (sin_facturas_en_el_periodo), dilo así y da su contexto: la última factura y los años en que sí facturó.',
     `Los datos de ARGOS empiezan el ${desde ?? '—'}. Sin saludos ni despedidas. Texto plano, sin markdown.`,
