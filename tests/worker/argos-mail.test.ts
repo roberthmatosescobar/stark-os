@@ -248,6 +248,8 @@ describe('ARGOS Mail (API del lector)', () => {
     expect(s.sin_respuesta.map((x: any) => [x.asunto, x.responsables, x.nombre])).toEqual([['Orden de compra 4600000001', ['Socio Dos'], 'Empresa Sintética S.A.']]);
     expect(s.compromisos.map((x: any) => [x.descripcion, x.responsable, x.nivel])).toEqual([['Pedir la OC sintética', 'Socio Dos', 'critico']]);
     expect(s.por_responsable['Socio Dos']).toEqual({ atrasados: 0, criticos: 1, por_vencer: 0, sin_respuesta: 1 });
+    // Cada buzón leído aparece con su último correo, tenga o no pendientes.
+    expect(s.buzones['Socio Dos'].ultimo.slice(0, 10)).toBe('2026-12-01');
     // Atendido fuera del correo (WhatsApp): pide una nota, sale de la lista y queda registrado; se puede deshacer.
     const p = s.sin_respuesta[0];
     const marcar = (b: unknown) => fetch(`${server.url}/api/private/argos/seguimiento/atendido`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: server.url, Cookie: cookie }, body: JSON.stringify(b) });

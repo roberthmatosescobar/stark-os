@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 // @ts-expect-error módulo JS de pruebas
 import { startServer, TEST_ARGOS_BOT_TOKEN, TEST_ARGOS_CHAT } from '../server.mjs';
-import { armarBase, cifrasOk, ejecutar, esPregunta, resolver, textoArgos } from '../../worker/argos-preguntas';
+import { armarBase, cifrasOk, ejecutar, esPregunta, formatoMontos, resolver, textoArgos } from '../../worker/argos-preguntas';
 
 const f = (id: string, fecha: string, grupo: string, cliente: string, base: number, extra: Partial<any> = {}) => ({
   id, emisor: id.split('-')[0], tipo: 'FE', fecha, ruc: '20' + grupo.padStart(9, '0'), cliente, grupo, clase: 'organizacion', moneda: 'PEN', total_c: Math.round(base * 118), igv_c: Math.round(base * 18), referencia: null, archivo_sha: null, ...extra,
@@ -89,13 +89,14 @@ describe('Motor de consultas (puro)', () => {
     expect(d.pagado_por_mes).toEqual({ '2023-06': { PEN: 6146 } });
     expect(d.facturas_sin_evidencia_de_pago.map((f: any) => f.id)).toEqual(['CC-E001-5']);
     expect(textoArgos([d])).toContain('Sin evidencia de pago: CC-E001-5 (no significa que no se pagó)');
-    expect(textoArgos([d])).toContain('Evidencia de pago disponible en ARGOS: 1 de 2 facturas.');
+    expect(textoArgos([d])).toContain('Evidencia de pago en ARGOS: 1 de sus 2 facturas.');
     expect(r.facturas.map((f) => f.id)).toEqual(['CC-E001-4']);
   });
   it('solo deja pasar respuestas cuyas cifras salen de los datos', () => {
     const datos = [{ total_soles_sin_igv: 437500, fecha: '2026-12-10', anios_seguidos: 7 }];
     expect(cifrasOk('Hunt facturó S/ 437,500.00; la última fue el 10/12/2026 y lleva 7 años.', datos, '')).toBe(true);
     expect(cifrasOk('Hunt facturó S/ 450,000.00.', datos, '')).toBe(false);
+    expect(formatoMontos('Factura por S/ 118000.00 y otra por 35,400.00 PEN; US$20000 el 10/12/2026.')).toBe('Factura por S/ 118,000.00 y otra por S/ 35,400.00; US$ 20,000.00 el 10/12/2026.');
   });
   it('distingue una pregunta del nombre de una empresa', () => {
     expect(esPregunta('Jarvis tengo una consulta que empresa ha sido la que más años viene auspiciándonos?')).toBe(true);

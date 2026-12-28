@@ -134,7 +134,18 @@ export async function seguimiento(env: Env, hoy = hoyLima()) {
     else x.por_vencer++;
   }
   for (const p of pendientes) for (const r of p.responsables) de(r).sin_respuesta++;
-  return { hoy, compromisos, sin_respuesta: pendientes, por_responsable: por, corrida: corrida ?? null, atendidos: atendidos.slice(0, 20) };
+  // Todos los buzones que ARGOS lee, aunque no tengan pendientes: así se ve que cada socio está cubierto.
+  const desde30 = new Date(Date.parse(hoy) - 30 * 864e5).toISOString();
+  const bz: Record<string, { ultimo: string; recibidos_30d: number; enviados_30d: number }> = {};
+  for (const c of correos.results) {
+    if (!c.responsable) continue;
+    const x = (bz[c.responsable] ??= { ultimo: '', recibidos_30d: 0, enviados_30d: 0 });
+    if (c.fecha > x.ultimo) x.ultimo = c.fecha;
+    if (c.fecha < desde30) continue;
+    if (c.direccion === 'saliente') x.enviados_30d++;
+    else x.recibidos_30d++;
+  }
+  return { hoy, compromisos, sin_respuesta: pendientes, por_responsable: por, buzones: bz, corrida: corrida ?? null, atendidos: atendidos.slice(0, 20) };
 }
 
 async function resumen(env: Env) {

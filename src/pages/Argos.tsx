@@ -332,7 +332,7 @@ function Seguimiento() {
   }, []);
   useEffect(cargar, [cargar]);
   if (!s) return <PorConfirmar alCambiar={cargar} />;
-  const nombres = Object.keys(s.por_responsable).sort();
+  const nombres = [...new Set([...Object.keys(s.por_responsable), ...Object.keys(s.buzones ?? {})])].sort((a, b) => a.localeCompare(b, 'es'));
   return (
     <>
       <PorConfirmar alCambiar={cargar} />
@@ -346,7 +346,8 @@ function Seguimiento() {
       {nombres.length ? (
         <div className="mt-2 divide-y divide-white/10">
           {nombres.map((n) => {
-            const x = s.por_responsable[n];
+            const x = s.por_responsable[n] ?? { atrasados: 0, criticos: 0, por_vencer: 0, sin_respuesta: 0 };
+            const b = s.buzones?.[n];
             const comp = s.compromisos.filter((c) => c.responsable === n);
             const resp = s.sin_respuesta.filter((c) => c.responsables.includes(n));
             return (
@@ -356,9 +357,14 @@ function Seguimiento() {
                   <span className="text-[13px] text-muted">
                     {[x.criticos ? `${x.criticos} críticos` : '', x.atrasados ? `${x.atrasados} atrasados` : '', x.por_vencer ? `${x.por_vencer} por vencer` : '', x.sin_respuesta ? `${x.sin_respuesta} sin respuesta` : '']
                       .filter(Boolean)
-                      .join(' · ')}
+                      .join(' · ') || 'Al día'}
                   </span>
                 </summary>
+                {b ? (
+                  <p className="text-[13px] text-muted">
+                    Buzón leído: {b.recibidos_30d} recibidos y {b.enviados_30d} enviados en 30 días · último correo {fechaCorta(b.ultimo.slice(0, 10))}
+                  </p>
+                ) : null}
                 <ul className="pb-2 text-[14px]">
                   {comp.map((c) => (
                     <li key={c.id} className="py-1">
