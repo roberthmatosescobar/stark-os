@@ -61,7 +61,7 @@ describe('API', () => {
     const id = c.body.aviso?.id ?? c.body.id;
     expect((await llamar(`/api/private/avisos/${id}`, { method: 'PATCH', body: JSON.stringify({ frente: 'otro' }) })).status).toBe(400);
     await llamar(`/api/private/avisos/${id}/accion`, { method: 'POST', body: JSON.stringify({ accion: 'hecho' }) });
-    const hoy = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+    const hoy = new Date(server.ahora() - 5 * 3600e3).toISOString().slice(0, 10);
     const r = await llamar(`/api/private/revision?semana=${hoy}`);
     expect(r.body.brujula.frentes.find((f: any) => f.id === 'red').acciones).toBe(1);
     expect(Array.isArray(r.body.brujula.alertas)).toBe(true);
