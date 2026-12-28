@@ -2940,6 +2940,8 @@ function MapaConexiones() {
               onKeyDown={(e) => e.key === 'Enter' && setSel(activo ? null : l.id)}
               className="cursor-pointer"
             >
+              {/* Zona táctil de 44 px alrededor del punto y hacia su título (el punto solo mide 16 px). */}
+              <rect x={p.x - 22} y={p.y > 170 ? p.y - 22 : p.y - 30} width={44} height={52} fill="transparent" />
               <circle cx={p.x} cy={p.y} r={activo ? 11 : 8} fill={activo ? 'var(--color-accent)' : '#e8e1d2'} stroke="#111" strokeWidth={2} />
               <text x={p.x} y={p.y + (p.y > 170 ? 24 : -16)} textAnchor="middle" fontSize="10" fill="currentColor" className="fill-current">
                 {corto(l.titulo)}
