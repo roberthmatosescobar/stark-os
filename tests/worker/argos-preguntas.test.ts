@@ -36,9 +36,41 @@ describe('Motor de consultas (puro)', () => {
     expect(dos).toMatchObject({ facturas: 2, total_soles_sin_igv: 7500 }); // 5000 + 3000 − 500 de la nota
     const usd = ejecutar(b, { h: 'empresa', a: { empresa: 'SPP' } }, '2026-12-27').datos as any;
     expect(usd.fichas[0].total_soles_sin_igv).toBe(6942); // US$ 2,000 al tipo de cambio del informe
+    expect(usd.fichas[0]).toMatchObject({ total_dolares_sin_igv: 2000, dolares_por_anio: { '2025': 2000 } });
+    const fu = ejecutar(b, { h: 'facturas', a: { empresa: 'SPP' } }, '2026-12-27');
+    expect(textoArgos([fu.datos])).toContain('US$ 2,000.00 (S/ 6,942.00)');
+    expect(fu.facturas[0]).toMatchObject({ dolares: 2000, soles: 6942 });
     const c = ejecutar(b, { h: 'cartera', a: { anio: 2025 } }, '2026-12-27').datos as any;
     expect(c).toMatchObject({ nuevas: ['SPP'], regresan: ['Empresa Sintética Dos S.A.C.'], dejaron_de_facturar: [] });
     expect(textoArgos([r])).toContain('3 años seguidos (2021-2023)');
+    // Sin facturas en el año pedido: nombra la empresa y da su última factura.
+    const vacio = ejecutar(b, { h: 'facturas', a: { empresa: 'sintetica uno', anio: 2026 } }, '2026-12-27').datos as any;
+    expect(vacio).toMatchObject({ facturas: 0, sin_facturas_en_el_periodo: true });
+    expect(textoArgos([vacio])).toContain('Empresa Sintética Uno S.A.: sin facturas en ese periodo. Su última factura fue la CC-E001-3 del 01/03/2023');
+    // Una factura anulada por completo con nota de crédito no se cuenta.
+    const anulada = armarBase([...filas, f('CC-E001-20', '2025-08-01', '2', 'Empresa Sintética Dos S.A.C.', 100), { ...f('CC-E001-21', '2025-08-02', '2', 'Empresa Sintética Dos S.A.C.', 100), tipo: 'NC', referencia: 'CC-E001-20' }] as any[]);
+    expect((ejecutar(anulada, { h: 'facturas', a: { empresa: 'sintetica dos' } }, '2026-12-27').datos as any).facturas).toBe(2);
+  });
+  it('grupos empresariales: la marca suma sus razones sociales; una razón social responde sola', () => {
+    const fs = [
+      f('CC-E001-30', '2019-04-01', '30', 'Consultora Sintética Asesores', 1000),
+      f('CC-E001-31', '2020-04-01', '31', 'Consultora Sintética Consultores', 1000),
+      f('CC-E001-32', '2021-04-01', '32', 'Estudio Jurídico Prueba & Asociados', 2000),
+      f('CC-E001-33', '2022-04-01', '32', 'Estudio Jurídico Prueba & Asociados', 2000),
+      f('CC-E001-34', '2022-05-01', '40', 'Otra Empresa Sintética', 9000),
+      f('CC-E001-35', '2023-05-01', '40', 'Otra Empresa Sintética', 9000),
+    ] as any[];
+    const g = armarBase(fs, [], [{ nombre: 'CS', grupo: '30' }, { nombre: 'CS', grupo: '31' }, { nombre: 'CS', grupo: '32' }]);
+    expect(resolver(g, 'CS').sort()).toEqual(['30', '31', '32']);
+    expect(resolver(g, 'estudio juridico')).toEqual(['32']); // la razón social sola
+    const r = ejecutar(g, { h: 'ranking', a: { metrica: 'anios_seguidos' } }, '2026-12-27').datos as any;
+    expect(r.top[0]).toMatchObject({ empresa: 'CS', anios_seguidos: 4, racha: '2019-2022' });
+    const ficha = ejecutar(g, { h: 'empresa', a: { empresa: 'CS' } }, '2026-12-27').datos as any;
+    expect(ficha.fichas).toHaveLength(1);
+    expect(ficha.fichas[0]).toMatchObject({ empresa: 'CS', total_soles_sin_igv: 6000, primera_factura: '2019-04-01' });
+    expect(Object.keys(ficha.fichas[0].por_razon_social)).toHaveLength(3);
+    const solo = ejecutar(g, { h: 'facturas', a: { empresa: 'estudio juridico', anio: 2022 } }, '2026-12-27').datos as any;
+    expect(solo).toMatchObject({ facturas: 1, total_soles_sin_igv: 2000 });
   });
   it('solo deja pasar respuestas cuyas cifras salen de los datos', () => {
     const datos = [{ total_soles_sin_igv: 437500, fecha: '2026-12-10', anios_seguidos: 7 }];
@@ -87,6 +119,18 @@ describe('Preguntas libres (STARK OS y bot de ARGOS)', () => {
   it('lo que aún no maneja (pagos) lo dice en lugar de adivinar', async () => {
     const r = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: '¿Cuándo nos pagó Sintética Dos?' }) });
     expect(r.body.texto).toContain('entrega 2');
+  });
+  it('el bot arma grupos empresariales con «/grupo»', async () => {
+    const antes = delBot().length;
+    await bot('/grupo Marca Sintética = Sintética Uno, Sintética Dos');
+    await bot('/grupo');
+    const m = delBot().slice(antes).map((x: any) => x.cuerpo.text);
+    expect(m[0]).toContain('Agregué a Marca Sintética: Empresa Sintética Uno S.A.; Empresa Sintética Dos S.A.C.');
+    expect(m[1]).toContain('• Marca Sintética: ');
+    const r = await priv('/api/private/argos/pregunta', { method: 'POST', body: JSON.stringify({ pregunta: '¿Cuánto facturó Marca Sintética? INVENTA' }) });
+    expect(r.body.texto).toContain('S/ 7,000.00');
+    await bot('/grupo quitar Marca Sintética: Sintética Dos');
+    expect(delBot().at(-1).cuerpo.text).toContain('Quité de Marca Sintética: Empresa Sintética Dos S.A.C.');
   });
   it('el bot trata las preguntas como preguntas (no como nombres de empresa)', async () => {
     const antes = delBot().length;

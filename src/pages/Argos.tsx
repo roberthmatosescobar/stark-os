@@ -484,7 +484,7 @@ function Vigencia({ f }: { f: NonNullable<ResumenArgos['frescura']> }) {
 /** 0.71 Preguntas libres: ARGOS responde con sus datos (Gemini solo entiende y redacta) y adjunta las facturas citadas. */
 interface RespuestaArgos {
   texto: string;
-  facturas: { id: string; fecha: string; empresa: string; soles: number; sha: string | null }[];
+  facturas: { id: string; fecha: string; empresa: string; soles: number; dolares?: number; sha: string | null }[];
   fuente: 'gemini' | 'argos';
 }
 function Compartir({ sha, nombre }: { sha: string; nombre: string }) {
@@ -540,7 +540,7 @@ function Preguntar() {
         }}
       >
         <input
-          className="min-h-11 min-w-0 flex-1 rounded-lg border border-white/15 bg-black/20 px-3 text-[15px]"
+          className="min-h-11 min-w-0 flex-1 rounded-lg border border-white/15 bg-black/20 px-3 text-[16px]"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           maxLength={500}
@@ -563,7 +563,7 @@ function Preguntar() {
               {r.facturas.map((f) => (
                 <li key={f.id} className="text-[14px]">
                   <span className="block">
-                    {f.id} · {fechaCorta(f.fecha)} · {dinero(f.soles)}
+                    {f.id} · {fechaCorta(f.fecha)} · {f.dolares ? `${dinero(f.dolares, 'USD')} (${dinero(f.soles)})` : dinero(f.soles)}
                   </span>
                   {f.sha ? (
                     <span className="mt-1 flex flex-wrap items-center gap-2">
