@@ -79,6 +79,7 @@ jobs:
             const t = require("fs").readFileSync("consumo.json", "utf8"); const i = t.indexOf("[");
             const l = i < 0 ? [] : JSON.parse(t.slice(i));
             const oculto = (q) => String(q || "").replace(/\x27(?:[^\x27]|\x27\x27)*\x27/g, "?").replace(/\s+/g, " ").slice(0, 260);
+            console.log("Campos:", Object.keys(l[0] || {}).join(", "));
             for (const x of l) console.log(`${x.totalRowsRead ?? x.sum?.rowsRead ?? "?"} filas · ${x.numberOfTimesRun ?? x.count ?? "?"} veces · ${oculto(x.query)}`);
           ' || true
       - name: Migraciones
