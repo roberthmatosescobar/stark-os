@@ -1,6 +1,15 @@
 {
  "ediciones": [
   {
+   "id": "2026-12-30-0500",
+   "fechaLima": "2026-12-30",
+   "slot": "0500",
+   "nombre": "Panorama ejecutivo",
+   "generado": "2026-12-30T09:53:23.861Z",
+   "articulos": 150,
+   "ruta": "2026/12/30/0500.json"
+  },
+  {
    "id": "2026-12-29-2330",
    "fechaLima": "2026-12-29",
    "slot": "2330",
