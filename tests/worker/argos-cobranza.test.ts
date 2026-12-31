@@ -62,6 +62,10 @@ describe('Lectura de documentos (puro)', () => {
     expect(leerAviso('Se ha realizado el pago, gracias')).toBeNull();
     expect(leerAviso('Adjunto la factura E001-313')).toBeNull();
   });
+  it('conformidad de una factura negociable (FNE): pago programado con su fecha', () => {
+    const t = 'RE: CONFIRMACION DE FNE | GIRADOR: EMPRESA DEMO S.A.C. 20999999991\nEstimados, en atención a lo solicitado, les informo que se ha otorgado conformidad a la(s) factura(s) indicada(s).\nSOCIEDAD PROVEEDOR RUC NRO. DOCUMENTO MONEDA Monto FECHA DE PAGO CONFORME BENEFICIARIO\nCLIENTE DEMO EMPRESA DEMO S.A.C. 20999999991 01-E001-00000323 PEN 18,691.00 07.01.2027 SI BANCO DEMO';
+    expect(leerAviso(t)).toMatchObject({ programado: true, refs: [{ serie: 'E001', numero: 323 }], fecha: '2027-01-07' });
+  });
 });
 
 describe('Estado de cobro (puro)', () => {

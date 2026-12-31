@@ -21,7 +21,7 @@ import { guardarPartes, leerParte, leerPartes, PARTE } from './argos-almacen';
 import { decidirPropuesta, propuestos } from './argos-compromisos';
 import { frescura } from './argos-frescura';
 import { responder } from './argos-preguntas';
-import { cobranza, cobroDeGrupo, decidirCobro, procesarTexto, textosPendientes } from './argos-cobranza-db';
+import { cobranza, cobroDeGrupo, decidirCobro, procesarTexto, releerAvisosDeCorreo, textosPendientes } from './argos-cobranza-db';
 
 const iso = () => new Date().toISOString();
 const MAX_ARCHIVO = 25 * 1024 * 1024;
@@ -623,6 +623,10 @@ export async function rutasArgos(request: Request, env: Env, path: string): Prom
   if (sub === '/cobro' && m === 'POST') {
     const r = await decidirCobro(env, await cuerpo(), hoyLima());
     return 'error' in r ? error(400, 'invalid', 'private', String(r.error)) : ok(r);
+  }
+  if (sub === '/cobro/releer-correos' && m === 'POST') {
+    const d = Math.min(120, Math.max(1, Number((await cuerpo()).dias) || 60));
+    return ok(await releerAvisosDeCorreo(env, new Date(Date.now() - d * 86_400_000).toISOString()));
   }
   if (sub === '/textos/pendientes' && m === 'GET') return ok(await textosPendientes(env));
   if (sub === '/textos' && m === 'POST') return ok(await recibirTextos(env, await cuerpo()));
