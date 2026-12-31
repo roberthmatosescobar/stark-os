@@ -26,7 +26,9 @@ const ETIQUETAS = [
   ['hes', /\bHES\b|hoja\s+de\s+entrada|entrada\s+de\s+servicio/i],
   ['contrato', /\bcontrato|\badenda|\bconvenio/i],
   ['factura', /\bfactura|nota\s+de\s+cr[eé]dito|comprobante\s+electr/i],
-  ['pago', /\bconstancia\s+de\s+(pago|dep[oó]sito)|\babono\b|transferencia|\bdetracci[oó]n|\bpago\s+(realizado|efectuado|programado)/i],
+  ['pago', /\bconstancia\s+de\s+(pago|dep[oó]sito)|\babono\b|transferencia|\bdetracci[oó]n|\bpago\s+(realizado|efectuado|programado)|conformidad\s+a\s+la\s*\(?s?\)?\s+factura|confirmaci[oó]n\s+de\s+fne/i],
+  // Compras de pasajes y viajes: la confirmación de la reserva, los boletos o la tarjeta de embarque.
+  ['viaje', /booking.{0,20}confirmation|confirmaci[oó]n\s+de\s+(la\s+|tu\s+)?(reserva|compra)|reserva\s+confirmada|tarjeta\s+de\s+embarque|boarding\s+pass|n[uú]mero\s+de\s+(billete|boleto)|e-?ticket|referencia\s+de\s+reserva/i],
   ['propuesta', /\bpropuesta|\bcotizaci[oó]n|\bauspicio|\bpatrocinio/i],
   ['acta', /\bacta\s+de\s+conformidad|\bconformidad\s+de\s+servicio/i],
 ];
@@ -73,6 +75,8 @@ export function clasificar(m) {
   if (esCarpetaEmpresa(m.carpeta, m.env)) return { ...base, relevante: true, motivo: 'carpeta de empresa' };
   if (externos.length && !masivo) return { ...base, relevante: true, motivo: 'conversación con empresa' };
   if (et.length && (util.length || externos.length)) return { ...base, relevante: true, motivo: 'documento empresarial' };
+  // Una reserva o boleto enviado al correo de CAENE es la prueba de que esa compra ya se hizo, aunque venga de un remitente automático.
+  if (et.includes('viaje') && !esEnviados(m.carpeta, m.env)) return { ...base, relevante: true, motivo: 'compra de pasajes' };
   return { ...base, relevante: false, motivo: masivo ? 'masivo' : externos.length ? 'sin señales' : 'personal o interno' };
 }
 

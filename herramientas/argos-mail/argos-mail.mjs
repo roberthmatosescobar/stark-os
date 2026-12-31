@@ -31,6 +31,8 @@ const MAX_POR_CORREO = 4 * 60_000;
 const log = (...x) => console.log(new Date().toISOString().slice(11, 19), ...x);
 const estado = existsSync(ESTADO_F) ? JSON.parse(readFileSync(ESTADO_F, 'utf8')) : {};
 // La simulación nunca guarda estado: si no, la lectura real se saltaría lo que solo se simuló.
+// Versión de las reglas de clasificar.mjs: al subirla, se revisan otra vez los correos descartados recientes.
+const REGLAS = 2;
 const guardarEstado = () => (SIMULAR ? undefined : writeFileSync(ESTADO_F, JSON.stringify(estado)));
 // En simulación basta una muestra: los 40 más recientes de Entrada y Enviados, y 5 de cada carpeta de empresa.
 const muestra = (carpeta, env) => (carpeta === 'INBOX' || carpeta === env.sent_mailbox ? 40 : 5);
@@ -273,9 +275,14 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
   let relleno = Number(CONF.rellenoTexto ?? 300);
   const r = { carpetas: carpetas.length, revisados: 0, enviados: 0, personales: 0, adjuntos: 0, omitidos_grandes: 0 };
   for (const carpeta of carpetas) {
-    const hechos = new Set(st[carpeta] ?? []);
     const conocidos = await api('POST', '/api/argos-mail/conocidos', { buzon: correo, carpeta });
-    for (const u of conocidos.uids ?? []) hechos.add(u);
+    const enStark = new Set(conocidos.uids ?? []);
+    // Cuando mejoran las reglas, los correos recientes que se descartaron se vuelven a clasificar (los 300 más nuevos).
+    const previos = [...(st[carpeta] ?? [])].sort((a, b) => a - b);
+    const revisar = (st.__reglas ?? 1) < REGLAS && !SIMULAR ? new Set(previos.filter((u) => !enStark.has(u)).slice(-300)) : new Set();
+    const hechos = new Set(previos.filter((u) => !revisar.has(u)));
+    for (const u of enStark) hechos.add(u);
+    if (revisar.size) log(`  ${nombreCarpeta(carpeta)}: ${revisar.size} correos descartados se vuelven a revisar con las reglas nuevas`);
     if (args.has('--detalle')) log(`  leyendo ${nombreCarpeta(carpeta)}…`);
     const p1 = await listar(frame, carpeta, 1);
     const todos = new Set(p1.uids);
@@ -404,6 +411,8 @@ async function procesarBuzon(page, { correo, responsable, excluir = [] }) {
   corrida.buzones[correo] = r;
   // SUNAT a veces manda el ZIP y el PDF en correos separados: al final se enlazan los que quedaron sin PDF.
   if (!SIMULAR && (r.adjuntos || r.comprobantes)) await api('POST', '/api/argos-mail/comprobantes', { items: [] }).catch(() => null);
+  if (!SIMULAR) st.__reglas = REGLAS;
+  guardarEstado();
   log(`${correo}: revisados ${r.revisados}, empresariales ${r.enviados}, personales descartados ${r.personales}, adjuntos ${r.adjuntos}${r.aligeradas ? `, propuestas aligeradas ${r.aligeradas}` : ""}${r.comprobantes ? `, comprobantes desde XML ${r.comprobantes}` : ""}${r.saltados?.length ? `, saltados ${r.saltados.length}` : ""}`);
   return 'ok';
 }
@@ -444,6 +453,28 @@ async function respaldar(forzar = false) {
  * Baja un archivo de STARK OS trozo por trozo (cada pedido lee una sola fila en el servidor, así no se pasa del tiempo
  * de cálculo del plan gratuito) y comprueba su huella. Devuelve null si falta algo.
  */
+/** PDF que ya están en ARGOS pero sin su texto (de antes de que esta laptop los leyera): se bajan, se leen aquí y se envía solo el texto. */
+async function completarPdfPendientes(maximo = 150) {
+  let hechos = 0;
+  while (hechos < maximo) {
+    const p = await api('POST', '/api/argos-mail/pdf-pendientes', { limite: 20 }).catch(() => null);
+    const lista = p?.pendientes ?? [];
+    if (!lista.length) break;
+    const items = [];
+    for (const d of lista) {
+      const datos = await bajarArchivo(d.sha).catch(() => null);
+      // Dañado, protegido o que no se pudo bajar: queda leído sin texto para no repetirlo cada día.
+      const texto = datos ? await Promise.race([textoPdf(datos), pausa(30_000).then(() => null)]) : null;
+      items.push({ sha: d.sha, texto: texto ?? '' });
+      if (items.length === 10) await api('POST', '/api/argos-mail/texto', { items: items.splice(0) });
+    }
+    if (items.length) await api('POST', '/api/argos-mail/texto', { items });
+    hechos += lista.length;
+  }
+  if (hechos) log(`PDF pendientes: ${hechos} leídos en esta laptop.`);
+  return hechos;
+}
+
 async function bajarArchivo(sha) {
   const h = { Authorization: `Bearer ${CONF.token}` };
   const trozos = [];
@@ -662,6 +693,7 @@ async function main() {
   await reportar(final, corrida);
   log('Fin:', final, SIMULAR ? '(simulación: no se envió nada)' : '');
   if (!SIMULAR) {
+    await completarPdfPendientes().catch((e) => log('PDF pendientes: no se pudo terminar:', e?.message ?? e));
     await aligerarAntiguas().catch((e) => log('Propuestas: no se pudo terminar de aligerar:', e?.message ?? e));
     await respaldar(); // una vez por semana, después de leer
   }

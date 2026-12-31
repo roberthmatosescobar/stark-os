@@ -153,6 +153,22 @@ export async function procesarCuerpo(env: Env, correo: { id: string; grupo: stri
   return aplicarAviso(env, `${correo.asunto ?? ''}\n${cuerpo}`.slice(0, MAX_TEXTO), { sha: null, correo_id: correo.id, grupo: correo.grupo, fecha: correo.fecha, nombre: `correo «${(correo.asunto ?? '').slice(0, 60)}»` });
 }
 
+/** Vuelve a leer los avisos de pago escritos en correos ya guardados (cuando mejoran las reglas, p. ej. conformidades de FNE). */
+export async function releerAvisosDeCorreo(env: Env, desde: string) {
+  const filas = (
+    await env.DB.prepare(
+      `SELECT c.id, c.grupo, c.fecha, c.asunto, COALESCE(t.texto, c.extracto) AS texto FROM ar_correo c LEFT JOIN ar_correo_texto t ON t.correo_id = c.id
+       WHERE c.direccion = 'entrante' AND c.fecha >= ? AND (c.asunto LIKE '%FNE%' OR c.asunto LIKE '%conformidad%' OR c.asunto LIKE '%pago%' OR c.asunto LIKE '%abono%')
+       ORDER BY c.fecha DESC LIMIT 200`,
+    )
+      .bind(desde)
+      .all<{ id: string; grupo: string | null; fecha: string; asunto: string | null; texto: string | null }>()
+  ).results;
+  let cambios = 0;
+  for (const f of filas) if (f.texto) cambios += await procesarCuerpo(env, { id: f.id, grupo: f.grupo, fecha: new Date(f.fecha).toISOString(), asunto: f.asunto }, f.texto);
+  return { revisados: filas.length, cambios };
+}
+
 /** PDF guardados que aún no se han leído (facturas del paquete y adjuntos de correo). */
 export async function textosPendientes(env: Env, limite = 60) {
   const [lista, total] = await Promise.all([

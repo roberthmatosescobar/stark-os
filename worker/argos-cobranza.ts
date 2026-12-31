@@ -146,7 +146,9 @@ export type DatosAviso = {
 export function leerAviso(texto: string): DatosAviso | null {
   const t = plano(texto);
   if (/FACTURA\s+ELECTRONICA/i.test(t) && /Forma\s+de\s+pago/i.test(t)) return null; // la factura misma dice «pago», no es un aviso
-  const programado = /(programacion\s+de\s+pago|pago\s+programado|se\s+(?:realizara|programo|programara)|fecha\s+(?:programada|de\s+pago\s+programada))/i.test(t);
+  // Conformidad de una factura negociable (FNE): el cliente acepta la factura y fija la fecha en que la pagará (al banco).
+  const fne = /(otorgado\s+(?:la\s+)?conformidad|conformidad\s+a\s+la\s*\(?s?\)?\s+factura|confirmacion\s+de\s+fne)/i.test(t);
+  const programado = fne || /(programacion\s+de\s+pago|pago\s+programado|se\s+(?:realizara|programo|programara)|fecha\s+(?:programada|de\s+pago\s+programada))/i.test(t);
   const pagado = /(pago\s+(?:realizado|efectuado|ejecutado)|aviso\s+de\s+(?:pago|abono)|constancia\s+de\s+(?:pago|transferencia)|se\s+(?:ha\s+)?(?:realizado|efectuado|abonado|depositado)|abono\s+(?:realizado|en\s+cuenta)|transferencia\s+(?:realizada|exitosa|interbancaria)|hemos\s+(?:pagado|abonado|cancelado)|comprobante\s+de\s+pago\s+a\s+proveedores|pago\s+a\s+proveedores)/i.test(t);
   if (!pagado && !programado) return null;
   const refs = referencias(t);
@@ -154,7 +156,10 @@ export function leerAviso(texto: string): DatosAviso | null {
   const montos = [...t.matchAll(new RegExp(MONTO, 'g'))]
     .map((m) => ({ c: centimos(m[2]) ?? 0, moneda: monedaDe(m[1]) }))
     .filter((m) => m.c >= 1000); // menos de S/ 10 no es un pago de factura
-  const fecha = fechaIso(t.match(/Fecha(?:\s+(?:de|del))?\s+(?:pago|abono|operacion|transferencia|programada)\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i)?.[1]);
+  const fecha =
+    fechaIso(t.match(/Fecha(?:\s+(?:de|del))?\s+(?:pago|abono|operacion|transferencia|programada)\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i)?.[1]) ??
+    // En el cuadro de conformidad la fecha va en su columna, más abajo y con puntos: «FECHA DE PAGO … 07.01.2027».
+    (fne ? fechaIso(t.match(/Fecha\s+de\s+pago[\s\S]{0,600}?(\d{1,2})\.(\d{1,2})\.(\d{4})/i)?.slice(1, 4).join('/')) : null);
   const operacion = t.match(/N(?:u|ú)mero\s+de\s+operacion\s*:?\s*(\d{4,})/i)?.[1] ?? t.match(/Operacion\s*N?[°º.]?\s*:?\s*(\d{4,})/i)?.[1] ?? null;
   return { clase: 'aviso_pago', programado: programado && !pagado, refs, montos, fecha, operacion };
 }

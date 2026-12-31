@@ -125,7 +125,7 @@ const ACCION =
 const PUBLICIDAD = /cobra a |cobra en|descubre|webinar|\bdemo\b|oferta|descuento|promoci|suscr[ií]bete|reg[ií]strate|beneficio|[uú]ltimas? horas|[uú]ltimo d[ií]a|hasta agotar|aprovecha|cupos|cursos|inscr[ií]bete|matr[ií]cula|\bbecas?\b|\b\d{1,2} ?% (de )?(dscto|off)/i;
 const YA_PAGADO = /ha sido pagad|pago (realizado|confirmado|exitoso|recibido)|gracias por tu (pago|compra)|crea tu|evaluar tu viaje|c[oó]mo estuvo/i;
 /** Señales de que una compra ya se hizo: boletos emitidos, tarjeta de embarque, compra confirmada. */
-const COMPRADO = /ha sido pagad|pago (realizado|confirmado|exitoso|recibido)|gracias por tu (pago|compra)|ya compraste|compra (confirmada|exitosa|realizada)|confirmaci[oó]n de (tu |la )?(compra|reserva|pago)|tarjeta de embarque|boarding pass|check-?in|boletos? electr[oó]nicos?|e-?tickets?|itinerario|comprobante de pago/i;
+const COMPRADO = /ha sido pagad|pago (realizado|confirmado|exitoso|recibido)|gracias por tu (pago|compra)|ya compraste|compra (confirmada|exitosa|realizada)|confirmaci[oó]n de (tu |la )?(compra|reserva|pago)|tarjeta de embarque|boarding pass|check-?in|boletos? electr[oó]nicos?|e-?tickets?|itinerario|comprobante de pago|booking.{0,20}confirmation|reserva confirmada|referencia de reserva|n[uú]mero de (billete|boleto)|ticket number/i;
 const VACIAS = new Set(['para', 'compra', 'pago', 'enlace', 'link', 'disponible', 'boletos', 'boleto', 'pasajes', 'reserva', 'factura', 'caene', 'fwd', 'con', 'los', 'las', 'del']);
 /** Marcas de un pago (palabras en mayúsculas del asunto como «LATAM», y el nombre del dominio): sirven para cruzar la compra. */
 export function marcas(c: Pick<CorreoHilo, 'asunto' | 'dominio'>): string[] {
@@ -141,7 +141,7 @@ export function yaComprado(accion: Pick<CorreoHilo, 'asunto' | 'dominio' | 'fech
   if (!m.length) return false;
   return correos.some((c) => {
     if (c.fecha <= accion.fecha) return false;
-    const t = `${c.asunto ?? ''} ${(c.extracto ?? '').slice(0, 400)}`;
+    const t = `${c.asunto ?? ''} ${c.extracto ?? ''}`;
     if (!COMPRADO.test(t)) return false;
     const donde = `${(c.dominio ?? '').toLowerCase()} ${t.toLowerCase()}`;
     return m.some((w) => donde.includes(w));

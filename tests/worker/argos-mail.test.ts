@@ -171,6 +171,10 @@ describe('Clasificador del lector (puro)', () => {
   it('lo personal no sale; conversación con empresa sí; masivo solo si trae un documento', () => {
     const base = { carpeta: 'INBOX', env, para: ['socio.uno@caene.org.pe'], cc: [], texto: '', adjuntos: [], cabeceras: {} };
     expect(clasificar({ ...base, de: 'amigo@gmail.com', asunto: 'Cumpleaños el sábado' }).relevante).toBe(false);
+    // Una reserva de pasajes de un remitente automático sí entra: prueba que la compra se hizo.
+    expect(clasificar({ ...base, de: 'noreply@reservas.test', asunto: 'Booking/Listing Confirmation', texto: 'Referencia de reserva: ABC123', cabeceras: {} })).toMatchObject({ relevante: true, etiquetas: ['viaje'] });
+    expect(clasificar({ ...base, de: 'noreply@tienda.test', asunto: 'Ofertas de la semana', cabeceras: {} }).relevante).toBe(false);
+    expect(etiquetas('RE: CONFIRMACION DE FNE | se ha otorgado conformidad a la(s) factura(s)')).toContain('pago');
     expect(clasificar({ ...base, de: 'ana@empresa.test', asunto: 'Reunión de auspicio' })).toMatchObject({ relevante: true, direccion: 'entrante', etiquetas: ['propuesta'] });
     expect(clasificar({ ...base, de: 'news@tienda.test', asunto: 'Ofertas', cabeceras: { 'list-unsubscribe': '<x>' } }).relevante).toBe(false);
     expect(
