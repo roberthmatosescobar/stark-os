@@ -190,7 +190,7 @@ export function Reactor() {
 
       {aviso && (
         <div role="status" className="fixed inset-x-0 bottom-[calc(var(--nav-height)+var(--safe-bottom)+12px)] z-30 mx-auto flex max-w-xl items-center gap-4 px-4">
-          <div className="flex w-full items-center gap-4 rounded-2xl border border-white/10 bg-card px-4 py-4 shadow-lg">
+          <div className="flex w-full items-center gap-4 glass-flota rounded-2xl px-4 py-4">
             <span className="flex-1 text-cuerpo">{aviso.texto}</span>
             {aviso.deshacer && (
               <button

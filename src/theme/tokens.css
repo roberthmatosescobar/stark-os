@@ -37,7 +37,10 @@
 :root {
   color-scheme: dark;
   --acento-rgb: 200 169 106;
-  --vidrio: rgb(23 24 28 / 0.86);
+  --vidrio: rgb(23 24 28 / 0.78);
+  --vidrio-borde: rgb(255 255 255 / 0.08);
+  --vidrio-brillo: rgb(255 255 255 / 0.06);
+  --vidrio-sombra: 0 12px 40px rgb(0 0 0 / 0.35);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --nav-height: 70px;
@@ -129,10 +132,21 @@ body {
   to { transform: rotate(360deg); }
 }
 
+/* Diseño 2.0 · vidrio en capas: dos niveles como máximo (1: cabecera y barra; 2: lo que flota encima).
+   Translúcido con desenfoque y algo más de saturación, borde fino de luz y brillo en el filo superior.
+   El contraste del texto se mide en las pruebas (AA en modo oscuro y claro). */
 .glass {
   background: var(--vidrio);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(28px) saturate(1.5);
+  backdrop-filter: blur(28px) saturate(1.5);
+  box-shadow: inset 0 1px 0 var(--vidrio-brillo);
+}
+.glass-flota {
+  background: var(--vidrio);
+  -webkit-backdrop-filter: blur(28px) saturate(1.5);
+  backdrop-filter: blur(28px) saturate(1.5);
+  border: 1px solid var(--vidrio-borde);
+  box-shadow: inset 0 1px 0 var(--vidrio-brillo), var(--vidrio-sombra);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -161,7 +175,10 @@ body {
     --color-amber-100: #6b4300;
     --color-amber-200: #6b4300;
     --acento-rgb: 31 78 74;
-    --vidrio: rgb(255 255 255 / 0.88);
+    --vidrio: rgb(255 255 255 / 0.8);
+    --vidrio-borde: rgb(28 27 25 / 0.08);
+    --vidrio-brillo: rgb(255 255 255 / 0.7);
+    --vidrio-sombra: 0 12px 40px rgb(28 27 25 / 0.12);
     /* ARC en modo claro: los mismos tonos, más profundos para leerse sobre blanco (contraste ≥ 4,5:1). */
     --arc-personal: #1d6f52;
     --arc-estudios: #2b5aa0;

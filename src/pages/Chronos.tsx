@@ -123,7 +123,7 @@ function SeguirLeyendo({ libros }: { libros: Libro[] }) {
       <Link
         to={`${BASE_CHRONOS}?libro=${encodeURIComponent(l.id)}&leer=1`}
         aria-label={`Seguir leyendo ${l.titulo}`}
-        className="glass fixed inset-x-3 z-20 mx-auto flex max-w-xl items-center gap-4 rounded-2xl border border-white/10 p-2 pr-4 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+        className="glass-flota fixed inset-x-4 z-20 mx-auto flex max-w-xl items-center gap-4 rounded-2xl p-2 pr-4"
         style={{
           bottom: 'calc(var(--nav-height) + var(--safe-bottom) + 10px)',
         }}
