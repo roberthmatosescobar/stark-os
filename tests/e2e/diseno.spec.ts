@@ -16,3 +16,23 @@ test('360 × 740: Hoy sin desborde horizontal y cabecera sin solaparse', async (
   // Botones de la cabecera: al menos 44 × 44.
   expect(Math.min(buscar.width, buscar.height, espacio.width, espacio.height)).toBeGreaterThanOrEqual(44);
 });
+
+test.describe('luz ambiental', () => {
+  test.use({ colorScheme: 'light', viewport: { width: 428, height: 926 } });
+  test('automático: claro de día y oscuro de noche; se puede fijar en Tu espacio personal', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-31T10:00:00-05:00'));
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-tema', 'claro');
+    await page.clock.setFixedTime(new Date('2026-12-31T21:00:00-05:00'));
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-tema', 'oscuro');
+    await page.goto('/explorar');
+    const grupo = page.getByRole('radiogroup', { name: 'Tema de STARK OS' });
+    await grupo.getByRole('radio', { name: 'Claro' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-tema', 'claro');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-tema', 'claro');
+    await page.getByRole('radiogroup', { name: 'Tema de STARK OS' }).getByRole('radio', { name: 'Automático' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-tema', 'oscuro');
+  });
+});

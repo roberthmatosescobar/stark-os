@@ -1,7 +1,8 @@
 // Tu espacio personal (0.52): lo que es tuyo y no es parte de las tres metas del día. Productividad (ARC y Pomodoro),
 // tu semana, tus finanzas y tu perfil. Se abre desde Hoy y desde el ícono de perfil de la cabecera.
 // La formación pasó a Aprender y EXPO e ideas a Mostrar.
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { DIA_DESDE, NOCHE_DESDE, guardarPreferencia, preferencia, type PreferenciaTema } from '../lib/tema';
 import { Link } from '../lib/router';
 
 const tarjeta = 'block rounded-2xl border border-white/10 bg-surface p-4 hover:border-accent/50';
@@ -16,6 +17,38 @@ function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   );
 }
 
+const OPCIONES: { v: PreferenciaTema; t: string }[] = [
+  { v: 'auto', t: 'Automático' },
+  { v: 'claro', t: 'Claro' },
+  { v: 'oscuro', t: 'Oscuro' },
+];
+
+/** Diseño 2.0 · luz ambiental: automático (de noche, oscuro), o fijo en claro u oscuro. */
+function Apariencia() {
+  const [p, setP] = useState<PreferenciaTema>(preferencia);
+  return (
+    <div className={tarjeta}>
+      <div role="radiogroup" aria-label="Tema de STARK OS" className="grid grid-cols-3 gap-2">
+        {OPCIONES.map((o) => (
+          <button
+            key={o.v}
+            type="button"
+            role="radio"
+            aria-checked={p === o.v}
+            onClick={() => (guardarPreferencia(o.v), setP(o.v))}
+            className={`min-h-11 rounded-full text-cuerpo font-medium ${p === o.v ? 'bg-accent text-bg' : 'border border-white/15 text-ink'}`}
+          >
+            {o.t}
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-nota text-muted">
+        {p === 'auto' ? `Con tu iPhone en modo claro: claro de ${DIA_DESDE}:00 a ${NOCHE_DESDE}:00 y oscuro de noche. Con el modo oscuro, siempre oscuro.` : `Fijo en ${p}.`}
+      </p>
+    </div>
+  );
+}
+
 export function Personal() {
   return (
     <>
@@ -26,6 +59,10 @@ export function Personal() {
         <h1 className="mt-2 font-display text-cifra font-semibold leading-tight">Tu espacio personal</h1>
         <p className="mt-1 text-muted">Tus pendientes, tu semana, tus finanzas y tu perfil.</p>
       </header>
+
+      <Grupo titulo="Apariencia">
+        <Apariencia />
+      </Grupo>
 
       <Grupo titulo="Ritmo diario">
         <Link to="/explorar/ritmo" className={tarjeta}>

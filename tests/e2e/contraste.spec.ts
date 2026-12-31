@@ -56,6 +56,8 @@ async function fallas(page: Page) {
 for (const modo of ['dark', 'light'] as const) {
   test(`contraste AA en modo ${modo === 'dark' ? 'oscuro' : 'claro'}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: modo });
+    // El tema se fija para no depender de la hora (en automático, de noche siempre es oscuro).
+    await page.addInitScript((t) => localStorage.setItem('stark-tema', t), modo === 'dark' ? 'oscuro' : 'claro');
     const todas: string[] = [];
     let revisados = 0;
     for (const r of RUTAS) {
