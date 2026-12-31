@@ -89,7 +89,7 @@ export function BarraPomodoro({ uso, abrir }: { uso: UsoPomodoro; abrir: () => v
     <button
       type="button"
       onClick={abrir}
-      className="fixed bottom-[calc(var(--nav-height)+var(--safe-bottom)+24px)] left-4 right-[max(6rem,calc(50%-18rem+6rem))] z-30 mx-auto flex min-h-14 max-w-md items-center gap-4 rounded-2xl border border-white/15 bg-card/95 px-4 text-left shadow-xl backdrop-blur"
+      className="fixed bottom-[calc(var(--nav-height)+var(--safe-bottom)+24px)] left-4 right-[max(6rem,calc(50%-18rem+6rem))] z-30 mx-auto flex min-h-14 max-w-md items-center gap-4 glass-flota rounded-2xl px-4 text-left"
       style={{ boxShadow: `inset 4px 0 0 ${colorDe(p)}` }}
     >
       <span className="text-titulo" aria-hidden="true">
