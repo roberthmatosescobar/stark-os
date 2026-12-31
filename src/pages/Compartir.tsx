@@ -97,7 +97,7 @@ export function Compartir() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <h1 className="font-display text-[32px] font-bold leading-tight">Compartidos</h1>
+        <h1 className="font-display text-cifra font-semibold leading-tight">Compartidos</h1>
         <p className="mt-1 text-muted">Enlaces que guardas desde otras apps, con notas relacionadas del archivo. Solo tú los ves.</p>
       </header>
 
@@ -130,13 +130,13 @@ export function Compartir() {
               onChange={(e) => setEnlace(e.target.value)}
               placeholder="Pega un enlace https://…"
               autoComplete="off"
-              className="min-h-12 min-w-0 flex-1 rounded-2xl border border-white/15 bg-surface px-4 text-[17px] placeholder:text-muted/80 focus:border-accent focus:outline-none"
+              className="min-h-12 min-w-0 flex-1 rounded-2xl border border-white/15 bg-surface px-4 text-sub placeholder:text-muted/80 focus:border-accent focus:outline-none"
             />
             <button type="submit" disabled={ocupado || !enlace.trim()} className="min-h-12 rounded-2xl bg-accent px-5 font-semibold text-bg disabled:opacity-50">
               Guardar
             </button>
           </form>
-          <p role="status" aria-live="polite" className="mt-2 min-h-5 text-[14px] text-muted">
+          <p role="status" aria-live="polite" className="mt-2 min-h-5 text-cuerpo text-muted">
             {mensaje}
           </p>
 
@@ -146,11 +146,11 @@ export function Compartir() {
             <ul aria-label="Enlaces compartidos" className="mt-2 space-y-4">
               {lista.map((c) => (
                 <li key={c.id} className="rounded-2xl border border-white/10 bg-surface p-5">
-                  <p className="text-[12px] font-semibold uppercase tracking-wide text-accent">{c.medio}</p>
-                  <a href={c.url} target="_blank" rel="noopener noreferrer" className="mt-1 block font-display text-[19px] font-semibold leading-snug hover:underline">
+                  <p className="text-nota font-semibold uppercase tracking-wide text-accent">{c.medio}</p>
+                  <a href={c.url} target="_blank" rel="noopener noreferrer" className="mt-1 block font-display text-sub font-semibold leading-snug hover:underline">
                     {c.titulo ?? c.url}
                   </a>
-                  {c.descripcion && <p className="mt-2 text-[15px] leading-relaxed text-muted">{c.descripcion}</p>}
+                  {c.descripcion && <p className="mt-2 text-cuerpo leading-relaxed text-muted">{c.descripcion}</p>}
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button type="button" onClick={() => void analizar(c, 'claude')} className="min-h-11 rounded-full bg-accent px-4 font-semibold text-bg">
                       Analizar en Claude
@@ -172,7 +172,7 @@ export function Compartir() {
                   </div>
                   {c.relacionadas.length > 0 && (
                     <details className="mt-3">
-                      <summary className="min-h-11 cursor-pointer py-2 text-[15px] font-medium text-accent">Notas relacionadas en STARK OS ({c.relacionadas.length})</summary>
+                      <summary className="min-h-11 cursor-pointer py-2 text-cuerpo font-medium text-accent">Notas relacionadas en STARK OS ({c.relacionadas.length})</summary>
                       <div className="mt-2 space-y-3">
                         {c.relacionadas.map((a) => (
                           <FlipCard key={a.id} articulo={a} />
@@ -186,11 +186,11 @@ export function Compartir() {
           )}
 
           <section aria-labelledby="atajo" className="mt-8 rounded-2xl border border-white/10 bg-surface p-5">
-            <h2 id="atajo" className="font-display text-xl font-semibold">
+            <h2 id="atajo" className="font-display text-sub font-semibold">
               Crear el atajo «STARK OS» en tu iPhone
             </h2>
-            <p className="mt-1 text-[14px] text-muted">Se hace una sola vez (2 minutos). Luego aparece en el menú Compartir de cualquier app.</p>
-            <ol className="mt-3 list-decimal space-y-2 pl-5 text-[15px] leading-snug">
+            <p className="mt-1 text-cuerpo text-muted">Se hace una sola vez (2 minutos). Luego aparece en el menú Compartir de cualquier app.</p>
+            <ol className="mt-3 list-decimal space-y-2 pl-5 text-cuerpo leading-snug">
               <li>Abre la app Atajos y toca «+» para crear uno nuevo. Llámalo «STARK OS».</li>
               <li>Toca la «i» (detalles) y activa «Mostrar en hoja para compartir». En tipos, deja solo «URL» y «Texto».</li>
               <li>Agrega la acción «Codificar URL» y elige como entrada «Entrada del atajo».</li>
@@ -200,7 +200,7 @@ export function Compartir() {
               </li>
               <li>Agrega la acción «Abrir URLs» con ese texto. Listo.</li>
             </ol>
-            <p className="mt-3 text-[14px] text-muted">
+            <p className="mt-3 text-cuerpo text-muted">
               Prueba: en Safari, toca Compartir → STARK OS. Se abre Safari con esta bandeja y el enlace guardado. La primera vez, entra ahí también con tu passkey.
             </p>
           </section>

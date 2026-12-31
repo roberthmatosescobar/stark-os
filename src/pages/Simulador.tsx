@@ -7,10 +7,10 @@ import { aMono16k, aWav, formatoGrabacion } from '../lib/voz-audio';
 import { simuladorApi, type Criterio, type Sesion, type Simulador as Datos } from '../lib/simulador';
 
 const caja = 'mt-4 rounded-2xl border border-white/10 bg-surface p-4';
-const h2 = 'text-[12px] font-semibold uppercase tracking-[0.14em] text-muted';
-const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-3 py-2 text-[15px]';
-const boton = 'min-h-11 rounded-full bg-accent px-4 text-[15px] font-semibold text-bg disabled:opacity-60';
-const botonSec = 'min-h-10 rounded-full border border-white/15 px-3 text-[14px] disabled:opacity-60';
+const h2 = 'text-nota font-semibold uppercase tracking-[0.14em] text-muted';
+const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-3 py-2 text-cuerpo';
+const boton = 'min-h-11 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg disabled:opacity-60';
+const botonSec = 'min-h-10 rounded-full border border-white/15 px-3 text-cuerpo disabled:opacity-60';
 const ORIGEN = { radar: 'de tu radar', jarvis: 'de JARVIS', propia: 'tuya' } as const;
 const MAX_MS = 120_000;
 const msj = (e: unknown, d: string) => (e instanceof ApiError ? e.message : d);
@@ -38,14 +38,14 @@ export function Simulador() {
   return (
     <>
       <header className="pt-6">
-        <Link to="/mostrar" className="text-[14px] text-accent">
+        <Link to="/mostrar" className="text-cuerpo text-accent">
           ← Mostrar
         </Link>
-        <h1 className="mt-2 font-display text-[32px] font-semibold leading-tight">Simulador de preguntas</h1>
+        <h1 className="mt-2 font-display text-cifra font-semibold leading-tight">Simulador de preguntas</h1>
         <p className="mt-1 text-muted">Ensaya el turno de preguntas de tu charla con las preguntas más difíciles que te pueden hacer.</p>
       </header>
       {estado === 'sin_sesion' && (
-        <p className="mt-5 text-[15px] text-muted">
+        <p className="mt-5 text-cuerpo text-muted">
           El simulador es privado.{' '}
           <Link to="/perfil" className="text-accent">
             Entra con tu passkey
@@ -53,9 +53,9 @@ export function Simulador() {
           .
         </p>
       )}
-      {estado === 'error' && <p className="mt-5 text-[15px] text-muted">No se pudo cargar el simulador.</p>}
+      {estado === 'error' && <p className="mt-5 text-cuerpo text-muted">No se pudo cargar el simulador.</p>}
       {aviso && (
-        <p role="status" className="mt-3 text-[14px] text-accent">
+        <p role="status" className="mt-3 text-cuerpo text-accent">
           {aviso}
         </p>
       )}
@@ -86,7 +86,7 @@ export function Simulador() {
           {d.progreso.length > 0 && <Progreso d={d} />}
           {d.activa && (
             <details className={caja}>
-              <summary className="min-h-8 cursor-pointer text-[15px] font-medium">Otra charla</summary>
+              <summary className="min-h-8 cursor-pointer text-cuerpo font-medium">Otra charla</summary>
               <NuevaCharla ocupado={ocupado} hacer={hacer} />
               {d.charlas.filter((c) => !c.activa).map((c) => (
                 <button key={c.id} type="button" disabled={ocupado} onClick={() => void hacer(simuladorApi.editarCharla(c.id, { activa: true }), `Ahora ensayas «${c.titulo}».`)} className={`${botonSec} mt-2 block`}>
@@ -130,13 +130,13 @@ function Charla({ d, ocupado, hacer, empezar }: { d: Datos; ocupado: boolean; ha
     <>
       <section aria-label="Charla que ensayas" className={caja}>
         <h2 className={h2}>Ensayas</h2>
-        <p className="mt-1 text-[17px] font-semibold">{c.titulo}</p>
-        <p className="text-[13px] text-muted">Público: {c.publico}</p>
-        <p className="mt-1 text-[14px]">Mensaje central: {c.mensaje}</p>
+        <p className="mt-1 text-sub font-semibold">{c.titulo}</p>
+        <p className="text-nota text-muted">Público: {c.publico}</p>
+        <p className="mt-1 text-cuerpo">Mensaje central: {c.mensaje}</p>
         <button type="button" disabled={ocupado || d.banco.length < 3} onClick={empezar} className={`${boton} mt-3 w-full`}>
           Empezar sesión de 5 preguntas
         </button>
-        {d.banco.length < 3 && <p className="mt-2 text-[13px] text-muted">Necesitas al menos 3 preguntas en el banco.</p>}
+        {d.banco.length < 3 && <p className="mt-2 text-nota text-muted">Necesitas al menos 3 preguntas en el banco.</p>}
       </section>
       <section aria-label="Banco de preguntas" className={caja}>
         <h2 className={h2}>Banco de preguntas ({d.banco.length})</h2>
@@ -156,7 +156,7 @@ function Charla({ d, ocupado, hacer, empezar }: { d: Datos; ocupado: boolean; ha
             void hacer(simuladorApi.agregar(c.id, texto.trim()), 'Pregunta agregada.').then(() => setTexto(''));
           }}
         >
-          <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={400} aria-label="Nueva pregunta" placeholder="Escribe una pregunta difícil" className="min-h-10 w-0 flex-1 rounded-xl border border-white/15 bg-bg px-3 text-[15px]" />
+          <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={400} aria-label="Nueva pregunta" placeholder="Escribe una pregunta difícil" className="min-h-10 w-0 flex-1 rounded-xl border border-white/15 bg-bg px-3 text-cuerpo" />
           <button type="submit" disabled={ocupado || texto.trim().length < 10} className={botonSec}>
             Agregar
           </button>
@@ -165,14 +165,14 @@ function Charla({ d, ocupado, hacer, empezar }: { d: Datos; ocupado: boolean; ha
           {d.banco.map((p) => (
             <li key={p.id} className="flex items-start gap-2 py-2.5">
               <span className="flex-1">
-                <span className="text-[15px]">{p.texto}</span>
-                <span className="block text-[12px] text-muted">
+                <span className="text-cuerpo">{p.texto}</span>
+                <span className="block text-nota text-muted">
                   {ORIGEN[p.origen]}
                   {p.veces ? ` · respondida ${p.veces} ${p.veces === 1 ? 'vez' : 'veces'} · promedio ${p.promedio?.toFixed(1)}` : ' · aún sin responder'}
                   {p.promedio !== null && p.promedio < 2.5 ? ' · volverá en la próxima sesión' : ''}
                 </span>
               </span>
-              <button type="button" aria-label={`Quitar: ${p.texto}`} disabled={ocupado} onClick={() => void hacer(simuladorApi.borrar(p.id), 'Pregunta quitada.')} className="min-h-8 px-2 text-[13px] text-muted">
+              <button type="button" aria-label={`Quitar: ${p.texto}`} disabled={ocupado} onClick={() => void hacer(simuladorApi.borrar(p.id), 'Pregunta quitada.')} className="min-h-8 px-2 text-nota text-muted">
                 ✕
               </button>
             </li>
@@ -195,7 +195,7 @@ function Progreso({ d }: { d: Datos }) {
           const dif = d.progreso.length > 1 ? v - (primera.criterios[c.id] ?? 0) : 0;
           return (
             <li key={c.id}>
-              <div className="flex justify-between text-[14px]">
+              <div className="flex justify-between text-cuerpo">
                 <span>{c.nombre}</span>
                 <span className="text-muted">
                   {v.toFixed(1)} / 4{dif ? ` (${dif > 0 ? '+' : ''}${dif.toFixed(1)})` : ''}
@@ -282,16 +282,16 @@ function EnSesion({ sesion, d, setSesion, setAviso, terminar }: { sesion: Sesion
 
   return (
     <>
-      <p className="mt-4 text-[13px] text-muted">
+      <p className="mt-4 text-nota text-muted">
         Pregunta {Math.min(hechas + 1, sesion.preguntas.length)} de {sesion.preguntas.length}
       </p>
       {ultima && verEval && (
         <section aria-label="Evaluación de JARVIS" className={caja}>
           <div className="flex items-baseline justify-between">
             <h2 className={h2}>Evaluación de tu respuesta</h2>
-            <span className="font-display text-[22px] font-semibold text-accent">{ultima.total.toFixed(1)} / 4</span>
+            <span className="font-display text-titulo font-semibold text-accent">{ultima.total.toFixed(1)} / 4</span>
           </div>
-          <ul className="mt-2 space-y-1 text-[14px]">
+          <ul className="mt-2 space-y-1 text-cuerpo">
             {(Object.entries(ultima.puntajes) as [Criterio, number][]).map(([c, v]) => (
               <li key={c} className="flex justify-between">
                 <span>{nombre(c)}</span>
@@ -299,21 +299,21 @@ function EnSesion({ sesion, d, setSesion, setAviso, terminar }: { sesion: Sesion
               </li>
             ))}
           </ul>
-          {ultima.comentario && <p className="mt-2 text-[14px] text-muted">{ultima.comentario}</p>}
+          {ultima.comentario && <p className="mt-2 text-cuerpo text-muted">{ultima.comentario}</p>}
           {ultima.mejor && (
-            <div className="mt-2 rounded-xl border border-accent/30 bg-accent/5 p-3 text-[14px]">
-              <p className="text-[12px] font-semibold text-accent">Una versión mejor</p>
+            <div className="mt-2 rounded-xl border border-accent/30 bg-accent/5 p-3 text-cuerpo">
+              <p className="text-nota font-semibold text-accent">Una versión mejor</p>
               <p className="mt-1">{ultima.mejor}</p>
-              {ultima.mejor.includes('[dato a completar]') && <p className="mt-1 text-[12px] text-muted">Completa lo que está entre corchetes con un dato o caso real tuyo.</p>}
+              {ultima.mejor.includes('[dato a completar]') && <p className="mt-1 text-nota text-muted">Completa lo que está entre corchetes con un dato o caso real tuyo.</p>}
             </div>
           )}
-          {ultima.seguimiento && <p className="mt-2 text-[14px] italic">Repregunta del público: {ultima.seguimiento}</p>}
+          {ultima.seguimiento && <p className="mt-2 text-cuerpo italic">Repregunta del público: {ultima.seguimiento}</p>}
         </section>
       )}
       {pendiente ? (
         <section aria-label="Pregunta actual" className={caja}>
-          <p className="text-[18px] font-semibold leading-snug">{pendiente.texto}</p>
-          <p className="mt-1 text-[12px] text-muted">Pregunta {ORIGEN[pendiente.origen]}. Responde como lo harías frente al público.</p>
+          <p className="text-sub font-semibold leading-snug">{pendiente.texto}</p>
+          <p className="mt-1 text-nota text-muted">Pregunta {ORIGEN[pendiente.origen]}. Responde como lo harías frente al público.</p>
           <textarea value={texto} onChange={(e) => (setTexto(e.target.value), modo === 'voz' || setModo('texto'))} rows={5} maxLength={3000} aria-label="Tu respuesta" placeholder="Escribe tu respuesta o grábala" className={campo} />
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" onClick={() => void grabar()} disabled={ocupado} className={botonSec} aria-pressed={grabando}>
@@ -323,13 +323,13 @@ function EnSesion({ sesion, d, setSesion, setAviso, terminar }: { sesion: Sesion
               Enviar respuesta
             </button>
           </div>
-          <button type="button" disabled={ocupado} onClick={() => void terminar(sesion)} className="mt-3 text-[13px] text-muted underline">
+          <button type="button" disabled={ocupado} onClick={() => void terminar(sesion)} className="mt-3 text-nota text-muted underline">
             Terminar la sesión aquí
           </button>
         </section>
       ) : (
         <section aria-label="Fin de la sesión" className={caja}>
-          <p className="text-[16px] font-semibold">Respondiste las {sesion.preguntas.length} preguntas.</p>
+          <p className="text-cuerpo font-semibold">Respondiste las {sesion.preguntas.length} preguntas.</p>
           <button type="button" onClick={() => void terminar(sesion)} className={`${boton} mt-3 w-full`}>
             Terminar y ver mi progreso
           </button>

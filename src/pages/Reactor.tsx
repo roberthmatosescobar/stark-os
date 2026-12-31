@@ -142,19 +142,19 @@ export function Reactor() {
             type="button"
             aria-current={vista === v.id ? 'page' : undefined}
             onClick={(ev) => (cambiarVista(v.id), ev.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' }))}
-            className={`min-h-10 shrink-0 rounded-full px-4 text-[14px] ${vista === v.id ? 'bg-accent font-semibold text-bg' : 'bg-surface text-muted'}`}
+            className={`min-h-10 shrink-0 rounded-full px-4 text-cuerpo ${vista === v.id ? 'bg-accent font-semibold text-bg' : 'bg-surface text-muted'}`}
           >
             {v.nombre}
           </button>
         ))}
       </nav>
       {cola.length > 0 && (
-        <p role="status" className="mt-3 rounded-xl border border-white/10 bg-surface px-4 py-2.5 text-[14px]" style={{ color: 'var(--arc-p2)' }}>
+        <p role="status" className="mt-3 rounded-xl border border-white/10 bg-surface px-4 py-2.5 text-cuerpo" style={{ color: 'var(--arc-p2)' }}>
           ▲ {cola.length === 1 ? '1 registro guardado' : `${cola.length} registros guardados`} en tu iPhone sin señal. Se enviarán al volver la conexión.
         </p>
       )}
       {rechazados.length > 0 && (
-        <div role="alert" className="mt-3 rounded-xl border px-4 py-2.5 text-[14px]" style={{ borderColor: 'var(--arc-p3)' }}>
+        <div role="alert" className="mt-3 rounded-xl border px-4 py-2.5 text-cuerpo" style={{ borderColor: 'var(--arc-p3)' }}>
           <p>Estos registros sin señal no se pudieron guardar. Vuelve a registrarlos:</p>
           <ul className="mt-1 list-disc pl-5 text-muted">
             {rechazados.map((r) => (
@@ -191,11 +191,11 @@ export function Reactor() {
       {aviso && (
         <div role="status" className="fixed inset-x-0 bottom-[calc(var(--nav-height)+var(--safe-bottom)+12px)] z-30 mx-auto flex max-w-xl items-center gap-3 px-4">
           <div className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-card px-4 py-3 shadow-lg">
-            <span className="flex-1 text-[14px]">{aviso.texto}</span>
+            <span className="flex-1 text-cuerpo">{aviso.texto}</span>
             {aviso.deshacer && (
               <button
                 type="button"
-                className="min-h-10 rounded-full px-3 text-[14px] font-semibold text-accent"
+                className="min-h-10 rounded-full px-3 text-cuerpo font-semibold text-accent"
                 onClick={() => {
                   const d = aviso.deshacer!;
                   setAviso(null);
@@ -217,13 +217,13 @@ function Marco({ children, ojo }: { children: ReactNode; ojo?: ReactNode }) {
     <>
       <header className="pt-5">
         <div className="flex items-center justify-between">
-          <Link to="/explorar" className="text-[14px] text-accent">
+          <Link to="/explorar" className="text-cuerpo text-accent">
             ← Personal
           </Link>
           {ojo}
         </div>
-        <h1 className="mt-2 font-display text-[38px] font-semibold leading-none">REACTOR</h1>
-        <p className="mt-1.5 text-[15px] text-muted">Tu dinero con destino.</p>
+        <h1 className="mt-2 font-display text-cifra font-semibold leading-none">REACTOR</h1>
+        <p className="mt-1.5 text-cuerpo text-muted">Tu dinero con destino.</p>
       </header>
       {children}
     </>
@@ -246,11 +246,11 @@ function VistaHoy(ctx: Ctx) {
         <div className="flex items-center gap-4">
           <Anillo pct={libre} etiqueta={negativo ? 'faltan' : 'libre'} alerta={negativo} />
           <div className="min-w-0">
-            <p className="text-[13px] text-muted">{negativo ? 'Te falta para cubrir tus pagos' : 'Disponible para gastar'}</p>
-            <p className="mt-0.5 text-[32px] font-extrabold leading-tight tracking-tight tabular-nums" style={negativo ? { color: 'var(--arc-p3)' } : undefined}>
+            <p className="text-nota text-muted">{negativo ? 'Te falta para cubrir tus pagos' : 'Disponible para gastar'}</p>
+            <p className="mt-0.5 text-cifra font-semibold leading-tight tracking-tight tabular-nums" style={negativo ? { color: 'var(--arc-p3)' } : undefined}>
               {soles(Math.abs(r.disponible), oculto)}
             </p>
-            <p className="text-[13px] text-muted">hasta el {diaMes(r.corte)}</p>
+            <p className="text-nota text-muted">hasta el {diaMes(r.corte)}</p>
           </div>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2.5">
@@ -260,30 +260,30 @@ function VistaHoy(ctx: Ctx) {
           <Dato titulo="Días restantes" valor={String(r.dias)} />
         </div>
         {r.calculo.por_confirmar > 0 && (
-          <p className="mt-3 text-[13px]" style={{ color: 'var(--arc-p2)' }}>
+          <p className="mt-3 text-nota" style={{ color: 'var(--arc-p2)' }}>
             ▲ {r.calculo.por_confirmar === 1 ? '1 pago' : `${r.calculo.por_confirmar} pagos`} con monto por confirmar: aún no se restan.
           </p>
         )}
         {negativo && r.por_cobrar > 0 && (
-          <p className="mt-3 text-[13px] text-muted">Cuando registres lo que esperas cobrar ({soles(r.por_cobrar, oculto)}), este número se actualiza.</p>
+          <p className="mt-3 text-nota text-muted">Cuando registres lo que esperas cobrar ({soles(r.por_cobrar, oculto)}), este número se actualiza.</p>
         )}
-        <p className="mt-3 text-[13px] text-accent">Ver cómo se calcula →</p>
+        <p className="mt-3 text-nota text-accent">Ver cómo se calcula →</p>
       </button>
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2.5">
-        <button type="button" onClick={() => abrir({ tipo: 'registro' })} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-accent text-[17px] font-bold text-bg">
-          <span aria-hidden="true" className="text-[22px] leading-none">+</span> Registrar
+        <button type="button" onClick={() => abrir({ tipo: 'registro' })} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-accent text-sub font-semibold text-bg">
+          <span aria-hidden="true" className="text-titulo leading-none">+</span> Registrar
         </button>
-        <button type="button" onClick={() => abrir({ tipo: 'alcanza' })} className="min-h-14 rounded-2xl border border-accent/50 px-4 text-[15px] font-semibold text-accent">
+        <button type="button" onClick={() => abrir({ tipo: 'alcanza' })} className="min-h-14 rounded-2xl border border-accent/50 px-4 text-cuerpo font-semibold text-accent">
           ¿Me alcanza?
         </button>
       </div>
       {e.atajos.length > 0 && (
         <div className="min-w-0">
-          <p className="mb-1.5 px-1 text-[12px] text-muted">Gastos hormiga · un toque y escribes el monto</p>
+          <p className="mb-1.5 px-1 text-nota text-muted">Gastos hormiga · un toque y escribes el monto</p>
           <div className="-mx-4 flex gap-2 overflow-x-auto px-4">
             {e.atajos.map((a) => (
-              <button key={a.nombre} type="button" onClick={() => abrir({ tipo: 'registro', atajo: a })} className="min-h-11 shrink-0 rounded-xl border border-white/10 bg-surface px-4 text-[14px]">
+              <button key={a.nombre} type="button" onClick={() => abrir({ tipo: 'registro', atajo: a })} className="min-h-11 shrink-0 rounded-xl border border-white/10 bg-surface px-4 text-cuerpo">
                 {a.nombre}
               </button>
             ))}
@@ -296,7 +296,7 @@ function VistaHoy(ctx: Ctx) {
         {e.compromisos.some((c) => c.activo) ? (
           <PagosDelMes ctx={ctx} />
         ) : (
-          <p className="text-[14px] text-muted">
+          <p className="text-cuerpo text-muted">
             Aún no tienes pagos fijos.{' '}
             <button type="button" onClick={() => abrir({ tipo: 'nuevo_compromiso' })} className="text-accent">
               Agrega tus juntas, Gym o Benji
@@ -317,21 +317,21 @@ function VistaHoy(ctx: Ctx) {
               aria-label={`Semana ${s.n}, del ${diaMes(s.desde)} al ${diaMes(s.hasta)}: ${soles(s.total, oculto)}`}
               className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5 disabled:opacity-60"
             >
-              <span className="whitespace-nowrap text-[11px] text-muted tabular-nums">{s.futura ? '—' : soles(s.total, oculto).replace('S/ ', '')}</span>
+              <span className="whitespace-nowrap text-micro text-muted tabular-nums">{s.futura ? '—' : soles(s.total, oculto).replace('S/ ', '')}</span>
               <span
                 className="w-full rounded-t-lg rounded-b-sm"
                 style={{ height: s.futura || !s.total ? 4 : Math.max(8, (s.total / maxSemana) * 96), background: s.futura ? 'color-mix(in srgb, var(--color-white) 8%, transparent)' : s.hasta >= r.hoy && s.desde <= r.hoy ? 'rgb(var(--acento-rgb) / 0.55)' : 'var(--color-accent)' }}
               />
               <span className="text-center leading-tight">
-                <span className="block text-[12px] text-muted">Sem {s.n}</span>
-                <span className="block whitespace-nowrap text-[10px] text-muted/80">
+                <span className="block text-nota text-muted">Sem {s.n}</span>
+                <span className="block whitespace-nowrap text-micro text-muted/80">
                   {s.desde === s.hasta ? Number(s.desde.slice(8)) : `${Number(s.desde.slice(8))}–${Number(s.hasta.slice(8))}`}
                 </span>
               </span>
             </button>
           ))}
         </div>
-        <p className="mt-2 text-[12px] text-muted">Semanas de lunes a domingo, en soles. No incluye juntas ni pagos fijos: solo lo que gastas cada día.</p>
+        <p className="mt-2 text-nota text-muted">Semanas de lunes a domingo, en soles. No incluye juntas ni pagos fijos: solo lo que gastas cada día.</p>
       </Seccion>
 
       {r.sobres.length > 0 && (
@@ -367,13 +367,13 @@ function VistaHoy(ctx: Ctx) {
               <li key={t.etiqueta_id}>
                 <button type="button" onClick={() => abrir({ tipo: 'etiqueta', id: t.etiqueta_id })} className="flex w-full items-center justify-between gap-3 py-2.5 text-left">
                   <span>
-                    <span className="block text-[15px] font-semibold">{t.nombre}</span>
-                    <span className="block text-[12px] text-muted">
+                    <span className="block text-cuerpo font-semibold">{t.nombre}</span>
+                    <span className="block text-nota text-muted">
                       {t.gastos} {t.gastos === 1 ? 'gasto' : 'gastos'}
                       {t.mes_anterior > 0 ? ` · mes pasado ${soles(t.mes_anterior, oculto)}` : ''}
                     </span>
                   </span>
-                  <span className="text-[17px] font-bold tabular-nums">{soles(t.total, oculto)}</span>
+                  <span className="text-sub font-semibold tabular-nums">{soles(t.total, oculto)}</span>
                 </button>
               </li>
             ))}
@@ -426,26 +426,26 @@ function PagosDelMes({ ctx, completo }: { ctx: Ctx; completo?: boolean }) {
             type="button"
             aria-pressed={mes === m}
             onClick={() => (setMes(m), setFiltro('todo'))}
-            className={`min-h-9 shrink-0 rounded-full border px-3 text-[13px] ${mes === m ? 'border-accent bg-accent/15 font-semibold text-accent' : 'border-white/15 text-muted'}`}
+            className={`min-h-9 shrink-0 rounded-full border px-3 text-nota ${mes === m ? 'border-accent bg-accent/15 font-semibold text-accent' : 'border-white/15 text-muted'}`}
           >
             {etiquetaMes(m, hoyMes)}
           </button>
         ))}
       </div>
       {error ? (
-        <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
+        <p role="alert" className="mt-3 text-cuerpo" style={{ color: 'var(--arc-p3)' }}>
           {error}
         </p>
       ) : !actual ? (
-        <p className="mt-3 text-[14px] text-muted">Cargando…</p>
+        <p className="mt-3 text-cuerpo text-muted">Cargando…</p>
       ) : (
         <>
           {/* Resumen del mes como en una app de banco (0.22.1): el total en grande, una barra de avance y dos botones
               que filtran la lista. Tocar uno muestra solo esas cuotas; tocarlo otra vez vuelve a mostrar todo. */}
           <div className="mt-3 rounded-2xl bg-card p-3.5">
             <button type="button" aria-pressed={filtro === 'todo'} onClick={() => setFiltro('todo')} className="block w-full text-left">
-              <span className="block text-[12px] text-muted">Total de {soloMes(`${mes}-01`)} · {actual.cuotas.length} {actual.cuotas.length === 1 ? 'cuota' : 'cuotas'}</span>
-              <span className="block whitespace-nowrap text-[24px] font-extrabold leading-tight tabular-nums">{soles(actual.total, oculto)}</span>
+              <span className="block text-nota text-muted">Total de {soloMes(`${mes}-01`)} · {actual.cuotas.length} {actual.cuotas.length === 1 ? 'cuota' : 'cuotas'}</span>
+              <span className="block whitespace-nowrap text-titulo font-semibold leading-tight tabular-nums">{soles(actual.total, oculto)}</span>
             </button>
             <div className="mt-2.5 h-2 overflow-hidden rounded-full" style={{ background: 'color-mix(in srgb, var(--color-white) 8%, transparent)' }} aria-hidden="true">
               <div className="h-full rounded-full" style={{ width: `${actual.total ? Math.round((actual.pagado / actual.total) * 100) : 0}%`, background: 'var(--arc-p1)' }} />
@@ -464,22 +464,22 @@ function PagosDelMes({ ctx, completo }: { ctx: Ctx; completo?: boolean }) {
                   onClick={() => setFiltro(filtro === id ? 'todo' : id)}
                   className={`min-w-0 rounded-xl border px-3 py-2 text-left ${filtro === id ? 'border-accent bg-accent/10' : 'border-white/10'}`}
                 >
-                  <span className="flex items-center gap-1.5 text-[12px] text-muted">
+                  <span className="flex items-center gap-1.5 text-nota text-muted">
                     <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: col }} aria-hidden="true" />
                     {titulo} · {n}
                   </span>
-                  <span className="block truncate text-[17px] font-bold tabular-nums">{soles(monto, oculto)}</span>
+                  <span className="block truncate text-sub font-semibold tabular-nums">{soles(monto, oculto)}</span>
                 </button>
               ))}
             </div>
           </div>
           {actual.por_confirmar > 0 && (
-            <p className="mt-2 text-[12px]" style={{ color: 'var(--arc-p2)' }}>
+            <p className="mt-2 text-nota" style={{ color: 'var(--arc-p2)' }}>
               ▲ {actual.por_confirmar === 1 ? '1 pago' : `${actual.por_confirmar} pagos`} con monto por confirmar: no se suman hasta que los pagues.
             </p>
           )}
           {filtro !== 'todo' && (
-            <p className="mt-3 flex items-center justify-between text-[13px] text-muted">
+            <p className="mt-3 flex items-center justify-between text-nota text-muted">
               <span>{filtro === 'pagado' ? 'Solo lo que ya pagaste' : 'Solo lo que falta pagar'}</span>
               <button type="button" onClick={() => setFiltro('todo')} className="text-accent">
                 Ver todo
@@ -503,12 +503,12 @@ function PagosDelMes({ ctx, completo }: { ctx: Ctx; completo?: boolean }) {
                     <button type="button" onClick={() => abrir({ tipo: 'compromiso', id: q.compromiso_id })} className="flex w-full items-center gap-3 py-2.5 text-left">
                       <Fecha f={q.fecha} aprox={q.flexible} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-semibold">{q.nombre}</span>
-                        <span className="block text-[12px]" style={{ color: estado.col }}>
+                        <span className="block truncate text-cuerpo font-semibold">{q.nombre}</span>
+                        <span className="block text-nota" style={{ color: estado.col }}>
                           {estado.t}
                         </span>
                       </span>
-                      <span className={`text-[15px] tabular-nums ${q.pagada ? 'text-muted' : ''}`}>
+                      <span className={`text-cuerpo tabular-nums ${q.pagada ? 'text-muted' : ''}`}>
                         {q.pagada ? soles(q.pagada.monto, oculto) : q.monto === null ? <span className="text-muted">Por confirmar</span> : soles(q.monto, oculto)}
                       </span>
                     </button>
@@ -517,7 +517,7 @@ function PagosDelMes({ ctx, completo }: { ctx: Ctx; completo?: boolean }) {
               })}
             </ul>
           ) : (
-            <p className="mt-3 text-[14px] text-muted">
+            <p className="mt-3 text-cuerpo text-muted">
               {filtro === 'pagado' ? `Aún no pagas nada de ${soloMes(`${mes}-01`)}.` : filtro === 'falta' ? `Ya pagaste todo lo de ${soloMes(`${mes}-01`)}.` : `No tienes pagos fijos en ${soloMes(`${mes}-01`)}.`}
             </p>
           )}
@@ -533,7 +533,7 @@ function Anillo({ pct, etiqueta, alerta }: { pct: number; etiqueta: string; aler
     <svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label={`${pct}% ${etiqueta}`} className="shrink-0">
       <circle cx="56" cy="56" r="46" fill="none" stroke="color-mix(in srgb, var(--color-white) 8%, transparent)" strokeWidth="11" />
       <circle cx="56" cy="56" r="46" fill="none" stroke={alerta ? 'var(--arc-p3)' : 'var(--color-accent)'} strokeWidth="11" strokeLinecap="round" strokeDasharray={`${(pct / 100) * c} ${c}`} transform="rotate(-90 56 56)" />
-      <text x="56" y="54" textAnchor="middle" fill="var(--color-ink)" fontSize="20" fontWeight="700">
+      <text x="56" y="54" textAnchor="middle" fill="var(--color-ink)" fontSize="20" fontWeight="600">
         {alerta ? '!' : `${pct}%`}
       </text>
       <text x="56" y="72" textAnchor="middle" fill="var(--color-muted)" fontSize="11">
@@ -547,7 +547,7 @@ function BarraSobre({ s, oculto, ritmo }: { s: Estado['resumen']['sobres'][numbe
   const sem = SEMAFORO[s.estado];
   return (
     <>
-      <span className="flex justify-between gap-2 text-[15px]">
+      <span className="flex justify-between gap-2 text-cuerpo">
         <span className="font-semibold">{s.nombre}</span>
         <span className="tabular-nums">
           {soles(s.gastado, oculto)} <span className="text-muted">de {soles(s.limite, oculto)}</span>
@@ -557,7 +557,7 @@ function BarraSobre({ s, oculto, ritmo }: { s: Estado['resumen']['sobres'][numbe
         <span className="block h-full rounded-full" style={{ width: `${Math.min(100, s.pct)}%`, background: sem.color }} />
         <span className="absolute -top-1 h-4 w-0.5 bg-ink/80" style={{ left: `${ritmo}%` }} aria-hidden="true" />
       </span>
-      <span className="mt-1 block text-[12px]" style={{ color: sem.color }}>
+      <span className="mt-1 block text-nota" style={{ color: sem.color }}>
         {sem.icono} {sem.texto} · {s.pct}%{s.queda < 0 ? ` · te pasaste ${soles(-s.queda, oculto)}` : ''}
       </span>
     </>
@@ -603,7 +603,7 @@ function VistaMovimientos({ e, oculto, abrir }: Ctx) {
         <button type="button" onClick={() => mover(-1)} aria-label="Mes anterior" className="grid h-11 w-11 place-items-center rounded-full bg-surface">
           ‹
         </button>
-        <p className="font-display text-[20px] font-semibold">{nombreMes(`${mes}-01`)}</p>
+        <p className="font-display text-sub font-semibold">{nombreMes(`${mes}-01`)}</p>
         <button type="button" onClick={() => mover(1)} disabled={mes >= hoyLima().slice(0, 7)} aria-label="Mes siguiente" className="grid h-11 w-11 place-items-center rounded-full bg-surface disabled:opacity-40">
           ›
         </button>
@@ -618,7 +618,7 @@ function VistaMovimientos({ e, oculto, abrir }: Ctx) {
       </label>
       <div className="-mx-4 mt-2 flex min-w-0 gap-2 overflow-x-auto px-4" role="group" aria-label="Tipo de movimiento">
         {(['todo', 'gasto', 'ingreso', 'transferencia'] as const).map((t) => (
-          <button key={t} type="button" aria-pressed={tipo === t} onClick={() => setTipo(t)} className={`min-h-10 shrink-0 rounded-full border px-3.5 text-[14px] ${tipo === t ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+          <button key={t} type="button" aria-pressed={tipo === t} onClick={() => setTipo(t)} className={`min-h-10 shrink-0 rounded-full border px-3.5 text-cuerpo ${tipo === t ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
             {{ todo: 'Todo', gasto: 'Gastos', ingreso: 'Ingresos', transferencia: 'Entre cuentas' }[t]}
           </button>
         ))}
@@ -628,7 +628,7 @@ function VistaMovimientos({ e, oculto, abrir }: Ctx) {
       ) : porDia.length ? (
         porDia.map(([dia, lista]) => (
           <section key={dia} className="mt-4">
-            <h3 className="flex justify-between px-1 text-[12px] uppercase tracking-[0.06em] text-muted">
+            <h3 className="flex justify-between px-1 text-nota uppercase tracking-[0.06em] text-muted">
               <span>{diaSemana(dia)}</span>
               <span>{soles(lista.filter((m) => m.tipo === tipoDia).reduce((a, m) => a + m.monto, 0), oculto)}</span>
             </h3>
@@ -667,10 +667,10 @@ function FilaMovimiento({ m, e, oculto, abrir, conFecha }: { m: Movimiento; e: E
     <li>
       <button type="button" onClick={abrir} className="flex w-full items-center justify-between gap-3 py-2.5 text-left">
         <span className="min-w-0">
-          <span className="block truncate text-[15px]">{m.concepto}</span>
-          <span className="block truncate text-[12px] text-muted">{detalle}</span>
+          <span className="block truncate text-cuerpo">{m.concepto}</span>
+          <span className="block truncate text-nota text-muted">{detalle}</span>
         </span>
-        <span className="shrink-0 text-[15px] tabular-nums" style={m.tipo === 'ingreso' ? { color: 'var(--arc-p1)' } : undefined}>
+        <span className="shrink-0 text-cuerpo tabular-nums" style={m.tipo === 'ingreso' ? { color: 'var(--arc-p1)' } : undefined}>
           {oculto ? 'S/ ••••' : `${signo}${soles(m.monto)}`}
         </span>
       </button>
@@ -698,8 +698,8 @@ function VistaPlan(ctx: Ctx) {
                 <button type="button" onClick={() => abrir({ tipo: 'compromiso', id: c.id })} className="flex w-full items-center gap-3 py-2.5 text-left">
                   {c.proxima ? <Fecha f={c.proxima} aprox={!!c.flexible} /> : <span className="w-11" />}
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-semibold">{c.nombre}</span>
-                    <span className="block text-[12px] text-muted">
+                    <span className="block truncate text-cuerpo font-semibold">{c.nombre}</span>
+                    <span className="block text-nota text-muted">
                       {frecuencia(c.dias)}
                       {c.flexible ? ' · fecha aproximada' : ''}
                       {c.hasta ? ` · cierra el ${diaMes(c.hasta)}` : ''} · {c.pagadas} {c.pagadas === 1 ? 'pago' : 'pagos'}
@@ -708,19 +708,19 @@ function VistaPlan(ctx: Ctx) {
                       // Cada cuota pendiente hasta el corte, también la de fin de mes de una junta quincenal.
                       const pend = r.pendientes.filter((p) => p.compromiso_id === c.id);
                       return pend.length > 0 ? (
-                        <span className="block text-[12px]" style={{ color: pend.some((p) => p.vencido) ? 'var(--arc-p3)' : 'var(--color-accent)' }}>
+                        <span className="block text-nota" style={{ color: pend.some((p) => p.vencido) ? 'var(--arc-p3)' : 'var(--color-accent)' }}>
                           Por pagar: {pend.map((p) => diaMes(p.fecha)).join(' · ')}
                         </span>
                       ) : null;
                     })()}
                   </span>
-                  <span className="text-[15px] tabular-nums">{c.monto === null ? <span className="text-muted">Varía</span> : soles(c.monto, oculto)}</span>
+                  <span className="text-cuerpo tabular-nums">{c.monto === null ? <span className="text-muted">Varía</span> : soles(c.monto, oculto)}</span>
                 </button>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-[14px] text-muted">Todavía no hay pagos fijos.</p>
+          <p className="text-cuerpo text-muted">Todavía no hay pagos fijos.</p>
         )}
         <button type="button" onClick={() => abrir({ tipo: 'nuevo_compromiso' })} className="mt-3 min-h-11 w-full rounded-xl border border-accent/50 font-semibold text-accent">
           + Agregar pago fijo
@@ -750,26 +750,26 @@ function VistaPatrimonio({ e, oculto, abrir }: Ctx) {
             <li key={c.id}>
               <button type="button" onClick={() => abrir({ tipo: 'cuenta', cuenta: c })} className="flex w-full items-center justify-between gap-3 py-2.5 text-left">
                 <span className="min-w-0">
-                  <span className="block truncate text-[15px] font-semibold">{c.nombre}</span>
-                  <span className="block text-[12px] text-muted">
+                  <span className="block truncate text-cuerpo font-semibold">{c.nombre}</span>
+                  <span className="block text-nota text-muted">
                     {TIPOS_CUENTA.find((t) => t.id === c.tipo)?.nombre}
                     {c.tipo === 'ahorro' ? ' · fuera del Disponible' : c.tipo === 'credito' ? (c.en_disponible ? ' · se reserva su pago' : ' · su pago no se reserva') : c.en_disponible ? '' : ' · fuera del Disponible'}
                   </span>
                 </span>
-                <span className="text-[15px] tabular-nums">{c.tipo === 'credito' ? `Debes ${soles(c.saldo, oculto)}` : soles(c.saldo, oculto)}</span>
+                <span className="text-cuerpo tabular-nums">{c.tipo === 'credito' ? `Debes ${soles(c.saldo, oculto)}` : soles(c.saldo, oculto)}</span>
               </button>
             </li>
           ))}
         </ul>
         <div className="mt-3 grid grid-cols-2 gap-2.5">
-          <button type="button" onClick={() => abrir({ tipo: 'registro', mov: 'transferencia' })} className="min-h-11 rounded-xl border border-white/15 text-[14px] font-semibold">
+          <button type="button" onClick={() => abrir({ tipo: 'registro', mov: 'transferencia' })} className="min-h-11 rounded-xl border border-white/15 text-cuerpo font-semibold">
             Mover entre cuentas
           </button>
-          <button type="button" onClick={() => abrir({ tipo: 'cuenta' })} className="min-h-11 rounded-xl border border-accent/50 text-[14px] font-semibold text-accent">
+          <button type="button" onClick={() => abrir({ tipo: 'cuenta' })} className="min-h-11 rounded-xl border border-accent/50 text-cuerpo font-semibold text-accent">
             + Agregar cuenta
           </button>
         </div>
-        <p className="mt-2 text-[12px] text-muted">Pagar la tarjeta es «Mover entre cuentas» hacia la tarjeta: baja tu caja y tu deuda, sin contarse como gasto otra vez.</p>
+        <p className="mt-2 text-nota text-muted">Pagar la tarjeta es «Mover entre cuentas» hacia la tarjeta: baja tu caja y tu deuda, sin contarse como gasto otra vez.</p>
       </Seccion>
       <Seccion titulo="Le debo a" extra={deudas.length ? `falta ${soles(deudas.reduce((a, c) => a + Math.max(0, c.saldo), 0), oculto)}` : undefined}>
         {deudas.length ? (
@@ -778,21 +778,21 @@ function VistaPatrimonio({ e, oculto, abrir }: Ctx) {
               <li key={c.id} className="py-2.5">
                 <button type="button" onClick={() => abrir({ tipo: 'deuda', id: c.id })} className="flex w-full items-center justify-between gap-3 text-left">
                   <span className="min-w-0">
-                    <span className="block truncate text-[15px] font-semibold">{c.nombre}</span>
-                    <span className="block text-[12px] text-muted">
+                    <span className="block truncate text-cuerpo font-semibold">{c.nombre}</span>
+                    <span className="block text-nota text-muted">
                       {c.fecha_inicio ? `Desde el ${diaMes(c.fecha_inicio)} · ` : ''}
                       {c.saldo <= 0 ? 'Pagada' : c.fecha_meta ? `meta: ${diaMes(c.fecha_meta)}` : 'toca para ver el historial'}
                       {c.en_disponible ? ' · se reserva en tu Disponible' : ''}
                     </span>
                   </span>
-                  <span className="text-[15px] tabular-nums">{soles(Math.max(0, c.saldo), oculto)}</span>
+                  <span className="text-cuerpo tabular-nums">{soles(Math.max(0, c.saldo), oculto)}</span>
                 </button>
                 {c.saldo > 0 && (
                   <div className="mt-2 grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => abrir({ tipo: 'registro', mov: 'transferencia', destino: c.id })} className="min-h-10 rounded-xl bg-accent text-[14px] font-semibold text-bg">
+                    <button type="button" onClick={() => abrir({ tipo: 'registro', mov: 'transferencia', destino: c.id })} className="min-h-10 rounded-xl bg-accent text-cuerpo font-semibold text-bg">
                       Pagar una parte
                     </button>
-                    <button type="button" onClick={() => abrir({ tipo: 'subio_deuda', id: c.id })} className="min-h-10 rounded-xl border border-white/15 text-[14px]">
+                    <button type="button" onClick={() => abrir({ tipo: 'subio_deuda', id: c.id })} className="min-h-10 rounded-xl border border-white/15 text-cuerpo">
                       Subió la deuda
                     </button>
                   </div>
@@ -801,7 +801,7 @@ function VistaPatrimonio({ e, oculto, abrir }: Ctx) {
             ))}
           </ul>
         ) : (
-          <p className="text-[14px] text-muted">Préstamos de personas (tu mamá, un amigo): los pagas por partes y ves cuánto te falta.</p>
+          <p className="text-cuerpo text-muted">Préstamos de personas (tu mamá, un amigo): los pagas por partes y ves cuánto te falta.</p>
         )}
         <button type="button" onClick={() => abrir({ tipo: 'cuenta', tipoInicial: 'persona' })} className="mt-3 min-h-11 w-full rounded-xl border border-accent/50 font-semibold text-accent">
           + Agregar a quién le debo
@@ -814,19 +814,19 @@ function VistaPatrimonio({ e, oculto, abrir }: Ctx) {
               <li key={p.id}>
                 <button type="button" onClick={() => abrir({ tipo: 'por_cobrar', item: p })} className="flex w-full items-center justify-between gap-3 py-2.5 text-left">
                   <span className="min-w-0">
-                    <span className="block truncate text-[15px] font-semibold">{p.concepto}</span>
-                    <span className="block text-[12px] text-muted">
+                    <span className="block truncate text-cuerpo font-semibold">{p.concepto}</span>
+                    <span className="block text-nota text-muted">
                       {p.fecha_esperada ? `Esperado el ${diaMes(p.fecha_esperada)}` : 'Sin fecha'}
                       {p.cobrado_total > 0 ? ` · ya cobraste ${soles(p.cobrado_total, oculto)}` : ''}
                     </span>
                   </span>
-                  <span className="text-[15px] tabular-nums">{soles(p.monto, oculto)}</span>
+                  <span className="text-cuerpo tabular-nums">{soles(p.monto, oculto)}</span>
                 </button>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-[14px] text-muted">Nada pendiente de cobrar.</p>
+          <p className="text-cuerpo text-muted">Nada pendiente de cobrar.</p>
         )}
         <button type="button" onClick={() => abrir({ tipo: 'por_cobrar' })} className="mt-3 min-h-11 w-full rounded-xl border border-accent/50 font-semibold text-accent">
           + Agregar lo que esperas cobrar
@@ -879,8 +879,8 @@ function VistaRevision({ e, oculto, abrir, recargar, avisar }: Ctx) {
           {activas.map((c) => (
             <li key={c.id}>
               <button type="button" onClick={() => abrir({ tipo: 'categoria', categoria: c })} className="flex w-full items-center justify-between py-2.5 text-left">
-                <span className="text-[15px]">{c.nombre}</span>
-                <span className="text-[14px] text-muted">{c.limite_mes ? `${soles(c.limite_mes, oculto)} al mes` : 'Sin sobre'}</span>
+                <span className="text-cuerpo">{c.nombre}</span>
+                <span className="text-cuerpo text-muted">{c.limite_mes ? `${soles(c.limite_mes, oculto)} al mes` : 'Sin sobre'}</span>
               </button>
             </li>
           ))}
@@ -899,7 +899,7 @@ function VistaRevision({ e, oculto, abrir, recargar, avisar }: Ctx) {
       </Seccion>
 
       <Seccion titulo="Fecha de corte">
-        <p className="text-[14px] text-muted">Hasta qué día calcula tu Disponible. Si no eliges una, es fin de mes; con ingresos variables conviene dejarlo así.</p>
+        <p className="text-cuerpo text-muted">Hasta qué día calcula tu Disponible. Si no eliges una, es fin de mes; con ingresos variables conviene dejarlo así.</p>
         <div className="mt-2 flex gap-2">
           <input type="date" min={fecha} value={corte} onChange={(ev) => setCorte(ev.target.value)} className="campo flex-1" aria-label="Fecha de corte" />
           <button type="button" disabled={!corte} onClick={() => void guardarCorte(corte)} className="min-h-11 rounded-xl bg-accent px-4 font-semibold text-bg disabled:opacity-40">
@@ -907,14 +907,14 @@ function VistaRevision({ e, oculto, abrir, recargar, avisar }: Ctx) {
           </button>
         </div>
         {e.resumen.corte_manual && (
-          <button type="button" onClick={() => (setCorte(''), void guardarCorte(null))} className="mt-2 text-[14px] text-accent">
+          <button type="button" onClick={() => (setCorte(''), void guardarCorte(null))} className="mt-2 text-cuerpo text-accent">
             Volver a fin de mes
           </button>
         )}
       </Seccion>
 
       <Seccion titulo="Respaldo">
-        <p className="text-[14px] text-muted">Guarda una copia completa de tus cuentas, categorías, pagos fijos y movimientos. El CSV sirve para revisarlos en Excel.</p>
+        <p className="text-cuerpo text-muted">Guarda una copia completa de tus cuentas, categorías, pagos fijos y movimientos. El CSV sirve para revisarlos en Excel.</p>
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           <button type="button" onClick={() => void bajarJson().catch((err) => setError(mensajeDe(err)))} className="min-h-11 rounded-xl bg-accent font-semibold text-bg">
             Descargar respaldo
@@ -923,7 +923,7 @@ function VistaRevision({ e, oculto, abrir, recargar, avisar }: Ctx) {
             Movimientos (CSV)
           </button>
         </div>
-        <label className="mt-3 flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-white/15 text-[14px] font-semibold">
+        <label className="mt-3 flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-white/15 text-cuerpo font-semibold">
           Restaurar desde un archivo…
           <input type="file" accept="application/json,.json" className="sr-only" onChange={(ev) => void elegirArchivo(ev.target.files?.[0])} />
         </label>
@@ -935,12 +935,12 @@ function VistaRevision({ e, oculto, abrir, recargar, avisar }: Ctx) {
               .then((c) => descargar(`reactor-copia-anterior-${c.creado.slice(0, 10)}.json`, JSON.stringify(c.respaldo, null, 2), 'application/json'))
               .catch((err) => setError(mensajeDe(err)))
           }
-          className="mt-2 text-[14px] text-accent"
+          className="mt-2 text-cuerpo text-accent"
         >
           Descargar la copia de antes de la última restauración
         </button>
         {vista && (
-          <div className="mt-3 rounded-xl border border-accent/40 p-3 text-[14px]">
+          <div className="mt-3 rounded-xl border border-accent/40 p-3 text-cuerpo">
             <p className="font-semibold">Este respaldo{vista.resumen.exportado ? ` del ${diaMes(vista.resumen.exportado.slice(0, 10))}` : ''} tiene:</p>
             <p className="mt-1 text-muted">
               {vista.resumen.cuentas} cuentas · {vista.resumen.categorias} categorías · {vista.resumen.compromisos} pagos fijos · {vista.resumen.movimientos} movimientos
@@ -966,7 +966,7 @@ function VistaRevision({ e, oculto, abrir, recargar, avisar }: Ctx) {
           </div>
         )}
         {error && (
-          <p role="alert" className="mt-2 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
+          <p role="alert" className="mt-2 text-cuerpo" style={{ color: 'var(--arc-p3)' }}>
             {error}
           </p>
         )}
@@ -991,8 +991,8 @@ function EditarAtajos({ e, recargar, avisar }: Pick<Ctx, 'e' | 'recargar' | 'avi
       <ul className="divide-y divide-white/5">
         {lista.map((a, i) => (
           <li key={`${a.nombre}-${i}`} className="flex items-center justify-between py-2">
-            <span className="text-[15px]">
-              {a.nombre} <span className="text-[13px] text-muted">→ {activas.find((c) => c.id === a.categoria_id)?.nombre}</span>
+            <span className="text-cuerpo">
+              {a.nombre} <span className="text-nota text-muted">→ {activas.find((c) => c.id === a.categoria_id)?.nombre}</span>
             </span>
             <button type="button" onClick={() => void guardar(lista.filter((_, j) => j !== i))} aria-label={`Quitar ${a.nombre}`} className="grid h-10 w-10 place-items-center rounded-full text-muted">
               ✕
@@ -1092,7 +1092,7 @@ function HojaRegistro({ ctx, cerrar, atajo, tipoInicial, destinoInicial }: { ctx
       {!atajo && (
         <div className="mt-2 grid grid-cols-3 gap-1.5" role="group" aria-label="Tipo de movimiento">
           {(['gasto', 'ingreso', 'transferencia'] as const).map((t) => (
-            <button key={t} type="button" aria-pressed={tipo === t} onClick={() => setTipo(t)} className={`min-h-11 rounded-xl border text-[14px] font-medium ${tipo === t ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+            <button key={t} type="button" aria-pressed={tipo === t} onClick={() => setTipo(t)} className={`min-h-11 rounded-xl border text-cuerpo font-medium ${tipo === t ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
               {{ gasto: 'Gasto', ingreso: 'Ingreso', transferencia: 'Entre cuentas' }[t]}
             </button>
           ))}
@@ -1101,8 +1101,8 @@ function HojaRegistro({ ctx, cerrar, atajo, tipoInicial, destinoInicial }: { ctx
       <label className="mt-4 block">
         <span className="etiqueta">Monto</span>
         <div className="flex items-center gap-2 rounded-2xl border border-white/15 bg-bg/50 px-4">
-          <span className="text-[24px] text-muted">S/</span>
-          <input autoFocus inputMode="decimal" value={monto} onChange={(ev) => setMonto(ev.target.value)} placeholder="0.00" className="min-h-16 w-full bg-transparent text-[34px] font-bold tabular-nums outline-none" aria-label="Monto en soles" />
+          <span className="text-titulo text-muted">S/</span>
+          <input autoFocus inputMode="decimal" value={monto} onChange={(ev) => setMonto(ev.target.value)} placeholder="0.00" className="min-h-16 w-full bg-transparent text-cifra font-semibold tabular-nums outline-none" aria-label="Monto en soles" />
         </div>
       </label>
       {tipo !== 'transferencia' && (
@@ -1118,7 +1118,7 @@ function HojaRegistro({ ctx, cerrar, atajo, tipoInicial, destinoInicial }: { ctx
             {e.categorias
               .filter((c) => !c.archivada)
               .map((c) => (
-                <button key={c.id} type="button" aria-pressed={categoria === c.id} onClick={() => (setCategoria(c.id), setCuota(null))} className={`min-h-10 rounded-full border px-3 text-[14px] ${categoria === c.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+                <button key={c.id} type="button" aria-pressed={categoria === c.id} onClick={() => (setCategoria(c.id), setCuota(null))} className={`min-h-10 rounded-full border px-3 text-cuerpo ${categoria === c.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
                   {c.nombre}
                 </button>
               ))}
@@ -1127,10 +1127,10 @@ function HojaRegistro({ ctx, cerrar, atajo, tipoInicial, destinoInicial }: { ctx
       )}
       {cuotasDeCategoria.length > 0 && (
         <div className="mt-3 rounded-2xl border border-accent/40 p-3">
-          <p className="text-[14px] font-semibold">¿Es la cuota de un pago fijo?</p>
-          <p className="text-[12px] text-muted">Si la marcas, queda como pagada en Pagos fijos y no se cuenta dos veces.</p>
+          <p className="text-cuerpo font-semibold">¿Es la cuota de un pago fijo?</p>
+          <p className="text-nota text-muted">Si la marcas, queda como pagada en Pagos fijos y no se cuenta dos veces.</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" aria-pressed={cuota === null} onClick={() => setCuota(null)} className={`min-h-10 rounded-full border px-3 text-[14px] ${cuota === null ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+            <button type="button" aria-pressed={cuota === null} onClick={() => setCuota(null)} className={`min-h-10 rounded-full border px-3 text-cuerpo ${cuota === null ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
               No, es otro gasto
             </button>
             {cuotasDeCategoria.map((p) => (
@@ -1139,7 +1139,7 @@ function HojaRegistro({ ctx, cerrar, atajo, tipoInicial, destinoInicial }: { ctx
                 type="button"
                 aria-pressed={cuota === `${p.compromiso_id}|${p.fecha}`}
                 onClick={() => (setCuota(`${p.compromiso_id}|${p.fecha}`), !monto && p.monto && setMonto((p.monto / 100).toFixed(2)))}
-                className={`min-h-10 rounded-full border px-3 text-[14px] ${cuota === `${p.compromiso_id}|${p.fecha}` ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}
+                className={`min-h-10 rounded-full border px-3 text-cuerpo ${cuota === `${p.compromiso_id}|${p.fecha}` ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}
               >
                 {p.nombre} · {diaMes(p.fecha)}
               </button>
@@ -1180,7 +1180,7 @@ function HojaRegistro({ ctx, cerrar, atajo, tipoInicial, destinoInicial }: { ctx
           <span className="etiqueta">Medio</span>
           <div className="flex flex-wrap gap-2">
             {MEDIOS.filter((m) => m.id !== 'credito').map((m) => (
-              <button key={m.id} type="button" aria-pressed={medio === m.id} onClick={() => setMedio(m.id)} className={`min-h-10 rounded-full border px-3 text-[14px] ${medio === m.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+              <button key={m.id} type="button" aria-pressed={medio === m.id} onClick={() => setMedio(m.id)} className={`min-h-10 rounded-full border px-3 text-cuerpo ${medio === m.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
                 {m.nombre}
               </button>
             ))}
@@ -1192,11 +1192,11 @@ function HojaRegistro({ ctx, cerrar, atajo, tipoInicial, destinoInicial }: { ctx
         <input type="date" value={fecha} max={hoyLima()} onChange={(ev) => setFecha(ev.target.value)} className="campo" />
       </label>
       {error && (
-        <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
+        <p role="alert" className="mt-3 text-cuerpo" style={{ color: 'var(--arc-p3)' }}>
           {error}
         </p>
       )}
-      <button type="button" disabled={enviando} onClick={() => void enviar()} className="mt-4 min-h-14 w-full rounded-2xl bg-accent text-[17px] font-bold text-bg disabled:opacity-50">
+      <button type="button" disabled={enviando} onClick={() => void enviar()} className="mt-4 min-h-14 w-full rounded-2xl bg-accent text-sub font-semibold text-bg disabled:opacity-50">
         {enviando ? 'Guardando…' : 'Guardar'}
       </button>
     </HojaBase>
@@ -1220,10 +1220,10 @@ function HojaAlcanza({ ctx, cerrar }: { ctx: Ctx; cerrar: () => void }) {
   };
   return (
     <HojaBase titulo="¿Me alcanza?" cerrar={cerrar}>
-      <p className="mt-1 text-[14px] text-muted">Antes de comprar: qué pasa con tu Disponible y tu sobre. No registra nada.</p>
+      <p className="mt-1 text-cuerpo text-muted">Antes de comprar: qué pasa con tu Disponible y tu sobre. No registra nada.</p>
       <div className="mt-3 flex items-center gap-2 rounded-2xl border border-white/15 bg-bg/50 px-4">
-        <span className="text-[22px] text-muted">S/</span>
-        <input autoFocus inputMode="decimal" value={monto} onChange={(ev) => setMonto(ev.target.value)} placeholder="0.00" className="min-h-14 w-full bg-transparent text-[28px] font-bold outline-none" aria-label="Monto de la compra" />
+        <span className="text-titulo text-muted">S/</span>
+        <input autoFocus inputMode="decimal" value={monto} onChange={(ev) => setMonto(ev.target.value)} placeholder="0.00" className="min-h-14 w-full bg-transparent text-titulo font-semibold outline-none" aria-label="Monto de la compra" />
       </div>
       <select value={cat} onChange={(ev) => setCat(ev.target.value)} className="campo mt-3" aria-label="Sobre que usarías">
         <option value="">Sin sobre</option>
@@ -1233,20 +1233,20 @@ function HojaAlcanza({ ctx, cerrar }: { ctx: Ctx; cerrar: () => void }) {
           </option>
         ))}
       </select>
-      <button type="button" onClick={() => void calcular()} className="mt-3 min-h-12 w-full rounded-2xl bg-accent font-bold text-bg">
+      <button type="button" onClick={() => void calcular()} className="mt-3 min-h-12 w-full rounded-2xl bg-accent font-semibold text-bg">
         Calcular
       </button>
       {error && (
-        <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
+        <p role="alert" className="mt-3 text-cuerpo" style={{ color: 'var(--arc-p3)' }}>
           {error}
         </p>
       )}
       {res && (
         <div className="mt-4 rounded-2xl border p-4" style={{ borderColor: res.alcanza ? 'var(--arc-p1)' : 'var(--arc-p3)' }}>
-          <p className="text-[18px] font-bold" style={{ color: res.alcanza ? 'var(--arc-p1)' : 'var(--arc-p3)' }}>
+          <p className="text-sub font-semibold" style={{ color: res.alcanza ? 'var(--arc-p1)' : 'var(--arc-p3)' }}>
             {res.alcanza ? '● Sí te alcanza' : '◆ No te alcanza sin dejar pagos sin cubrir'}
           </p>
-          <div className="mt-2 grid gap-1.5 text-[15px]">
+          <div className="mt-2 grid gap-1.5 text-cuerpo">
             <Linea a={res.alcanza ? 'Te quedaría disponible' : 'Te faltarían'} b={soles(Math.abs(res.disponible_despues))} />
             <Linea a="Por día, hasta el corte" b={`${soles(res.por_dia_antes)} → ${soles(res.por_dia_despues)}`} />
             {res.sobre && <Linea a={`Sobre ${res.sobre.nombre}`} b={res.sobre.queda_despues >= 0 ? `quedarían ${soles(res.sobre.queda_despues)}` : `te pasarías ${soles(-res.sobre.queda_despues)}`} />}
@@ -1263,7 +1263,7 @@ function HojaCalculo({ ctx, cerrar }: { ctx: Ctx; cerrar: () => void }) {
   const porConfirmar = r.pendientes.filter((p) => p.monto === null);
   return (
     <HojaBase titulo="Así se calcula tu Disponible" cerrar={cerrar}>
-      <div className="mt-3 grid gap-2 text-[15px]">
+      <div className="mt-3 grid gap-2 text-cuerpo">
         <Linea a="Saldo en tus cuentas para gastar" b={soles(r.calculo.efectivo, o)} />
         <Linea a={`− Pagos fijos hasta el ${diaMes(r.corte)}`} b={soles(r.calculo.pendientes, o)} />
         <Linea a="− Deudas que reservas (tarjetas, personas)" b={soles(r.calculo.reserva_tarjetas, o)} />
@@ -1272,11 +1272,11 @@ function HojaCalculo({ ctx, cerrar }: { ctx: Ctx; cerrar: () => void }) {
         </div>
         <Linea a={`÷ ${r.dias} días hasta el corte`} b={`${soles(r.por_dia, o)} por día`} />
       </div>
-      <p className="mt-3 text-[13px] text-muted">El ahorro no cuenta para gastar. Los ingresos que aún no cobras no se suman: entran cuando los registras.</p>
+      <p className="mt-3 text-nota text-muted">El ahorro no cuenta para gastar. Los ingresos que aún no cobras no se suman: entran cuando los registras.</p>
       {r.pendientes.length > 0 && (
         <>
           <p className="etiqueta mt-4">Pagos que se restan</p>
-          <ul className="divide-y divide-white/5 text-[14px]">
+          <ul className="divide-y divide-white/5 text-cuerpo">
             {r.pendientes
               .filter((p) => p.monto !== null)
               .map((p) => (
@@ -1293,7 +1293,7 @@ function HojaCalculo({ ctx, cerrar }: { ctx: Ctx; cerrar: () => void }) {
         </>
       )}
       {porConfirmar.length > 0 && (
-        <p className="mt-3 text-[13px]" style={{ color: 'var(--arc-p2)' }}>
+        <p className="mt-3 text-nota" style={{ color: 'var(--arc-p2)' }}>
           ▲ Sin restar porque el monto cambia cada mes: {porConfirmar.map((p) => `${p.nombre} (${diaMes(p.fecha)})`).join(', ')}.
         </p>
       )}
@@ -1329,13 +1329,13 @@ function HojaSobre({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id: stri
   const y = (v: number) => H - (v / tope) * H;
   return (
     <HojaBase titulo={s.nombre} cerrar={cerrar}>
-      <p className="mt-1 text-[30px] font-extrabold tabular-nums">
-        {soles(s.gastado, ctx.oculto)} <span className="text-[15px] font-normal text-muted">de {soles(s.limite, ctx.oculto)}</span>
+      <p className="mt-1 text-cifra font-semibold tabular-nums">
+        {soles(s.gastado, ctx.oculto)} <span className="text-cuerpo font-normal text-muted">de {soles(s.limite, ctx.oculto)}</span>
       </p>
       <BarraSobre s={s} oculto={ctx.oculto} ritmo={ctx.e.resumen.ritmo} />
-      <p className="mt-1 text-[13px] text-muted">La línea blanca marca cuánto va del mes ({ctx.e.resumen.ritmo}%).</p>
+      <p className="mt-1 text-nota text-muted">La línea blanca marca cuánto va del mes ({ctx.e.resumen.ritmo}%).</p>
       <div className="mt-4 rounded-2xl bg-card p-4">
-        <p className="text-[14px] font-semibold">Acumulado del mes</p>
+        <p className="text-cuerpo font-semibold">Acumulado del mes</p>
         <svg viewBox={`0 -14 ${W} ${H + 18}`} className="mt-2 w-full" role="img" aria-label={`Acumulado de ${s.nombre} frente al límite y al ritmo ideal`}>
           <line x1="0" y1={y(s.limite)} x2={W} y2={y(s.limite)} stroke="var(--arc-p3)" strokeOpacity="0.6" strokeDasharray="4 4" />
           <text x={W} y={y(s.limite) - 4} textAnchor="end" fill="var(--arc-p3)" fontSize="11">
@@ -1345,7 +1345,7 @@ function HojaSobre({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id: stri
           <polyline points={['0,' + H, ...acumulado.map((v, i) => `${x(i + 1)},${y(v)}`)].join(' ')} fill="none" stroke="var(--color-accent)" strokeWidth="2.5" strokeLinejoin="round" />
           <line x1="0" y1={H} x2={W} y2={H} stroke="color-mix(in srgb, var(--color-white) 15%, transparent)" />
         </svg>
-        <p className="mt-1 text-[12px] text-muted">━ Tu gasto · ┄ Ritmo ideal · ┄ Límite</p>
+        <p className="mt-1 text-nota text-muted">━ Tu gasto · ┄ Ritmo ideal · ┄ Límite</p>
       </div>
       <p className="etiqueta mt-4">Movimientos de este mes</p>
       {movs === null ? (
@@ -1353,10 +1353,10 @@ function HojaSobre({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id: stri
       ) : movs.length ? (
         <ul className="divide-y divide-white/5">
           {movs.map((m) => (
-            <li key={m.id} className="flex justify-between gap-3 py-2 text-[14px]">
+            <li key={m.id} className="flex justify-between gap-3 py-2 text-cuerpo">
               <span>
                 {m.concepto}
-                <span className="block text-[12px] text-muted">
+                <span className="block text-nota text-muted">
                   {diaMes(m.fecha)} · {nombreMedio(m.medio)}
                 </span>
               </span>
@@ -1365,7 +1365,7 @@ function HojaSobre({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id: stri
           ))}
         </ul>
       ) : (
-        <p className="text-[14px] text-muted">Aún no gastas en este sobre este mes.</p>
+        <p className="text-cuerpo text-muted">Aún no gastas en este sobre este mes.</p>
       )}
       <p className="sr-only">{sem.texto}</p>
       <button type="button" onClick={() => ctx.abrir({ tipo: 'categoria', categoria: ctx.e.categorias.find((c) => c.id === id) })} className="mt-4 min-h-12 w-full rounded-2xl border border-white/15 font-semibold">
@@ -1403,9 +1403,9 @@ function HojaSemana({ ctx, cerrar, n }: { ctx: Ctx; cerrar: () => void; n: numbe
   for (let d = s.hasta > ctx.e.resumen.hoy ? ctx.e.resumen.hoy : s.hasta; d >= s.desde; d = sumarDias(d, -1)) dias.push(d);
   return (
     <HojaBase titulo={`Semana ${n} · ${diaMes(s.desde)} al ${diaMes(s.hasta)}`} cerrar={cerrar}>
-      <p className="mt-1 text-[30px] font-extrabold tabular-nums">{soles(s.total, o)} gastados</p>
+      <p className="mt-1 text-cifra font-semibold tabular-nums">{soles(s.total, o)} gastados</p>
       {anterior && !anterior.futura && (
-        <p className="mt-1 text-[14px]" style={{ color: s.total <= anterior.total ? 'var(--arc-p1)' : 'var(--arc-p3)' }}>
+        <p className="mt-1 text-cuerpo" style={{ color: s.total <= anterior.total ? 'var(--arc-p1)' : 'var(--arc-p3)' }}>
           {s.total <= anterior.total ? '▼' : '▲'} {soles(Math.abs(s.total - anterior.total), o)} {s.total <= anterior.total ? 'menos' : 'más'} que la semana {n - 1}
         </p>
       )}
@@ -1415,13 +1415,13 @@ function HojaSemana({ ctx, cerrar, n }: { ctx: Ctx; cerrar: () => void; n: numbe
         <>
           {total > 0 && (
             <div className="mt-4 rounded-2xl bg-card p-4">
-              <p className="text-[14px] font-semibold">En qué se fue</p>
+              <p className="text-cuerpo font-semibold">En qué se fue</p>
               <div className="mt-2 flex h-3.5 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={porCat.map(([c, v]) => `${ctx.e.categorias.find((x) => x.id === c)?.nombre ?? 'Sin categoría'} ${soles(v)}`).join(', ')}>
                 {porCat.map(([c, v], i) => (
                   <span key={c} style={{ width: `${(v / total) * 100}%`, background: COLORES[Math.min(i, COLORES.length - 1)] }} />
                 ))}
               </div>
-              <ul className="mt-3 grid gap-1.5 text-[14px]">
+              <ul className="mt-3 grid gap-1.5 text-cuerpo">
                 {porCat.map(([c, v], i) => (
                   <li key={c} className="flex items-center gap-2.5">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ background: COLORES[Math.min(i, COLORES.length - 1)] }} aria-hidden="true" />
@@ -1431,11 +1431,11 @@ function HojaSemana({ ctx, cerrar, n }: { ctx: Ctx; cerrar: () => void; n: numbe
                 ))}
               </ul>
               {porEtiqueta.length > 0 && (
-                <ul className="mt-3 grid gap-1.5 border-t border-white/10 pt-3 text-[14px]">
+                <ul className="mt-3 grid gap-1.5 border-t border-white/10 pt-3 text-cuerpo">
                   {porEtiqueta.map(([t, v]) => (
                     <li key={t} className="flex items-center justify-between">
                       <span>
-                        Con {ctx.e.etiquetas.find((x) => x.id === t)?.nombre ?? 'etiqueta'} <span className="text-[12px] text-muted">· de todas las categorías</span>
+                        Con {ctx.e.etiquetas.find((x) => x.id === t)?.nombre ?? 'etiqueta'} <span className="text-nota text-muted">· de todas las categorías</span>
                       </span>
                       <span className="font-semibold tabular-nums">{soles(v, o)}</span>
                     </li>
@@ -1449,7 +1449,7 @@ function HojaSemana({ ctx, cerrar, n }: { ctx: Ctx; cerrar: () => void; n: numbe
             const delDia = (movs ?? []).filter((m) => m.fecha === d);
             return (
               <div key={d} className="mt-2">
-                <p className="flex justify-between text-[12px] uppercase tracking-[0.05em] text-muted">
+                <p className="flex justify-between text-nota uppercase tracking-[0.05em] text-muted">
                   <span>{diaSemana(d)}</span>
                   <span>{soles(delDia.reduce((a, m) => a + m.monto, 0), o)}</span>
                 </p>
@@ -1460,7 +1460,7 @@ function HojaSemana({ ctx, cerrar, n }: { ctx: Ctx; cerrar: () => void; n: numbe
                     ))}
                   </ul>
                 ) : (
-                  <p className="py-1.5 text-[13px]" style={{ color: 'var(--arc-p1)' }}>
+                  <p className="py-1.5 text-nota" style={{ color: 'var(--arc-p1)' }}>
                     Día sin gastos
                   </p>
                 )}
@@ -1515,7 +1515,7 @@ function HojaCompromiso({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
   const total = (pagos ?? []).reduce((a, m) => a + m.monto, 0);
   return (
     <HojaBase titulo={c.nombre} cerrar={cerrar}>
-      <p className="mt-1 text-[13px] text-muted">
+      <p className="mt-1 text-nota text-muted">
         {frecuencia(c.dias)}
         {c.flexible ? ' · fecha aproximada' : ''}
         {c.hasta ? ` · cierra el ${diaMes(c.hasta)}` : ''}
@@ -1532,13 +1532,13 @@ function HojaCompromiso({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
             {proximas.map((p) => (
               <li key={p.fecha} className="py-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[15px]">
+                  <span className="text-cuerpo">
                     {c.flexible ? 'Cerca del ' : ''}
                     {diaMes(p.fecha)}
                     {p.vencido && <span style={{ color: 'var(--arc-p3)' }}> · vencida</span>}
                   </span>
                   {pagando !== p.fecha && (
-                    <button type="button" onClick={() => setPagando(p.fecha)} className="min-h-10 rounded-full bg-accent px-4 text-[14px] font-semibold text-bg">
+                    <button type="button" onClick={() => setPagando(p.fecha)} className="min-h-10 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg">
                       Marcar como pagada
                     </button>
                   )}
@@ -1577,7 +1577,7 @@ function HojaCompromiso({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
             ))}
           </ul>
           {error && (
-            <p role="alert" className="mt-2 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
+            <p role="alert" className="mt-2 text-cuerpo" style={{ color: 'var(--arc-p3)' }}>
               {error}
             </p>
           )}
@@ -1595,7 +1595,7 @@ function HojaCompromiso({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
             .catch((err) => setError(mensajeDe(err)))
         }
       />
-      <label className="mt-3 flex min-h-11 items-center gap-3 text-[15px]">
+      <label className="mt-3 flex min-h-11 items-center gap-3 text-cuerpo">
         <input
           type="checkbox"
           checked={!!c.flexible}
@@ -1610,7 +1610,7 @@ function HojaCompromiso({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
         />
         <span>
           La fecha cambia unos días
-          <span className="block text-[12px] text-muted">Por ejemplo, el domingo más cercano a la quincena. No sale vencida hasta una semana después.</span>
+          <span className="block text-nota text-muted">Por ejemplo, el domingo más cercano a la quincena. No sale vencida hasta una semana después.</span>
         </span>
       </label>
       <p className="etiqueta mt-4">Historial de pagos</p>
@@ -1622,25 +1622,25 @@ function HojaCompromiso({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
             const tarde = m.periodo && m.fecha > m.periodo;
             return (
               <li key={m.id} className="flex items-start gap-3 py-2.5">
-                <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-bold" style={{ background: `color-mix(in srgb, ${tarde ? 'var(--arc-p2)' : 'var(--arc-p1)'} 18%, transparent)`, color: tarde ? 'var(--arc-p2)' : 'var(--arc-p1)' }}>
+                <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-nota font-semibold" style={{ background: `color-mix(in srgb, ${tarde ? 'var(--arc-p2)' : 'var(--arc-p1)'} 18%, transparent)`, color: tarde ? 'var(--arc-p2)' : 'var(--arc-p1)' }}>
                   {tarde ? '!' : '✓'}
                 </span>
                 <span className="flex-1">
-                  <span className="block text-[15px] font-semibold">Cuota del {diaMes(m.periodo ?? m.fecha)}</span>
-                  <span className="block text-[12px]" style={{ color: tarde ? 'var(--arc-p2)' : 'var(--color-muted)' }}>
+                  <span className="block text-cuerpo font-semibold">Cuota del {diaMes(m.periodo ?? m.fecha)}</span>
+                  <span className="block text-nota" style={{ color: tarde ? 'var(--arc-p2)' : 'var(--color-muted)' }}>
                     Pagada el {diaMes(m.fecha)}
                     {tarde ? ` · ${diasTarde(m)} ${diasTarde(m) === 1 ? 'día' : 'días'} tarde` : ''} · {nombreMedio(m.medio)} · {ctx.e.cuentas.find((x) => x.id === m.cuenta_id)?.nombre}
                   </span>
                 </span>
-                <span className="text-[15px] tabular-nums">{soles(m.monto, o)}</span>
+                <span className="text-cuerpo tabular-nums">{soles(m.monto, o)}</span>
               </li>
             );
           })}
         </ul>
       ) : (
-        <p className="text-[14px] text-muted">Aún no registras pagos de este compromiso.</p>
+        <p className="text-cuerpo text-muted">Aún no registras pagos de este compromiso.</p>
       )}
-      <button type="button" onClick={() => ctx.abrir({ tipo: 'editar_compromiso', id })} className="mt-4 min-h-11 w-full rounded-xl border border-accent/50 text-[15px] font-semibold text-accent">
+      <button type="button" onClick={() => ctx.abrir({ tipo: 'editar_compromiso', id })} className="mt-4 min-h-11 w-full rounded-xl border border-accent/50 text-cuerpo font-semibold text-accent">
         Editar pago fijo
       </button>
       <button
@@ -1650,7 +1650,7 @@ function HojaCompromiso({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
             .editarCompromiso(id, { activo: 0 })
             .then(() => (cerrar(), ctx.recargar(), ctx.avisar(`${c.nombre} ya no aparece en tus pagos.`, async () => void (await reactorApi.editarCompromiso(id, { activo: 1 })))))
         }
-        className="mt-2 min-h-11 w-full rounded-xl border border-white/15 text-[14px] text-muted"
+        className="mt-2 min-h-11 w-full rounded-xl border border-white/15 text-cuerpo text-muted"
       >
         Ya terminó este pago
       </button>
@@ -1691,7 +1691,7 @@ function HojaNuevoCompromiso({ ctx, cerrar, editar }: { ctx: Ctx; cerrar: () => 
   const diaOpciones = Array.from({ length: 31 }, (_, i) => i + 1);
   return (
     <HojaBase titulo={e0 ? 'Editar pago fijo' : 'Nuevo pago fijo'} cerrar={cerrar}>
-      {e0 && <p className="text-[13px] text-muted">Los cambios valen para las cuotas que faltan. Las que ya pagaste guardan el monto y la fecha con que las registraste.</p>}
+      {e0 && <p className="text-nota text-muted">Los cambios valen para las cuotas que faltan. Las que ya pagaste guardan el monto y la fecha con que las registraste.</p>}
       <label className="mt-3 block">
         <span className="etiqueta">Nombre</span>
         <input value={nombre} onChange={(ev) => setNombre(ev.target.value)} placeholder="Junta quincenal, Gym, Benji…" className="campo" maxLength={60} />
@@ -1700,13 +1700,13 @@ function HojaNuevoCompromiso({ ctx, cerrar, editar }: { ctx: Ctx; cerrar: () => 
         <span className="etiqueta">Monto de cada cuota</span>
         <input inputMode="decimal" value={monto} disabled={varia} onChange={(ev) => setMonto(ev.target.value)} placeholder="S/ 150" className="campo disabled:opacity-40" />
       </label>
-      <label className="mt-2 flex min-h-11 items-center gap-3 text-[15px]">
+      <label className="mt-2 flex min-h-11 items-center gap-3 text-cuerpo">
         <input type="checkbox" checked={varia} onChange={(ev) => setVaria(ev.target.checked)} className="h-5 w-5 accent-[var(--color-accent)]" />
         El monto cambia cada mes (lo confirmas al pagar)
       </label>
       <div className="mt-3 grid grid-cols-2 gap-1.5" role="group" aria-label="Frecuencia">
         {[false, true].map((q) => (
-          <button key={String(q)} type="button" aria-pressed={quincenal === q} onClick={() => setQuincenal(q)} className={`min-h-11 rounded-xl border text-[14px] ${quincenal === q ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+          <button key={String(q)} type="button" aria-pressed={quincenal === q} onClick={() => setQuincenal(q)} className={`min-h-11 rounded-xl border text-cuerpo ${quincenal === q ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
             {q ? 'Quincenal' : 'Mensual'}
           </button>
         ))}
@@ -1735,11 +1735,11 @@ function HojaNuevoCompromiso({ ctx, cerrar, editar }: { ctx: Ctx; cerrar: () => 
           </label>
         )}
       </div>
-      <label className="mt-2 flex min-h-11 items-center gap-3 text-[15px]">
+      <label className="mt-2 flex min-h-11 items-center gap-3 text-cuerpo">
         <input type="checkbox" checked={flexible} onChange={(ev) => setFlexible(ev.target.checked)} className="h-5 w-5 shrink-0 accent-[var(--color-accent)]" />
         <span>
           La fecha cambia unos días
-          <span className="block text-[12px] text-muted">Por ejemplo, el domingo antes o después de la quincena.</span>
+          <span className="block text-nota text-muted">Por ejemplo, el domingo antes o después de la quincena.</span>
         </span>
       </label>
       <label className="mt-3 block min-w-0">
@@ -1765,11 +1765,11 @@ function HojaNuevoCompromiso({ ctx, cerrar, editar }: { ctx: Ctx; cerrar: () => 
       </label>
       <ElegirEtiqueta ctx={ctx} valor={etiqueta} cambiar={setEtiqueta} />
       {error && (
-        <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
+        <p role="alert" className="mt-3 text-cuerpo" style={{ color: 'var(--arc-p3)' }}>
           {error}
         </p>
       )}
-      <button type="button" onClick={() => void guardar()} className="mt-4 min-h-12 w-full rounded-2xl bg-accent font-bold text-bg">
+      <button type="button" onClick={() => void guardar()} className="mt-4 min-h-12 w-full rounded-2xl bg-accent font-semibold text-bg">
         Guardar
       </button>
     </HojaBase>
@@ -1827,13 +1827,13 @@ function HojaMovimiento({ ctx, cerrar, mov }: { ctx: Ctx; cerrar: () => void; mo
   };
   return (
     <HojaBase titulo="Movimiento" cerrar={cerrar}>
-      <p className="mt-1 text-[13px] text-muted">
+      <p className="mt-1 text-nota text-muted">
         {{ gasto: 'Gasto', ingreso: 'Ingreso', transferencia: 'Entre cuentas' }[mov.tipo]} · {ctx.e.cuentas.find((c) => c.id === mov.cuenta_id)?.nombre}
         {mov.medio ? ` · ${nombreMedio(mov.medio)}` : ''}
         {mov.origen === 'sin_senal' ? ' · registrado sin señal' : mov.origen === 'foto' ? ' · desde una foto' : ''}
       </p>
       {mov.compromiso_id && mov.periodo && (
-        <p className="mt-1 text-[13px]" style={{ color: 'var(--arc-p1)' }}>
+        <p className="mt-1 text-nota" style={{ color: 'var(--arc-p1)' }}>
           ✓ Cuota de {compromisoDe(mov.compromiso_id)?.nombre ?? 'un pago fijo'} del {diaMes(mov.periodo)}
         </p>
       )}
@@ -1867,8 +1867,8 @@ function HojaMovimiento({ ctx, cerrar, mov }: { ctx: Ctx; cerrar: () => void; mo
       </label>
       {cuotas.length > 0 && (
         <div className="mt-4 rounded-2xl border border-white/15 p-3">
-          <p className="text-[14px] font-semibold">¿Era la cuota de un pago fijo?</p>
-          <p className="text-[12px] text-muted">Se marca como pagada en Pagos fijos, sin registrar el gasto otra vez.</p>
+          <p className="text-cuerpo font-semibold">¿Era la cuota de un pago fijo?</p>
+          <p className="text-nota text-muted">Se marca como pagada en Pagos fijos, sin registrar el gasto otra vez.</p>
           <select value={cuota} onChange={(ev) => setCuota(ev.target.value)} className="campo mt-2" aria-label="Cuota del pago fijo">
             <option value="">Elige la cuota</option>
             {cuotas.map((p) => (
@@ -1883,16 +1883,16 @@ function HojaMovimiento({ ctx, cerrar, mov }: { ctx: Ctx; cerrar: () => void; mo
         </div>
       )}
       {error && (
-        <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
+        <p role="alert" className="mt-3 text-cuerpo" style={{ color: 'var(--arc-p3)' }}>
           {error}
         </p>
       )}
-      <button type="button" onClick={() => void guardar()} className="mt-4 min-h-12 w-full rounded-2xl bg-accent font-bold text-bg">
+      <button type="button" onClick={() => void guardar()} className="mt-4 min-h-12 w-full rounded-2xl bg-accent font-semibold text-bg">
         Guardar cambios
       </button>
       {confirmar ? (
         <div className="mt-2 rounded-xl border p-3" style={{ borderColor: 'var(--arc-p3)' }}>
-          <p className="text-[14px]">¿Borrar este movimiento? Los saldos se recalculan y no se puede deshacer.</p>
+          <p className="text-cuerpo">¿Borrar este movimiento? Los saldos se recalculan y no se puede deshacer.</p>
           <div className="mt-2 grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setConfirmar(false)} className="min-h-11 rounded-xl border border-white/15">
               Cancelar
@@ -1903,7 +1903,7 @@ function HojaMovimiento({ ctx, cerrar, mov }: { ctx: Ctx; cerrar: () => void; mo
           </div>
         </div>
       ) : (
-        <button type="button" onClick={() => setConfirmar(true)} className="mt-2 min-h-11 w-full rounded-xl text-[14px]" style={{ color: 'var(--arc-p3)' }}>
+        <button type="button" onClick={() => setConfirmar(true)} className="mt-2 min-h-11 w-full rounded-xl text-cuerpo" style={{ color: 'var(--arc-p3)' }}>
           Borrar movimiento
         </button>
       )}
@@ -1940,33 +1940,33 @@ function HojaDeuda({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id: stri
   const cat = (x: string | null) => ctx.e.categorias.find((k) => k.id === x)?.nombre;
   return (
     <HojaBase titulo={`Le debo a ${c.nombre}`} cerrar={cerrar}>
-      <p className="text-[13px] text-muted">
+      <p className="text-nota text-muted">
         {inicio ? `Desde el ${diaMes(inicio)}` : 'Deuda'}
         {c.fecha_meta ? ` · meta: terminar el ${diaMes(c.fecha_meta)}` : ''}
       </p>
-      <p className="mt-1 text-[13px] text-muted">{c.saldo > 0 ? 'Te falta pagar' : 'Deuda pagada'}</p>
-      <p className="text-[32px] font-extrabold leading-tight tabular-nums" style={c.saldo <= 0 ? { color: 'var(--arc-p1)' } : undefined}>
+      <p className="mt-1 text-nota text-muted">{c.saldo > 0 ? 'Te falta pagar' : 'Deuda pagada'}</p>
+      <p className="text-cifra font-semibold leading-tight tabular-nums" style={c.saldo <= 0 ? { color: 'var(--arc-p1)' } : undefined}>
         {soles(Math.max(0, c.saldo), o)}
       </p>
       <div className="mt-3 h-2 overflow-hidden rounded-full" style={{ background: 'color-mix(in srgb, var(--color-white) 8%, transparent)' }} aria-hidden="true">
         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--arc-p1)' }} />
       </div>
-      <p className="mt-1.5 text-[13px] text-muted">
+      <p className="mt-1.5 text-nota text-muted">
         Pagaste {soles(pagado, o)} de {soles(prestado, o)} ({pct}%)
       </p>
       {c.saldo > 0 && (
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => ctx.abrir({ tipo: 'registro', mov: 'transferencia', destino: c.id })} className="min-h-11 rounded-xl bg-accent text-[15px] font-semibold text-bg">
+          <button type="button" onClick={() => ctx.abrir({ tipo: 'registro', mov: 'transferencia', destino: c.id })} className="min-h-11 rounded-xl bg-accent text-cuerpo font-semibold text-bg">
             Pagar una parte
           </button>
-          <button type="button" onClick={() => ctx.abrir({ tipo: 'subio_deuda', id: c.id })} className="min-h-11 rounded-xl border border-white/15 text-[15px]">
+          <button type="button" onClick={() => ctx.abrir({ tipo: 'subio_deuda', id: c.id })} className="min-h-11 rounded-xl border border-white/15 text-cuerpo">
             Subió la deuda
           </button>
         </div>
       )}
       <p className="etiqueta mt-5">Historial · lo más reciente arriba</p>
       {!movs ? (
-        <p className="text-[14px] text-muted">Cargando…</p>
+        <p className="text-cuerpo text-muted">Cargando…</p>
       ) : (
         <ul className="divide-y divide-white/5">
           {[...filas].reverse().map(({ m, sube, queda }) => (
@@ -1974,15 +1974,15 @@ function HojaDeuda({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id: stri
               <button type="button" onClick={() => ctx.abrir({ tipo: 'movimiento', mov: m })} className="flex w-full items-center gap-3 py-2.5 text-left">
                 <Fecha f={m.fecha} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-semibold">{sube ? (m.tipo === 'transferencia' ? 'Te prestó más' : 'Pagó algo por ti') : 'Pago'}</span>
-                  <span className="block truncate text-[12px] text-muted">
+                  <span className="block truncate text-cuerpo font-semibold">{sube ? (m.tipo === 'transferencia' ? 'Te prestó más' : 'Pagó algo por ti') : 'Pago'}</span>
+                  <span className="block truncate text-nota text-muted">
                     {[m.concepto && !/^(Transferencia entre cuentas|Gasto)$/.test(m.concepto) ? m.concepto : null, sube ? (m.tipo === 'transferencia' ? `entró a ${cuenta(m.destino_id)}` : cat(m.categoria_id)) : `desde ${cuenta(m.cuenta_id)}`]
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
-                  <span className="block text-[12px] text-muted">Quedó en {soles(Math.max(0, queda), o)}</span>
+                  <span className="block text-nota text-muted">Quedó en {soles(Math.max(0, queda), o)}</span>
                 </span>
-                <span className="text-[15px] font-semibold tabular-nums" style={{ color: sube ? 'var(--arc-p3)' : 'var(--arc-p1)' }}>
+                <span className="text-cuerpo font-semibold tabular-nums" style={{ color: sube ? 'var(--arc-p3)' : 'var(--arc-p1)' }}>
                   {sube ? '+' : '−'} {soles(m.monto, o)}
                 </span>
               </button>
@@ -1991,14 +1991,14 @@ function HojaDeuda({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id: stri
           <li className="flex items-center gap-3 py-2.5">
             {inicio ? <Fecha f={inicio} /> : <span className="w-11" />}
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold">Deuda inicial</span>
-              <span className="block text-[12px] text-muted">Lo que le debías al anotarla</span>
+              <span className="block text-cuerpo font-semibold">Deuda inicial</span>
+              <span className="block text-nota text-muted">Lo que le debías al anotarla</span>
             </span>
-            <span className="text-[15px] font-semibold tabular-nums">{soles(c.saldo_inicial, o)}</span>
+            <span className="text-cuerpo font-semibold tabular-nums">{soles(c.saldo_inicial, o)}</span>
           </li>
         </ul>
       )}
-      <button type="button" onClick={() => ctx.abrir({ tipo: 'cuenta', cuenta: c })} className="mt-4 min-h-11 w-full rounded-xl border border-white/15 text-[14px] text-muted">
+      <button type="button" onClick={() => ctx.abrir({ tipo: 'cuenta', cuenta: c })} className="mt-4 min-h-11 w-full rounded-xl border border-white/15 text-cuerpo text-muted">
         Editar nombre, fechas o el monto inicial
       </button>
     </HojaBase>
@@ -2046,8 +2046,8 @@ function HojaSubioDeuda({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
           ] as const
         ).map(([v, t, ayuda]) => (
           <button key={v} type="button" aria-pressed={como === v} onClick={() => setComo(v)} className={`rounded-xl border p-3 text-left ${como === v ? 'border-accent bg-accent/10' : 'border-white/15'}`}>
-            <span className={`block text-[15px] font-semibold ${como === v ? 'text-accent' : ''}`}>{t}</span>
-            <span className="block text-[12px] text-muted">{ayuda}</span>
+            <span className={`block text-cuerpo font-semibold ${como === v ? 'text-accent' : ''}`}>{t}</span>
+            <span className="block text-nota text-muted">{ayuda}</span>
           </button>
         ))}
       </div>
@@ -2073,7 +2073,7 @@ function HojaSubioDeuda({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
             {ctx.e.categorias
               .filter((k) => !k.archivada)
               .map((k) => (
-                <button key={k.id} type="button" aria-pressed={categoria === k.id} onClick={() => setCategoria(k.id)} className={`min-h-10 rounded-full border px-3 text-[14px] ${categoria === k.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+                <button key={k.id} type="button" aria-pressed={categoria === k.id} onClick={() => setCategoria(k.id)} className={`min-h-10 rounded-full border px-3 text-cuerpo ${categoria === k.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
                   {k.nombre}
                 </button>
               ))}
@@ -2089,11 +2089,11 @@ function HojaSubioDeuda({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id:
         <input value={concepto} onChange={(ev) => setConcepto(ev.target.value)} className="campo" maxLength={80} placeholder={como === 'presto' ? 'Para el pasaje, para el mercado…' : 'Mercado, medicinas…'} />
       </label>
       {error && (
-        <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
+        <p role="alert" className="mt-3 text-cuerpo" style={{ color: 'var(--arc-p3)' }}>
           {error}
         </p>
       )}
-      <button type="button" onClick={() => void guardar()} className="mt-4 min-h-12 w-full rounded-2xl bg-accent font-bold text-bg">
+      <button type="button" onClick={() => void guardar()} className="mt-4 min-h-12 w-full rounded-2xl bg-accent font-semibold text-bg">
         Guardar
       </button>
     </HojaBase>
@@ -2135,12 +2135,12 @@ function HojaCuenta({ ctx, cerrar, cuenta, tipoInicial }: { ctx: Ctx; cerrar: ()
           <span className="etiqueta">Tipo</span>
           <div className="grid grid-cols-2 gap-1.5">
             {TIPOS_CUENTA.map((t) => (
-              <button key={t.id} type="button" aria-pressed={tipo === t.id} onClick={() => setTipo(t.id)} className={`min-h-11 rounded-xl border text-[14px] ${tipo === t.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+              <button key={t.id} type="button" aria-pressed={tipo === t.id} onClick={() => setTipo(t.id)} className={`min-h-11 rounded-xl border text-cuerpo ${tipo === t.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
                 {t.nombre}
               </button>
             ))}
           </div>
-          <p className="mt-1.5 text-[13px] text-muted">{TIPOS_CUENTA.find((t) => t.id === tipo)?.ayuda}</p>
+          <p className="mt-1.5 text-nota text-muted">{TIPOS_CUENTA.find((t) => t.id === tipo)?.ayuda}</p>
         </div>
       )}
       <label className="mt-3 block">
@@ -2148,7 +2148,7 @@ function HojaCuenta({ ctx, cerrar, cuenta, tipoInicial }: { ctx: Ctx; cerrar: ()
         <input inputMode="decimal" value={saldo} onChange={(ev) => setSaldo(ev.target.value)} className="campo" placeholder="0.00" />
       </label>
       {cuenta && (
-        <p className="mt-1 text-[13px] text-muted">
+        <p className="mt-1 text-nota text-muted">
           {tipo === 'persona'
             ? 'Cambiar este total corrige la deuda inicial. Si te prestó más, usa mejor «Subió la deuda»: así queda con su fecha en el historial.'
             : 'Si cambias el saldo, REACTOR lo ajusta sin borrar tus movimientos.'}
@@ -2167,25 +2167,25 @@ function HojaCuenta({ ctx, cerrar, cuenta, tipoInicial }: { ctx: Ctx; cerrar: ()
         </label>
       )}
       {tipo !== 'ahorro' && (
-        <label className="mt-3 flex min-h-11 items-center gap-3 text-[15px]">
+        <label className="mt-3 flex min-h-11 items-center gap-3 text-cuerpo">
           <input type="checkbox" checked={enDisp} onChange={(ev) => setEnDisp(ev.target.checked)} className="h-5 w-5 accent-[var(--color-accent)]" />
           {esDeuda(tipo) ? 'Reservar en mi Disponible lo que debo' : 'Cuenta para gastar (entra en mi Disponible)'}
         </label>
       )}
-      {tipo === 'persona' && <p className="text-[12px] text-muted">Si le pagas por partes, déjalo sin marcar: así tu Disponible no baja de golpe por toda la deuda.</p>}
+      {tipo === 'persona' && <p className="text-nota text-muted">Si le pagas por partes, déjalo sin marcar: así tu Disponible no baja de golpe por toda la deuda.</p>}
       {error && (
-        <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
+        <p role="alert" className="mt-3 text-cuerpo" style={{ color: 'var(--arc-p3)' }}>
           {error}
         </p>
       )}
-      <button type="button" disabled={!nombre.trim()} onClick={() => void guardar()} className="mt-4 min-h-12 w-full rounded-2xl bg-accent font-bold text-bg disabled:opacity-40">
+      <button type="button" disabled={!nombre.trim()} onClick={() => void guardar()} className="mt-4 min-h-12 w-full rounded-2xl bg-accent font-semibold text-bg disabled:opacity-40">
         Guardar
       </button>
       {cuenta && (
         <button
           type="button"
           onClick={() => void reactorApi.editarCuenta(cuenta.id, { archivada: 1 }).then(() => (cerrar(), ctx.recargar(), ctx.avisar(`${cuenta.nombre} archivada.`)))}
-          className="mt-2 min-h-11 w-full rounded-xl text-[14px] text-muted"
+          className="mt-2 min-h-11 w-full rounded-xl text-cuerpo text-muted"
         >
           Archivar cuenta
         </button>
@@ -2223,18 +2223,18 @@ function HojaCategoria({ ctx, cerrar, categoria }: { ctx: Ctx; cerrar: () => voi
         <input inputMode="decimal" value={limite} onChange={(ev) => setLimite(ev.target.value)} className="campo" placeholder="S/ 200" />
       </label>
       {error && (
-        <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
+        <p role="alert" className="mt-3 text-cuerpo" style={{ color: 'var(--arc-p3)' }}>
           {error}
         </p>
       )}
-      <button type="button" disabled={!nombre.trim()} onClick={() => void guardar()} className="mt-4 min-h-12 w-full rounded-2xl bg-accent font-bold text-bg disabled:opacity-40">
+      <button type="button" disabled={!nombre.trim()} onClick={() => void guardar()} className="mt-4 min-h-12 w-full rounded-2xl bg-accent font-semibold text-bg disabled:opacity-40">
         Guardar
       </button>
       {categoria && (
         <button
           type="button"
           onClick={() => void reactorApi.editarCategoria(categoria.id, { archivada: 1 }).then(() => (cerrar(), ctx.recargar(), ctx.avisar(`${categoria.nombre} archivada. Sus movimientos se conservan.`)))}
-          className="mt-2 min-h-11 w-full rounded-xl text-[14px] text-muted"
+          className="mt-2 min-h-11 w-full rounded-xl text-cuerpo text-muted"
         >
           Archivar categoría
         </button>
@@ -2261,24 +2261,24 @@ function ElegirEtiqueta({ ctx, valor, cambiar, ayuda }: { ctx: Ctx; valor: strin
       <span className="etiqueta">¿Para quién? (opcional)</span>
       <div className="flex flex-wrap gap-2">
         {activas.map((t) => (
-          <button key={t.id} type="button" aria-pressed={valor === t.id} onClick={() => cambiar(valor === t.id ? null : t.id)} className={`min-h-10 rounded-full border px-3 text-[14px] ${valor === t.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+          <button key={t.id} type="button" aria-pressed={valor === t.id} onClick={() => cambiar(valor === t.id ? null : t.id)} className={`min-h-10 rounded-full border px-3 text-cuerpo ${valor === t.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
             {t.nombre}
           </button>
         ))}
         {creando ? (
           <span className="flex gap-1.5">
             <input autoFocus value={nombre} onChange={(ev) => setNombre(ev.target.value)} placeholder="Benji, Pareja…" maxLength={30} className="campo !min-h-10 w-36 !py-1" aria-label="Nombre de la etiqueta" />
-            <button type="button" onClick={() => void crear()} className="min-h-10 rounded-full bg-accent px-3 text-[14px] font-semibold text-bg">
+            <button type="button" onClick={() => void crear()} className="min-h-10 rounded-full bg-accent px-3 text-cuerpo font-semibold text-bg">
               Crear
             </button>
           </span>
         ) : (
-          <button type="button" onClick={() => setCreando(true)} className="min-h-10 rounded-full border border-dashed border-white/25 px-3 text-[14px] text-muted">
+          <button type="button" onClick={() => setCreando(true)} className="min-h-10 rounded-full border border-dashed border-white/25 px-3 text-cuerpo text-muted">
             + Nueva
           </button>
         )}
       </div>
-      {ayuda && <p className="mt-1.5 text-[12px] text-muted">{ayuda}</p>}
+      {ayuda && <p className="mt-1.5 text-nota text-muted">{ayuda}</p>}
     </div>
   );
 }
@@ -2298,11 +2298,11 @@ function ModoSalida({ e, recargar, avisar, soloActivo, soloInactivo }: Pick<Ctx,
   if (actual)
     return (
       <div role="status" className="flex items-center justify-between gap-3 rounded-full border border-accent/50 bg-accent/10 py-1 pl-4 pr-1">
-        <span className="min-w-0 truncate text-[13px]">
+        <span className="min-w-0 truncate text-nota">
           <span className="font-semibold text-accent">● Con {actual.nombre}</span>
           <span className="text-muted"> · se etiqueta solo · se apaga al terminar el día</span>
         </span>
-        <button type="button" onClick={() => void poner(null)} className="min-h-9 shrink-0 rounded-full border border-white/15 bg-surface px-3 text-[13px] font-semibold">
+        <button type="button" onClick={() => void poner(null)} className="min-h-9 shrink-0 rounded-full border border-white/15 bg-surface px-3 text-nota font-semibold">
           Terminar
         </button>
       </div>
@@ -2310,7 +2310,7 @@ function ModoSalida({ e, recargar, avisar, soloActivo, soloInactivo }: Pick<Ctx,
   return (
     <div className="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4">
       {activas.map((t) => (
-        <button key={t.id} type="button" onClick={() => void poner(t.id)} className="min-h-11 shrink-0 rounded-xl border border-dashed border-accent/50 px-4 text-[14px] text-accent">
+        <button key={t.id} type="button" onClick={() => void poner(t.id)} className="min-h-11 shrink-0 rounded-xl border border-dashed border-accent/50 px-4 text-cuerpo text-accent">
           Estoy con {t.nombre}
         </button>
       ))}
@@ -2323,15 +2323,15 @@ function EditarEtiquetas({ e, recargar, avisar }: Pick<Ctx, 'e' | 'recargar' | '
   const activas = e.etiquetas.filter((t) => !t.archivada);
   return (
     <>
-      <p className="text-[14px] text-muted">Para saber cuánto cuesta en total una persona o un plan, sin sacar el gasto de su categoría.</p>
+      <p className="text-cuerpo text-muted">Para saber cuánto cuesta en total una persona o un plan, sin sacar el gasto de su categoría.</p>
       <ul className="mt-2 divide-y divide-white/5">
         {activas.map((t) => (
           <li key={t.id} className="flex items-center justify-between py-2">
-            <span className="text-[15px]">{t.nombre}</span>
+            <span className="text-cuerpo">{t.nombre}</span>
             <button
               type="button"
               onClick={() => void reactorApi.editarEtiqueta(t.id, { archivada: 1 }).then(recargar).then(() => avisar(`${t.nombre} archivada. Sus gastos se conservan.`))}
-              className="min-h-10 px-2 text-[13px] text-muted"
+              className="min-h-10 px-2 text-nota text-muted"
             >
               Archivar
             </button>
@@ -2370,20 +2370,20 @@ function HojaEtiqueta({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id: s
   const dif = t.total - t.mes_anterior;
   return (
     <HojaBase titulo={`${t.nombre} · ${soloMes(hoy)}`} cerrar={cerrar}>
-      <p className="mt-1 text-[13px] text-muted">Todo lo que gastaste con esta etiqueta este mes, de cualquier categoría.</p>
-      <p className="mt-1 text-[32px] font-extrabold tabular-nums">{soles(t.total, o)}</p>
+      <p className="mt-1 text-nota text-muted">Todo lo que gastaste con esta etiqueta este mes, de cualquier categoría.</p>
+      <p className="mt-1 text-cifra font-semibold tabular-nums">{soles(t.total, o)}</p>
       {t.mes_anterior > 0 && (
-        <p className="text-[14px]" style={{ color: dif <= 0 ? 'var(--arc-p1)' : 'var(--arc-p3)' }}>
+        <p className="text-cuerpo" style={{ color: dif <= 0 ? 'var(--arc-p1)' : 'var(--arc-p3)' }}>
           {dif <= 0 ? '▼' : '▲'} {soles(Math.abs(dif), o)} {dif <= 0 ? 'menos' : 'más'} que el mes pasado ({soles(t.mes_anterior, o)})
         </p>
       )}
       {t.por_categoria.length > 0 && (
         <div className="mt-4 rounded-2xl bg-card p-4">
-          <p className="text-[14px] font-semibold">En qué se fue</p>
+          <p className="text-cuerpo font-semibold">En qué se fue</p>
           <ul className="mt-2 grid gap-2.5">
             {t.por_categoria.map((c) => (
               <li key={c.categoria_id ?? 'sin'}>
-                <span className="flex justify-between text-[14px]">
+                <span className="flex justify-between text-cuerpo">
                   <span>{cat(c.categoria_id)}</span>
                   <span className="tabular-nums">{soles(c.total, o)}</span>
                 </span>
@@ -2405,7 +2405,7 @@ function HojaEtiqueta({ ctx, cerrar, id }: { ctx: Ctx; cerrar: () => void; id: s
           ))}
         </ul>
       ) : (
-        <p className="text-[14px] text-muted">Aún no hay gastos con esta etiqueta este mes.</p>
+        <p className="text-cuerpo text-muted">Aún no hay gastos con esta etiqueta este mes.</p>
       )}
     </HojaBase>
   );
@@ -2421,10 +2421,10 @@ function FilaPorCobrar({ e, oculto, abrir }: Pick<Ctx, 'e' | 'oculto' | 'abrir'>
       className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-surface px-4 text-left"
     >
       <span>
-        <span className="block text-[12px] text-muted">Por cobrar · no suma a tu Disponible</span>
-        <span className="block text-[17px] font-bold tabular-nums">{n ? soles(e.resumen.por_cobrar, oculto) : 'Nada pendiente'}</span>
+        <span className="block text-nota text-muted">Por cobrar · no suma a tu Disponible</span>
+        <span className="block text-sub font-semibold tabular-nums">{n ? soles(e.resumen.por_cobrar, oculto) : 'Nada pendiente'}</span>
       </span>
-      <span className="text-[13px] text-accent">{n ? `${n} ${n === 1 ? 'monto' : 'montos'} ›` : '+ Agregar'}</span>
+      <span className="text-nota text-accent">{n ? `${n} ${n === 1 ? 'monto' : 'montos'} ›` : '+ Agregar'}</span>
     </button>
   );
 }
@@ -2472,14 +2472,14 @@ function HojaPorCobrar({ ctx, cerrar, item }: { ctx: Ctx; cerrar: () => void; it
     }
   };
   const err = error && (
-    <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
+    <p role="alert" className="mt-3 text-cuerpo" style={{ color: 'var(--arc-p3)' }}>
       {error}
     </p>
   );
   if (nuevo)
     return (
       <HojaBase titulo="Lo que esperas cobrar" cerrar={cerrar}>
-        <p className="mt-1 text-[14px] text-muted">Se ve aparte y no suma a tu Disponible: entra cuando tocas «Ya me pagaron».</p>
+        <p className="mt-1 text-cuerpo text-muted">Se ve aparte y no suma a tu Disponible: entra cuando tocas «Ya me pagaron».</p>
         <label className="mt-3 block">
           <span className="etiqueta">De quién o por qué</span>
           <input value={concepto} onChange={(ev) => setConcepto(ev.target.value)} placeholder="CAENE · resto del sueldo" className="campo" maxLength={80} />
@@ -2493,7 +2493,7 @@ function HojaPorCobrar({ ctx, cerrar, item }: { ctx: Ctx; cerrar: () => void; it
           <input type="date" value={fechaEsp} onChange={(ev) => setFechaEsp(ev.target.value)} className="campo" />
         </label>
         {err}
-        <button type="button" disabled={!concepto.trim()} onClick={() => void crear()} className="mt-4 min-h-12 w-full rounded-2xl bg-accent font-bold text-bg disabled:opacity-40">
+        <button type="button" disabled={!concepto.trim()} onClick={() => void crear()} className="mt-4 min-h-12 w-full rounded-2xl bg-accent font-semibold text-bg disabled:opacity-40">
           Guardar
         </button>
       </HojaBase>
@@ -2506,8 +2506,8 @@ function HojaPorCobrar({ ctx, cerrar, item }: { ctx: Ctx; cerrar: () => void; it
             <li key={p.id}>
               <button type="button" onClick={() => setElegido(p)} className="flex w-full justify-between gap-3 py-3 text-left">
                 <span>
-                  <span className="block text-[15px] font-semibold">{p.concepto}</span>
-                  <span className="block text-[12px] text-muted">{p.fecha_esperada ? `Esperado el ${diaMes(p.fecha_esperada)}` : 'Sin fecha'}</span>
+                  <span className="block text-cuerpo font-semibold">{p.concepto}</span>
+                  <span className="block text-nota text-muted">{p.fecha_esperada ? `Esperado el ${diaMes(p.fecha_esperada)}` : 'Sin fecha'}</span>
                 </span>
                 <span className="tabular-nums">{soles(p.monto, o)}</span>
               </button>
@@ -2521,13 +2521,13 @@ function HojaPorCobrar({ ctx, cerrar, item }: { ctx: Ctx; cerrar: () => void; it
     );
   return (
     <HojaBase titulo={elegido.concepto} cerrar={cerrar}>
-      <p className="mt-1 text-[30px] font-extrabold tabular-nums">{soles(elegido.monto, o)}</p>
-      <p className="text-[13px] text-muted">
+      <p className="mt-1 text-cifra font-semibold tabular-nums">{soles(elegido.monto, o)}</p>
+      <p className="text-nota text-muted">
         {elegido.fecha_esperada ? `Esperado el ${diaMes(elegido.fecha_esperada)}` : 'Sin fecha esperada'}
         {elegido.cobrado_total > 0 ? ` · ya cobraste ${soles(elegido.cobrado_total, o)}` : ''}
       </p>
       <div className="mt-4 rounded-2xl border border-accent/40 p-4">
-        <p className="text-[15px] font-semibold">Ya me pagaron</p>
+        <p className="text-cuerpo font-semibold">Ya me pagaron</p>
         <label className="mt-2 block">
           <span className="etiqueta">Cuánto (vacío = todo)</span>
           <input inputMode="decimal" value={cobrado} onChange={(ev) => setCobrado(ev.target.value)} placeholder={(elegido.monto / 100).toFixed(2)} className="campo" aria-label="Monto cobrado" />
@@ -2548,10 +2548,10 @@ function HojaPorCobrar({ ctx, cerrar, item }: { ctx: Ctx; cerrar: () => void; it
           <span className="etiqueta">Fecha</span>
           <input type="date" value={fecha} max={hoyLima()} onChange={(ev) => setFecha(ev.target.value)} className="campo" />
         </label>
-        <button type="button" onClick={() => void cobrar(elegido)} className="mt-3 min-h-12 w-full rounded-2xl bg-accent font-bold text-bg">
+        <button type="button" onClick={() => void cobrar(elegido)} className="mt-3 min-h-12 w-full rounded-2xl bg-accent font-semibold text-bg">
           Registrar el cobro
         </button>
-        <p className="mt-2 text-[12px] text-muted">Si te pagaron solo una parte, el resto sigue aquí por cobrar.</p>
+        <p className="mt-2 text-nota text-muted">Si te pagaron solo una parte, el resto sigue aquí por cobrar.</p>
       </div>
       {err}
       <button
@@ -2561,7 +2561,7 @@ function HojaPorCobrar({ ctx, cerrar, item }: { ctx: Ctx; cerrar: () => void; it
             .editarPorCobrar(elegido.id, { anular: true })
             .then(() => (cerrar(), ctx.recargar(), ctx.avisar('Ya no aparece en Por cobrar.', async () => void (await reactorApi.editarPorCobrar(elegido.id, { anular: false })))))
         }
-        className="mt-3 min-h-11 w-full rounded-xl text-[14px] text-muted"
+        className="mt-3 min-h-11 w-full rounded-xl text-cuerpo text-muted"
       >
         Ya no lo voy a cobrar
       </button>
@@ -2616,50 +2616,50 @@ function Configurar({ listo }: { listo: () => Promise<void> }) {
   return (
     <Marco>
       <div className="mt-4 rounded-3xl border border-accent/40 bg-surface p-5">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Configuración · paso {paso} de 2</p>
+        <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Configuración · paso {paso} de 2</p>
         {paso === 1 ? (
           <>
-            <h2 className="mt-1 font-display text-[24px] font-semibold">Tus cuentas y saldos de hoy</h2>
-            <p className="mt-1 text-[14px] text-muted">Escribe lo que ves hoy en tu app del banco y en tu billetera. Solo datos reales: puedes quitar o renombrar las que no uses.</p>
+            <h2 className="mt-1 font-display text-titulo font-semibold">Tus cuentas y saldos de hoy</h2>
+            <p className="mt-1 text-cuerpo text-muted">Escribe lo que ves hoy en tu app del banco y en tu billetera. Solo datos reales: puedes quitar o renombrar las que no uses.</p>
             <ul className="mt-3 grid gap-2.5">
               {cuentas.map((c, i) => (
                 <li key={i} className={`rounded-2xl border p-3 ${c.usar ? 'border-white/15' : 'border-white/5 opacity-50'}`}>
                   <div className="flex items-center gap-2">
                     <input value={c.nombre} onChange={(ev) => setCuentas(cuentas.map((x, j) => (j === i ? { ...x, nombre: ev.target.value } : x)))} className="campo flex-1" aria-label="Nombre de la cuenta" />
-                    <button type="button" onClick={() => setCuentas(cuentas.map((x, j) => (j === i ? { ...x, usar: !x.usar } : x)))} className="min-h-11 rounded-xl px-3 text-[13px] text-muted">
+                    <button type="button" onClick={() => setCuentas(cuentas.map((x, j) => (j === i ? { ...x, usar: !x.usar } : x)))} className="min-h-11 rounded-xl px-3 text-nota text-muted">
                       {c.usar ? 'Quitar' : 'Usar'}
                     </button>
                   </div>
                   {c.usar && (
                     <div className="mt-2 grid grid-cols-[1fr_auto] items-center gap-2">
                       <input inputMode="decimal" value={c.saldo} onChange={(ev) => setCuentas(cuentas.map((x, j) => (j === i ? { ...x, saldo: ev.target.value } : x)))} placeholder={c.tipo === 'credito' ? 'Lo que debes (S/)' : 'Saldo de hoy (S/)'} className="campo" aria-label={`Saldo de ${c.nombre}`} />
-                      <span className="text-[12px] text-muted">{TIPOS_CUENTA.find((t) => t.id === c.tipo)?.nombre}</span>
+                      <span className="text-nota text-muted">{TIPOS_CUENTA.find((t) => t.id === c.tipo)?.nombre}</span>
                     </div>
                   )}
                 </li>
               ))}
             </ul>
-            <button type="button" onClick={() => setCuentas([...cuentas, { nombre: 'Tarjeta de crédito', tipo: 'credito', saldo: '', usar: true }])} className="mt-2 text-[14px] text-accent">
+            <button type="button" onClick={() => setCuentas([...cuentas, { nombre: 'Tarjeta de crédito', tipo: 'credito', saldo: '', usar: true }])} className="mt-2 text-cuerpo text-accent">
               + Agregar una tarjeta de crédito
             </button>
-            <button type="button" onClick={() => setCuentas([...cuentas, { nombre: '', tipo: 'banco', saldo: '', usar: true }])} className="ml-4 mt-2 text-[14px] text-accent">
+            <button type="button" onClick={() => setCuentas([...cuentas, { nombre: '', tipo: 'banco', saldo: '', usar: true }])} className="ml-4 mt-2 text-cuerpo text-accent">
               + Otra cuenta
             </button>
-            <p className="mt-3 text-[13px] text-muted">El ahorro no cuenta para gastar. Yape usa el saldo de la cuenta del BCP a la que está vinculado: regístralo con esa cuenta.</p>
-            <button type="button" disabled={!elegidas.length} onClick={() => setPaso(2)} className="mt-4 min-h-12 w-full rounded-2xl bg-accent font-bold text-bg disabled:opacity-40">
+            <p className="mt-3 text-nota text-muted">El ahorro no cuenta para gastar. Yape usa el saldo de la cuenta del BCP a la que está vinculado: regístralo con esa cuenta.</p>
+            <button type="button" disabled={!elegidas.length} onClick={() => setPaso(2)} className="mt-4 min-h-12 w-full rounded-2xl bg-accent font-semibold text-bg disabled:opacity-40">
               Siguiente
             </button>
           </>
         ) : (
           <>
-            <h2 className="mt-1 font-display text-[24px] font-semibold">Tus categorías y sobres</h2>
-            <p className="mt-1 text-[14px] text-muted">Pon un límite al mes en las que quieras controlar (tus sobres). Las demás solo registran. Lo puedes cambiar cuando quieras.</p>
+            <h2 className="mt-1 font-display text-titulo font-semibold">Tus categorías y sobres</h2>
+            <p className="mt-1 text-cuerpo text-muted">Pon un límite al mes en las que quieras controlar (tus sobres). Las demás solo registran. Lo puedes cambiar cuando quieras.</p>
             <ul className="mt-3 grid gap-2">
               {cats.map((c, i) => (
                 <li key={c.nombre} className={`grid grid-cols-[1fr_120px_auto] items-center gap-2 ${c.usar ? '' : 'opacity-50'}`}>
-                  <span className="text-[15px]">{c.nombre}</span>
+                  <span className="text-cuerpo">{c.nombre}</span>
                   <input inputMode="decimal" disabled={!c.usar} value={c.limite} onChange={(ev) => setCats(cats.map((x, j) => (j === i ? { ...x, limite: ev.target.value } : x)))} placeholder="Sin sobre" className="campo" aria-label={`Límite de ${c.nombre}`} />
-                  <button type="button" onClick={() => setCats(cats.map((x, j) => (j === i ? { ...x, usar: !x.usar } : x)))} className="min-h-11 px-2 text-[13px] text-muted">
+                  <button type="button" onClick={() => setCats(cats.map((x, j) => (j === i ? { ...x, usar: !x.usar } : x)))} className="min-h-11 px-2 text-nota text-muted">
                     {c.usar ? 'Quitar' : 'Usar'}
                   </button>
                 </li>
@@ -2676,9 +2676,9 @@ function Configurar({ listo }: { listo: () => Promise<void> }) {
                 +
               </button>
             </div>
-            <p className="mt-3 text-[13px] text-muted">Tus juntas, el Gym y Benji los agregas después en Plan, con su día de pago.</p>
+            <p className="mt-3 text-nota text-muted">Tus juntas, el Gym y Benji los agregas después en Plan, con su día de pago.</p>
             {error && (
-              <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--arc-p3)' }}>
+              <p role="alert" className="mt-3 text-cuerpo" style={{ color: 'var(--arc-p3)' }}>
                 {error}
               </p>
             )}
@@ -2686,7 +2686,7 @@ function Configurar({ listo }: { listo: () => Promise<void> }) {
               <button type="button" onClick={() => setPaso(1)} className="min-h-12 rounded-2xl border border-white/15 px-4">
                 Atrás
               </button>
-              <button type="button" disabled={enviando} onClick={() => void terminar()} className="min-h-12 rounded-2xl bg-accent font-bold text-bg disabled:opacity-50">
+              <button type="button" disabled={enviando} onClick={() => void terminar()} className="min-h-12 rounded-2xl bg-accent font-semibold text-bg disabled:opacity-50">
                 {enviando ? 'Guardando…' : 'Empezar a usar REACTOR'}
               </button>
             </div>
@@ -2720,7 +2720,7 @@ function HojaBase({ titulo, cerrar, children }: { titulo: string; cerrar: () => 
       >
         <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-white/20" aria-hidden="true" />
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-display text-[22px] font-semibold leading-tight">{titulo}</h2>
+          <h2 className="font-display text-titulo font-semibold leading-tight">{titulo}</h2>
           <button type="button" onClick={cerrar} aria-label="Cerrar" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-white/5">
             ✕
           </button>
@@ -2735,8 +2735,8 @@ function Seccion({ titulo, extra, children }: { titulo: string; extra?: string; 
   return (
     <section aria-label={titulo} className="rounded-3xl bg-surface p-4">
       <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h2 className="font-display text-[20px] font-semibold">{titulo}</h2>
-        {extra && <span className="text-[12px] text-muted">{extra}</span>}
+        <h2 className="font-display text-sub font-semibold">{titulo}</h2>
+        {extra && <span className="text-nota text-muted">{extra}</span>}
       </div>
       {children}
     </section>
@@ -2746,8 +2746,8 @@ function Seccion({ titulo, extra, children }: { titulo: string; extra?: string; 
 function Dato({ titulo, valor, grande }: { titulo: string; valor: string; grande?: boolean }) {
   return (
     <div className={`min-w-0 overflow-hidden rounded-2xl ${grande ? 'bg-surface p-4' : 'bg-card px-3 py-2.5'}`}>
-      <p className="truncate text-[12px] text-muted">{titulo}</p>
-      <p className={`mt-0.5 whitespace-nowrap font-bold tabular-nums ${grande ? 'text-[19px]' : valor.length > 9 ? 'text-[15px]' : 'text-[17px]'}`}>{valor}</p>
+      <p className="truncate text-nota text-muted">{titulo}</p>
+      <p className={`mt-0.5 whitespace-nowrap font-semibold tabular-nums ${grande ? 'text-sub' : valor.length > 9 ? 'text-cuerpo' : 'text-sub'}`}>{valor}</p>
     </div>
   );
 }
@@ -2755,11 +2755,11 @@ function Dato({ titulo, valor, grande }: { titulo: string; valor: string; grande
 function Fecha({ f, aprox }: { f: string; aprox?: boolean }) {
   return (
     <span className="w-11 shrink-0 text-center" title={aprox ? 'Fecha aproximada' : undefined}>
-      <span className="block text-[18px] font-bold leading-tight">
+      <span className="block text-sub font-semibold leading-tight">
         {aprox ? '≈' : ''}
         {Number(f.slice(8, 10))}
       </span>
-      <span className="block text-[11px] uppercase text-muted">{diaMes(f).split(' ')[1].replace('.', '')}</span>
+      <span className="block text-micro uppercase text-muted">{diaMes(f).split(' ')[1].replace('.', '')}</span>
     </span>
   );
 }

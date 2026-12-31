@@ -86,9 +86,9 @@ const fechaHora = new Intl.DateTimeFormat('es-PE', {
 });
 export const contarPalabras = (t: string) => t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : 'Algo salió mal.');
-const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-[15px] font-medium disabled:opacity-50';
-const botonPrincipal = 'min-h-11 rounded-full bg-accent px-5 text-[15px] font-semibold text-bg disabled:opacity-50';
-const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-3 py-2.5 text-[16px] focus:border-accent focus:outline-none';
+const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-cuerpo font-medium disabled:opacity-50';
+const botonPrincipal = 'min-h-11 rounded-full bg-accent px-5 text-cuerpo font-semibold text-bg disabled:opacity-50';
+const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-3 py-2.5 text-cuerpo focus:border-accent focus:outline-none';
 /** Fecha AAAA-MM-DD en Lima, con un desfase en días. */
 const fechaLima = (dias = 0) => new Date(Date.now() - 5 * 3_600_000 + dias * 86_400_000).toISOString().slice(0, 10);
 const fechaDia = new Intl.DateTimeFormat('es-PE', {
@@ -133,13 +133,13 @@ function SeguirLeyendo({ libros }: { libros: Libro[] }) {
           <Portada libro={l} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-semibold">{l.titulo}</span>
-          <span className="block truncate text-[13px] text-muted">
+          <span className="block truncate text-cuerpo font-semibold">{l.titulo}</span>
+          <span className="block truncate text-nota text-muted">
             {l.autor}
             {pct !== null ? ` · ${pct} %` : ''}
           </span>
         </span>
-        <span aria-hidden="true" className="text-[20px] text-accent">
+        <span aria-hidden="true" className="text-sub text-accent">
           ▶
         </span>
       </Link>
@@ -149,7 +149,7 @@ function SeguirLeyendo({ libros }: { libros: Libro[] }) {
 
 function SinSesion() {
   return (
-    <p className="mt-4 rounded-2xl border border-white/10 bg-surface p-4 text-[15px]">
+    <p className="mt-4 rounded-2xl border border-white/10 bg-surface p-4 text-cuerpo">
       Chronos es privado.{' '}
       <Link to="/perfil" className="text-accent underline">
         Entra con tu passkey
@@ -161,7 +161,7 @@ function SinSesion() {
 
 function Aviso({ texto }: { texto: string }) {
   return (
-    <p role="status" aria-live="polite" className="mt-2 min-h-5 text-[14px] text-accent">
+    <p role="status" aria-live="polite" className="mt-2 min-h-5 text-cuerpo text-accent">
       {texto}
     </p>
   );
@@ -196,18 +196,18 @@ function Principal({ vista }: { vista: Vista }) {
   return (
     <>
       <header className="pb-1 pt-6">
-        <Link to="/aprender" className="text-[14px] text-accent">
+        <Link to="/aprender" className="text-cuerpo text-accent">
           ← Aprender
         </Link>
         <div className="mt-2 flex items-end justify-between gap-3">
-          <h1 className="font-display text-[34px] font-semibold leading-none">Chronos</h1>
+          <h1 className="font-display text-cifra font-semibold leading-none">Chronos</h1>
           {estado === 'ok' && (
-            <Link to={`${BASE_CHRONOS}?nuevo=1`} className="flex min-h-11 items-center rounded-full border border-accent/60 px-4 text-[15px] font-semibold text-accent">
+            <Link to={`${BASE_CHRONOS}?nuevo=1`} className="flex min-h-11 items-center rounded-full border border-accent/60 px-4 text-cuerpo font-semibold text-accent">
               + Libro
             </Link>
           )}
         </div>
-        <p className="mt-1 text-[15px] text-muted">Lo que lees, lo que te llevas de cada libro y cómo lo aplicas.</p>
+        <p className="mt-1 text-cuerpo text-muted">Lo que lees, lo que te llevas de cada libro y cómo lo aplicas.</p>
       </header>
       <nav
         aria-label="Secciones de Chronos"
@@ -220,7 +220,7 @@ function Principal({ vista }: { vista: Vista }) {
                 type="button"
                 aria-current={vista === v ? 'page' : undefined}
                 onClick={() => go(`${BASE_CHRONOS}${v === 'inicio' ? '' : `?ver=${v}`}`)}
-                className={`min-h-11 border-b-2 px-3 text-[15px] ${vista === v ? 'border-accent font-semibold text-ink' : 'border-transparent text-muted'}`}
+                className={`min-h-11 border-b-2 px-3 text-cuerpo ${vista === v ? 'border-accent font-semibold text-ink' : 'border-transparent text-muted'}`}
               >
                 {t}
               </button>
@@ -260,9 +260,9 @@ function Principal({ vista }: { vista: Vista }) {
       {d && estado === 'ok' && vista === 'biblioteca' && <SeguirLeyendo libros={d.libros} />}
       {vista === 'inicio' && estado !== 'cargando' && (
         <Link to="/explorar/biblioteca" className="mt-6 block rounded-2xl border border-white/10 bg-surface p-4 hover:border-accent/50">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Por descubrir</p>
-          <h3 className="mt-1 font-display text-[18px] font-semibold">Biblioteca semanal</h3>
-          <p className="mt-1 text-[14px] text-muted">7 libros y 1 especial cada semana, más podcasts y canales, según el tema del mes.</p>
+          <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Por descubrir</p>
+          <h3 className="mt-1 font-display text-sub font-semibold">Biblioteca semanal</h3>
+          <p className="mt-1 text-cuerpo text-muted">7 libros y 1 especial cada semana, más podcasts y canales, según el tema del mes.</p>
         </Link>
       )}
     </>
@@ -277,8 +277,8 @@ function Inicio({ d }: { d: EstadoChronos }) {
   if (!d.libros.length)
     return (
       <section className="mt-6 rounded-2xl border border-white/10 bg-surface p-5">
-        <h2 className="font-display text-[22px] font-semibold">Tu estante está vacío</h2>
-        <p className="mt-2 text-[15px] leading-relaxed text-muted">
+        <h2 className="font-display text-titulo font-semibold">Tu estante está vacío</h2>
+        <p className="mt-2 text-cuerpo leading-relaxed text-muted">
           Registra el libro que estás leyendo, o trae tus libros de CHRONOS v1.5 desde <strong className="text-ink">Datos</strong>. Cuando proceses un libro conmigo, su ficha
           completa aparece aquí sola.
         </p>
@@ -304,25 +304,25 @@ function Inicio({ d }: { d: EstadoChronos }) {
             <Portada libro={actual} />
           </Link>
           <div className="min-w-0 flex-1">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Sigue leyendo</p>
-            <h2 className="mt-1 font-display text-[19px] font-semibold leading-snug">{actual.titulo}</h2>
-            <p className="text-[13px] text-muted">{actual.autor}</p>
+            <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Sigue leyendo</p>
+            <h2 className="mt-1 font-display text-sub font-semibold leading-snug">{actual.titulo}</h2>
+            <p className="text-nota text-muted">{actual.autor}</p>
             <div className="mt-2">
               <BarraLectura libro={actual} />
             </div>
-            <p className="mt-1 text-[13px] text-muted">
+            <p className="mt-1 text-nota text-muted">
               {actual.paginas_total ? `Página ${actual.pagina_actual} de ${actual.paginas_total}` : avanceDe(actual) !== null ? `${avanceDe(actual)} % leído` : 'Sin empezar'}
             </p>
             {d.ritmo?.[actual.id] && (
-              <p className={`mt-1 text-[13px] ${d.ritmo[actual.id].alerta ? 'font-semibold text-amber-300' : 'text-muted'}`}>
+              <p className={`mt-1 text-nota ${d.ritmo[actual.id].alerta ? 'font-semibold text-amber-300' : 'text-muted'}`}>
                 {textoRitmo(d.ritmo[actual.id], !!actual.paginas_total)}
               </p>
             )}
             <div className="mt-2 flex flex-wrap gap-x-4">
-              <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(actual.id)}&leer=1`} className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
+              <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(actual.id)}&leer=1`} className="inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
                 Seguir leyendo →
               </Link>
-              <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(actual.id)}#avance`} className="inline-flex min-h-11 items-center text-[14px] text-muted">
+              <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(actual.id)}#avance`} className="inline-flex min-h-11 items-center text-cuerpo text-muted">
                 Registrar avance
               </Link>
             </div>
@@ -333,8 +333,8 @@ function Inicio({ d }: { d: EstadoChronos }) {
         const quietos = leyendo.filter((l) => l.id !== actual?.id && d.ritmo?.[l.id]?.alerta);
         return quietos.length ? (
           <section aria-label="Alerta de ritmo" className="mt-4 rounded-2xl border border-amber-300/40 bg-surface p-4">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-amber-300">Alerta de ritmo</p>
-            <ul className="mt-1 space-y-1 text-[15px]">
+            <p className="text-nota font-semibold uppercase tracking-[0.12em] text-amber-300">Alerta de ritmo</p>
+            <ul className="mt-1 space-y-1 text-cuerpo">
               {quietos.map((l) => (
                 <li key={l.id}>
                   <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(l.id)}#avance`} className="underline">
@@ -344,20 +344,20 @@ function Inicio({ d }: { d: EstadoChronos }) {
                 </li>
               ))}
             </ul>
-            <p className="mt-1 text-[13px] text-muted">Si ya no lo vas a seguir, márcalo en pausa o abandonado: no cuenta en tu contra.</p>
+            <p className="mt-1 text-nota text-muted">Si ya no lo vas a seguir, márcalo en pausa o abandonado: no cuenta en tu contra.</p>
           </section>
         ) : null;
       })()}
       {d.repaso && d.repaso.total > 0 && (
         <section aria-label="Repaso de hoy" className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface p-4">
           <div>
-            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Repaso de hoy</p>
-            <p className="mt-1 text-[15px]">
+            <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Repaso de hoy</p>
+            <p className="mt-1 text-cuerpo">
               {d.repaso.pendientes
                 ? `${d.repaso.pendientes} ${d.repaso.pendientes === 1 ? 'tarjeta' : 'tarjetas'} (${d.repaso.vencidas} para repasar, ${d.repaso.nuevas_hoy} nuevas)`
                 : 'Al día: no te toca ninguna tarjeta.'}
             </p>
-            <p className="text-[13px] text-muted">Recuerdo en 7 días: {textoMedicion(d.repaso.medicion.dias7)}</p>
+            <p className="text-nota text-muted">Recuerdo en 7 días: {textoMedicion(d.repaso.medicion.dias7)}</p>
           </div>
           {d.repaso.pendientes > 0 && (
             <Link to={`${BASE_CHRONOS}?ver=repaso`} className={`${botonPrincipal} flex shrink-0 items-center`}>
@@ -374,17 +374,17 @@ function Inicio({ d }: { d: EstadoChronos }) {
           [d.notas, 'notas'],
         ].map(([n, t]) => (
           <div key={String(t)} className="rounded-2xl border border-white/10 bg-surface p-3">
-            <p className="font-display text-[24px] font-semibold">{n}</p>
-            <p className="text-[12px] text-muted">{t}</p>
+            <p className="font-display text-titulo font-semibold">{n}</p>
+            <p className="text-nota text-muted">{t}</p>
           </div>
         ))}
       </section>
-      <p className="mt-1 text-[12px] text-muted">Últimos 7 días. Las correcciones de página no se cuentan dos veces.</p>
+      <p className="mt-1 text-nota text-muted">Últimos 7 días. Las correcciones de página no se cuentan dos veces.</p>
 
       <section className="mt-6">
         <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-[20px] font-semibold">Recientes</h2>
-          <Link to={`${BASE_CHRONOS}?ver=biblioteca`} className="text-[14px] text-accent">
+          <h2 className="font-display text-sub font-semibold">Recientes</h2>
+          <Link to={`${BASE_CHRONOS}?ver=biblioteca`} className="text-cuerpo text-accent">
             Ver todos ({activos.length})
           </Link>
         </div>
@@ -393,10 +393,10 @@ function Inicio({ d }: { d: EstadoChronos }) {
         </div>
       </section>
       <section aria-labelledby="t-biblioteca-jarvis" className="mt-6 rounded-2xl border border-white/10 bg-surface p-4">
-        <h2 id="t-biblioteca-jarvis" className="font-display text-[20px] font-semibold">
+        <h2 id="t-biblioteca-jarvis" className="font-display text-sub font-semibold">
           Pregúntale a tu biblioteca
         </h2>
-        <p className="mt-1 text-[14px] text-muted">JARVIS responde solo con tus fichas y tus notas, y te dice de qué libro sale cada cosa.</p>
+        <p className="mt-1 text-cuerpo text-muted">JARVIS responde solo con tus fichas y tus notas, y te dice de qué libro sale cada cosa.</p>
         <PreguntaJarvis />
       </section>
     </>
@@ -451,10 +451,10 @@ function PreguntaJarvis({ libro }: { libro?: string }) {
       )}
       {r && (
         <div className="mt-3 rounded-xl border border-white/10 bg-bg p-3" aria-live="polite">
-          {r.aviso && <p className="mb-2 text-[13px] text-amber-300">{r.aviso}</p>}
+          {r.aviso && <p className="mb-2 text-nota text-amber-300">{r.aviso}</p>}
           <p className="whitespace-pre-line">{r.respuesta}</p>
           {r.fuentes.length > 0 && (
-            <ol className="mt-3 space-y-1 border-t border-white/10 pt-2 text-[13px] text-muted" aria-label="Fuentes de la respuesta">
+            <ol className="mt-3 space-y-1 border-t border-white/10 pt-2 text-nota text-muted" aria-label="Fuentes de la respuesta">
               {r.fuentes.map((f) => (
                 <li key={f.n}>
                   [{f.n}] {libro ? '' : `${f.libro} · `}
@@ -463,7 +463,7 @@ function PreguntaJarvis({ libro }: { libro?: string }) {
               ))}
             </ol>
           )}
-          <p className="mt-2 text-[12px] text-muted">
+          <p className="mt-2 text-nota text-muted">
             {r.motor === 'workers-ai'
               ? 'Respondido con IA dentro de tu cuenta de Cloudflare: tus fichas y notas no salen de ahí.'
               : 'Motor esencial: búsqueda en tu biblioteca, sin IA.'}
@@ -497,10 +497,10 @@ function Biblioteca({ d }: { d: EstadoChronos }) {
     if (orden === 'avance') r.sort((a, b) => pct(b) - pct(a));
     return r;
   }, [d.libros, q, area, estado, col, orden, archivados]);
-  const sel = 'min-h-11 rounded-xl border border-white/15 bg-bg px-2 text-[15px]';
+  const sel = 'min-h-11 rounded-xl border border-white/15 bg-bg px-2 text-cuerpo';
   return (
     <section className="mt-4">
-      <Link to={`${BASE_CHRONOS}?ver=mapa`} className="mb-3 flex min-h-11 items-center justify-between rounded-2xl border border-white/10 bg-surface px-4 text-[15px]">
+      <Link to={`${BASE_CHRONOS}?ver=mapa`} className="mb-3 flex min-h-11 items-center justify-between rounded-2xl border border-white/10 bg-surface px-4 text-cuerpo">
         <span>
           <span className="font-semibold">Mapa de conexiones</span> <span className="text-muted">· cómo se relacionan tus libros</span>
         </span>
@@ -546,14 +546,14 @@ function Biblioteca({ d }: { d: EstadoChronos }) {
           <option value="avance">Avance</option>
         </select>
       </div>
-      <label className="mt-2 flex min-h-11 items-center gap-2 text-[14px] text-muted">
+      <label className="mt-2 flex min-h-11 items-center gap-2 text-cuerpo text-muted">
         <input type="checkbox" checked={archivados} onChange={(e) => setArchivados(e.target.checked)} className="h-5 w-5 accent-[var(--color-accent)]" />
         Ver archivados
       </label>
-      <p className="mb-3 text-[13px] text-muted" aria-live="polite">
+      <p className="mb-3 text-nota text-muted" aria-live="polite">
         {lista.length} {lista.length === 1 ? 'libro' : 'libros'}
       </p>
-      {lista.length ? <Estante libros={lista} /> : <p className="mt-6 text-center text-[15px] text-muted">Ningún libro coincide con lo que buscas.</p>}
+      {lista.length ? <Estante libros={lista} /> : <p className="mt-6 text-center text-cuerpo text-muted">Ningún libro coincide con lo que buscas.</p>}
     </section>
   );
 }
@@ -568,34 +568,34 @@ function Progreso({ d }: { d: EstadoChronos }) {
     <section className="mt-5">
       <div className="grid grid-cols-3 gap-2" aria-label="Lectura, memoria y aplicación" role="group">
         <div className="rounded-2xl border border-white/10 bg-surface p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">Lectura</p>
-          <p className="mt-1 font-display text-[26px] font-semibold leading-none">{d.semana.paginas}</p>
-          <p className="mt-1 text-[12px] leading-snug text-muted">
+          <p className="text-micro font-semibold uppercase tracking-[0.1em] text-accent">Lectura</p>
+          <p className="mt-1 font-display text-titulo font-semibold leading-none">{d.semana.paginas}</p>
+          <p className="mt-1 text-nota leading-snug text-muted">
             págs. en 7 días · {terminados.length} {terminados.length === 1 ? 'terminado' : 'terminados'} en {anio}
           </p>
         </div>
         <div className="rounded-2xl border border-white/10 bg-surface p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">Memoria</p>
-          <p className="mt-1 font-display text-[26px] font-semibold leading-none">
+          <p className="text-micro font-semibold uppercase tracking-[0.1em] text-accent">Memoria</p>
+          <p className="mt-1 font-display text-titulo font-semibold leading-none">
             {d.repaso?.medicion.dias7.porcentaje != null ? `${d.repaso.medicion.dias7.porcentaje} %` : '—'}
           </p>
-          <p className="mt-1 text-[12px] leading-snug text-muted">
+          <p className="mt-1 text-nota leading-snug text-muted">
             {d.repaso?.medicion.dias7.intentos ? `${d.repaso.medicion.dias7.aciertos} de ${d.repaso.medicion.dias7.intentos} sin ayuda, 7 días` : 'Sin datos todavía'}
           </p>
         </div>
         <div className="rounded-2xl border border-white/10 bg-surface p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">Aplicación</p>
-          <p className="mt-1 font-display text-[26px] font-semibold leading-none">{d.aplicacion?.verificadas_30 ?? 0}</p>
-          <p className="mt-1 text-[12px] leading-snug text-muted">
+          <p className="text-micro font-semibold uppercase tracking-[0.1em] text-accent">Aplicación</p>
+          <p className="mt-1 font-display text-titulo font-semibold leading-none">{d.aplicacion?.verificadas_30 ?? 0}</p>
+          <p className="mt-1 text-nota leading-snug text-muted">
             verificadas en 30 días · {d.aplicacion?.pasos_cumplidos ?? 0} de {d.aplicacion?.pasos_enviados ?? 0} pasos del plan
           </p>
         </div>
       </div>
-      <p className="mt-2 text-[13px] text-muted">
+      <p className="mt-2 text-nota text-muted">
         Leer, recordar y aplicar se miden por separado: terminar un libro no prueba que lo domines. Una aplicación cuenta como verificada solo con su resultado y su evidencia
         {d.aplicacion?.en_prueba ? `; tienes ${d.aplicacion.en_prueba} en prueba` : ''}.
       </p>
-      <h2 className="mt-6 font-display text-[20px] font-semibold">En curso</h2>
+      <h2 className="mt-6 font-display text-sub font-semibold">En curso</h2>
       {enCurso.length ? (
         <ul className="mt-3 space-y-3">
           {enCurso.map((l) => {
@@ -608,7 +608,7 @@ function Progreso({ d }: { d: EstadoChronos }) {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{l.titulo}</span>
-                    <span className="block text-[13px] text-muted">
+                    <span className="block text-nota text-muted">
                       {NOMBRE_ESTADO[l.estado]} · {pct !== null ? `${pct} % · pág. ${l.pagina_actual}/${l.paginas_total}` : `pág. ${l.pagina_actual}`}
                       {l.ultima_lectura ? ` · ${fecha.format(new Date(l.ultima_lectura))}` : ''}
                     </span>
@@ -616,7 +616,7 @@ function Progreso({ d }: { d: EstadoChronos }) {
                       <BarraLectura libro={l} />
                     </span>
                     {d.ritmo?.[l.id] && (
-                      <span className={`mt-1 block text-[12px] ${d.ritmo[l.id].alerta ? 'text-amber-300' : 'text-muted'}`}>{textoRitmo(d.ritmo[l.id], !!l.paginas_total)}</span>
+                      <span className={`mt-1 block text-nota ${d.ritmo[l.id].alerta ? 'text-amber-300' : 'text-muted'}`}>{textoRitmo(d.ritmo[l.id], !!l.paginas_total)}</span>
                     )}
                   </span>
                 </Link>
@@ -625,27 +625,27 @@ function Progreso({ d }: { d: EstadoChronos }) {
           })}
         </ul>
       ) : (
-        <p className="mt-2 text-[15px] text-muted">No tienes libros en curso.</p>
+        <p className="mt-2 text-cuerpo text-muted">No tienes libros en curso.</p>
       )}
-      <h2 className="mt-6 font-display text-[20px] font-semibold">Por estado</h2>
+      <h2 className="mt-6 font-display text-sub font-semibold">Por estado</h2>
       <ul className="mt-2 divide-y divide-white/10 rounded-2xl border border-white/10 bg-surface">
         {porEstado.map(([s, n]) => (
-          <li key={s} className="flex justify-between px-4 py-3 text-[15px]">
+          <li key={s} className="flex justify-between px-4 py-3 text-cuerpo">
             <span>{NOMBRE_ESTADO[s]}</span>
             <span className="text-muted">{n}</span>
           </li>
         ))}
       </ul>
-      <h2 className="mt-6 font-display text-[20px] font-semibold">Memoria</h2>
+      <h2 className="mt-6 font-display text-sub font-semibold">Memoria</h2>
       {d.repaso && d.repaso.total > 0 ? (
-        <div className="mt-2 rounded-2xl border border-white/10 bg-surface p-4 text-[15px]">
+        <div className="mt-2 rounded-2xl border border-white/10 bg-surface p-4 text-cuerpo">
           <p>
             <span className="font-semibold">Recuerdo sin ayuda, 7 días:</span> {textoMedicion(d.repaso.medicion.dias7)}
           </p>
           <p className="mt-1">
             <span className="font-semibold">30 días:</span> {textoMedicion(d.repaso.medicion.dias30)}
           </p>
-          <p className="mt-1 text-[14px] text-muted">
+          <p className="mt-1 text-cuerpo text-muted">
             {d.repaso.en_repaso} de {d.repaso.total} tarjetas ya entraron al repaso · hoy te tocan {d.repaso.pendientes}
           </p>
           {d.repaso.pendientes > 0 && (
@@ -655,10 +655,10 @@ function Progreso({ d }: { d: EstadoChronos }) {
           )}
         </div>
       ) : (
-        <p className="mt-2 text-[15px] text-muted">Cuando tengas libros con ficha, sus tarjetas entran aquí al repaso diario.</p>
+        <p className="mt-2 text-cuerpo text-muted">Cuando tengas libros con ficha, sus tarjetas entran aquí al repaso diario.</p>
       )}
       {d.repaso?.total ? (
-        <p className="mt-2 text-[14px]">
+        <p className="mt-2 text-cuerpo">
           <Link to={`${BASE_CHRONOS}?ver=repaso`} className="text-accent underline">
             Repasar por tema
           </Link>
@@ -669,7 +669,7 @@ function Progreso({ d }: { d: EstadoChronos }) {
       <Link to={`${BASE_CHRONOS}?ver=casos`} className="mt-4 flex min-h-12 items-center justify-between rounded-2xl border border-white/10 bg-surface px-4">
         <span>
           <span className="font-semibold">Laboratorio de casos</span>
-          <span className="block text-[13px] text-muted">Ideas de tus libros puestas a prueba en problemas reales</span>
+          <span className="block text-nota text-muted">Ideas de tus libros puestas a prueba en problemas reales</span>
         </span>
         <span aria-hidden="true" className="text-accent">
           ›
@@ -712,7 +712,7 @@ function Repaso({ de, tema, alTerminar }: { de: string | null; tema: string | nu
         <Link
           to={`${BASE_CHRONOS}?ver=repaso`}
           aria-current={!tema ? 'page' : undefined}
-          className={`min-h-9 rounded-full px-3 py-1.5 text-[13px] ${!tema ? 'bg-accent font-semibold text-bg' : 'border border-white/15'}`}
+          className={`min-h-9 rounded-full px-3 py-1.5 text-nota ${!tema ? 'bg-accent font-semibold text-bg' : 'border border-white/15'}`}
         >
           Todos
         </Link>
@@ -721,7 +721,7 @@ function Repaso({ de, tema, alTerminar }: { de: string | null; tema: string | nu
             key={x.nombre}
             to={`${BASE_CHRONOS}?ver=repaso&tema=${encodeURIComponent(x.nombre)}`}
             aria-current={tema === x.nombre ? 'page' : undefined}
-            className={`min-h-9 rounded-full px-3 py-1.5 text-[13px] ${tema === x.nombre ? 'bg-accent font-semibold text-bg' : 'border border-white/15'}`}
+            className={`min-h-9 rounded-full px-3 py-1.5 text-nota ${tema === x.nombre ? 'bg-accent font-semibold text-bg' : 'border border-white/15'}`}
           >
             {x.nombre} <span className="opacity-70">({x.total})</span>
           </Link>
@@ -754,11 +754,11 @@ function Repaso({ de, tema, alTerminar }: { de: string | null; tema: string | nu
       <>
         {temas}
         <section className="mt-6 rounded-2xl border border-white/10 bg-surface p-5">
-          <h2 className="font-display text-[22px] font-semibold">{hechas.length ? 'Repaso terminado' : tema ? `Al día en «${tema}»` : 'Estás al día'}</h2>
-          <p className="mt-2 text-[15px]">
+          <h2 className="font-display text-titulo font-semibold">{hechas.length ? 'Repaso terminado' : tema ? `Al día en «${tema}»` : 'Estás al día'}</h2>
+          <p className="mt-2 text-cuerpo">
             {hechas.length ? `Hoy: ${sin} de ${hechas.length} sin ayuda. Las que fallaste vuelven mañana.` : 'No te toca ninguna tarjeta por ahora.'}
           </p>
-          <p className="mt-1 text-[14px] text-muted">Recuerdo en 7 días: {textoMedicion(d.medicion.dias7)}</p>
+          <p className="mt-1 text-cuerpo text-muted">Recuerdo en 7 días: {textoMedicion(d.medicion.dias7)}</p>
           <Link to={de ? `${BASE_CHRONOS}?libro=${encodeURIComponent(de)}` : `${BASE_CHRONOS}?ver=progreso`} className={`${boton} mt-4 inline-flex items-center`}>
             {de ? 'Volver al libro' : 'Ver progreso'}
           </Link>
@@ -769,25 +769,25 @@ function Repaso({ de, tema, alTerminar }: { de: string | null; tema: string | nu
   return (
     <section aria-label="Tarjeta de repaso" className="mt-5">
       {i === 0 && temas}
-      <p className="mt-3 text-[13px] text-muted">
+      <p className="mt-3 text-nota text-muted">
         Tarjeta {i + 1} de {d.cola.length}
         {t.nueva ? ' · nueva' : ''}
       </p>
       <div className="mt-2 rounded-2xl border border-white/10 bg-surface p-5">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">{t.libro_titulo}</p>
-        {t.idea && <p className="text-[13px] text-muted">{t.idea}</p>}
-        <h2 className="mt-3 font-display text-[21px] font-semibold leading-snug">{t.pregunta}</h2>
+        <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">{t.libro_titulo}</p>
+        {t.idea && <p className="text-nota text-muted">{t.idea}</p>}
+        <h2 className="mt-3 font-display text-titulo font-semibold leading-snug">{t.pregunta}</h2>
         {!ver ? (
           <>
-            <p className="mt-3 text-[14px] text-muted">Respóndela de memoria antes de mirar. Ese esfuerzo es lo que fija el recuerdo.</p>
+            <p className="mt-3 text-cuerpo text-muted">Respóndela de memoria antes de mirar. Ese esfuerzo es lo que fija el recuerdo.</p>
             <button type="button" onClick={() => setVer(true)} className={`${botonPrincipal} mt-4 w-full`}>
               Ver respuesta
             </button>
           </>
         ) : (
           <>
-            <p className="mt-4 border-t border-white/10 pt-4 text-[16px] leading-relaxed">{t.respuesta}</p>
-            <p className="mt-4 text-[14px] text-muted">¿Cómo te fue?</p>
+            <p className="mt-4 border-t border-white/10 pt-4 text-cuerpo leading-relaxed">{t.respuesta}</p>
+            <p className="mt-4 text-cuerpo text-muted">¿Cómo te fue?</p>
             <div className="mt-2 grid grid-cols-3 gap-2">
               {(['fallo', 'con_duda', 'sin_ayuda'] as Resultado[]).map((r) => (
                 <button
@@ -795,7 +795,7 @@ function Repaso({ de, tema, alTerminar }: { de: string | null; tema: string | nu
                   type="button"
                   disabled={enviando}
                   onClick={() => responder(r)}
-                  className={`min-h-12 rounded-xl border px-2 text-[14px] font-semibold disabled:opacity-50 ${
+                  className={`min-h-12 rounded-xl border px-2 text-cuerpo font-semibold disabled:opacity-50 ${
                     r === 'sin_ayuda' ? 'border-accent bg-accent text-bg' : r === 'con_duda' ? 'border-accent/60 text-accent' : 'border-white/20'
                   }`}
                 >
@@ -838,8 +838,8 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
     <section className="mt-5 space-y-6">
       <EpubsEnBloque libros={d.libros} recargar={recargar} />
       <div className="rounded-2xl border border-white/10 bg-surface p-4">
-        <h2 className="font-display text-[19px] font-semibold">Traer tus libros de CHRONOS v1.5</h2>
-        <p className="mt-1 text-[14px] leading-relaxed text-muted">
+        <h2 className="font-display text-sub font-semibold">Traer tus libros de CHRONOS v1.5</h2>
+        <p className="mt-1 text-cuerpo leading-relaxed text-muted">
           Sube el respaldo que exportas en v1.5 (Datos → Exportar backup), o el propio archivo HTML. Primero ves qué se va a importar; nada cambia hasta que confirmas. Importar dos
           veces no duplica.
         </p>
@@ -848,7 +848,7 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
           accept=".json,.html,application/json,text/html"
           aria-label="Archivo de CHRONOS v1.5"
           disabled={ocupado}
-          className="mt-3 block w-full text-[14px]"
+          className="mt-3 block w-full text-cuerpo"
           onChange={(e) =>
             void correr(async () => {
               const datos = await leerArchivoV15(await leerArchivo(e.target.files?.[0]));
@@ -857,7 +857,7 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
           }
         />
         {v15 && (
-          <div className="mt-3 rounded-xl border border-accent/30 bg-bg p-3 text-[14px]">
+          <div className="mt-3 rounded-xl border border-accent/30 bg-bg p-3 text-cuerpo">
             <p className="font-semibold">Vista previa</p>
             <p className="mt-1">
               {v15.vista.conteos.libros} libros · {v15.vista.conteos.ideas} ideas · {v15.vista.conteos.evidencias} evidencias · {v15.vista.conteos.relaciones} relaciones ·{' '}
@@ -904,8 +904,8 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-surface p-4">
-        <h2 className="font-display text-[19px] font-semibold">Respaldo</h2>
-        <p className="mt-1 text-[14px] text-muted">Un archivo con todos tus libros, notas, diario, colecciones y portadas, con su huella SHA-256.</p>
+        <h2 className="font-display text-sub font-semibold">Respaldo</h2>
+        <p className="mt-1 text-cuerpo text-muted">Un archivo con todos tus libros, notas, diario, colecciones y portadas, con su huella SHA-256.</p>
         <button
           type="button"
           disabled={ocupado}
@@ -920,14 +920,14 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
         >
           Descargar respaldo
         </button>
-        <p className="mt-4 text-[14px] font-semibold">Restaurar un respaldo</p>
-        <p className="text-[13px] text-muted">Añade y actualiza; nunca borra lo que ya tienes. Si el archivo fue alterado, no se aplica nada.</p>
+        <p className="mt-4 text-cuerpo font-semibold">Restaurar un respaldo</p>
+        <p className="text-nota text-muted">Añade y actualiza; nunca borra lo que ya tienes. Si el archivo fue alterado, no se aplica nada.</p>
         <input
           type="file"
           accept=".json,application/json"
           aria-label="Archivo de respaldo de Chronos"
           disabled={ocupado}
-          className="mt-2 block w-full text-[14px]"
+          className="mt-2 block w-full text-cuerpo"
           onChange={(e) =>
             void correr(async () => {
               let datos: unknown;
@@ -941,7 +941,7 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
           }
         />
         {rest && (
-          <div className="mt-3 rounded-xl border border-accent/30 bg-bg p-3 text-[14px]">
+          <div className="mt-3 rounded-xl border border-accent/30 bg-bg p-3 text-cuerpo">
             <p>
               Libros: {rest.vista.nuevos.ch_libro ?? 0} nuevos, {rest.vista.actualizados.ch_libro ?? 0} actualizados · Notas: {rest.vista.nuevos.ch_nota ?? 0} nuevas
             </p>
@@ -970,14 +970,14 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-surface p-4">
-        <h2 className="font-display text-[19px] font-semibold">Colecciones</h2>
+        <h2 className="font-display text-sub font-semibold">Colecciones</h2>
         <ul className="mt-2 space-y-1">
           {d.colecciones.map((c) => (
-            <li key={c.id} className="flex items-center justify-between gap-2 text-[15px]">
+            <li key={c.id} className="flex items-center justify-between gap-2 text-cuerpo">
               <span>{c.nombre}</span>
               <button
                 type="button"
-                className="min-h-11 px-2 text-[14px] text-muted underline"
+                className="min-h-11 px-2 text-cuerpo text-muted underline"
                 onClick={() =>
                   void correr(async () => {
                     if (!confirm(`¿Borrar la colección «${c.nombre}»? Los libros no se borran.`)) return;
@@ -1013,15 +1013,15 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-surface p-4">
-        <h2 className="font-display text-[19px] font-semibold">Papelera</h2>
+        <h2 className="font-display text-sub font-semibold">Papelera</h2>
         {!papelera ? (
           <button type="button" className={`${boton} mt-2`} onClick={() => void correr(async () => setPapelera(await chronos.papelera()))}>
             Ver lo borrado
           </button>
         ) : papelera.libros.length + papelera.notas.length === 0 ? (
-          <p className="mt-2 text-[14px] text-muted">La papelera está vacía.</p>
+          <p className="mt-2 text-cuerpo text-muted">La papelera está vacía.</p>
         ) : (
-          <ul className="mt-2 space-y-2 text-[14px]">
+          <ul className="mt-2 space-y-2 text-cuerpo">
             {papelera.libros.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-2">
                 <span>
@@ -1066,14 +1066,14 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-surface p-4">
-        <h2 className="font-display text-[19px] font-semibold">Libros procesados</h2>
-        <p className="mt-1 text-[14px] text-muted">
+        <h2 className="font-display text-sub font-semibold">Libros procesados</h2>
+        <p className="mt-1 text-cuerpo text-muted">
           Las fichas completas que preparamos llegan solas desde tu repositorio privado cada 30 minutos.
           {d.sync ? ` Última revisión: ${fechaHora.format(new Date(d.sync.momento))}.` : ''}
         </p>
-        {!d.sync_configurado && <p className="mt-1 text-[14px] text-amber-200">Falta configurar el acceso al repositorio privado.</p>}
+        {!d.sync_configurado && <p className="mt-1 text-cuerpo text-amber-200">Falta configurar el acceso al repositorio privado.</p>}
         {d.sync?.errores.map((e) => (
-          <p key={e.archivo} className="mt-1 text-[14px] text-amber-200">
+          <p key={e.archivo} className="mt-1 text-cuerpo text-amber-200">
             {e.archivo}: {e.motivo}
           </p>
         ))}
@@ -1189,14 +1189,14 @@ function Registro() {
       setOcupado(false);
     }
   }
-  const etiqueta = 'block text-[14px] font-semibold';
+  const etiqueta = 'block text-cuerpo font-semibold';
   return (
     <>
       <header className="pb-2 pt-6">
-        <Link to={BASE_CHRONOS} className="text-[14px] text-accent">
+        <Link to={BASE_CHRONOS} className="text-cuerpo text-accent">
           ← Chronos
         </Link>
-        <h1 className="mt-2 font-display text-[28px] font-semibold">Registrar un libro</h1>
+        <h1 className="mt-2 font-display text-titulo font-semibold">Registrar un libro</h1>
       </header>
       <form
         className="mt-3 space-y-4"
@@ -1215,7 +1215,7 @@ function Registro() {
               Buscar
             </button>
           </div>
-          <button type="button" onClick={() => setEscaneando(true)} className="mt-1 min-h-11 text-[14px] text-accent underline">
+          <button type="button" onClick={() => setEscaneando(true)} className="mt-1 min-h-11 text-cuerpo text-accent underline">
             Escanear el código de barras
           </button>
           {escaneando && <EscanerIsbn alLeer={leido} alCerrar={() => setEscaneando(false)} />}
@@ -1248,7 +1248,7 @@ function Registro() {
               />
             </label>
             {portada && (
-              <button type="button" className="min-h-11 text-[14px] text-muted underline" onClick={() => setPortada(null)}>
+              <button type="button" className="min-h-11 text-cuerpo text-muted underline" onClick={() => setPortada(null)}>
                 Quitar portada
               </button>
             )}
@@ -1300,7 +1300,7 @@ function Registro() {
           </select>
         </div>
         <details>
-          <summary className="min-h-11 cursor-pointer py-2 text-[15px] text-accent">Más datos (subtítulo, edición, etiquetas)</summary>
+          <summary className="min-h-11 cursor-pointer py-2 text-cuerpo text-accent">Más datos (subtítulo, edición, etiquetas)</summary>
           <div className="space-y-3">
             <div>
               <label htmlFor="r-sub" className={etiqueta}>
@@ -1323,7 +1323,7 @@ function Registro() {
           </div>
         </details>
         {duplicado ? (
-          <div className="rounded-2xl border border-amber-200/40 bg-surface p-4 text-[15px]">
+          <div className="rounded-2xl border border-amber-200/40 bg-surface p-4 text-cuerpo">
             <p>{aviso}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {duplicado.id && (
@@ -1365,7 +1365,7 @@ function Capa({ titulo, children, abierta = false, id }: { titulo: string; child
   return (
     <details ref={ref} id={id} open={abiertaYa} className="group scroll-mt-28 rounded-2xl border border-white/10 bg-surface">
       <summary
-        className="sticky top-[var(--alto-cabecera,calc(var(--safe-top)+64px))] z-[5] flex min-h-12 cursor-pointer list-none items-center justify-between rounded-2xl bg-surface px-4 font-display text-[18px] font-semibold group-open:rounded-b-none group-open:border-b group-open:border-white/10 group-open:shadow-[0_6px_12px_rgba(0,0,0,0.35)]"
+        className="sticky top-[var(--alto-cabecera,calc(var(--safe-top)+64px))] z-[5] flex min-h-12 cursor-pointer list-none items-center justify-between rounded-2xl bg-surface px-4 font-display text-sub font-semibold group-open:rounded-b-none group-open:border-b group-open:border-white/10 group-open:shadow-[0_6px_12px_rgba(0,0,0,0.35)]"
         onClick={(e) => {
           e.preventDefault();
           if (abiertaYa) cerrar();
@@ -1377,9 +1377,9 @@ function Capa({ titulo, children, abierta = false, id }: { titulo: string; child
           ›
         </span>
       </summary>
-      <div className="px-4 pb-4 pt-2 text-[15px] leading-relaxed">
+      <div className="px-4 pb-4 pt-2 text-cuerpo leading-relaxed">
         {children}
-        <button type="button" className="mt-4 flex min-h-11 w-full items-center justify-center gap-1 rounded-full border border-white/15 text-[14px] text-muted" onClick={cerrar}>
+        <button type="button" className="mt-4 flex min-h-11 w-full items-center justify-center gap-1 rounded-full border border-white/15 text-cuerpo text-muted" onClick={cerrar}>
           ▴ Cerrar sección
         </button>
       </div>
@@ -1406,7 +1406,7 @@ function FichaLibro({ id }: { id: string }) {
   }, [estado]);
 
   const volver = (
-    <Link to={`${BASE_CHRONOS}?ver=biblioteca`} className="text-[14px] text-accent">
+    <Link to={`${BASE_CHRONOS}?ver=biblioteca`} className="text-cuerpo text-accent">
       ← Biblioteca
     </Link>
   );
@@ -1438,15 +1438,15 @@ function FichaLibro({ id }: { id: string }) {
             <Portada libro={l} grande />
           </div>
           <div className="min-w-0">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
+            <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
               {NOMBRE_ESTADO[l.estado]}
               {l.archivado ? ' · Archivado' : ''}
               {l.ronda > 1 ? ` · Relectura ${l.ronda}` : ''}
             </p>
-            <h1 className="mt-1 font-display text-[24px] font-semibold leading-tight [overflow-wrap:anywhere]">{l.titulo}</h1>
-            {l.subtitulo && <p className="text-[14px] text-muted">{l.subtitulo}</p>}
-            <p className="mt-1 text-[15px]">{l.autor}</p>
-            <p className="mt-1 text-[13px] text-muted">
+            <h1 className="mt-1 font-display text-titulo font-semibold leading-tight [overflow-wrap:anywhere]">{l.titulo}</h1>
+            {l.subtitulo && <p className="text-cuerpo text-muted">{l.subtitulo}</p>}
+            <p className="mt-1 text-cuerpo">{l.autor}</p>
+            <p className="mt-1 text-nota text-muted">
               {[l.area && NOMBRE_AREA[l.area], NOMBRE_FORMATO[l.formato], l.edicion, l.isbn && `ISBN ${l.isbn}`].filter(Boolean).join(' · ')}
             </p>
           </div>
@@ -1458,18 +1458,18 @@ function FichaLibro({ id }: { id: string }) {
         {p ? (
           <CapasPaquete ficha={f} recargar={cargar} />
         ) : (
-          <p className="rounded-2xl border border-white/10 bg-surface p-4 text-[14px] text-muted">
+          <p className="rounded-2xl border border-white/10 bg-surface p-4 text-cuerpo text-muted">
             Este libro aún no tiene su ficha procesada. Cuando me pases el libro, te preparo la vista de 1 minuto, las ideas clave, el capítulo a capítulo, la crítica, las
             aplicaciones en CAENE y las tarjetas de repaso, y aparecen aquí solas.
           </p>
         )}
         <MencionesLibro ficha={f} />
         <Capa titulo="Pregúntale a JARVIS">
-          <p className="text-[14px] text-muted">Responde solo con la ficha de este libro y tus notas, citando de dónde sale cada cosa.</p>
+          <p className="text-cuerpo text-muted">Responde solo con la ficha de este libro y tus notas, citando de dónde sale cada cosa.</p>
           <PreguntaJarvis libro={l.id} />
         </Capa>
         <Capa titulo={`Laboratorio de casos (${f.casos?.length ?? 0})`}>
-          <p className="text-[14px] text-muted">
+          <p className="text-cuerpo text-muted">
             Lleva una idea del libro a un problema real: hipótesis, acción, indicador y resultado. Solo cuenta como verificada con evidencia.
           </p>
           <ul className="mt-3 space-y-2">
@@ -1571,8 +1571,8 @@ function EpubsEnBloque({ libros, recargar }: { libros: EstadoChronos['libros']; 
   }
   return (
     <div className="rounded-2xl border border-white/10 bg-surface p-4">
-      <h2 className="font-display text-[19px] font-semibold">Leer tus libros en Chronos</h2>
-      <p className="mt-1 text-[14px] leading-relaxed text-muted">
+      <h2 className="font-display text-sub font-semibold">Leer tus libros en Chronos</h2>
+      <p className="mt-1 text-cuerpo leading-relaxed text-muted">
         Elige uno o varios EPUB o PDF: cada uno se une al libro de tu estante con el mismo título y queda listo para leer con resaltados de 5 colores. El texto se convierte en tu iPhone
         y se guarda en tu cuenta privada.
       </p>
@@ -1591,7 +1591,7 @@ function EpubsEnBloque({ libros, recargar }: { libros: EstadoChronos['libros']; 
         />
       </label>
       {filas.length > 0 && (
-        <ul className="mt-3 space-y-1 text-[14px]">
+        <ul className="mt-3 space-y-1 text-cuerpo">
           {filas.map((f, i) => (
             <li key={i}>
               <span className="font-semibold">{f.libro ?? f.archivo}</span> · <span className="text-muted">{f.estado}</span>
@@ -1665,10 +1665,10 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
     <section id="avance" aria-labelledby="t-avance" className="rounded-2xl border border-accent/40 bg-card/70 p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="t-avance" className="font-display text-[19px] font-semibold">
+          <h2 id="t-avance" className="font-display text-sub font-semibold">
             Tu avance
           </h2>
-          <p className="mt-1 text-[15px]" data-testid="avance-texto">
+          <p className="mt-1 text-cuerpo" data-testid="avance-texto">
             {terminado ? 'Terminado' : pct !== null ? `${pct} % leído` : 'Sin empezar'}
             {l.paginas_total ? (
               <span className="text-muted">
@@ -1678,7 +1678,7 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
             ) : null}
           </p>
           {disponible && (
-            <p className="text-[13px] text-muted">
+            <p className="text-nota text-muted">
               {lec!.resaltados} resaltado{lec!.resaltados === 1 ? '' : 's'} · el lector guarda tu avance y tus minutos solo
             </p>
           )}
@@ -1693,7 +1693,7 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
         <BarraLectura libro={l} />
       </div>
       {!terminado && (ficha.ritmo || restante) && (
-        <div className="mt-2 space-y-0.5 text-[13px] text-muted" data-testid="estimacion">
+        <div className="mt-2 space-y-0.5 text-nota text-muted" data-testid="estimacion">
           {ficha.ritmo && <p className={ficha.ritmo.alerta ? 'text-amber-300' : ''}>{textoRitmo(ficha.ritmo, !!l.paginas_total)}</p>}
           {restante && <p>{restante}</p>}
         </div>
@@ -1701,7 +1701,7 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
 
       {!disponible && !progreso && (
         <div className="mt-3">
-          <p className="text-[13px] text-muted">
+          <p className="text-nota text-muted">
             {lec?.incompleto ? 'La carga del libro quedó a medias: vuelve a elegir el archivo.' : 'Agrega el EPUB o el PDF para leerlo aquí, como en el Kindle.'}
           </p>
           <label className={`${boton} mt-2 inline-flex cursor-pointer items-center`}>
@@ -1722,7 +1722,7 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
       {progreso && (
         <div className="mt-3">
           <progress className="w-full" value={progreso[0]} max={progreso[1]} aria-label="Subiendo el libro" />
-          <p className="text-[13px] text-muted">
+          <p className="text-nota text-muted">
             Subiendo {progreso[0]} de {progreso[1]} secciones…
           </p>
         </div>
@@ -1742,7 +1742,7 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
 
       {!terminado && (
         <details className="mt-3 rounded-xl border border-white/10 p-3" open={!disponible}>
-          <summary className="min-h-9 cursor-pointer text-[14px] font-semibold">{disponible ? '¿Leíste fuera de Chronos? Regístralo' : 'Registrar lo que leíste'}</summary>
+          <summary className="min-h-9 cursor-pointer text-cuerpo font-semibold">{disponible ? '¿Leíste fuera de Chronos? Regístralo' : 'Registrar lo que leíste'}</summary>
           <form
             className="mt-2"
             onSubmit={(e) => {
@@ -1762,7 +1762,7 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
                   type="button"
                   role="radio"
                   aria-checked={modo === k}
-                  className={`min-h-9 rounded-full border px-3 text-[13px] ${modo === k ? 'border-accent text-accent' : 'border-white/15 text-muted'}`}
+                  className={`min-h-9 rounded-full border px-3 text-nota ${modo === k ? 'border-accent text-accent' : 'border-white/15 text-muted'}`}
                   onClick={() => setModo(k)}
                 >
                   {t}
@@ -1771,7 +1771,7 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
             </div>
             <div className="mt-2 flex items-end gap-2">
               <div className="flex-1">
-                <label htmlFor="avance-valor" className="text-[14px] font-semibold">
+                <label htmlFor="avance-valor" className="text-cuerpo font-semibold">
                   {modo === 'pagina' ? 'Voy en la página' : 'Voy en el %'}
                 </label>
                 <input id="avance-valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} className={campo} />
@@ -1780,11 +1780,11 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
                 Guardar
               </button>
             </div>
-            <label htmlFor="minutos-sesion" className="mt-2 block text-[13px] text-muted">
+            <label htmlFor="minutos-sesion" className="mt-2 block text-nota text-muted">
               Minutos que leíste (opcional, cuentan para tu meta semanal)
             </label>
             <input id="minutos-sesion" inputMode="numeric" value={minutos} onChange={(e) => setMinutos(e.target.value.replace(/\D/g, '').slice(0, 3))} className={campo} />
-            <label htmlFor="nota-sesion" className="mt-2 block text-[13px] text-muted">
+            <label htmlFor="nota-sesion" className="mt-2 block text-nota text-muted">
               Nota de la sesión (opcional)
             </label>
             <input id="nota-sesion" maxLength={1000} value={nota} onChange={(e) => setNota(e.target.value)} className={campo} />
@@ -1792,7 +1792,7 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
         </details>
       )}
       {disponible && lec?.origen === 'epub' && (
-        <label className="mt-2 inline-flex min-h-9 cursor-pointer items-center text-[13px] text-muted underline">
+        <label className="mt-2 inline-flex min-h-9 cursor-pointer items-center text-nota text-muted underline">
           Reemplazar el EPUB
           <input
             type="file"
@@ -1806,7 +1806,7 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
           />
         </label>
       )}
-      {lec?.origen === 'repo' && <p className="mt-2 text-[12px] text-muted">El texto viene de tu repositorio privado.</p>}
+      {lec?.origen === 'repo' && <p className="mt-2 text-nota text-muted">El texto viene de tu repositorio privado.</p>}
       <Aviso texto={aviso} />
       {abierto && disponible && (
         <Suspense fallback={<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-bg text-muted">Abriendo el libro…</div>}>
@@ -1830,7 +1830,7 @@ function ExtensionResumen({ partes }: { partes: { texto: string; te_llevas?: str
   const paginas = Math.round(palabras / 350);
   const ok = palabras >= 6000 && palabras <= 9000;
   return (
-    <p className={`mt-2 text-[13px] ${ok ? 'text-accent' : 'text-amber-300'}`} data-testid="extension-resumen">
+    <p className={`mt-2 text-nota ${ok ? 'text-accent' : 'text-amber-300'}`} data-testid="extension-resumen">
       {palabras.toLocaleString('es-PE')} palabras · unas {paginas} páginas
       {ok ? '' : palabras < 6000 ? ' · por debajo de las 6.000 que pediste' : ' · por encima de las 9.000'}
     </p>
@@ -1922,11 +1922,11 @@ function PlanLibro({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) 
                   }
                 />
                 <span className="min-w-0">
-                  <span className="block text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">Día {x.dia}</span>
+                  <span className="block text-nota font-semibold uppercase tracking-[0.08em] text-accent">Día {x.dia}</span>
                   <span className="block font-semibold leading-snug">{x.titulo}</span>
-                  {x.detalle && <span className="mt-0.5 block text-[14px] text-muted">{x.detalle}</span>}
+                  {x.detalle && <span className="mt-0.5 block text-cuerpo text-muted">{x.detalle}</span>}
                   {e && (
-                    <span className="mt-1 block text-[13px] text-accent">
+                    <span className="mt-1 block text-nota text-accent">
                       ✓ En ARC
                       {e.evento ? ` · ${fechaHora.format(new Date(e.evento))}` : ''}
                     </span>
@@ -1940,15 +1940,15 @@ function PlanLibro({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) 
       {enviados.size < pasos.length ? (
         <div className="mt-4 rounded-xl border border-white/10 bg-bg p-3">
           <p className="font-semibold">Enviar a ARC</p>
-          <p className="mt-1 text-[14px] text-muted">
+          <p className="mt-1 text-cuerpo text-muted">
             Cada paso llega a ARC como pendiente de {tema}, con su fecha según el día del plan, y te avisa por Telegram a la hora que elijas. Si lo envías de nuevo, no se duplica.
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <label className="text-[14px]">
+            <label className="text-cuerpo">
               Empiezo el
               <input type="date" className={campo} value={inicio} min={fechaLima()} onChange={(e) => setInicio(e.target.value)} />
             </label>
-            <label className="text-[14px]">
+            <label className="text-cuerpo">
               Aviso a las
               <input type="time" className={campo} value={hora} onChange={(e) => setHora(e.target.value)} />
             </label>
@@ -1958,10 +1958,10 @@ function PlanLibro({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) 
           </button>
         </div>
       ) : (
-        <p className="mt-3 text-[14px] text-accent">Todo el plan ya está en ARC.</p>
+        <p className="mt-3 text-cuerpo text-accent">Todo el plan ya está en ARC.</p>
       )}
       {estado && (
-        <p role={estado.tipo === 'error' ? 'alert' : 'status'} className={`mt-2 text-[14px] ${estado.tipo === 'error' ? 'text-red-300' : 'text-accent'}`}>
+        <p role={estado.tipo === 'error' ? 'alert' : 'status'} className={`mt-2 text-cuerpo ${estado.tipo === 'error' ? 'text-red-300' : 'text-accent'}`}>
           {estado.texto}
         </p>
       )}
@@ -1972,7 +1972,7 @@ function PlanLibro({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) 
 function Parecidas({ lista }: { lista?: Parecida[] }) {
   if (!lista?.length) return null;
   return (
-    <p className="mt-2 rounded-lg border border-white/10 bg-bg px-3 py-2 text-[13px]">
+    <p className="mt-2 rounded-lg border border-white/10 bg-bg px-3 py-2 text-nota">
       <span className="font-semibold text-accent">Parecida en otro libro: </span>
       {lista.map((x, i) => (
         <span key={`${x.libro_id}-${x.idea_id}`}>
@@ -1994,7 +1994,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
   return (
     <>
       <Capa titulo="En 1 minuto" abierta>
-        {p.tesis && <p className="font-display text-[17px] leading-snug">{p.tesis}</p>}
+        {p.tesis && <p className="font-display text-sub leading-snug">{p.tesis}</p>}
         {p.para_ti && (
           <p className="mt-3">
             <span className="font-semibold">Por qué te importa: </span>
@@ -2010,13 +2010,13 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
         )}
         {v && (
           <div className="mt-4 rounded-xl border border-white/10 bg-bg p-3">
-            <p className="text-[13px] font-semibold uppercase tracking-[0.1em] text-accent">
+            <p className="text-nota font-semibold uppercase tracking-[0.1em] text-accent">
               Veredicto · {v.nota}/10 · {NOMBRE_LECTURA[v.lectura]}
             </p>
             <p className="mt-1">{v.porque}</p>
-            {v.capitulos_clave?.length ? <p className="mt-1 text-[14px] text-muted">Capítulos clave: {v.capitulos_clave.join(', ')}</p> : null}
+            {v.capitulos_clave?.length ? <p className="mt-1 text-cuerpo text-muted">Capítulos clave: {v.capitulos_clave.join(', ')}</p> : null}
             {v.criterios.length > 0 && (
-              <ul className="mt-2 space-y-1 text-[14px]">
+              <ul className="mt-2 space-y-1 text-cuerpo">
                 {v.criterios.map((c) => (
                   <li key={c.nombre}>
                     <span className="font-semibold">
@@ -2039,15 +2039,15 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
       )}
       {p.rutas_lectura?.length ? (
         <Capa titulo="Rutas de lectura">
-          <p className="text-[14px] text-muted">Qué leer según el tiempo que tienes hoy.</p>
+          <p className="text-cuerpo text-muted">Qué leer según el tiempo que tienes hoy.</p>
           <div className="mt-3 space-y-3">
             {p.rutas_lectura.map((r) => (
               <div key={r.titulo} className="rounded-xl border border-white/10 bg-bg p-3">
-                <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-accent">
+                <p className="text-nota font-semibold uppercase tracking-[0.1em] text-accent">
                   {r.minutos >= 120 ? `${Math.round(r.minutos / 60)} horas` : r.minutos >= 60 ? '1 hora' : `${r.minutos} minutos`}
                 </p>
                 <p className="font-semibold">{r.titulo}</p>
-                <ol className="mt-1 list-decimal space-y-1 pl-5 text-[14px]">
+                <ol className="mt-1 list-decimal space-y-1 pl-5 text-cuerpo">
                   {r.pasos.map((x) => (
                     <li key={x}>{x}</li>
                   ))}
@@ -2059,12 +2059,12 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
       ) : null}
       {p.resumen_extenso?.length ? (
         <Capa titulo="Resumen extenso">
-          <p className="text-[14px] text-muted">Capítulo por capítulo, con más detalle que «En 1 página». Escrito con mis palabras: te ayuda a estudiar, no reemplaza al libro.</p>
+          <p className="text-cuerpo text-muted">Capítulo por capítulo, con más detalle que «En 1 página». Escrito con mis palabras: te ayuda a estudiar, no reemplaza al libro.</p>
           <ExtensionResumen partes={p.resumen_extenso} />
           <Escuchar etiqueta="Escuchar todo" texto={p.resumen_extenso.map((c) => `${c.titulo}. ${c.texto}${c.te_llevas ? ` Qué te llevas: ${c.te_llevas}` : ''}`).join('\n\n')} />
           <nav aria-label="Partes del resumen extenso" className="mt-3 flex flex-wrap gap-1.5">
             {p.resumen_extenso.map((c, i) => (
-              <a key={i} href={`#rx-${i}`} className="rounded-full border border-white/15 px-2.5 py-1 text-[13px] text-muted">
+              <a key={i} href={`#rx-${i}`} className="rounded-full border border-white/15 px-2.5 py-1 text-nota text-muted">
                 {c.n}
               </a>
             ))}
@@ -2072,7 +2072,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
           <div className="mt-2 divide-y divide-white/10">
             {p.resumen_extenso.map((c, i) => (
               <section key={i} id={`rx-${i}`} className="scroll-mt-28 py-4">
-                <h3 className="font-display text-[18px] font-semibold leading-snug">
+                <h3 className="font-display text-sub font-semibold leading-snug">
                   <span className="text-accent">{c.n}</span> · {c.titulo}
                 </h3>
                 <Escuchar texto={`${c.titulo}. ${c.texto}${c.te_llevas ? ` Qué te llevas: ${c.te_llevas}` : ''}`} />
@@ -2093,10 +2093,10 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
           <ol className="space-y-4">
             {p.ideas.map((i) => (
               <li key={i.id} className="border-b border-white/10 pb-4 last:border-0 last:pb-0">
-                <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-[0.08em] ${etiquetaMat[i.materialidad]}`}>
+                <span className={`inline-block rounded-full px-2 py-0.5 text-micro font-semibold tracking-[0.08em] ${etiquetaMat[i.materialidad]}`}>
                   {NOMBRE_MATERIALIDAD[i.materialidad]}
                 </span>
-                <h3 className="mt-1 font-display text-[17px] font-semibold leading-snug">{i.titulo}</h3>
+                <h3 className="mt-1 font-display text-sub font-semibold leading-snug">{i.titulo}</h3>
                 <p className="mt-1">{i.que_dice}</p>
                 {i.mecanismo && (
                   <p className="mt-1">
@@ -2129,10 +2129,10 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
                   </p>
                 )}
                 {(i.paginas || i.capitulo) && (
-                  <p className="mt-1 text-[13px] text-muted">{[i.capitulo && `Cap. ${i.capitulo}`, i.paginas && `pp. ${i.paginas}`].filter(Boolean).join(' · ')}</p>
+                  <p className="mt-1 text-nota text-muted">{[i.capitulo && `Cap. ${i.capitulo}`, i.paginas && `pp. ${i.paginas}`].filter(Boolean).join(' · ')}</p>
                 )}
                 {i.evidencias?.map((e) => (
-                  <p key={e.afirmacion} className="mt-1 text-[13px] text-muted">
+                  <p key={e.afirmacion} className="mt-1 text-nota text-muted">
                     Evidencia: {e.afirmacion}
                     {e.ubicacion ? ` (${e.ubicacion})` : ''}
                     {e.limites ? ` · Límites: ${e.limites}` : ''}
@@ -2209,7 +2209,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
           {p.aplicacion.propuestas?.map((x) => (
             <div key={x.titulo} className="mt-2">
               <p className="font-semibold">
-                {x.titulo} <span className="text-[12px] font-normal text-muted">(propuesta)</span>
+                {x.titulo} <span className="text-nota font-normal text-muted">(propuesta)</span>
               </p>
               <p>{x.detalle}</p>
             </div>
@@ -2232,7 +2232,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
             {p.ensenar.objetivo}
           </p>
           {(p.ensenar.duracion_min || p.ensenar.publico) && (
-            <p className="mt-1 text-[14px] text-muted">{[p.ensenar.duracion_min && `${p.ensenar.duracion_min} minutos`, p.ensenar.publico].filter(Boolean).join(' · ')}</p>
+            <p className="mt-1 text-cuerpo text-muted">{[p.ensenar.duracion_min && `${p.ensenar.duracion_min} minutos`, p.ensenar.publico].filter(Boolean).join(' · ')}</p>
           )}
           {p.ensenar.puntos_clave?.length ? <p className="mt-3 font-semibold">Lo que deben llevarse</p> : null}
           <Lista items={p.ensenar.puntos_clave} />
@@ -2242,7 +2242,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
               <ol className="mt-2 space-y-2">
                 {p.ensenar.dinamica.map((x, i) => (
                   <li key={i} className="flex gap-3">
-                    <span className="w-14 shrink-0 text-[13px] font-semibold text-accent">{x.min} min</span>
+                    <span className="w-14 shrink-0 text-nota font-semibold text-accent">{x.min} min</span>
                     <span>{x.paso}</span>
                   </li>
                 ))}
@@ -2260,7 +2260,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
           <ul className="space-y-2">
             {p.conexiones.map((c, i) => (
               <li key={i}>
-                <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">{NOMBRE_RELACION[c.relacion]}</span>{' '}
+                <span className="text-nota font-semibold uppercase tracking-[0.08em] text-accent">{NOMBRE_RELACION[c.relacion]}</span>{' '}
                 {c.hacia_libro ? (
                   <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(c.hacia_libro)}`} className="font-semibold underline">
                     {c.hacia}
@@ -2296,7 +2296,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
           </ul>
           {ficha.repaso && ficha.repaso.total > 0 && (
             <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-bg p-3">
-              <p className="text-[14px]">
+              <p className="text-cuerpo">
                 {ficha.repaso.pendientes
                   ? `Hoy te tocan ${ficha.repaso.pendientes} de este libro.`
                   : `Al día: ${ficha.repaso.en_repaso} de ${ficha.repaso.total} tarjetas ya están en tu repaso.`}
@@ -2308,7 +2308,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
               )}
             </div>
           )}
-          <p className="mt-2 text-[13px] text-muted">
+          <p className="mt-2 text-nota text-muted">
             El repaso diario (Chronos → Inicio) mezcla las tarjetas de todos tus libros y te las vuelve a mostrar justo antes de que las olvides.
           </p>
         </Capa>
@@ -2319,7 +2319,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
             {p.citas.map((c) => (
               <li key={c.texto}>
                 <blockquote className="border-l-2 border-accent pl-3 italic">{c.texto}</blockquote>
-                <p className="mt-0.5 text-[13px] text-muted">{ubicacionCita(c.pagina)}</p>
+                <p className="mt-0.5 text-nota text-muted">{ubicacionCita(c.pagina)}</p>
               </li>
             ))}
           </ul>
@@ -2335,7 +2335,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
           <ul className="space-y-2">
             {p.curaduria.map((c) => (
               <li key={c.titulo}>
-                <span className="text-[12px] uppercase tracking-[0.08em] text-muted">{c.tipo}</span>{' '}
+                <span className="text-nota uppercase tracking-[0.08em] text-muted">{c.tipo}</span>{' '}
                 {c.url ? (
                   <a href={c.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent underline">
                     {c.titulo}
@@ -2362,7 +2362,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
           </dl>
         </Capa>
       ) : null}
-      <p className="px-1 text-[12px] text-muted">
+      <p className="px-1 text-nota text-muted">
         Ficha {origen === 'v1.5' ? 'importada de CHRONOS v1.5' : 'procesada'} · versión {version}
       </p>
     </>
@@ -2428,11 +2428,11 @@ function Notas({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
   return (
     <section aria-labelledby="t-notas" className="rounded-2xl border border-white/10 bg-surface p-4">
       <div className="flex items-baseline justify-between">
-        <h2 id="t-notas" className="font-display text-[19px] font-semibold">
+        <h2 id="t-notas" className="font-display text-sub font-semibold">
           Mis notas ({ficha.notas.length})
         </h2>
         {ficha.notas.length > 0 && (
-          <button type="button" onClick={exportar} className="min-h-11 text-[14px] text-accent underline">
+          <button type="button" onClick={exportar} className="min-h-11 text-cuerpo text-accent underline">
             Exportar
           </button>
         )}
@@ -2452,7 +2452,7 @@ function Notas({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
               role="radio"
               aria-checked={tipo === t}
               onClick={() => setTipo(t)}
-              className={`min-h-9 rounded-full px-3 text-[13px] ${tipo === t ? 'bg-accent font-semibold text-bg' : 'border border-white/15'}`}
+              className={`min-h-9 rounded-full px-3 text-nota ${tipo === t ? 'bg-accent font-semibold text-bg' : 'border border-white/15'}`}
             >
               {NOMBRE_TIPO_NOTA[t]}
             </button>
@@ -2472,7 +2472,7 @@ function Notas({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
         />
         <div className="mt-2 flex items-end gap-2">
           <div className="w-28">
-            <label htmlFor="pagina-nota" className="text-[13px] text-muted">
+            <label htmlFor="pagina-nota" className="text-nota text-muted">
               Página{tipo === 'cita' ? ' (obligatoria)' : ''}
             </label>
             <input id="pagina-nota" value={pagina} maxLength={40} onChange={(e) => setPagina(e.target.value)} className={campo} />
@@ -2499,7 +2499,7 @@ function Notas({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
       {ultimaBorrada && (
         <button
           type="button"
-          className="min-h-11 text-[14px] text-accent underline"
+          className="min-h-11 text-cuerpo text-accent underline"
           onClick={() =>
             void chronos.editarNota(ultimaBorrada, { borrar: false }).then(() => {
               setUltimaBorrada(null);
@@ -2514,14 +2514,14 @@ function Notas({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
       <ul className="mt-3 space-y-3" aria-label="Notas guardadas">
         {ficha.notas.map((n) => (
           <li key={n.id} className="rounded-xl border border-white/10 bg-bg p-3">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-accent">
+            <p className="text-nota font-semibold uppercase tracking-[0.08em] text-accent">
               {NOMBRE_TIPO_NOTA[n.tipo]}
               {n.pagina ? ` · ${ubicacionNota(n.pagina)}` : ''}
               {n.origen === 'kindle' ? ' · Kindle' : ''} <span className="font-normal normal-case tracking-normal text-muted">· {fecha.format(new Date(n.creado))}</span>
             </p>
             <p className={`mt-1 whitespace-pre-line [overflow-wrap:anywhere] ${n.tipo === 'cita' ? 'italic' : ''}`}>{n.texto}</p>
             {n.tipo === 'aplicacion' && <Verificacion nota={n} recargar={recargar} />}
-            <div className="mt-1 flex gap-3 text-[13px]">
+            <div className="mt-1 flex gap-3 text-nota">
               <button
                 type="button"
                 className="min-h-9 text-muted underline"
@@ -2574,7 +2574,7 @@ function Verificacion({ nota, recargar }: { nota: Nota; recargar: () => void }) 
   }
   if (nota.verificada)
     return (
-      <div className="mt-2 rounded-lg border border-accent/40 p-2 text-[14px]">
+      <div className="mt-2 rounded-lg border border-accent/40 p-2 text-cuerpo">
         <p className="font-semibold text-accent">✓ Aplicación verificada · {fecha.format(new Date(nota.verificada))}</p>
         <p>
           <span className="font-semibold">Resultado: </span>
@@ -2584,7 +2584,7 @@ function Verificacion({ nota, recargar }: { nota: Nota; recargar: () => void }) 
           <span className="font-semibold">Evidencia: </span>
           {nota.evidencia}
         </p>
-        <button type="button" className="min-h-9 text-[13px] text-muted underline" onClick={() => void guardar(null)}>
+        <button type="button" className="min-h-9 text-nota text-muted underline" onClick={() => void guardar(null)}>
           Volver a «en prueba»
         </button>
       </div>
@@ -2597,16 +2597,16 @@ function Verificacion({ nota, recargar }: { nota: Nota; recargar: () => void }) 
         void guardar({ resultado, evidencia });
       }}
     >
-      <label className="block text-[13px]">
+      <label className="block text-nota">
         ¿Qué resultado tuvo?
         <textarea rows={2} maxLength={2000} value={resultado} onChange={(e) => setResultado(e.target.value)} className={campo} />
       </label>
-      <label className="mt-2 block text-[13px]">
+      <label className="mt-2 block text-nota">
         ¿Cuál es la evidencia? (un dato, un documento, una respuesta)
         <textarea rows={2} maxLength={2000} value={evidencia} onChange={(e) => setEvidencia(e.target.value)} className={campo} />
       </label>
       {error && (
-        <p role="alert" className="mt-1 text-[13px] text-red-300">
+        <p role="alert" className="mt-1 text-nota text-red-300">
           {error}
         </p>
       )}
@@ -2620,7 +2620,7 @@ function Verificacion({ nota, recargar }: { nota: Nota; recargar: () => void }) 
       </div>
     </form>
   ) : (
-    <p className="mt-1 text-[13px]">
+    <p className="mt-1 text-nota">
       <span className="text-muted">En prueba · </span>
       <button type="button" className="min-h-9 text-accent underline" onClick={() => setAbierta(true)}>
         La apliqué: registrar resultado
@@ -2680,17 +2680,17 @@ function ImportarKindle({ ficha, recargar }: { ficha: Ficha; recargar: () => voi
   }
   return (
     <details className="mt-3 rounded-xl border border-white/10 bg-bg p-3">
-      <summary className="cursor-pointer text-[15px] font-semibold">Importar subrayados de Kindle</summary>
-      <p className="mt-2 text-[14px] text-muted">
+      <summary className="cursor-pointer text-cuerpo font-semibold">Importar subrayados de Kindle</summary>
+      <p className="mt-2 text-cuerpo text-muted">
         En la app de Kindle abre el libro, entra a Cuaderno, toca Exportar y guarda el archivo que llega a tu correo. También sirve «My Clippings.txt» de un lector Kindle. El
         archivo se lee aquí mismo y nada se guarda hasta que confirmes.
       </p>
-      <label className="mt-2 block text-[14px]">
+      <label className="mt-2 block text-cuerpo">
         Archivo de Kindle
         <input
           type="file"
           accept=".html,.htm,.txt,text/html,text/plain"
-          className="mt-1 block w-full text-[14px]"
+          className="mt-1 block w-full text-cuerpo"
           onChange={(e) => {
             const f = e.target.files?.[0];
             if (f) void leer(f);
@@ -2701,7 +2701,7 @@ function ImportarKindle({ ficha, recargar }: { ficha: Ficha; recargar: () => voi
       {todos && (
         <div className="mt-3">
           {titulos.length > 1 || !titulos.some((x) => mismoLibro(x.libro, l.titulo)) ? (
-            <label className="block text-[14px]">
+            <label className="block text-cuerpo">
               Libro del archivo
               <select value={elegido} onChange={(e) => setElegido(e.target.value)} className={campo}>
                 {titulos.some((x) => mismoLibro(x.libro, l.titulo)) && <option value="">{l.titulo} (este libro)</option>}
@@ -2715,10 +2715,10 @@ function ImportarKindle({ ficha, recargar }: { ficha: Ficha; recargar: () => voi
               </select>
             </label>
           ) : null}
-          <p className="mt-2 text-[14px]">
+          <p className="mt-2 text-cuerpo">
             {deEste.length} {deEste.length === 1 ? 'subrayado' : 'subrayados'} ({deEste.filter((x) => x.tipo === 'nota').length} notas tuyas). Vista previa:
           </p>
-          <ul className="mt-1 max-h-48 space-y-1 overflow-auto text-[13px] text-muted" aria-label="Vista previa de subrayados">
+          <ul className="mt-1 max-h-48 space-y-1 overflow-auto text-nota text-muted" aria-label="Vista previa de subrayados">
             {deEste.slice(0, 20).map((x, i) => (
               <li key={i} className="border-l-2 border-white/15 pl-2">
                 {x.texto.length > 160 ? `${x.texto.slice(0, 160)}…` : x.texto} {x.pagina && <span className="text-accent">({x.pagina})</span>}
@@ -2736,7 +2736,7 @@ function ImportarKindle({ ficha, recargar }: { ficha: Ficha; recargar: () => voi
         </div>
       )}
       {estado && (
-        <p role={estado.tipo === 'error' ? 'alert' : 'status'} className={`mt-2 text-[14px] ${estado.tipo === 'error' ? 'text-red-300' : 'text-accent'}`}>
+        <p role={estado.tipo === 'error' ? 'alert' : 'status'} className={`mt-2 text-cuerpo ${estado.tipo === 'error' ? 'text-red-300' : 'text-accent'}`}>
           {estado.texto}
         </p>
       )}
@@ -2776,10 +2776,10 @@ function MetasLectura({ d, anio, terminados }: { d: EstadoChronos; anio: number;
   return (
     <section aria-labelledby="t-metas" className="mt-6">
       <div className="flex items-baseline justify-between">
-        <h2 id="t-metas" className="font-display text-[20px] font-semibold">
+        <h2 id="t-metas" className="font-display text-sub font-semibold">
           Metas
         </h2>
-        <button type="button" className="min-h-11 text-[14px] text-accent underline" onClick={() => setEditando((x) => !x)}>
+        <button type="button" className="min-h-11 text-cuerpo text-accent underline" onClick={() => setEditando((x) => !x)}>
           {editando ? 'Cerrar' : metas.horas_semana || metas.libros_anio ? 'Cambiar' : 'Definir metas'}
         </button>
       </div>
@@ -2791,11 +2791,11 @@ function MetasLectura({ d, anio, terminados }: { d: EstadoChronos; anio: number;
             void guardar();
           }}
         >
-          <label className="text-[14px]">
+          <label className="text-cuerpo">
             Horas por semana
             <input inputMode="decimal" value={horas} onChange={(e) => setHoras(e.target.value)} className={campo} placeholder="5" />
           </label>
-          <label className="text-[14px]">
+          <label className="text-cuerpo">
             Libros en {anio}
             <input inputMode="numeric" value={libros} onChange={(e) => setLibros(e.target.value.replace(/\D/g, ''))} className={campo} placeholder="24" />
           </label>
@@ -2804,12 +2804,12 @@ function MetasLectura({ d, anio, terminados }: { d: EstadoChronos; anio: number;
           </button>
         </form>
       ) : (
-        <div className="mt-2 space-y-3 rounded-2xl border border-white/10 bg-surface p-4 text-[15px]">
+        <div className="mt-2 space-y-3 rounded-2xl border border-white/10 bg-surface p-4 text-cuerpo">
           <div>
             <p>
               <span className="font-semibold">Esta semana:</span> {h(minutos)} leídos{metaMin ? ` de ${h(metaMin)}` : ''}
             </p>
-            {metaMin ? barra(minutos, metaMin) : <p className="text-[13px] text-muted">Registra los minutos al guardar tu avance y define una meta en horas.</p>}
+            {metaMin ? barra(minutos, metaMin) : <p className="text-nota text-muted">Registra los minutos al guardar tu avance y define una meta en horas.</p>}
           </div>
           <div>
             <p>
@@ -2836,11 +2836,11 @@ function ResumenSemanal() {
   if (!t) return null;
   return (
     <section aria-labelledby="t-resumen" className="mt-4 rounded-2xl border border-accent/40 bg-card/70 p-4">
-      <h2 id="t-resumen" className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
+      <h2 id="t-resumen" className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
         Tu semana
       </h2>
-      <p className="mt-1 text-[15px] leading-relaxed">{t}</p>
-      <p className="mt-1 text-[12px] text-muted">El domingo desde las 19:00 te llega este resumen por ntfy.</p>
+      <p className="mt-1 text-cuerpo leading-relaxed">{t}</p>
+      <p className="mt-1 text-nota text-muted">El domingo desde las 19:00 te llega este resumen por ntfy.</p>
     </section>
   );
 }
@@ -2877,7 +2877,7 @@ function MapaConexiones() {
         Dibujando el mapa…
       </p>
     );
-  if (!m.libros.length) return <p className="mt-6 text-[15px] text-muted">Cuando tengas libros con ficha, aquí verás cómo se conectan.</p>;
+  if (!m.libros.length) return <p className="mt-6 text-cuerpo text-muted">Cuando tengas libros con ficha, aquí verás cómo se conectan.</p>;
   const n = m.libros.length;
   const R = 130;
   const pos = new Map(
@@ -2904,10 +2904,10 @@ function MapaConexiones() {
   const deSel = sel ? aristas.filter((a) => a.desde === sel || a.hacia === sel) : aristas;
   return (
     <section className="mt-4" aria-labelledby="t-mapa">
-      <h2 id="t-mapa" className="font-display text-[22px] font-semibold">
+      <h2 id="t-mapa" className="font-display text-titulo font-semibold">
         Mapa de conexiones
       </h2>
-      <p className="mt-1 text-[14px] text-muted">Toca un libro para ver solo sus conexiones. Las líneas grises unen libros con ideas parecidas.</p>
+      <p className="mt-1 text-cuerpo text-muted">Toca un libro para ver solo sus conexiones. Las líneas grises unen libros con ideas parecidas.</p>
       <svg viewBox="0 0 340 340" className="mt-3 w-full rounded-2xl border border-white/10 bg-surface" role="img" aria-label={`Mapa de ${n} libros y ${aristas.length} conexiones`}>
         {aristas.map((a, i) => {
           const p1 = pos.get(a.desde)!;
@@ -2950,7 +2950,7 @@ function MapaConexiones() {
           );
         })}
       </svg>
-      <ul className="mt-2 flex flex-wrap gap-2 text-[12px]" aria-label="Leyenda">
+      <ul className="mt-2 flex flex-wrap gap-2 text-nota" aria-label="Leyenda">
         {Object.entries(COLOR_RELACION).map(([k, c]) => (
           <li key={k} className="flex items-center gap-1">
             <span aria-hidden="true" className="inline-block h-2 w-4 rounded" style={{ background: c }} />
@@ -2968,10 +2968,10 @@ function MapaConexiones() {
       <h3 className="mt-4 font-semibold">{sel ? `Conexiones de ${titulo(sel)}` : 'Todas las conexiones'}</h3>
       <ul className="mt-2 space-y-2" aria-label="Lista de conexiones">
         {deSel.map((a, i) => (
-          <li key={i} className="rounded-xl border border-white/10 bg-surface p-3 text-[14px]">
+          <li key={i} className="rounded-xl border border-white/10 bg-surface p-3 text-cuerpo">
             <p>
               <span className="font-semibold">{titulo(a.desde)}</span>{' '}
-              <span className="text-[12px] uppercase tracking-[0.06em]" style={{ color: COLOR_RELACION[a.tipo] }}>
+              <span className="text-nota uppercase tracking-[0.06em]" style={{ color: COLOR_RELACION[a.tipo] }}>
                 {a.tipo === 'parecida' ? 'se parece a' : NOMBRE_RELACION[a.tipo as keyof typeof NOMBRE_RELACION]}
               </span>{' '}
               <span className="font-semibold">{titulo(a.hacia)}</span>
@@ -2979,7 +2979,7 @@ function MapaConexiones() {
             <p className="text-muted">{a.texto}</p>
           </li>
         ))}
-        {!deSel.length && <li className="text-[14px] text-muted">Este libro todavía no tiene conexiones con otros de tu biblioteca.</li>}
+        {!deSel.length && <li className="text-cuerpo text-muted">Este libro todavía no tiene conexiones con otros de tu biblioteca.</li>}
       </ul>
     </section>
   );
@@ -3049,12 +3049,12 @@ function NuevoCaso({ libroId, ideas, area, creado }: { libroId: string; ideas: {
         void crear();
       }}
     >
-      <label className="block text-[14px]">
+      <label className="block text-cuerpo">
         Título del caso
         <input value={titulo} maxLength={200} onChange={(e) => setTitulo(e.target.value)} className={campo} placeholder="Cobranza a un auspiciador con 60 días de atraso" />
       </label>
       <div className="grid grid-cols-2 gap-2">
-        <label className="text-[14px]">
+        <label className="text-cuerpo">
           Ámbito
           <select value={ambito} onChange={(e) => setAmbito(e.target.value as AmbitoCaso)} className={campo}>
             {(Object.keys(NOMBRE_AMBITO) as AmbitoCaso[]).map((a) => (
@@ -3064,7 +3064,7 @@ function NuevoCaso({ libroId, ideas, area, creado }: { libroId: string; ideas: {
             ))}
           </select>
         </label>
-        <label className="text-[14px]">
+        <label className="text-cuerpo">
           Idea del libro
           <select value={idea} onChange={(e) => setIdea(e.target.value)} className={campo}>
             <option value="">Ninguna en particular</option>
@@ -3076,16 +3076,16 @@ function NuevoCaso({ libroId, ideas, area, creado }: { libroId: string; ideas: {
           </select>
         </label>
       </div>
-      <label className="block text-[14px]">
+      <label className="block text-cuerpo">
         Problema
         <textarea rows={2} value={problema} onChange={(e) => setProblema(e.target.value)} className={campo} />
       </label>
-      <label className="block text-[14px]">
+      <label className="block text-cuerpo">
         Hipótesis
         <textarea rows={2} value={hipotesis} onChange={(e) => setHipotesis(e.target.value)} className={campo} placeholder="Si hago X, espero Y" />
       </label>
       {error && (
-        <p role="alert" className="text-[14px] text-red-300">
+        <p role="alert" className="text-cuerpo text-red-300">
           {error}
         </p>
       )}
@@ -3142,9 +3142,9 @@ function TarjetaCaso({ caso, ideas, recargar, conLibro = false }: { caso: Caso; 
   return (
     <details className="rounded-xl border border-white/10 bg-bg p-3">
       <summary className="cursor-pointer list-none">
-        <span className={`mr-2 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${COLOR_ESTADO_CASO[c.estado]}`}>{NOMBRE_ESTADO_CASO[c.estado]}</span>
+        <span className={`mr-2 inline-block rounded-full px-2 py-0.5 text-micro font-semibold ${COLOR_ESTADO_CASO[c.estado]}`}>{NOMBRE_ESTADO_CASO[c.estado]}</span>
         <span className="font-semibold">{c.titulo}</span>
-        <span className="block text-[13px] text-muted">
+        <span className="block text-nota text-muted">
           {NOMBRE_AMBITO[c.ambito]}
           {conLibro && c.libro_titulo ? ` · ${c.libro_titulo}` : ''}
           {c.idea_id && ideas?.find((x) => x.id === c.idea_id) ? ` · ${ideas.find((x) => x.id === c.idea_id)!.titulo}` : ''}
@@ -3159,7 +3159,7 @@ function TarjetaCaso({ caso, ideas, recargar, conLibro = false }: { caso: Caso; 
         }}
       >
         {CAMPOS_CASO.map(([k, nombre, ayuda]) => (
-          <label key={k} className="block text-[14px]">
+          <label key={k} className="block text-cuerpo">
             {nombre}
             <textarea name={k} rows={2} defaultValue={(c[k] as string | null) ?? ''} placeholder={ayuda} className={campo} />
           </label>
@@ -3182,7 +3182,7 @@ function TarjetaCaso({ caso, ideas, recargar, conLibro = false }: { caso: Caso; 
       </div>
       <div className="mt-4">
         <p className="font-semibold">Entrevistas</p>
-        <ul className="mt-1 space-y-1 text-[14px]">
+        <ul className="mt-1 space-y-1 text-cuerpo">
           {c.entrevistas.map((x) => (
             <li key={x.id} className="flex items-center gap-2">
               <input
@@ -3232,8 +3232,8 @@ function TarjetaCaso({ caso, ideas, recargar, conLibro = false }: { caso: Caso; 
         </div>
       </div>
       <div className="mt-4 rounded-lg border border-white/10 p-2">
-        <p className="text-[14px] font-semibold">Recordatorio en ARC</p>
-        {c.aviso_id && <p className="text-[13px] text-accent">✓ Ya tiene un pendiente en ARC.</p>}
+        <p className="text-cuerpo font-semibold">Recordatorio en ARC</p>
+        {c.aviso_id && <p className="text-nota text-accent">✓ Ya tiene un pendiente en ARC.</p>}
         <div className="mt-1 grid grid-cols-2 gap-2">
           <input aria-label="Fecha del recordatorio" type="date" value={arcFecha} min={fechaLima()} onChange={(e) => setArcFecha(e.target.value)} className={campo} />
           <input aria-label="Hora del recordatorio" type="time" value={arcHora} onChange={(e) => setArcHora(e.target.value)} className={campo} />
@@ -3252,12 +3252,12 @@ function TarjetaCaso({ caso, ideas, recargar, conLibro = false }: { caso: Caso; 
         </button>
       </div>
       {error && (
-        <p role="alert" className="mt-2 text-[14px] text-red-300">
+        <p role="alert" className="mt-2 text-cuerpo text-red-300">
           {error}
         </p>
       )}
       {ok && (
-        <p role="status" className="mt-2 text-[14px] text-accent">
+        <p role="status" className="mt-2 text-cuerpo text-accent">
           {ok}
         </p>
       )}
@@ -3289,11 +3289,11 @@ function Casos() {
     );
   return (
     <section className="mt-4" aria-labelledby="t-casos">
-      <h2 id="t-casos" className="font-display text-[22px] font-semibold">
+      <h2 id="t-casos" className="font-display text-titulo font-semibold">
         Laboratorio de casos
       </h2>
-      <p className="mt-1 text-[14px] text-muted">Crea un caso desde la ficha de un libro. Aquí ves todos, de la propuesta a la verificación.</p>
-      {!casos.length && <p className="mt-4 text-[15px] text-muted">Todavía no tienes casos.</p>}
+      <p className="mt-1 text-cuerpo text-muted">Crea un caso desde la ficha de un libro. Aquí ves todos, de la propuesta a la verificación.</p>
+      {!casos.length && <p className="mt-4 text-cuerpo text-muted">Todavía no tienes casos.</p>}
       {(['prueba', 'propuesta', 'verificada', 'descartada'] as EstadoCaso[]).map((e) => {
         const lista = casos.filter((c) => c.estado === e);
         return lista.length ? (
@@ -3321,12 +3321,12 @@ function Diario({ ficha }: { ficha: Ficha }) {
     <Capa titulo={`Diario de lectura (${ficha.sesiones.length})`}>
       <ol className="space-y-2">
         {ficha.sesiones.map((s) => (
-          <li key={s.id} className="text-[14px]">
+          <li key={s.id} className="text-cuerpo">
             <span className="text-muted">{fechaHora.format(new Date(s.creado))}</span> ·{' '}
             {s.hasta === 0 && s.desde === 0 ? `Empezaste la lectura ${s.ronda}` : s.hasta < s.desde ? `Corregiste a la página ${s.hasta}` : `Páginas ${s.desde} → ${s.hasta}`}
             {s.ronda > 1 && s.hasta > 0 ? ` (lectura ${s.ronda})` : ''}
             {s.minutos ? ` · ${s.minutos} min` : ''}
-            {s.nota && <p className="text-[14px]">{s.nota}</p>}
+            {s.nota && <p className="text-cuerpo">{s.nota}</p>}
           </li>
         ))}
       </ol>
@@ -3353,7 +3353,7 @@ function Ajustes({ ficha, colecciones, recargar }: { ficha: Ficha; colecciones: 
     <Capa titulo="Datos del libro">
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label htmlFor="a-total" className="text-[14px] font-semibold">
+          <label htmlFor="a-total" className="text-cuerpo font-semibold">
             Total de páginas
           </label>
           <input
@@ -3366,7 +3366,7 @@ function Ajustes({ ficha, colecciones, recargar }: { ficha: Ficha; colecciones: 
           />
         </div>
         <div>
-          <label htmlFor="a-area" className="text-[14px] font-semibold">
+          <label htmlFor="a-area" className="text-cuerpo font-semibold">
             Área
           </label>
           <select
@@ -3387,7 +3387,7 @@ function Ajustes({ ficha, colecciones, recargar }: { ficha: Ficha; colecciones: 
           </select>
         </div>
       </div>
-      <p className="mt-3 text-[14px] font-semibold">Estado</p>
+      <p className="mt-3 text-cuerpo font-semibold">Estado</p>
       <div className="mt-1 flex flex-wrap gap-1.5">
         {(['pausa', 'abandonado', 'leyendo'] as const)
           .filter((s) => s !== l.estado)
@@ -3395,7 +3395,7 @@ function Ajustes({ ficha, colecciones, recargar }: { ficha: Ficha; colecciones: 
             <button
               key={s}
               type="button"
-              className="min-h-9 rounded-full border border-white/15 px-3 text-[13px]"
+              className="min-h-9 rounded-full border border-white/15 px-3 text-nota"
               onClick={() => void cambiar({ estado: s }, `Marcado: ${NOMBRE_ESTADO[s]}.`)}
             >
               {s === 'leyendo' ? 'Retomar' : NOMBRE_ESTADO[s]}
@@ -3404,9 +3404,9 @@ function Ajustes({ ficha, colecciones, recargar }: { ficha: Ficha; colecciones: 
       </div>
       {colecciones.length > 0 && (
         <fieldset className="mt-3">
-          <legend className="text-[14px] font-semibold">Colecciones</legend>
+          <legend className="text-cuerpo font-semibold">Colecciones</legend>
           {colecciones.map((c) => (
-            <label key={c.id} className="flex min-h-11 items-center gap-2 text-[15px]">
+            <label key={c.id} className="flex min-h-11 items-center gap-2 text-cuerpo">
               <input
                 type="checkbox"
                 className="h-5 w-5 accent-[var(--color-accent)]"

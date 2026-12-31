@@ -49,10 +49,10 @@ export function NormativaIA() {
 
   return (
     <section aria-labelledby="normativa-t" className="mt-4">
-      <h2 id="normativa-t" className="font-display text-[22px] font-semibold">
+      <h2 id="normativa-t" className="font-display text-titulo font-semibold">
         Cómo va el Perú en normativa de IA
       </h2>
-      <p className="mt-1 text-[14px] text-muted">
+      <p className="mt-1 text-cuerpo text-muted">
         {vigentes} de {fases.length} fases con normas vigentes · Actualizado el {fecha(datos.actualizado)} · Solo fuentes oficiales
       </p>
 
@@ -65,25 +65,25 @@ export function NormativaIA() {
             <Punto estado={f.estado} />
             <div className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-surface p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-                <h3 className="font-display text-[17px] font-semibold">{f.nombre}</h3>
-                <span className="text-[13px] text-muted">
+                <h3 className="font-display text-sub font-semibold">{f.nombre}</h3>
+                <span className="text-nota text-muted">
                   {f.periodo} · <span className={f.estado === 'vigente' ? 'text-accent' : ''}>{ETIQUETA[f.estado]}</span>
                 </span>
               </div>
               <ul className="mt-2 space-y-3">
                 {f.items.map((it) => (
                   <li key={it.norma}>
-                    <p className="text-[15px] font-semibold">
+                    <p className="text-cuerpo font-semibold">
                       {it.norma}
                       {it.fecha && <span className="font-normal text-muted"> · {fecha(it.fecha)}</span>}
                     </p>
-                    <p className="text-[14px] leading-snug text-muted">{it.titulo}</p>
-                    <p className="mt-1 text-[15px] leading-relaxed">{it.resumen}</p>
+                    <p className="text-cuerpo leading-snug text-muted">{it.titulo}</p>
+                    <p className="mt-1 text-cuerpo leading-relaxed">{it.resumen}</p>
                     <a
                       href={it.fuente.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-1 inline-flex min-h-11 items-center text-[14px] font-medium text-accent underline-offset-2 hover:underline"
+                      className="mt-1 inline-flex min-h-11 items-center text-cuerpo font-medium text-accent underline-offset-2 hover:underline"
                     >
                       Ver en {it.fuente.nombre}
                       <span className="sr-only"> (se abre en otra pestaña)</span>
@@ -97,10 +97,10 @@ export function NormativaIA() {
       </ol>
 
       <section aria-labelledby="plazos-t" className="mt-6 rounded-2xl border border-white/10 bg-surface p-5">
-        <h3 id="plazos-t" className="font-display text-[18px] font-semibold">
+        <h3 id="plazos-t" className="font-display text-sub font-semibold">
           Plazos de adecuación de las empresas
         </h3>
-        <p className="mt-1 text-[14px] text-muted">{datos.plazos.titulo}</p>
+        <p className="mt-1 text-cuerpo text-muted">{datos.plazos.titulo}</p>
         <div className="mt-4" aria-hidden="true">
           <div className="relative h-2 rounded-full bg-white/10">
             <div className="h-2 rounded-full bg-accent" style={{ width: `${avance}%` }} />
@@ -112,36 +112,36 @@ export function NormativaIA() {
             return (
               <li key={h.fecha} className="flex gap-3">
                 <span className={`mt-1 h-3 w-3 shrink-0 rounded-full ${paso ? 'bg-accent' : 'border-2 border-white/30'}`} aria-hidden="true" />
-                <p className="text-[15px] leading-snug">
+                <p className="text-cuerpo leading-snug">
                   <span className="font-semibold">{fecha(h.fecha)}</span> {paso ? '(vencido)' : ''} · {h.sectores}
                 </p>
               </li>
             );
           })}
         </ol>
-        <p className="mt-3 text-[13px] text-muted">{datos.plazos.nota}</p>
+        <p className="mt-3 text-nota text-muted">{datos.plazos.nota}</p>
         <a
           href={datos.plazos.fuente.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center text-[14px] font-medium text-accent underline-offset-2 hover:underline"
+          className="inline-flex min-h-11 items-center text-cuerpo font-medium text-accent underline-offset-2 hover:underline"
         >
           Ver en {datos.plazos.fuente.nombre}
         </a>
       </section>
 
       <section aria-labelledby="para-caene" className="mt-4 rounded-2xl border border-accent/40 p-5">
-        <h3 id="para-caene" className="font-display text-[18px] font-semibold">
+        <h3 id="para-caene" className="font-display text-sub font-semibold">
           Qué significa para CAENE
         </h3>
-        <p className="mt-2 text-[15px] leading-relaxed">{datos.paraCaene}</p>
+        <p className="mt-2 text-cuerpo leading-relaxed">{datos.paraCaene}</p>
       </section>
 
       <section aria-labelledby="novedades-t" className="mt-4">
-        <h3 id="novedades-t" className="font-display text-[18px] font-semibold">
+        <h3 id="novedades-t" className="font-display text-sub font-semibold">
           Novedades por revisar
         </h3>
-        <p className="mt-1 text-[14px] text-muted">
+        <p className="mt-1 text-cuerpo text-muted">
           Lo detecta solo el sistema en El Peruano, gob.pe y la prensa peruana. Se suma al diagrama cuando la norma se confirma en su fuente oficial.
         </p>
         {novedades === null ? (
@@ -155,7 +155,7 @@ export function NormativaIA() {
                 <a href={n.url} target="_blank" rel="noopener noreferrer" className="font-medium leading-snug hover:underline">
                   {n.titulo}
                 </a>
-                <p className="mt-0.5 text-[13px] text-muted">
+                <p className="mt-0.5 text-nota text-muted">
                   {n.medio} · detectada el {fecha(n.detectado)}
                 </p>
               </li>
@@ -163,7 +163,7 @@ export function NormativaIA() {
           </ul>
         )}
       </section>
-      <p className="mt-4 text-[12px] text-muted">{datos.nota}</p>
+      <p className="mt-4 text-nota text-muted">{datos.nota}</p>
     </section>
   );
 }

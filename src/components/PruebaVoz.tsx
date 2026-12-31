@@ -229,13 +229,13 @@ export function PruebaVoz() {
 
   return (
     <section aria-labelledby="prueba-voz" className="mt-8">
-      <h2 id="prueba-voz" className="font-display text-xl font-semibold">
+      <h2 id="prueba-voz" className="font-display text-sub font-semibold">
         Prueba de voz
       </h2>
-      <p className="mt-1 max-w-[68ch] text-[15px] text-muted">
+      <p className="mt-1 max-w-[68ch] text-cuerpo text-muted">
         Haz esta prueba dos veces: desde el ícono de STARK OS en tu pantalla de inicio y desde Safari. STARK OS no envía ni guarda la grabación; el dictado usa el servicio de voz de Apple.
       </p>
-      <p className="mt-2 text-[14px]">
+      <p className="mt-2 text-cuerpo">
         Modo actual: <strong>{modo()}</strong>
       </p>
 
@@ -258,7 +258,7 @@ export function PruebaVoz() {
         {grabacion.url && (
           <>
             <audio controls src={grabacion.url} className="mt-3 w-full" />
-            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-[14px]">
+            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-cuerpo">
               <dt className="text-muted">Formato</dt>
               <dd>{grabacion.formato}</dd>
               <dt className="text-muted">Tamaño</dt>
@@ -281,14 +281,14 @@ export function PruebaVoz() {
           {dictado.estado === 'probando' ? 'Escuchando…' : 'Probar dictado'}
         </button>
         <Resultado estado={dictado.estado} detalle={dictado.detalle} testid="voz-dictado" />
-        {dictado.texto && <p className="mt-2 text-[15px]">«{dictado.texto}»</p>}
+        {dictado.texto && <p className="mt-2 text-cuerpo">«{dictado.texto}»</p>}
       </div>
 
       <button type="button" onClick={() => void copiar()} className="mt-4 min-h-11 rounded-full border border-white/20 px-5 font-semibold">
         Copiar resultado
       </button>
       {copiado && (
-        <p role="status" className="mt-2 text-[14px] text-muted">
+        <p role="status" className="mt-2 text-cuerpo text-muted">
           {copiado}
         </p>
       )}
@@ -300,7 +300,7 @@ function Resultado({ estado, detalle, testid }: { estado: Estado; detalle: strin
   if (estado === 'sin probar') return null;
   const icono = estado === 'funciona' ? '✅' : estado === 'no funciona' ? '⛔' : '⏳';
   return (
-    <p role="status" className="mt-3 text-[15px]" data-testid={testid}>
+    <p role="status" className="mt-3 text-cuerpo" data-testid={testid}>
       <span aria-hidden="true">{icono}</span> <strong>{estado === 'funciona' ? 'Funciona' : estado === 'no funciona' ? 'No funciona' : 'Probando'}</strong>
       {detalle ? ` · ${detalle}` : ''}
     </p>

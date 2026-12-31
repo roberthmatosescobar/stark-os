@@ -7,8 +7,8 @@ import { candidatosMencion } from '../../worker/chronos-menciones';
 import { BuscarObra } from './BuscarObra';
 const LectorChronos = lazy(() => import('./LectorChronos').then((m) => ({ default: m.LectorChronos })));
 
-const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-[15px] font-medium disabled:opacity-50';
-const botonPrincipal = 'min-h-11 rounded-full bg-accent px-5 text-[15px] font-semibold text-bg disabled:opacity-50';
+const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-cuerpo font-medium disabled:opacity-50';
+const botonPrincipal = 'min-h-11 rounded-full bg-accent px-5 text-cuerpo font-semibold text-bg disabled:opacity-50';
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : 'Algo salió mal.');
 
 /** Recorre el libro y verifica los candidatos en Open Library, por tandas. */
@@ -104,10 +104,10 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
 
   return (
     <section aria-labelledby={`menciones-${id}`} className="rounded-2xl border border-white/10 bg-surface p-4" data-testid="menciones">
-      <h2 id={`menciones-${id}`} className="font-display text-[19px] font-semibold">
+      <h2 id={`menciones-${id}`} className="font-display text-sub font-semibold">
         Libros que menciona{lista ? ` (${de('confirmado').length})` : ''}
       </h2>
-      <p className="mt-1 text-[14px] leading-relaxed text-muted">
+      <p className="mt-1 text-cuerpo leading-relaxed text-muted">
         Las obras que el autor cita en este libro, con autor, año y datos verificados en Open Library, y el lugar exacto donde aparecen.
       </p>
 
@@ -117,14 +117,14 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
             {busqueda ? 'Buscar de nuevo' : 'Buscar libros mencionados'}
           </button>
         ) : (
-          <p className="text-[13px] text-muted">Para buscarlos solo, primero agrega el texto del libro («Leer el libro»).</p>
+          <p className="text-nota text-muted">Para buscarlos solo, primero agrega el texto del libro («Leer el libro»).</p>
         )}
         <button type="button" className={boton} onClick={() => setAgregar(true)}>
           + Agregar a mano
         </button>
       </div>
       {busqueda && !progreso && (
-        <p className="mt-2 text-[12px] text-muted">
+        <p className="mt-2 text-nota text-muted">
           Última búsqueda:{' '}
           {new Date(busqueda.fecha).toLocaleDateString('es-PE', {
             day: 'numeric',
@@ -135,12 +135,12 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
         </p>
       )}
       {progreso && (
-        <p role="status" className="mt-2 text-[14px] text-accent">
+        <p role="status" className="mt-2 text-cuerpo text-accent">
           {progreso}
         </p>
       )}
       {aviso && (
-        <p role="status" className="mt-2 text-[14px] text-accent">
+        <p role="status" className="mt-2 text-cuerpo text-accent">
           {aviso}
         </p>
       )}
@@ -160,7 +160,7 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
                 type="button"
                 role="tab"
                 aria-selected={vista === k}
-                className={`min-h-11 border-b-2 px-3 text-[14px] ${vista === k ? 'border-accent font-semibold' : 'border-transparent text-muted'}`}
+                className={`min-h-11 border-b-2 px-3 text-cuerpo ${vista === k ? 'border-accent font-semibold' : 'border-transparent text-muted'}`}
                 onClick={() => setVista(k)}
               >
                 {t} ({de(k).length})
@@ -177,14 +177,14 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
               .sort((a, b) => Number(b.verificado) - Number(a.verificado) || (a.n ?? 9e4) - (b.n ?? 9e4) || (a.b ?? 0) - (b.b ?? 0))
               .map((m) => (
                 <li key={m.id} className="rounded-xl border border-white/10 bg-bg p-3">
-                  <p className="font-display text-[17px] font-semibold leading-snug">{m.titulo}</p>
-                  <p className="text-[14px]">
+                  <p className="font-display text-sub font-semibold leading-snug">{m.titulo}</p>
+                  <p className="text-cuerpo">
                     {[m.autor, m.anio !== null ? (m.anio < 0 ? `${-m.anio} a. C.` : String(m.anio)) : null].filter(Boolean).join(' · ') || (
                       <span className="text-muted">Autor y año sin verificar</span>
                     )}
                   </p>
                   {m.verificado ? (
-                    <p className="mt-1 text-[12px] text-muted">
+                    <p className="mt-1 text-nota text-muted">
                       {[
                         m.titulo_ol && m.titulo_ol !== m.titulo ? `En Open Library: «${m.titulo_ol}»` : null,
                         m.editorial && `Editorial: ${m.editorial}`,
@@ -195,15 +195,15 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
                         .join(' · ')}
                     </p>
                   ) : (
-                    <p className="mt-1 text-[12px] text-amber-300">Sin datos verificados: Open Library no tiene una obra con este título{m.autor ? ' y autor' : ''}.</p>
+                    <p className="mt-1 text-nota text-amber-300">Sin datos verificados: Open Library no tiene una obra con este título{m.autor ? ' y autor' : ''}.</p>
                   )}
                   {m.donde && (
-                    <p className="mt-2 text-[13px] text-muted">
+                    <p className="mt-2 text-nota text-muted">
                       Aparece en: {m.donde}
                       {m.veces > 1 ? ` · ${m.veces} veces` : ''}
                     </p>
                   )}
-                  {m.fragmento && <blockquote className="mt-1 border-l-2 border-accent/50 pl-3 text-[14px] italic text-muted">{m.fragmento}</blockquote>}
+                  {m.fragmento && <blockquote className="mt-1 border-l-2 border-accent/50 pl-3 text-cuerpo italic text-muted">{m.fragmento}</blockquote>}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {m.estado !== 'confirmado' && (
                       <button type="button" className={boton} onClick={() => void cambiar(m, 'confirmado')}>
@@ -233,11 +233,11 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
                   </div>
                 </li>
               ))}
-            {!de(vista).length && <li className="text-[14px] text-muted">{vista === 'confirmado' ? 'Aún no confirmas ninguna. Revisa «Por revisar».' : 'Nada por aquí.'}</li>}
+            {!de(vista).length && <li className="text-cuerpo text-muted">{vista === 'confirmado' ? 'Aún no confirmas ninguna. Revisa «Por revisar».' : 'Nada por aquí.'}</li>}
           </ul>
         </>
       )}
-      {lista && !lista.length && !progreso && <p className="mt-3 text-[14px] text-muted">Todavía no hay obras registradas para este libro.</p>}
+      {lista && !lista.length && !progreso && <p className="mt-3 text-cuerpo text-muted">Todavía no hay obras registradas para este libro.</p>}
 
       {agregar && (
         <BuscarObra

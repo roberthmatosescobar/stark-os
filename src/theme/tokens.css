@@ -14,6 +14,21 @@
   --font-sans: "Poppins", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --font-display: "Poppins", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --font-marca: "Fraunces Variable", Georgia, "Times New Roman", serif;
+  /* 0.74 · Escala tipográfica: seis tamaños en toda la app (antes 21). Cada uno con su interlineado.
+     micro (insignias y la barra), nota (fechas y fuentes), cuerpo (texto), sub (títulos de tarjeta),
+     titulo (secciones) y cifra (el título de cada pantalla y el dato protagonista). */
+  --text-micro: 11px;
+  --text-micro--line-height: 1.35;
+  --text-nota: 13px;
+  --text-nota--line-height: 1.45;
+  --text-cuerpo: 15px;
+  --text-cuerpo--line-height: 1.5;
+  --text-sub: 18px;
+  --text-sub--line-height: 1.35;
+  --text-titulo: 24px;
+  --text-titulo--line-height: 1.25;
+  --text-cifra: 34px;
+  --text-cifra--line-height: 1.1;
 }
 
 :root {
@@ -40,6 +55,8 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 16px;
+  /* Cifras del mismo ancho: los montos y las horas se alinean en columnas. */
+  font-variant-numeric: tabular-nums;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }
@@ -58,9 +75,6 @@ body {
 /* Títulos en Poppins: un poco más juntos y sin el peso máximo, para que no se vean pesados. Sin capa: gana a las utilidades. */
 .font-display {
   letter-spacing: -0.015em;
-}
-.font-display.font-bold {
-  font-weight: 600;
 }
 .font-display.font-semibold {
   font-weight: 600;

@@ -5,7 +5,7 @@ import { Link } from '../lib/router';
 import { ApiError } from '../lib/api';
 import { FRENTES, capturaApi, nombreFrente, type Bitacora as Datos, type Frente } from '../lib/captura';
 
-const campo = 'min-h-11 w-full rounded-xl border border-white/15 bg-bg px-3 text-[15px]';
+const campo = 'min-h-11 w-full rounded-xl border border-white/15 bg-bg px-3 text-cuerpo';
 const nombreMes = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const mesDe = (d: Date) => new Date(d.getTime() - 5 * 3600e3).toISOString().slice(0, 7);
 const moverMes = (m: string, n: number) => {
@@ -58,14 +58,14 @@ export function Bitacora() {
   return (
     <>
       <header className="pt-6">
-        <Link to="/explorar" className="text-[14px] text-accent">
+        <Link to="/explorar" className="text-cuerpo text-accent">
           ← Personal
         </Link>
-        <h1 className="mt-2 font-display text-[34px] font-semibold leading-tight">Bitácora de logros</h1>
+        <h1 className="mt-2 font-display text-cifra font-semibold leading-tight">Bitácora de logros</h1>
         <p className="mt-1 text-muted">Lo que hiciste, con fecha y prueba, ordenado por tus siete frentes.</p>
       </header>
       {estado === 'sin_sesion' ? (
-        <p className="mt-5 text-[15px] text-muted">
+        <p className="mt-5 text-cuerpo text-muted">
           Tu bitácora es privada.{' '}
           <Link to="/perfil" className="text-accent">
             Entra con tu passkey
@@ -78,36 +78,36 @@ export function Bitacora() {
             <button type="button" onClick={() => setMes(moverMes(mes, -1))} aria-label="Mes anterior" className="min-h-11 min-w-11 rounded-full border border-white/15">
               ←
             </button>
-            <h2 className="text-[17px] font-semibold capitalize">{nombreMes(mes)}</h2>
+            <h2 className="text-sub font-semibold capitalize">{nombreMes(mes)}</h2>
             <button type="button" onClick={() => setMes(moverMes(mes, 1))} disabled={mes >= mesDe(new Date())} aria-label="Mes siguiente" className="min-h-11 min-w-11 rounded-full border border-white/15 disabled:opacity-40">
               →
             </button>
           </div>
           {aviso && (
-            <p role="status" className="mt-2 text-[14px] text-accent">
+            <p role="status" className="mt-2 text-cuerpo text-accent">
               {aviso}
             </p>
           )}
-          {estado === 'cargando' && <p className="mt-3 text-[15px] text-muted">Cargando…</p>}
-          {estado === 'ok' && d && d.logros.length === 0 && <p className="mt-3 text-[15px] text-muted">Sin logros este mes. Usa el cierre del día o agrégalos aquí.</p>}
+          {estado === 'cargando' && <p className="mt-3 text-cuerpo text-muted">Cargando…</p>}
+          {estado === 'ok' && d && d.logros.length === 0 && <p className="mt-3 text-cuerpo text-muted">Sin logros este mes. Usa el cierre del día o agrégalos aquí.</p>}
           {porFrente.map((g) => (
             <section key={g.id} aria-label={g.nombre} className="mt-4 rounded-2xl border border-white/10 bg-surface p-4">
-              <h3 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted">
+              <h3 className="text-nota font-semibold uppercase tracking-[0.14em] text-muted">
                 {g.nombre} · {g.logros.length}
               </h3>
               <ul className="mt-2 divide-y divide-white/5">
                 {g.logros.map((l) => (
                   <li key={l.id} className="flex items-start gap-3 py-2">
-                    <span className="w-12 shrink-0 text-[13px] text-muted">{l.fecha.slice(8)}/{l.fecha.slice(5, 7)}</span>
+                    <span className="w-12 shrink-0 text-nota text-muted">{l.fecha.slice(8)}/{l.fecha.slice(5, 7)}</span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[15px]">{l.titulo}</p>
+                      <p className="text-cuerpo">{l.titulo}</p>
                       {l.prueba &&
                         (/^https?:\/\//.test(l.prueba) ? (
-                          <a href={l.prueba} target="_blank" rel="noopener noreferrer" className="break-all text-[13px] text-accent">
+                          <a href={l.prueba} target="_blank" rel="noopener noreferrer" className="break-all text-nota text-accent">
                             Prueba
                           </a>
                         ) : (
-                          <p className="text-[13px] text-muted">Prueba: {l.prueba}</p>
+                          <p className="text-nota text-muted">Prueba: {l.prueba}</p>
                         ))}
                     </div>
                     <button type="button" onClick={() => borrar(l.id)} aria-label={`Borrar ${l.titulo}`} className="min-h-9 min-w-9 text-muted">
@@ -118,10 +118,10 @@ export function Bitacora() {
               </ul>
             </section>
           ))}
-          {d && d.meses.length > 1 && <p className="mt-3 text-[13px] text-muted">Meses con logros: {d.meses.map((m) => `${nombreMes(m.mes)} (${m.n})`).join(' · ')}</p>}
+          {d && d.meses.length > 1 && <p className="mt-3 text-nota text-muted">Meses con logros: {d.meses.map((m) => `${nombreMes(m.mes)} (${m.n})`).join(' · ')}</p>}
 
           <form onSubmit={agregar} aria-label="Agregar logro" className="mt-6 rounded-2xl border border-white/10 bg-surface p-4">
-            <h3 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted">Agregar un logro de hoy</h3>
+            <h3 className="text-nota font-semibold uppercase tracking-[0.14em] text-muted">Agregar un logro de hoy</h3>
             <input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={160} aria-label="Logro" placeholder="Ej.: di la clase invitada en la universidad" className={`${campo} mt-2`} />
             <select value={frente} onChange={(e) => setFrente(e.target.value as Frente | '')} aria-label="Frente" className={`${campo} mt-2`}>
               <option value="">Elige el frente</option>
@@ -132,7 +132,7 @@ export function Bitacora() {
               ))}
             </select>
             <input value={prueba} onChange={(e) => setPrueba(e.target.value)} maxLength={500} aria-label="Prueba" placeholder="Prueba: enlace o dato (opcional)" className={`${campo} mt-2`} />
-            <button type="submit" className="mt-3 min-h-11 w-full rounded-full bg-accent px-4 text-[15px] font-semibold text-bg">
+            <button type="submit" className="mt-3 min-h-11 w-full rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg">
               Guardar logro
             </button>
           </form>

@@ -86,10 +86,10 @@ export function Cierre() {
   return (
     <>
       <header className="pt-6">
-        <Link to="/" className="text-[14px] text-accent">
+        <Link to="/" className="text-cuerpo text-accent">
           ← Hoy
         </Link>
-        <h1 className="mt-2 font-display text-[34px] font-semibold leading-tight">Cierra tu día</h1>
+        <h1 className="mt-2 font-display text-cifra font-semibold leading-tight">Cierra tu día</h1>
         <p className="mt-1 text-muted">Dos minutos: qué lograste y qué queda para mañana. JARVIS lo ordena y tú confirmas cada cosa.</p>
       </header>
       <section aria-label="Grabar cierre" className="mt-5 rounded-2xl border border-white/10 bg-surface p-4 text-center">
@@ -98,13 +98,13 @@ export function Cierre() {
           onClick={grabar}
           aria-pressed={grabando}
           disabled={!formato && !grabando}
-          className={`mx-auto flex h-24 w-24 items-center justify-center rounded-full text-[15px] font-semibold ${grabando ? 'bg-red-400 text-bg' : 'bg-accent text-bg'} disabled:opacity-50`}
+          className={`mx-auto flex h-24 w-24 items-center justify-center rounded-full text-cuerpo font-semibold ${grabando ? 'bg-red-400 text-bg' : 'bg-accent text-bg'} disabled:opacity-50`}
         >
           {grabando ? 'Detener' : 'Grabar'}
         </button>
-        <p className="mt-2 text-[14px] text-muted">{grabando ? `${seg} s de 120` : formato ? 'Hasta 2 minutos. El audio no se guarda.' : 'Este navegador no graba audio: escribe tu cierre.'}</p>
+        <p className="mt-2 text-cuerpo text-muted">{grabando ? `${seg} s de 120` : formato ? 'Hasta 2 minutos. El audio no se guarda.' : 'Este navegador no graba audio: escribe tu cierre.'}</p>
       </section>
-      <label htmlFor="cierre-texto" className="mt-5 block text-[12px] font-semibold uppercase tracking-[0.14em] text-muted">
+      <label htmlFor="cierre-texto" className="mt-5 block text-nota font-semibold uppercase tracking-[0.14em] text-muted">
         Tu cierre
       </label>
       <textarea
@@ -114,14 +114,14 @@ export function Cierre() {
         maxLength={4000}
         rows={6}
         placeholder="Hoy terminé… Mañana tengo que…"
-        className="mt-2 w-full rounded-2xl border border-white/15 bg-surface p-3 text-[16px]"
+        className="mt-2 w-full rounded-2xl border border-white/15 bg-surface p-3 text-cuerpo"
       />
       {estado && (
-        <p role="status" className="mt-2 text-[14px] text-accent">
+        <p role="status" className="mt-2 text-cuerpo text-accent">
           {estado}
         </p>
       )}
-      <button type="button" onClick={proponer} disabled={ocupado || grabando} className="mt-3 min-h-11 w-full rounded-full bg-accent px-4 text-[15px] font-semibold text-bg disabled:opacity-60">
+      <button type="button" onClick={proponer} disabled={ocupado || grabando} className="mt-3 min-h-11 w-full rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg disabled:opacity-60">
         {ocupado ? 'JARVIS está ordenando tu día…' : 'Proponer'}
       </button>
     </>

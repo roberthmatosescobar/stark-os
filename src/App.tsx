@@ -119,7 +119,7 @@ export function App() {
   // La encuesta del Índice es pública (solo con el enlace): se muestra sola, sin la navegación de STARK OS.
   if (path.replace(/\/+$/, '') === '/indice')
     return (
-      <Suspense fallback={<p role="status" className="mt-8 text-center text-[15px] text-muted">Cargando…</p>}>
+      <Suspense fallback={<p role="status" className="mt-8 text-center text-cuerpo text-muted">Cargando…</p>}>
         <IndicePublico />
       </Suspense>
     );
@@ -131,7 +131,7 @@ export function App() {
       <Header />
       <AvisoSinConexion />
       <main id="contenido" className="mx-auto max-w-xl px-4 pb-[calc(var(--nav-height)+var(--safe-bottom)+88px)]">
-        <Suspense fallback={<p role="status" className="mt-8 text-center text-[15px] text-muted">Cargando…</p>}>
+        <Suspense fallback={<p role="status" className="mt-8 text-center text-cuerpo text-muted">Cargando…</p>}>
           <Page key={ubicacion} />
         </Suspense>
       </main>
@@ -146,7 +146,7 @@ function AvisoSinConexion() {
   const enLinea = useEnLinea();
   if (enLinea) return null;
   return (
-    <p role="status" className="mx-auto mt-2 max-w-xl rounded-xl border border-white/10 bg-surface px-4 py-2 text-center text-[14px] text-muted">
+    <p role="status" className="mx-auto mt-2 max-w-xl rounded-xl border border-white/10 bg-surface px-4 py-2 text-center text-cuerpo text-muted">
       Sin conexión: ves lo último que se guardó en tu iPhone.
     </p>
   );

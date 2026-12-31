@@ -63,7 +63,7 @@ export function BuscarObra({
       setEstado(mensaje(e));
     }
   };
-  const campo = `mt-1 w-full rounded-xl border px-3 py-2.5 text-[16px] ${oscuro ? 'border-white/15 bg-black text-white' : 'border-black/20 bg-white text-black'}`;
+  const campo = `mt-1 w-full rounded-xl border px-3 py-2.5 text-cuerpo ${oscuro ? 'border-white/15 bg-black text-white' : 'border-black/20 bg-white text-black'}`;
   return (
     <div className="fixed inset-0 z-[60] flex items-end bg-black/50" onClick={cerrar}>
       <div
@@ -74,24 +74,24 @@ export function BuscarObra({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-[17px] font-semibold">Es un libro</h2>
-          <button type="button" aria-label="Cerrar" className="min-h-11 min-w-11 text-[20px]" onClick={cerrar}>
+          <h2 className="text-sub font-semibold">Es un libro</h2>
+          <button type="button" aria-label="Cerrar" className="min-h-11 min-w-11 text-sub" onClick={cerrar}>
             ✕
           </button>
         </div>
-        <label className="block text-[14px]">
+        <label className="block text-cuerpo">
           Título
           <input className={campo} value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
-        <label className="mt-2 block text-[14px]">
+        <label className="mt-2 block text-cuerpo">
           Autor (opcional)
           <input className={campo} value={autor} onChange={(e) => setAutor(e.target.value)} />
         </label>
-        <button type="button" className="mt-3 min-h-11 rounded-full border border-current/30 px-4 text-[15px]" disabled={q.trim().length < 2} onClick={() => void buscar()}>
+        <button type="button" className="mt-3 min-h-11 rounded-full border border-current/30 px-4 text-cuerpo" disabled={q.trim().length < 2} onClick={() => void buscar()}>
           Buscar en Open Library
         </button>
         {estado && (
-          <p role="status" className="mt-2 text-[14px] opacity-80">
+          <p role="status" className="mt-2 text-cuerpo opacity-80">
             {estado}
           </p>
         )}
@@ -101,7 +101,7 @@ export function BuscarObra({
               <li key={o.olid}>
                 <button type="button" className="w-full rounded-xl border border-current/20 p-3 text-left" onClick={() => void guardar(o)}>
                   <span className="block font-semibold">{o.titulo}</span>
-                  <span className="block text-[14px] opacity-80">{[o.autor, o.anio, o.editorial].filter(Boolean).join(' · ')}</span>
+                  <span className="block text-cuerpo opacity-80">{[o.autor, o.anio, o.editorial].filter(Boolean).join(' · ')}</span>
                 </button>
               </li>
             ))}
@@ -109,7 +109,7 @@ export function BuscarObra({
         )}
         <button
           type="button"
-          className="mt-3 min-h-11 rounded-full border border-current/30 px-4 text-[14px] opacity-80"
+          className="mt-3 min-h-11 rounded-full border border-current/30 px-4 text-cuerpo opacity-80"
           disabled={q.trim().length < 2}
           onClick={() => void guardar(null)}
         >

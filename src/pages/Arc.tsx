@@ -42,7 +42,7 @@ const VISTAS: { id: Vista; nombre: string }[] = [
 ];
 const mensajeDe = (e: unknown) => (e instanceof ApiError ? e.message : 'No se pudo completar. Inténtalo de nuevo.');
 const chip = (activo: boolean) =>
-  `min-h-10 shrink-0 rounded-full border px-3.5 text-[14px] font-medium ${activo ? 'border-accent bg-accent/15 text-accent' : 'border-white/15 text-ink/90 hover:border-white/30'}`;
+  `min-h-10 shrink-0 rounded-full border px-3.5 text-cuerpo font-medium ${activo ? 'border-accent bg-accent/15 text-accent' : 'border-white/15 text-ink/90 hover:border-white/30'}`;
 
 /** La pestaña donde vive un pendiente, para abrirlo desde una alerta. */
 function vistaDe(p: Pendiente, ahora: number): Vista {
@@ -182,28 +182,28 @@ export function Arc() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <Link to="/jarvis" className="text-[14px] text-accent">
+        <Link to="/jarvis" className="text-cuerpo text-accent">
           ← JARVIS
         </Link>
         <div className="mt-1 flex items-center justify-between gap-2">
-          <h1 className="font-display text-[34px] font-bold leading-tight">ARC</h1>
+          <h1 className="font-display text-cifra font-semibold leading-tight">ARC</h1>
           {estado === 'ok' && (
             <div className="flex gap-2">
-              <button type="button" onClick={() => setEnfoque({ inicial: null })} className="min-h-11 rounded-full border border-white/15 px-3.5 text-[15px] font-semibold">
+              <button type="button" onClick={() => setEnfoque({ inicial: null })} className="min-h-11 rounded-full border border-white/15 px-3.5 text-cuerpo font-semibold">
                 ⏱️ Pomodoro
               </button>
               <button
                 type="button"
                 onClick={() => cambiarVista(vista === 'reportes' ? 'hoy' : 'reportes')}
                 aria-pressed={vista === 'reportes'}
-                className={`min-h-11 rounded-full border px-3.5 text-[15px] font-semibold ${vista === 'reportes' ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}
+                className={`min-h-11 rounded-full border px-3.5 text-cuerpo font-semibold ${vista === 'reportes' ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}
               >
                 📊 Reportes
               </button>
             </div>
           )}
         </div>
-        <p className="text-[15px] text-muted">Asistente de Recordatorios y Compromisos</p>
+        <p className="text-cuerpo text-muted">Asistente de Recordatorios y Compromisos</p>
       </header>
 
       {estado === 'cargando' && <p className="mt-4 text-muted">Cargando…</p>}
@@ -232,10 +232,10 @@ export function Arc() {
                   type="button"
                   aria-selected={vista === v.id}
                   onClick={() => cambiarVista(v.id)}
-                  className={`min-h-11 rounded-xl text-[14px] font-semibold ${vista === v.id ? 'bg-accent text-bg' : 'text-ink/85 hover:bg-white/5'}`}
+                  className={`min-h-11 rounded-xl text-cuerpo font-semibold ${vista === v.id ? 'bg-accent text-bg' : 'text-ink/85 hover:bg-white/5'}`}
                 >
                   {v.nombre}
-                  {cuenta[v.id] > 0 && <span className={`ml-1 text-[12px] ${vista === v.id ? 'text-bg/80' : 'text-muted'}`}>{cuenta[v.id]}</span>}
+                  {cuenta[v.id] > 0 && <span className={`ml-1 text-nota ${vista === v.id ? 'text-bg/80' : 'text-muted'}`}>{cuenta[v.id]}</span>}
                 </button>
               ))}
             </div>
@@ -261,11 +261,11 @@ export function Arc() {
               value={buscar}
               onChange={(e) => setBuscar(e.target.value)}
               placeholder="🔍 Buscar en tus pendientes"
-              className="min-h-11 w-full rounded-2xl border border-white/10 bg-surface px-4 text-[16px] placeholder:text-muted/80 focus:border-accent focus:outline-none"
+              className="min-h-11 w-full rounded-2xl border border-white/10 bg-surface px-4 text-cuerpo placeholder:text-muted/80 focus:border-accent focus:outline-none"
             />
           </label>
 
-          <p role="status" aria-live="polite" className="mt-2 min-h-5 text-[14px] text-muted">
+          <p role="status" aria-live="polite" className="mt-2 min-h-5 text-cuerpo text-muted">
             {aviso}
           </p>
           </>
@@ -309,7 +309,7 @@ export function Arc() {
               nota="Los últimos 100. Toca el círculo para devolver uno a tu lista, o 🗑 para eliminarlo."
               accion={
                 hechos.length > 0 && !tema && !buscar.trim() ? (
-                  <button type="button" onClick={() => void eliminarCompletados(hechos.length)} className="min-h-10 rounded-full px-3 text-[14px] font-semibold text-[var(--arc-p3)] hover:bg-white/5">
+                  <button type="button" onClick={() => void eliminarCompletados(hechos.length)} className="min-h-10 rounded-full px-3 text-cuerpo font-semibold text-[var(--arc-p3)] hover:bg-white/5">
                     Eliminar todos
                   </button>
                 ) : undefined
@@ -325,7 +325,7 @@ export function Arc() {
             type="button"
             onClick={() => setNuevo({ dia: vista === 'hoy' ? hoy : null })}
             aria-label="Nuevo pendiente"
-            className="fixed bottom-[calc(var(--nav-height)+var(--safe-bottom)+24px)] right-[max(1rem,calc(50%-18rem+1rem))] z-30 grid h-16 w-16 place-items-center rounded-full bg-accent text-[34px] font-light leading-none text-bg shadow-[0_8px_24px_rgb(var(--acento-rgb)/0.35)]"
+            className="fixed bottom-[calc(var(--nav-height)+var(--safe-bottom)+24px)] right-[max(1rem,calc(50%-18rem+1rem))] z-30 grid h-16 w-16 place-items-center rounded-full bg-accent text-cifra font-normal leading-none text-bg shadow-[0_8px_24px_rgb(var(--acento-rgb)/0.35)]"
           >
             <span aria-hidden="true">+</span>
           </button>
@@ -395,20 +395,20 @@ function Seccion({
   return (
     <section className="mt-4">
       <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
-        <h2 className={`font-display text-[19px] font-semibold ${alerta ? 'text-[var(--arc-p3)]' : ''}`}>{titulo}</h2>
+        <h2 className={`font-display text-sub font-semibold ${alerta ? 'text-[var(--arc-p3)]' : ''}`}>{titulo}</h2>
         {accion}
         {mas && (
-          <button type="button" onClick={mas} aria-label={`Añadir en ${titulo}`} className="grid h-10 w-10 place-items-center rounded-full text-[24px] text-muted hover:bg-white/5 hover:text-ink">
+          <button type="button" onClick={mas} aria-label={`Añadir en ${titulo}`} className="grid h-10 w-10 place-items-center rounded-full text-titulo text-muted hover:bg-white/5 hover:text-ink">
             +
           </button>
         )}
       </div>
-      {nota && <p className="mt-2 text-[13px] text-muted">{nota}</p>}
+      {nota && <p className="mt-2 text-nota text-muted">{nota}</p>}
       {children}
     </section>
   );
 }
-const Vacio = ({ texto }: { texto: string }) => <p className="py-5 text-center text-[15px] text-muted">{texto}</p>;
+const Vacio = ({ texto }: { texto: string }) => <p className="py-5 text-center text-cuerpo text-muted">{texto}</p>;
 
 function Anillo({ p, completar }: { p: Pendiente; completar: (p: Pendiente) => void }) {
   const hecho = !abierto(p);
@@ -421,7 +421,7 @@ function Anillo({ p, completar }: { p: Pendiente; completar: (p: Pendiente) => v
       className="grid h-11 w-11 shrink-0 place-items-center"
     >
       <span
-        className="grid h-6 w-6 place-items-center rounded-full border-2 text-[13px] font-bold"
+        className="grid h-6 w-6 place-items-center rounded-full border-2 text-nota font-semibold"
         style={{ borderColor: color, background: hecho ? color : p.prioridad ? tinte(color, 14) : 'transparent', color: 'var(--color-bg)' }}
         aria-hidden="true"
       >
@@ -439,9 +439,9 @@ function Fila({ p, ahora, completar, abrir, eliminar }: { p: Pendiente; ahora: n
     <li className="flex items-start gap-1 border-b border-white/5 py-1.5 pl-1" style={{ boxShadow: t ? `inset 3px 0 0 ${t.color}` : undefined }}>
       <Anillo p={p} completar={completar} />
       <button type="button" onClick={abrir} className="min-h-11 min-w-0 flex-1 py-2 pr-2 text-left">
-        <span className={`block text-[16px] leading-snug ${abierto(p) ? '' : 'text-muted line-through'}`}>{p.titulo}</span>
-        {p.detalle && <span className="mt-0.5 block truncate text-[13px] text-muted">{p.detalle}</span>}
-        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+        <span className={`block text-cuerpo leading-snug ${abierto(p) ? '' : 'text-muted line-through'}`}>{p.titulo}</span>
+        {p.detalle && <span className="mt-0.5 block truncate text-nota text-muted">{p.detalle}</span>}
+        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-nota">
           {p.evento && (
             <span className={tarde ? 'font-medium text-[var(--arc-p3)]' : 'text-muted'}>
               🗓 {cuando(p.evento, ahora)}
@@ -468,7 +468,7 @@ function Fila({ p, ahora, completar, abrir, eliminar }: { p: Pendiente; ahora: n
         </span>
       </button>
       {eliminar && (
-        <button type="button" onClick={eliminar} aria-label={`Eliminar «${p.titulo}»`} className="grid h-11 w-11 shrink-0 place-items-center self-center rounded-full text-[18px] text-muted hover:bg-white/5 hover:text-[var(--arc-p3)]">
+        <button type="button" onClick={eliminar} aria-label={`Eliminar «${p.titulo}»`} className="grid h-11 w-11 shrink-0 place-items-center self-center rounded-full text-sub text-muted hover:bg-white/5 hover:text-[var(--arc-p3)]">
           🗑
         </button>
       )}
@@ -490,15 +490,15 @@ function Reprogramar({ al }: { al: (n: number) => void }) {
   }
   return (
     <div className="relative">
-      <button type="button" disabled={ocupado} onClick={() => setAbiertoMenu(!abiertoMenu)} aria-expanded={abiertoMenu} className="min-h-10 rounded-full px-3 text-[15px] font-semibold text-[var(--arc-p3)]">
+      <button type="button" disabled={ocupado} onClick={() => setAbiertoMenu(!abiertoMenu)} aria-expanded={abiertoMenu} className="min-h-10 rounded-full px-3 text-cuerpo font-semibold text-[var(--arc-p3)]">
         Reprogramar ▾
       </button>
       {abiertoMenu && (
         <div className="absolute right-0 top-11 z-20 w-56 overflow-hidden rounded-2xl border border-white/15 bg-card shadow-xl">
-          <button type="button" onClick={() => void mover('hoy')} className="block min-h-12 w-full px-4 text-left text-[15px] hover:bg-white/5">
+          <button type="button" onClick={() => void mover('hoy')} className="block min-h-12 w-full px-4 text-left text-cuerpo hover:bg-white/5">
             A hoy <span className="text-muted">· misma hora</span>
           </button>
-          <button type="button" onClick={() => void mover('manana')} className="block min-h-12 w-full border-t border-white/10 px-4 text-left text-[15px] hover:bg-white/5">
+          <button type="button" onClick={() => void mover('manana')} className="block min-h-12 w-full border-t border-white/10 px-4 text-left text-cuerpo hover:bg-white/5">
             A mañana <span className="text-muted">· misma hora</span>
           </button>
         </div>
@@ -547,17 +547,17 @@ function Calendario({
   return (
     <div className="rounded-2xl border border-white/10 bg-bg/60 p-2">
       <div className="flex items-center justify-between px-1">
-        <button type="button" onClick={() => cambiarMes(sumarMeses(mes, -1))} aria-label="Mes anterior" className="grid h-11 w-11 place-items-center rounded-full text-[20px] text-accent hover:bg-white/5">
+        <button type="button" onClick={() => cambiarMes(sumarMeses(mes, -1))} aria-label="Mes anterior" className="grid h-11 w-11 place-items-center rounded-full text-sub text-accent hover:bg-white/5">
           ‹
         </button>
-        <p className="font-display text-[17px] font-semibold" aria-live="polite">
+        <p className="font-display text-sub font-semibold" aria-live="polite">
           {nombreMes(mes)}
         </p>
-        <button type="button" onClick={() => cambiarMes(sumarMeses(mes, 1))} aria-label="Mes siguiente" className="grid h-11 w-11 place-items-center rounded-full text-[20px] text-accent hover:bg-white/5">
+        <button type="button" onClick={() => cambiarMes(sumarMeses(mes, 1))} aria-label="Mes siguiente" className="grid h-11 w-11 place-items-center rounded-full text-sub text-accent hover:bg-white/5">
           ›
         </button>
       </div>
-      <div className="grid grid-cols-7 text-center text-[12px] font-semibold text-muted" aria-hidden="true">
+      <div className="grid grid-cols-7 text-center text-nota font-semibold text-muted" aria-hidden="true">
         {DIAS_CORTOS.map((d, i) => (
           <span key={i} className="py-1">
             {d}
@@ -577,7 +577,7 @@ function Calendario({
               className="flex h-12 flex-col items-center justify-center disabled:opacity-30"
             >
               <span
-                className={`grid h-9 w-9 place-items-center rounded-full text-[16px] ${
+                className={`grid h-9 w-9 place-items-center rounded-full text-cuerpo ${
                   seleccionado === d ? 'bg-accent font-semibold text-bg' : d === hoy ? 'font-semibold text-accent ring-1 ring-accent' : ''
                 }`}
               >
@@ -629,12 +629,12 @@ function Proximo({ todos, ahora, fila, nuevo }: { todos: Pendiente[]; ahora: num
       <div className="mt-3 flex items-center gap-2">
         <div role="tablist" aria-label="Calendario" className="grid flex-1 grid-cols-2 gap-1 rounded-2xl border border-white/10 bg-surface p-1">
           {(['semana', 'mes'] as const).map((m) => (
-            <button key={m} role="tab" type="button" aria-selected={modo === m} onClick={() => setModo(m)} className={`min-h-10 rounded-xl text-[14px] font-semibold ${modo === m ? 'bg-card text-accent' : 'text-ink/80'}`}>
+            <button key={m} role="tab" type="button" aria-selected={modo === m} onClick={() => setModo(m)} className={`min-h-10 rounded-xl text-cuerpo font-semibold ${modo === m ? 'bg-card text-accent' : 'text-ink/80'}`}>
               {m === 'semana' ? 'Semana' : 'Mes'}
             </button>
           ))}
         </div>
-        <button type="button" onClick={() => elegir(hoy)} className="min-h-11 rounded-2xl border border-white/15 px-4 text-[14px] font-semibold">
+        <button type="button" onClick={() => elegir(hoy)} className="min-h-11 rounded-2xl border border-white/15 px-4 text-cuerpo font-semibold">
           Hoy
         </button>
       </div>
@@ -643,13 +643,13 @@ function Proximo({ todos, ahora, fila, nuevo }: { todos: Pendiente[]; ahora: num
         <>
           <div className="mt-2 rounded-2xl border border-white/10 bg-surface p-2">
             <div className="flex items-center justify-between px-1">
-              <button type="button" onClick={() => elegir(sumarDias(sel, -7))} aria-label="Semana anterior" className="grid h-10 w-10 place-items-center rounded-full text-[20px] text-accent hover:bg-white/5">
+              <button type="button" onClick={() => elegir(sumarDias(sel, -7))} aria-label="Semana anterior" className="grid h-10 w-10 place-items-center rounded-full text-sub text-accent hover:bg-white/5">
                 ‹
               </button>
-              <button type="button" onClick={() => setModo('mes')} className="min-h-10 px-2 font-display text-[16px] font-semibold">
+              <button type="button" onClick={() => setModo('mes')} className="min-h-10 px-2 font-display text-cuerpo font-semibold">
                 {nombreMes(sel.slice(0, 7))} ▾
               </button>
-              <button type="button" onClick={() => elegir(sumarDias(sel, 7))} aria-label="Semana siguiente" className="grid h-10 w-10 place-items-center rounded-full text-[20px] text-accent hover:bg-white/5">
+              <button type="button" onClick={() => elegir(sumarDias(sel, 7))} aria-label="Semana siguiente" className="grid h-10 w-10 place-items-center rounded-full text-sub text-accent hover:bg-white/5">
                 ›
               </button>
             </div>
@@ -663,9 +663,9 @@ function Proximo({ todos, ahora, fila, nuevo }: { todos: Pendiente[]; ahora: num
                   aria-label={`${etiquetaLarga(d)}: ${marcas[d] ?? 0} ${marcas[d] === 1 ? 'pendiente' : 'pendientes'}`}
                   className="flex min-h-14 flex-col items-center justify-center rounded-xl hover:bg-white/5"
                 >
-                  <span className="text-[11px] uppercase text-muted">{etiquetaDia(d).split(',')[0]}</span>
+                  <span className="text-micro uppercase text-muted">{etiquetaDia(d).split(',')[0]}</span>
                   <span
-                    className={`mt-0.5 grid h-8 w-8 place-items-center rounded-full text-[16px] font-semibold ${
+                    className={`mt-0.5 grid h-8 w-8 place-items-center rounded-full text-cuerpo font-semibold ${
                       sel === d ? 'bg-accent text-bg' : d === hoy ? 'text-accent ring-1 ring-accent' : ''
                     }`}
                   >
@@ -687,7 +687,7 @@ function Proximo({ todos, ahora, fila, nuevo }: { todos: Pendiente[]; ahora: num
           {dia(sel)}
           {restoMes.length > 0 && (
             <>
-              <p className="mt-6 text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Resto de {nombreMes(mes).toLowerCase()}</p>
+              <p className="mt-6 text-nota font-semibold uppercase tracking-[0.12em] text-muted">Resto de {nombreMes(mes).toLowerCase()}</p>
               {restoMes.map(dia)}
             </>
           )}
@@ -720,7 +720,7 @@ function Hoja({ titulo, cerrar, children }: { titulo: string; cerrar: () => void
       >
         <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-white/20" aria-hidden="true" />
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-[20px] font-semibold">{titulo}</h2>
+          <h2 className="font-display text-sub font-semibold">{titulo}</h2>
           <button type="button" onClick={cerrar} aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-white/5">
             ✕
           </button>
@@ -732,7 +732,7 @@ function Hoja({ titulo, cerrar, children }: { titulo: string; cerrar: () => void
 }
 
 function Etiqueta({ children }: { children: ReactNode }) {
-  return <p className="mb-1.5 mt-4 text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">{children}</p>;
+  return <p className="mb-1.5 mt-4 text-nota font-semibold uppercase tracking-[0.12em] text-muted">{children}</p>;
 }
 
 function ElegirTema({ valor, cambiar }: { valor: Tema | null; cambiar: (t: Tema | null) => void }) {
@@ -744,7 +744,7 @@ function ElegirTema({ valor, cambiar }: { valor: Tema | null; cambiar: (t: Tema 
           type="button"
           aria-pressed={valor === t}
           onClick={() => cambiar(valor === t ? null : t)}
-          className="min-h-10 rounded-full border px-3 text-[14px] font-medium"
+          className="min-h-10 rounded-full border px-3 text-cuerpo font-medium"
           style={valor === t ? { borderColor: TEMAS[t].color, background: tinte(TEMAS[t].color, 16), color: TEMAS[t].color } : { borderColor: 'rgb(255 255 255 / 0.15)' }}
         >
           {TEMAS[t].icono} {TEMAS[t].corto}
@@ -764,10 +764,10 @@ function ElegirPrioridad({ valor, cambiar }: { valor: Prioridad; cambiar: (p: Pr
           type="button"
           aria-pressed={valor === n}
           onClick={() => cambiar(n)}
-          className="flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl border text-[12px]"
+          className="flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl border text-nota"
           style={valor === n ? { borderColor: PRIORIDADES[n].color, background: tinte(PRIORIDADES[n].color, 14) } : { borderColor: 'rgb(255 255 255 / 0.12)' }}
         >
-          <span className="text-[18px]" style={{ color: PRIORIDADES[n].color }} aria-hidden="true">
+          <span className="text-sub" style={{ color: PRIORIDADES[n].color }} aria-hidden="true">
             ⚑
           </span>
           {n === 0 ? 'Sin' : PRIORIDADES[n].nombre.replace('Prioridad ', '').replace(/^./, (c) => c.toUpperCase())}
@@ -822,10 +822,10 @@ function ElegirFecha({ dia, hora, cambiar }: { dia: string | null; hora: string;
       )}
       {dia && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="text-[14px] text-muted">{etiquetaLarga(dia)} · a las</span>
+          <span className="text-cuerpo text-muted">{etiquetaLarga(dia)} · a las</span>
           <label>
             <span className="sr-only">Hora</span>
-            <input type="time" value={hora} onChange={(e) => e.target.value && cambiar(dia, e.target.value)} className="min-h-11 rounded-xl border border-white/15 bg-bg px-3 text-[16px]" />
+            <input type="time" value={hora} onChange={(e) => e.target.value && cambiar(dia, e.target.value)} className="min-h-11 rounded-xl border border-white/15 bg-bg px-3 text-cuerpo" />
           </label>
           {['09:00', '12:00', '15:00', '18:00'].map((h) => (
             <button key={h} type="button" aria-pressed={hora === h} disabled={dia === hoy && h <= ahoraHora} onClick={() => cambiar(dia, h)} className={`${chip(hora === h)} disabled:opacity-35`}>
@@ -934,9 +934,9 @@ function Componer({ dia: diaInicial, tema: temaInicial, cerrar, creado }: { dia:
             }
           }}
           placeholder="Ej.: mañana 10:00 Llamar a BCP #CorpCAENE !alta | llevar la factura"
-          className="mt-2 w-full resize-none rounded-2xl border border-white/15 bg-bg px-4 py-3 text-[17px] placeholder:text-muted/70 focus:border-accent focus:outline-none"
+          className="mt-2 w-full resize-none rounded-2xl border border-white/15 bg-bg px-4 py-3 text-sub placeholder:text-muted/70 focus:border-accent focus:outline-none"
         />
-        <div aria-live="polite" className="mt-2 flex min-h-8 flex-wrap items-center gap-2 text-[13px]">
+        <div aria-live="polite" className="mt-2 flex min-h-8 flex-wrap items-center gap-2 text-nota">
           {texto.trim() && (
             <>
               <span className="text-muted">ARC entendió:</span>
@@ -967,14 +967,14 @@ function Componer({ dia: diaInicial, tema: temaInicial, cerrar, creado }: { dia:
         <ElegirTema valor={temaFinal} cambiar={setTema} />
 
         {error && (
-          <p role="alert" className="mt-3 text-[14px] text-[var(--arc-p3)]">
+          <p role="alert" className="mt-3 text-cuerpo text-[var(--arc-p3)]">
             {error}
           </p>
         )}
-        <button type="submit" disabled={ocupado || !texto.trim()} className="mt-5 min-h-12 w-full rounded-2xl bg-accent text-[17px] font-semibold text-bg disabled:opacity-50">
+        <button type="submit" disabled={ocupado || !texto.trim()} className="mt-5 min-h-12 w-full rounded-2xl bg-accent text-sub font-semibold text-bg disabled:opacity-50">
           {ocupado ? 'Guardando…' : 'Guardar'}
         </button>
-        <p className="mt-3 text-[12px] leading-relaxed text-muted">
+        <p className="mt-3 text-nota leading-relaxed text-muted">
           Atajos: fecha y hora (hoy, mañana, viernes, 20/12, 16:45) · tema (#Personal, #Estudios, #CorpCAENE, #CaeneEducacion, #ELE) · prioridad (!alta, !media, !baja) · nota después de « | ».
         </p>
       </form>
@@ -1073,10 +1073,10 @@ function Detalle({
         <Anillo p={{ ...p, prioridad }} completar={(x) => void completar(x)} />
         <label className="min-w-0 flex-1">
           <span className="sr-only">Título</span>
-          <textarea value={titulo} rows={2} maxLength={200} onChange={(e) => setTitulo(e.target.value)} className="w-full resize-none bg-transparent py-2 text-[18px] font-medium focus:outline-none" />
+          <textarea value={titulo} rows={2} maxLength={200} onChange={(e) => setTitulo(e.target.value)} className="w-full resize-none bg-transparent py-2 text-sub font-medium focus:outline-none" />
         </label>
       </div>
-      {!abierto(p) && <p className="mt-2 text-[14px] text-muted">✓ Completado {p.completado ? cuando(p.completado) : ''}. Toca el círculo para devolverlo a tu lista.</p>}
+      {!abierto(p) && <p className="mt-2 text-cuerpo text-muted">✓ Completado {p.completado ? cuando(p.completado) : ''}. Toca el círculo para devolverlo a tu lista.</p>}
 
       <Etiqueta>Fecha</Etiqueta>
       <ElegirFecha dia={fecha.dia} hora={fecha.hora} cambiar={(dia, hora) => setFecha({ dia, hora })} />
@@ -1084,7 +1084,7 @@ function Detalle({
         <>
           <Etiqueta>Aviso por Telegram</Etiqueta>
           <ElegirPrevios valor={previos} cambiar={setPrevios} />
-          {previos.length > 0 && <p className="mt-1.5 text-[13px] text-muted">Te aviso {previos.map(textoPrevio).join(', ')} antes y a la hora.</p>}
+          {previos.length > 0 && <p className="mt-1.5 text-nota text-muted">Te aviso {previos.map(textoPrevio).join(', ')} antes y a la hora.</p>}
           <Etiqueta>Repetir</Etiqueta>
           <div className="flex flex-wrap gap-2">
             <button type="button" aria-pressed={!repetir} onClick={() => setRepetir(null)} className={chip(!repetir)}>
@@ -1108,7 +1108,7 @@ function Detalle({
         value={frente ?? ''}
         onChange={(e) => setFrente(e.target.value || null)}
         aria-label="Frente estratégico"
-        className="min-h-11 w-full rounded-2xl border border-white/15 bg-bg px-3 text-[15px]"
+        className="min-h-11 w-full rounded-2xl border border-white/15 bg-bg px-3 text-cuerpo"
       >
         <option value="">Sin frente</option>
         {FRENTES.map((f) => (
@@ -1121,18 +1121,18 @@ function Detalle({
       <Etiqueta>Pomodoros</Etiqueta>
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center rounded-2xl border border-white/15" role="group" aria-label="Pomodoros estimados">
-          <button type="button" onClick={() => setPomodoros(Math.max(0, pomodoros - 1))} aria-label="Uno menos" className="grid h-11 w-11 place-items-center text-[20px]">
+          <button type="button" onClick={() => setPomodoros(Math.max(0, pomodoros - 1))} aria-label="Uno menos" className="grid h-11 w-11 place-items-center text-sub">
             −
           </button>
-          <span className="min-w-[7.5rem] text-center text-[15px]">
+          <span className="min-w-[7.5rem] text-center text-cuerpo">
             ⏱️ {p.pomodoros_hechos} hechos / {pomodoros} est.
           </span>
-          <button type="button" onClick={() => setPomodoros(Math.min(50, pomodoros + 1))} aria-label="Uno más" className="grid h-11 w-11 place-items-center text-[20px]">
+          <button type="button" onClick={() => setPomodoros(Math.min(50, pomodoros + 1))} aria-label="Uno más" className="grid h-11 w-11 place-items-center text-sub">
             +
           </button>
         </div>
         {abierto(p) && (
-          <button type="button" onClick={() => iniciarPomodoro(p)} className="min-h-11 flex-1 rounded-2xl bg-accent/15 px-4 text-[15px] font-semibold text-accent">
+          <button type="button" onClick={() => iniciarPomodoro(p)} className="min-h-11 flex-1 rounded-2xl bg-accent/15 px-4 text-cuerpo font-semibold text-accent">
             ▶ Iniciar Pomodoro
           </button>
         )}
@@ -1150,11 +1150,11 @@ function Detalle({
               aria-label={s.hecho ? `Desmarcar «${s.texto}»` : `Marcar «${s.texto}»`}
               className="grid h-11 w-11 place-items-center"
             >
-              <span className={`grid h-5 w-5 place-items-center rounded-md border-2 text-[12px] font-bold ${s.hecho ? 'border-accent bg-accent text-bg' : 'border-white/30'}`} aria-hidden="true">
+              <span className={`grid h-5 w-5 place-items-center rounded-md border-2 text-nota font-semibold ${s.hecho ? 'border-accent bg-accent text-bg' : 'border-white/30'}`} aria-hidden="true">
                 {s.hecho ? '✓' : ''}
               </span>
             </button>
-            <span className={`flex-1 text-[15px] ${s.hecho ? 'text-muted line-through' : ''}`}>{s.texto}</span>
+            <span className={`flex-1 text-cuerpo ${s.hecho ? 'text-muted line-through' : ''}`}>{s.texto}</span>
             <button type="button" onClick={() => void ejecutar(() => arcApi.borrarSubtarea(p.id, s.id))} aria-label={`Quitar «${s.texto}»`} className="grid h-11 w-11 place-items-center text-muted hover:text-ink">
               ✕
             </button>
@@ -1170,10 +1170,10 @@ function Detalle({
             onChange={(e) => setSubtarea(e.target.value)}
             placeholder="+ Añadir una subtarea"
             enterKeyHint="done"
-            className="min-h-11 w-full rounded-xl border border-white/10 bg-bg px-3 text-[16px] placeholder:text-muted/70 focus:border-accent focus:outline-none"
+            className="min-h-11 w-full rounded-xl border border-white/10 bg-bg px-3 text-cuerpo placeholder:text-muted/70 focus:border-accent focus:outline-none"
           />
         </label>
-        <button type="submit" disabled={ocupado || !subtarea.trim()} className="min-h-11 rounded-xl border border-accent/50 px-4 text-[15px] font-semibold text-accent disabled:opacity-40">
+        <button type="submit" disabled={ocupado || !subtarea.trim()} className="min-h-11 rounded-xl border border-accent/50 px-4 text-cuerpo font-semibold text-accent disabled:opacity-40">
           Añadir
         </button>
       </form>
@@ -1187,19 +1187,19 @@ function Detalle({
           maxLength={1000}
           onChange={(e) => setDetalle(e.target.value)}
           placeholder="Añadir una nota…"
-          className="w-full resize-y rounded-xl border border-white/10 bg-bg px-3 py-2 text-[16px] placeholder:text-muted/70 focus:border-accent focus:outline-none"
+          className="w-full resize-y rounded-xl border border-white/10 bg-bg px-3 py-2 text-cuerpo placeholder:text-muted/70 focus:border-accent focus:outline-none"
         />
       </label>
 
       {error && (
-        <p role="alert" className="mt-3 text-[14px] text-[var(--arc-p3)]">
+        <p role="alert" className="mt-3 text-cuerpo text-[var(--arc-p3)]">
           {error}
         </p>
       )}
-      <button type="button" disabled={ocupado || !hayCambios || !titulo.trim()} onClick={() => void guardar()} className="mt-5 min-h-12 w-full rounded-2xl bg-accent text-[17px] font-semibold text-bg disabled:opacity-40">
+      <button type="button" disabled={ocupado || !hayCambios || !titulo.trim()} onClick={() => void guardar()} className="mt-5 min-h-12 w-full rounded-2xl bg-accent text-sub font-semibold text-bg disabled:opacity-40">
         {ocupado ? 'Guardando…' : hayCambios ? 'Guardar cambios' : 'Sin cambios'}
       </button>
-      <button type="button" disabled={ocupado} onClick={() => void eliminar()} className="mt-2 min-h-12 w-full rounded-2xl text-[15px] font-semibold text-[var(--arc-p3)] hover:bg-white/5">
+      <button type="button" disabled={ocupado} onClick={() => void eliminar()} className="mt-2 min-h-12 w-full rounded-2xl text-cuerpo font-semibold text-[var(--arc-p3)] hover:bg-white/5">
         Eliminar pendiente
       </button>
     </Hoja>

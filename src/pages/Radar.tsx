@@ -22,7 +22,7 @@ function guardarFiltros(region: Region | null, tema: string | null) {
 }
 
 const chip = (activo: boolean) =>
-  `min-h-11 shrink-0 rounded-full border px-3.5 text-[15px] font-medium transition-colors ${
+  `min-h-11 shrink-0 rounded-full border px-3.5 text-cuerpo font-medium transition-colors ${
     activo ? 'border-accent bg-accent text-bg' : 'border-white/15 bg-surface/80 text-ink hover:border-accent/50'
   }`;
 
@@ -44,7 +44,7 @@ export function Radar() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <h1 className="font-display text-[32px] font-bold leading-tight">Radar global</h1>
+        <h1 className="font-display text-cifra font-semibold leading-tight">Radar global</h1>
         <p className="mt-1 text-muted">Perú, Latinoamérica y el mundo, ordenado por relevancia.</p>
       </header>
 
@@ -81,7 +81,7 @@ export function Radar() {
         {estado === 'ok' && datos?.edicion && (
           <>
             <EstadoEdicion edicion={datos.edicion} />
-            <p className="mt-4 text-[14px] text-muted" role="status" aria-live="polite">
+            <p className="mt-4 text-cuerpo text-muted" role="status" aria-live="polite">
               {lista.length === 1 ? '1 nota' : `${lista.length} notas`}
               {region || tema ? ' con estos filtros' : ''}
             </p>

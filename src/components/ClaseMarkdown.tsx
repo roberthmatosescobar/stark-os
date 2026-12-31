@@ -96,16 +96,16 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
         salida.push(
           <header key={k} className="mt-8 overflow-hidden rounded-2xl border border-accent/30 bg-gradient-to-br from-accent/20 via-accent/5 to-transparent p-4">
             <div className="flex items-center gap-3">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent font-display text-[22px] font-bold text-bg" aria-hidden="true">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent font-display text-titulo font-semibold text-bg" aria-hidden="true">
                 {unidad[1]}
               </span>
               <div className="min-w-0">
-                <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-accent">Unidad {unidad[1]}</p>
-                <h2 className="font-display text-[20px] font-semibold leading-snug">{unidad[2]}</h2>
+                <p className="text-nota font-semibold uppercase tracking-[0.14em] text-accent">Unidad {unidad[1]}</p>
+                <h2 className="font-display text-sub font-semibold leading-snug">{unidad[2]}</h2>
               </div>
             </div>
             {partes.length > 0 && (
-              <p className="mt-3 flex flex-wrap gap-1.5 text-[12px]">
+              <p className="mt-3 flex flex-wrap gap-1.5 text-nota">
                 {partes.map((x, n) => {
                   const tipo = /^(teor|pr[aá]ct|descanso)/i.test(x);
                   return (
@@ -124,8 +124,8 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
       const num = h.depth === 2 ? /^(\d+\.\d+)\.\s+(.+)$/.exec(h.text.trim()) : null;
       if (num) {
         salida.push(
-          <h3 key={k} className="mt-7 flex items-start gap-2.5 text-[18px] font-semibold leading-snug">
-            <span className="mt-0.5 shrink-0 rounded-lg bg-accent/15 px-2 py-0.5 text-[13px] font-bold tabular-nums text-accent">{num[1]}</span>
+          <h3 key={k} className="mt-7 flex items-start gap-2.5 text-sub font-semibold leading-snug">
+            <span className="mt-0.5 shrink-0 rounded-lg bg-accent/15 px-2 py-0.5 text-nota font-semibold tabular-nums text-accent">{num[1]}</span>
             <span className="min-w-0">{enLinea(marked.lexer(num[2], { gfm: true }).flatMap((x) => ('tokens' in x ? (x.tokens as Token[]) : [])))}</span>
           </h3>,
         );
@@ -133,7 +133,7 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
       }
       const Tag = (`h${Math.min(6, h.depth + 1)}` as 'h3');
       salida.push(
-        <Tag key={k} className={h.depth <= 2 ? 'mt-7 font-display text-[21px] font-semibold leading-snug' : 'mt-5 text-[17px] font-semibold'}>
+        <Tag key={k} className={h.depth <= 2 ? 'mt-7 font-display text-titulo font-semibold leading-snug' : 'mt-5 text-sub font-semibold'}>
           {enLinea(h.tokens)}
         </Tag>,
       );
@@ -160,7 +160,7 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
       }
       if (NOTA_EXPORTACION.test(p.raw.trim())) {
         salida.push(
-          <p key={k} className="mt-3 rounded-xl border border-dashed border-white/15 px-3 py-2 text-[13px] leading-relaxed text-muted">
+          <p key={k} className="mt-3 rounded-xl border border-dashed border-white/15 px-3 py-2 text-nota leading-relaxed text-muted">
             <span className="font-semibold">Nota de la versión original · </span>
             {enLinea(p.tokens)}
           </p>,
@@ -182,8 +182,8 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
       const ref = /^\*\*(?:SEA|SAI)-R\d{3}:/.test(p.raw.trim());
       if (ref) {
         salida.push(
-          <p key={k} className="mt-4 flex gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-3 text-[15px] leading-relaxed">
-            <span aria-hidden="true" className="text-[18px] leading-6">📑</span>
+          <p key={k} className="mt-4 flex gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-3 text-cuerpo leading-relaxed">
+            <span aria-hidden="true" className="text-sub leading-6">📑</span>
             <span className="min-w-0">{enLinea(p.tokens)}</span>
           </p>,
         );
@@ -193,15 +193,15 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
       const aviso = CALLOUTS.find((c) => c.re.test(etiqueta));
       if (aviso) {
         salida.push(
-          <aside key={k} className="mt-4 flex gap-2.5 rounded-2xl border px-3 py-3 text-[15px] leading-relaxed" style={{ borderColor: `${aviso.color}55`, background: `${aviso.color}14` }}>
-            <span aria-hidden="true" className="text-[18px] leading-6">{aviso.icono}</span>
+          <aside key={k} className="mt-4 flex gap-2.5 rounded-2xl border px-3 py-3 text-cuerpo leading-relaxed" style={{ borderColor: `${aviso.color}55`, background: `${aviso.color}14` }}>
+            <span aria-hidden="true" className="text-sub leading-6">{aviso.icono}</span>
             <span className="min-w-0">{enLinea(p.tokens)}</span>
           </aside>,
         );
         continue;
       }
       salida.push(
-        <p key={k} className="mt-3 max-w-[68ch] text-[16px] leading-relaxed">
+        <p key={k} className="mt-3 max-w-[68ch] text-cuerpo leading-relaxed">
           {enLinea(p.tokens)}
         </p>,
       );
@@ -231,9 +231,9 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
         // Tabla de variables + «Fórmulas originales:» + bloque de código.
         salida.push(<Simulador key={k} tabla={tb} codigo={(bloques[i + 2] as Tokens.Code).text} />);
         salida.push(
-          <details key={`${k}f`} className="mt-2 text-[13px] text-muted">
+          <details key={`${k}f`} className="mt-2 text-nota text-muted">
             <summary className="cursor-pointer">Fórmulas de la versión original</summary>
-            <pre className="mt-1 overflow-x-auto rounded-xl bg-black/30 p-3 text-[12px]">{(bloques[i + 2] as Tokens.Code).text}</pre>
+            <pre className="mt-1 overflow-x-auto rounded-xl bg-black/30 p-3 text-nota">{(bloques[i + 2] as Tokens.Code).text}</pre>
           </details>,
         );
         i += 2;
@@ -257,8 +257,8 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
         salida.push(
           <ol key={k} className="mt-3 grid gap-2" start={inicio}>
             {l.items.map((it, n) => (
-              <li key={n} className="flex gap-3 rounded-xl bg-white/[0.03] px-3 py-2 text-[16px] leading-relaxed">
-                <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/20 text-[13px] font-bold tabular-nums text-accent" aria-hidden="true">
+              <li key={n} className="flex gap-3 rounded-xl bg-white/[0.03] px-3 py-2 text-cuerpo leading-relaxed">
+                <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/20 text-nota font-semibold tabular-nums text-accent" aria-hidden="true">
                   {inicio + n}
                 </span>
                 <span className="min-w-0">{contenido(it)}</span>
@@ -270,7 +270,7 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
       }
       const Tag = l.ordered ? 'ol' : 'ul';
       salida.push(
-        <Tag key={k} className={`mt-3 grid gap-1.5 pl-6 text-[16px] leading-relaxed ${l.ordered ? 'list-decimal' : 'list-disc'}`} start={l.ordered && l.start ? Number(l.start) : undefined}>
+        <Tag key={k} className={`mt-3 grid gap-1.5 pl-6 text-cuerpo leading-relaxed ${l.ordered ? 'list-decimal' : 'list-disc'}`} start={l.ordered && l.start ? Number(l.start) : undefined}>
           {l.items.map((it, n) => (
             <li key={n}>{enLinea(it.tokens.flatMap((x) => ('tokens' in x && x.type === 'text' ? (x.tokens as Token[]) : x.type === 'paragraph' ? (x as Tokens.Paragraph).tokens : [x])))}</li>
           ))}
@@ -285,7 +285,7 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
       const texto = q.text.trim();
       salida.push(
         <figure key={k} className={`mt-3 rounded-2xl border-l-4 px-4 py-3 ${esPrompt ? 'border-accent bg-accent/10' : 'border-white/25 bg-white/5'}`}>
-          <blockquote className="text-[15px] leading-relaxed">
+          <blockquote className="text-cuerpo leading-relaxed">
             {q.tokens.map((x, n) => (
               <p key={n} className={n ? 'mt-2' : ''}>
                 {x.type === 'paragraph' ? enLinea((x as Tokens.Paragraph).tokens) : decodificar(x.raw)}
@@ -305,7 +305,7 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
         salida.push(<Bloque2 key={k} lang={c.lang as string} texto={c.text} ctx={ctx} />);
       else
         salida.push(
-          <pre key={k} className="mt-3 overflow-x-auto rounded-xl bg-black/30 p-3 text-[13px]">
+          <pre key={k} className="mt-3 overflow-x-auto rounded-xl bg-black/30 p-3 text-nota">
             {c.text}
           </pre>,
         );
@@ -316,7 +316,7 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
       continue;
     }
     salida.push(
-      <p key={k} className="mt-3 whitespace-pre-wrap text-[15px] text-muted">
+      <p key={k} className="mt-3 whitespace-pre-wrap text-cuerpo text-muted">
         {decodificar(t.raw)}
       </p>,
     );
@@ -335,7 +335,7 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
           <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Entregables confirmados" aria-valuemin={0} aria-valuemax={tareasTotales.length} aria-valuenow={hechasEntregables}>
             <div className="h-full rounded-full bg-accent" style={{ width: `${(hechasEntregables / tareasTotales.length) * 100}%` }} />
           </div>
-          <p className="mt-1.5 text-[12px] text-muted">Marca solo lo que realmente hiciste.</p>
+          <p className="mt-1.5 text-nota text-muted">Marca solo lo que realmente hiciste.</p>
         </div>
       )}
       {salida}
@@ -348,7 +348,7 @@ export function CabeceraSeccion({ titulo, franja }: { titulo: string; franja: st
   const unidad = /^UNIDAD\s+(\d+)\.\s*(.+)$/i.exec(titulo.trim());
   const partes = franja ? franja.replace(/^Minutos\s+/i, '').split('·').map((x) => x.trim()).filter(Boolean) : [];
   const chips = partes.length > 0 && (
-    <p className="mt-3 flex flex-wrap gap-1.5 text-[12px]">
+    <p className="mt-3 flex flex-wrap gap-1.5 text-nota">
       {partes.map((x, n) => {
         const tipo = /^(teor|pr[aá]ct|descanso)/i.test(x);
         return (
@@ -362,19 +362,19 @@ export function CabeceraSeccion({ titulo, franja }: { titulo: string; franja: st
   if (!unidad)
     return (
       <header>
-        <h2 className="font-display text-[24px] font-bold leading-tight">{titulo}</h2>
+        <h2 className="font-display text-titulo font-semibold leading-tight">{titulo}</h2>
         {chips}
       </header>
     );
   return (
     <header className="overflow-hidden rounded-2xl border border-accent/30 bg-gradient-to-br from-accent/20 via-accent/5 to-transparent p-4">
       <div className="flex items-center gap-3">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent font-display text-[22px] font-bold text-bg" aria-hidden="true">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent font-display text-titulo font-semibold text-bg" aria-hidden="true">
           {unidad[1]}
         </span>
         <div className="min-w-0">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-accent">Unidad {unidad[1]}</p>
-          <h2 className="font-display text-[20px] font-semibold leading-snug">{unidad[2]}</h2>
+          <p className="text-nota font-semibold uppercase tracking-[0.14em] text-accent">Unidad {unidad[1]}</p>
+          <h2 className="font-display text-sub font-semibold leading-snug">{unidad[2]}</h2>
         </div>
       </div>
       {chips}
@@ -394,7 +394,7 @@ function BotonGrabar({ claseId, nombre, practicas }: { claseId: string; nombre: 
     >
       <span>
         <span className="block font-semibold text-accent">🎙️ Grabar este ejercicio</span>
-        <span className="block text-[13px] text-muted">
+        <span className="block text-nota text-muted">
           {nombre} · {veces === 0 ? 'aún sin grabaciones' : `${veces} ${veces === 1 ? 'grabación' : 'grabaciones'} en el laboratorio`}
         </span>
       </span>
@@ -414,7 +414,7 @@ function BotonPracticar({ claseId, nombre, practicas }: { claseId: string; nombr
     >
       <span>
         <span className="block font-semibold text-accent">🧪 Practicar en el Laboratorio de IA</span>
-        <span className="block text-[13px] text-muted">
+        <span className="block text-nota text-muted">
           {nombre} · {veces === 0 ? 'aún sin prácticas' : `${veces} ${veces === 1 ? 'práctica guardada' : 'prácticas guardadas'}`}
         </span>
       </span>
@@ -455,12 +455,12 @@ function Tabla({ tabla }: { tabla: Tokens.Table }) {
         <ul className="mt-3 grid gap-2 sm:hidden" aria-label="Tabla">
           {tabla.rows.map((r, n) => (
             <li key={n} className="rounded-2xl border border-white/10 bg-surface p-3">
-              <p className="text-[15px] font-semibold leading-snug">{enLinea(r[0]?.tokens)}</p>
-              <dl className="mt-1.5 grid gap-1.5 text-[14px] leading-snug">
+              <p className="text-cuerpo font-semibold leading-snug">{enLinea(r[0]?.tokens)}</p>
+              <dl className="mt-1.5 grid gap-1.5 text-cuerpo leading-snug">
                 {r.slice(1).map((c, m) =>
                   c.text.trim() ? (
                     <div key={m}>
-                      <dt className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">{cab[m + 1]}</dt>
+                      <dt className="text-nota font-semibold uppercase tracking-[0.08em] text-muted">{cab[m + 1]}</dt>
                       <dd className={tabla.align[m + 1] === 'right' ? 'tabular-nums' : ''}>{enLinea(c.tokens)}</dd>
                     </div>
                   ) : null,
@@ -471,12 +471,12 @@ function Tabla({ tabla }: { tabla: Tokens.Table }) {
         </ul>
       )}
     {numerica && tabla.header.length >= 4 && (
-      <p className="mt-3 text-[12px] text-muted sm:hidden" aria-hidden="true">
+      <p className="mt-3 text-nota text-muted sm:hidden" aria-hidden="true">
         ↔ Desliza la tabla para ver todas las columnas
       </p>
     )}
     <div className={`${numerica && tabla.header.length >= 4 ? 'mt-1 sm:mt-3' : 'mt-3'} overflow-x-auto rounded-2xl border border-white/10 ${tarjetas ? 'hidden sm:block' : ''}`} tabIndex={0} role="region" aria-label="Tabla">
-      <table className={`w-full border-collapse ${numerica ? 'text-[13px]' : 'text-[14px]'}`}>
+      <table className={`w-full border-collapse ${numerica ? 'text-nota' : 'text-cuerpo'}`}>
         <thead className="bg-white/5">
           <tr>
             {tabla.header.map((c, n) => (
@@ -514,7 +514,7 @@ function ListaTareas({ lista, ctx }: { lista: Tokens.List; ctx: Contexto }) {
           <li key={n}>
             <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl px-2 py-2 hover:bg-white/5">
               <input type="checkbox" checked={hecho} onChange={() => ctx.marcar(clave, hecho ? null : '1')} className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-accent)]" />
-              <span className={`text-[16px] leading-relaxed ${hecho ? 'text-muted' : ''}`}>
+              <span className={`text-cuerpo leading-relaxed ${hecho ? 'text-muted' : ''}`}>
                 {enLinea(contenido.flatMap((x) => ('tokens' in x && x.tokens ? (x.tokens as Token[]) : [x])))}
               </span>
             </label>
@@ -538,11 +538,11 @@ function CopiarPrompt({ texto, bloqueado }: { texto: string; bloqueado?: string 
             () => setOk(false),
           )
         }
-        className="min-h-11 rounded-xl bg-accent px-4 text-[15px] font-semibold text-bg disabled:opacity-40"
+        className="min-h-11 rounded-xl bg-accent px-4 text-cuerpo font-semibold text-bg disabled:opacity-40"
       >
         {ok ? '✓ Copiado' : '📋 Copiar prompt para ChatGPT o Claude'}
       </button>
-      <p className="mt-1.5 text-[12px] text-muted" aria-live="polite">
+      <p className="mt-1.5 text-nota text-muted" aria-live="polite">
         {bloqueado ?? 'Pégalo en ChatGPT o Claude para iniciar la práctica. STARK OS no lo envía por su cuenta.'}
       </p>
     </div>
@@ -569,7 +569,7 @@ function AgendaInteractiva({ tabla, ctx }: { tabla: Tokens.Table; ctx: Contexto 
               <span key={x.t} style={{ width: `${total ? (x.min / total) * 100 : 0}%`, background: x.color }} />
             ))}
           </div>
-          <figcaption className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+          <figcaption className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-nota">
             {porTipo.map((x) => (
               <span key={x.t} className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm" style={{ background: x.color }} aria-hidden="true" />
@@ -587,11 +587,11 @@ function AgendaInteractiva({ tabla, ctx }: { tabla: Tokens.Table; ctx: Contexto 
             <li key={n} className="border-t border-white/5 first:border-t-0">
               <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2">
                 <input type="checkbox" checked={hecho} onChange={() => ctx.marcar(`agenda:${n}`, hecho ? null : '1')} className="h-5 w-5 shrink-0 accent-[var(--color-accent)]" />
-                <span className={`flex-1 text-[15px] ${hecho ? 'text-muted line-through' : ''}`}>{enLinea(r[0].tokens)}</span>
-                <span className="shrink-0 text-right text-[13px] tabular-nums text-muted">
+                <span className={`flex-1 text-cuerpo ${hecho ? 'text-muted line-through' : ''}`}>{enLinea(r[0].tokens)}</span>
+                <span className="shrink-0 text-right text-nota tabular-nums text-muted">
                   {minutos(r)} min{r[2]?.text.trim() && colTipo !== 2 ? ` · ${r[2].text.trim()}` : ''}
                   {tipoDe(r) && (
-                    <span className="ml-1.5 inline-block rounded-full px-1.5 py-px text-[11px] font-semibold text-bg" style={{ background: colorTipo(tipoDe(r)) }}>
+                    <span className="ml-1.5 inline-block rounded-full px-1.5 py-px text-micro font-semibold text-bg" style={{ background: colorTipo(tipoDe(r)) }}>
                       {tipoDe(r)}
                     </span>
                   )}
@@ -602,7 +602,7 @@ function AgendaInteractiva({ tabla, ctx }: { tabla: Tokens.Table; ctx: Contexto 
         })}
       </ul>
       <div className="border-t border-white/10 px-3 py-2.5">
-        <div className="flex items-baseline justify-between text-[14px]">
+        <div className="flex items-baseline justify-between text-cuerpo">
           <span className="font-semibold">Bloques confirmados</span>
           <span className="tabular-nums text-muted">
             {suma} de {total} min · {total ? Math.round((suma / total) * 100) : 0} %
@@ -611,7 +611,7 @@ function AgendaInteractiva({ tabla, ctx }: { tabla: Tokens.Table; ctx: Contexto 
         <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
           <div className="h-full rounded-full bg-accent" style={{ width: `${total ? (suma / total) * 100 : 0}%` }} />
         </div>
-        <p className="mt-1.5 text-[12px] text-muted">Minutos planificados de los bloques que marcaste; no es tiempo medido. El tiempo real lo registra el Pomodoro.</p>
+        <p className="mt-1.5 text-nota text-muted">Minutos planificados de los bloques que marcaste; no es tiempo medido. El tiempo real lo registra el Pomodoro.</p>
       </div>
     </div>
   );
@@ -625,12 +625,12 @@ function SelectorDuracion({ opciones }: { opciones: { s: string; texto: Token[] 
     <div className="mt-3 rounded-2xl border border-white/10 bg-surface p-3">
       <div role="tablist" aria-label="Duración de la intervención" className="grid gap-1 rounded-xl bg-bg/60 p-1" style={{ gridTemplateColumns: `repeat(${opciones.length}, 1fr)` }}>
         {opciones.map((o) => (
-          <button key={o.s} role="tab" type="button" aria-selected={sel === o.s} onClick={() => setSel(o.s)} className={`min-h-10 rounded-lg text-[14px] font-semibold ${sel === o.s ? 'bg-accent text-bg' : 'text-ink/80'}`}>
+          <button key={o.s} role="tab" type="button" aria-selected={sel === o.s} onClick={() => setSel(o.s)} className={`min-h-10 rounded-lg text-cuerpo font-semibold ${sel === o.s ? 'bg-accent text-bg' : 'text-ink/80'}`}>
             {o.s} s
           </button>
         ))}
       </div>
-      <p className="mt-3 text-[16px] leading-relaxed" role="tabpanel">
+      <p className="mt-3 text-cuerpo leading-relaxed" role="tabpanel">
         {enLinea(actual.texto)}
       </p>
     </div>
@@ -682,7 +682,7 @@ function Diagrama({ codigo }: { codigo: string }) {
   const punteados = new Set(aristas.filter((e) => e.tipo === 'punteada').map((e) => e.de));
   const lineal = filas.filter(Boolean).every((f) => f.length === 1) && filas.filter(Boolean).length > 1;
   const textos = (
-    <details className="mt-3 text-[13px] text-muted">
+    <details className="mt-3 text-nota text-muted">
       <summary className="cursor-pointer">Ver relaciones en texto</summary>
       <ul className="mt-1 list-disc pl-5">
         {aristas.map((e, n) => (
@@ -694,7 +694,7 @@ function Diagrama({ codigo }: { codigo: string }) {
     </details>
   );
   const aviso = ciclos.length > 0 && (
-    <p className="mt-3 rounded-xl bg-accent/10 px-3 py-2 text-[13px]">
+    <p className="mt-3 rounded-xl bg-accent/10 px-3 py-2 text-nota">
       <span aria-hidden="true">↺ </span>
       {ciclos.map((e) => `${etiqueta(e.de).split(':')[0]} vuelve a ${etiqueta(e.a).split(':')[0]}`).join(' · ')}
     </p>
@@ -709,12 +709,12 @@ function Diagrama({ codigo }: { codigo: string }) {
             return (
               <li key={nd.id} className="relative flex gap-3">
                 {n < orden.length - 1 && <span className="absolute left-[15px] top-8 h-[calc(100%-0.5rem)] w-0.5 bg-accent/30" aria-hidden="true" />}
-                <span className="relative z-[1] grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-[14px] font-bold text-bg" aria-hidden="true">
+                <span className="relative z-[1] grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-cuerpo font-semibold text-bg" aria-hidden="true">
                   {n + 1}
                 </span>
                 <div className="min-w-0 flex-1 rounded-xl border border-accent/25 bg-accent/[0.07] px-3 py-2">
-                  <p className="text-[15px] font-semibold leading-snug">{titulo.trim()}</p>
-                  {resto.length > 0 && <p className="mt-0.5 text-[13px] leading-snug text-muted">{resto.join(':').trim()}</p>}
+                  <p className="text-cuerpo font-semibold leading-snug">{titulo.trim()}</p>
+                  {resto.length > 0 && <p className="mt-0.5 text-nota leading-snug text-muted">{resto.join(':').trim()}</p>}
                 </div>
               </li>
             );
@@ -731,7 +731,7 @@ function Diagrama({ codigo }: { codigo: string }) {
         {filas.filter(Boolean).map((fila, n) => (
           <Fragment key={n}>
             {n > 0 && (
-              <p className="text-center text-[18px] leading-none text-accent" aria-hidden="true">
+              <p className="text-center text-sub leading-none text-accent" aria-hidden="true">
                 ↓
               </p>
             )}
@@ -740,8 +740,8 @@ function Diagrama({ codigo }: { codigo: string }) {
                 const [titulo, ...resto] = nd.etiqueta.split(':');
                 return (
                   <div key={nd.id} className={`min-w-[8rem] max-w-[17rem] flex-1 rounded-xl border px-3 py-2 text-center ${punteados.has(nd.id) ? 'border-dashed border-[#c9785a]/60 bg-[#c9785a]/10' : n === 0 ? 'border-accent/60 bg-accent/20' : 'border-accent/40 bg-accent/10'}`}>
-                    <p className="text-[14px] font-semibold leading-snug">{titulo.trim()}</p>
-                    {resto.length > 0 && <p className="mt-0.5 text-[12px] leading-snug text-muted">{resto.join(':').trim()}</p>}
+                    <p className="text-cuerpo font-semibold leading-snug">{titulo.trim()}</p>
+                    {resto.length > 0 && <p className="mt-0.5 text-nota leading-snug text-muted">{resto.join(':').trim()}</p>}
                   </div>
                 );
               })}
@@ -772,7 +772,7 @@ function GraficoAnual({ tabla }: { tabla: Tokens.Table }) {
   const max = Math.max(...series.flatMap((s) => s.valores), 1);
   return (
     <figure className="mt-3 rounded-2xl border border-white/10 bg-surface p-3">
-      <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+      <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-nota">
         {series.map((s) => (
           <span key={s.nombre} className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} aria-hidden="true" />
@@ -785,14 +785,14 @@ function GraficoAnual({ tabla }: { tabla: Tokens.Table }) {
           <div key={a} className="flex h-full items-end justify-center gap-[2px]">
             {series.map((s) => (
               <div key={s.nombre} className="flex h-full w-1/3 max-w-10 flex-col justify-end" title={`${s.nombre} ${a}: S/${s.valores[i].toLocaleString('es-PE')}`}>
-                <span className="mb-1 text-center text-[10px] tabular-nums text-muted">{corto(s.valores[i])}</span>
+                <span className="mb-1 text-center text-micro tabular-nums text-muted">{corto(s.valores[i])}</span>
                 <span className="block rounded-t-[4px]" style={{ height: `${(s.valores[i] / max) * 78}%`, background: s.color }} aria-hidden="true" />
               </div>
             ))}
           </div>
         ))}
       </div>
-      <div className="mt-1 grid gap-4 text-center text-[12px] text-muted" style={{ gridTemplateColumns: `repeat(${anios.length}, 1fr)` }} aria-hidden="true">
+      <div className="mt-1 grid gap-4 text-center text-nota text-muted" style={{ gridTemplateColumns: `repeat(${anios.length}, 1fr)` }} aria-hidden="true">
         {anios.map((a, i) => (
           <span key={a}>
             {a}
@@ -830,11 +830,11 @@ function Evidencia({ tabla }: { tabla: Tokens.Table }) {
   const marcas = [min, ...[0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].filter((m) => m > min && m <= max)];
   return (
     <figure className="mt-3 rounded-2xl border border-white/10 bg-surface p-3">
-      <figcaption className="text-[13px] text-muted">Tamaño del efecto (punto) e intervalo de confianza del 95 % (línea)</figcaption>
+      <figcaption className="text-nota text-muted">Tamaño del efecto (punto) e intervalo de confianza del 95 % (línea)</figcaption>
       <ul className="mt-3 grid gap-3">
         {filas.map((f, n) => (
           <li key={n}>
-            <div className="flex items-baseline justify-between gap-3 text-[14px]">
+            <div className="flex items-baseline justify-between gap-3 text-cuerpo">
               <span className="min-w-0">{enLinea(f.r[0].tokens)}</span>
               <span className="shrink-0 font-semibold tabular-nums">{f.r[iEf].text.trim()}</span>
             </div>
@@ -846,15 +846,15 @@ function Evidencia({ tabla }: { tabla: Tokens.Table }) {
           </li>
         ))}
       </ul>
-      <div className="relative mx-1 mt-1 h-4 border-t border-white/20 text-[11px] text-muted" aria-hidden="true">
+      <div className="relative mx-1 mt-1 h-4 border-t border-white/20 text-micro text-muted" aria-hidden="true">
         {marcas.map((m) => (
           <span key={m} className="absolute -translate-x-1/2 pt-0.5" style={{ left: x(m) }}>
             {m}
           </span>
         ))}
       </div>
-      <p className="mt-3 text-[12px] text-muted">Un tamaño del efecto no es un porcentaje de mejora. Valores cercanos a 0.2 se consideran pequeños, a 0.5 moderados y a 0.8 grandes (convención de Cohen).</p>
-      <details className="mt-2 text-[13px]">
+      <p className="mt-3 text-nota text-muted">Un tamaño del efecto no es un porcentaje de mejora. Valores cercanos a 0.2 se consideran pequeños, a 0.5 moderados y a 0.8 grandes (convención de Cohen).</p>
+      <details className="mt-2 text-nota">
         <summary className="cursor-pointer text-muted">Ver los datos en tabla</summary>
         <Tabla tabla={tabla} />
       </details>
@@ -881,12 +881,12 @@ function Recursos({ tabla }: { tabla: Tokens.Table }) {
         const icono = ICONO_RECURSO.find(([re]) => re.test(tipo))?.[1] ?? '📌';
         return (
           <li key={n} className="rounded-2xl border border-white/10 bg-surface p-3">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">
+            <p className="text-nota font-semibold uppercase tracking-[0.1em] text-muted">
               <span aria-hidden="true">{icono} </span>
               {tipo}
             </p>
-            <p className="mt-1 text-[15px] font-semibold leading-snug">{enLinea(r[0].tokens)}</p>
-            <dl className="mt-1.5 grid gap-0.5 text-[13px]">
+            <p className="mt-1 text-cuerpo font-semibold leading-snug">{enLinea(r[0].tokens)}</p>
+            <dl className="mt-1.5 grid gap-0.5 text-nota">
               {r.map((c, m) =>
                 m === 0 || m === iTipo || !c.text.trim() ? null : (
                   <div key={m} className="flex gap-1.5">
@@ -910,16 +910,16 @@ function Mitos({ tabla }: { tabla: Tokens.Table }) {
     <ul className="mt-3 grid gap-2">
       {tabla.rows.map((r, n) => (
         <li key={n} className="overflow-hidden rounded-2xl border border-white/10 bg-surface">
-          <p className="flex gap-2 border-b border-white/10 bg-[var(--arc-p3)]/10 px-3 py-2 text-[14px]">
+          <p className="flex gap-2 border-b border-white/10 bg-[var(--arc-p3)]/10 px-3 py-2 text-cuerpo">
             <span aria-hidden="true">✗</span>
             <span>
               <span className="sr-only">{cab[0]}: </span>
               {enLinea(r[0].tokens)}
             </span>
           </p>
-          <div className="px-3 py-2 text-[14px]">
+          <div className="px-3 py-2 text-cuerpo">
             {r.slice(1).map((c, m) => (
-              <p key={m} className={m ? 'mt-1 text-[13px] text-muted' : 'flex gap-2'}>
+              <p key={m} className={m ? 'mt-1 text-nota text-muted' : 'flex gap-2'}>
                 {m === 0 && <span aria-hidden="true" className="text-accent">✓</span>}
                 <span>
                   {m > 0 && <span className="font-semibold">{cab[m + 1]}: </span>}
@@ -945,21 +945,21 @@ function Efecto({ tabla }: { tabla: Tokens.Table }) {
   const x = (v: number) => `${Math.min(100, Math.max(0, v * 100))}%`;
   return (
     <figure className="mt-3 rounded-2xl border border-white/10 bg-surface p-3">
-      <figcaption className="text-[13px] text-muted">Tamaño del efecto (g de Hedges) e intervalo de confianza del 95 %</figcaption>
+      <figcaption className="text-nota text-muted">Tamaño del efecto (g de Hedges) e intervalo de confianza del 95 %</figcaption>
       <div className="relative mx-2 mt-6 h-10" role="img" aria-label={`g = ${g}, intervalo de confianza del 95 % entre ${lo} y ${hi}`}>
         <div className="absolute inset-x-0 top-1/2 border-t border-white/20" />
         {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-          <span key={t} className="absolute top-1/2 -translate-x-1/2 pt-3 text-[11px] text-muted" style={{ left: x(t) }}>
+          <span key={t} className="absolute top-1/2 -translate-x-1/2 pt-3 text-micro text-muted" style={{ left: x(t) }}>
             {t}
           </span>
         ))}
         <div className="absolute top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-accent" style={{ left: x(lo), width: `${(hi - lo) * 100}%` }} />
         <div className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-bg bg-accent" style={{ left: x(g) }} />
-        <span className="absolute -top-5 -translate-x-1/2 text-[12px] font-semibold" style={{ left: x(g) }}>
+        <span className="absolute -top-5 -translate-x-1/2 text-nota font-semibold" style={{ left: x(g) }}>
           {g}
         </span>
       </div>
-      <p className="mt-5 text-[12px] text-muted">El tamaño del efecto no es un porcentaje de mejora.</p>
+      <p className="mt-5 text-nota text-muted">El tamaño del efecto no es un porcentaje de mejora.</p>
     </figure>
   );
 }
@@ -1023,11 +1023,11 @@ function Simulador({ tabla, codigo }: { tabla: Tokens.Table; codigo: string }) {
   const sol = (n: number) => `${n < 0 ? '−' : ''}S/${Math.abs(n).toLocaleString('es-PE')}`;
   return (
     <div className="mt-3 rounded-2xl border border-accent/30 bg-surface p-3">
-      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Founder Decision Simulator</p>
+      <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Founder Decision Simulator</p>
       <div className="mt-2 grid gap-3">
         {filas.map((f) => (
           <label key={f.var} className="block">
-            <span className="flex items-baseline justify-between text-[14px]">
+            <span className="flex items-baseline justify-between text-cuerpo">
               <span>{f.etiqueta}</span>
               <span className="font-semibold tabular-nums">{sol(vals[f.var])}</span>
             </span>
@@ -1035,14 +1035,14 @@ function Simulador({ tabla, codigo }: { tabla: Tokens.Table; codigo: string }) {
           </label>
         ))}
       </div>
-      <p className="mt-4 text-[13px] font-semibold">Contribución incremental simplificada del primer año</p>
+      <p className="mt-4 text-nota font-semibold">Contribución incremental simplificada del primer año</p>
       {falla ? (
-        <p className="mt-2 text-[13px] text-[var(--arc-p3)]">No se pudo calcular: {falla}</p>
+        <p className="mt-2 text-nota text-[var(--arc-p3)]">No se pudo calcular: {falla}</p>
       ) : (
         <ul className="mt-2 grid gap-2" aria-live="polite">
           {resultados.map((r) => (
             <li key={r.nombre}>
-              <div className="flex items-baseline justify-between text-[14px]">
+              <div className="flex items-baseline justify-between text-cuerpo">
                 <span>{r.nombre}</span>
                 <span className="font-semibold tabular-nums">{sol(r.valor)}</span>
               </div>
@@ -1053,10 +1053,10 @@ function Simulador({ tabla, codigo }: { tabla: Tokens.Table; codigo: string }) {
           ))}
         </ul>
       )}
-      <button type="button" onClick={() => setVals(iniciales)} className="mt-3 min-h-10 rounded-xl border border-white/15 px-3 text-[14px] font-semibold">
+      <button type="button" onClick={() => setVals(iniciales)} className="mt-3 min-h-10 rounded-xl border border-white/15 px-3 text-cuerpo font-semibold">
         Restablecer supuestos
       </button>
-      <p className="mt-2 text-[12px] text-muted">No es una valoración empresarial ni un flujo de caja descontado.</p>
+      <p className="mt-2 text-nota text-muted">No es una valoración empresarial ni un flujo de caja descontado.</p>
     </div>
   );
 }

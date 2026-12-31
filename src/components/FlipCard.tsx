@@ -6,9 +6,9 @@ import { guardarComoIdea } from '../lib/ideas';
 import { Link } from '../lib/router';
 import { detener, useVoz } from '../lib/voz';
 
-const etiqueta = 'text-[12px] font-semibold uppercase tracking-[0.12em] text-accent';
+const etiqueta = 'text-nota font-semibold uppercase tracking-[0.12em] text-accent';
 const accion =
-  'min-h-11 rounded-full border border-white/20 px-2 text-[14px] font-semibold hover:border-accent/60 aria-pressed:border-accent aria-pressed:text-accent disabled:opacity-45';
+  'min-h-11 rounded-full border border-white/20 px-2 text-cuerpo font-semibold hover:border-accent/60 aria-pressed:border-accent aria-pressed:text-accent disabled:opacity-45';
 
 /** Solo se menciona el plan si la nota lo dice explícitamente (verificado en la ingesta). */
 function textoPlanes(p: Profundo): string | null {
@@ -117,16 +117,16 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
                 onError={() => setImagenRota(true)}
                 className="aspect-[16/9] w-full rounded-t-2xl bg-bg object-cover"
               />
-              <figcaption className="px-5 pt-1.5 text-right text-[11px] text-muted">Imagen: {a.medio}</figcaption>
+              <figcaption className="px-5 pt-1.5 text-right text-micro text-muted">Imagen: {a.medio}</figcaption>
             </figure>
           )}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-nota font-semibold uppercase tracking-[0.12em] text-accent">
             <span>{nombreCategoria(a.fuente.categoria)}</span>
             <span aria-hidden="true" className="text-muted">·</span>
             <span className="text-muted">{lugar(a)}</span>
           </div>
           <div className="mt-2 flex items-start gap-3">
-            <h3 id={`${id}-t`} ref={frenteRef} tabIndex={-1} className={`min-w-0 flex-1 font-display font-semibold leading-snug ${grande ? 'text-[23px]' : 'text-[19px]'}`}>
+            <h3 id={`${id}-t`} ref={frenteRef} tabIndex={-1} className={`min-w-0 flex-1 font-display font-semibold leading-snug ${grande ? 'text-titulo' : 'text-sub'}`}>
               {a.titulo}
             </h3>
             {imagen && !imagenGrande && (
@@ -140,17 +140,17 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
               />
             )}
           </div>
-          <p className="mt-2 text-[14px] text-muted">
+          <p className="mt-2 text-cuerpo text-muted">
             {a.medio} · <time dateTime={a.publicado ?? undefined}>{haceCuanto(a.publicado)}</time>
-            {enOtroIdioma && <span className="ml-2 rounded-full border border-white/15 px-2 py-0.5 text-[12px]">En {nombreIdioma(a.idioma)}</span>}
+            {enOtroIdioma && <span className="ml-2 rounded-full border border-white/15 px-2 py-0.5 text-nota">En {nombreIdioma(a.idioma)}</span>}
           </p>
-          {a.resumen && <p className={`mt-3 text-[16px] leading-relaxed text-ink/90 ${grande ? 'line-clamp-5' : 'line-clamp-3'}`}>{a.resumen}</p>}
+          {a.resumen && <p className={`mt-3 text-cuerpo leading-relaxed text-ink/90 ${grande ? 'line-clamp-5' : 'line-clamp-3'}`}>{a.resumen}</p>}
           <div className="mt-4 flex items-center justify-between gap-3">
             <a
               href={a.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center text-[15px] font-medium text-accent underline-offset-4 hover:underline"
+              className="inline-flex min-h-11 items-center text-cuerpo font-medium text-accent underline-offset-4 hover:underline"
             >
               Abrir en {a.medio}
               <span className="sr-only"> (se abre en otra pestaña)</span>
@@ -159,7 +159,7 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
               type="button"
               onClick={() => voltear(true)}
               aria-label={`Ampliar: ${a.titulo}`}
-              className="min-h-11 rounded-full border border-accent/60 px-4 text-[15px] font-semibold text-accent hover:bg-accent/10"
+              className="min-h-11 rounded-full border border-accent/60 px-4 text-cuerpo font-semibold text-accent hover:bg-accent/10"
             >
               Ampliar
             </button>
@@ -173,11 +173,11 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
           aria-hidden={!volteada}
           onClick={tocarParaVoltear(() => voltear(false))}
         >
-          <h3 ref={reversoRef} tabIndex={-1} className="font-display text-[18px] font-semibold leading-snug">
+          <h3 ref={reversoRef} tabIndex={-1} className="font-display text-sub font-semibold leading-snug">
             {a.titulo}
           </h3>
           {p ? (
-            <div className="mt-3 space-y-4 text-[16px] leading-relaxed">
+            <div className="mt-3 space-y-4 text-cuerpo leading-relaxed">
               {p.ampliado && (
                 <section aria-label="Resumen ampliado">
                   <h4 className={etiqueta}>Resumen ampliado</h4>
@@ -207,7 +207,7 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
                 <section aria-label="Qué debo saber">
                   <h4 className={`${etiqueta} flex items-center gap-2`}>
                     ¿Qué debo saber?
-                    <span className="rounded-full border border-white/15 px-2 py-px text-[10px] font-medium normal-case tracking-normal text-muted">Explicación general</span>
+                    <span className="rounded-full border border-white/15 px-2 py-px text-micro font-medium normal-case tracking-normal text-muted">Explicación general</span>
                   </h4>
                   <dl className="mt-1 space-y-2">
                     {p.saber.map((c) => (
@@ -219,14 +219,14 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
                   </dl>
                 </section>
               )}
-              {textoPlanes(p) && <p className="rounded-xl border border-accent/30 bg-accent/10 px-3 py-2 text-[15px]">{textoPlanes(p)}</p>}
-              <p className="text-[13px] text-muted">{textoBase(p.base, a.medio)}</p>
+              {textoPlanes(p) && <p className="rounded-xl border border-accent/30 bg-accent/10 px-3 py-2 text-cuerpo">{textoPlanes(p)}</p>}
+              <p className="text-nota text-muted">{textoBase(p.base, a.medio)}</p>
             </div>
           ) : (
-            <p className="mt-3 text-[15px] text-muted">Esta nota no tiene análisis ampliado. Las destacadas de cada edición sí lo tienen; la fuente original está a un toque.</p>
+            <p className="mt-3 text-cuerpo text-muted">Esta nota no tiene análisis ampliado. Las destacadas de cada edición sí lo tienen; la fuente original está a un toque.</p>
           )}
 
-          <p className="mt-4 border-t border-white/10 pt-3 text-[13px] leading-relaxed text-muted">
+          <p className="mt-4 border-t border-white/10 pt-3 text-nota leading-relaxed text-muted">
             {textoEnlace(a)} · {fechaHora(a.publicado)}
             {a.relacionadas.length > 0 && (
               <>
@@ -249,7 +249,7 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => senal(a.id, 'fuente')}
-              className="flex min-h-11 items-center justify-center rounded-full bg-accent px-4 text-[15px] font-semibold text-bg">
+              className="flex min-h-11 items-center justify-center rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg">
               Fuente original · {a.medio}
               <span className="sr-only"> (se abre en otra pestaña)</span>
             </a>
@@ -267,10 +267,10 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
                 Idea
               </button>
             </div>
-            <p role="status" aria-live="polite" className="min-h-4 text-center text-[13px] text-accent">
+            <p role="status" aria-live="polite" className="min-h-4 text-center text-nota text-accent">
               {mensajeVoz || aviso}
             </p>
-            <button type="button" onClick={() => voltear(false)} className="min-h-11 w-full rounded-full border border-white/20 px-4 text-[15px] font-semibold">
+            <button type="button" onClick={() => voltear(false)} className="min-h-11 w-full rounded-full border border-white/20 px-4 text-cuerpo font-semibold">
               Volver
             </button>
           </div>

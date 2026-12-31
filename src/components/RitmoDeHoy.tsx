@@ -7,14 +7,14 @@ import { COLOR_NIVEL, NOMBRE_META, ritmoApi, type Meta, type Ritmo } from '../li
 import { capturaApi } from '../lib/captura';
 
 const caja = 'mt-4 rounded-2xl border border-white/10 bg-surface p-4';
-const titulo = 'text-[12px] font-semibold uppercase tracking-[0.14em] text-muted';
+const titulo = 'text-nota font-semibold uppercase tracking-[0.14em] text-muted';
 const horaLima = () => Number(new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: 'numeric', hour12: false }).format(new Date()));
 
 function Check({ hecho }: { hecho: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[13px] font-bold ${hecho ? 'border-accent bg-accent text-bg' : 'border-white/25'}`}
+      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-nota font-semibold ${hecho ? 'border-accent bg-accent text-bg' : 'border-white/25'}`}
     >
       {hecho ? '✓' : ''}
     </span>
@@ -30,7 +30,7 @@ function FilaMeta({ meta, cambiar }: { meta: Meta; cambiar: (m: Meta, c: { texto
         <Check hecho={meta.hecha} />
       </button>
       <div className="min-w-0 flex-1">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-accent">{NOMBRE_META[meta.tipo]}</p>
+        <p className="text-nota font-semibold uppercase tracking-[0.1em] text-accent">{NOMBRE_META[meta.tipo]}</p>
         {editando ? (
           <form
             className="mt-1 flex gap-2"
@@ -40,15 +40,15 @@ function FilaMeta({ meta, cambiar }: { meta: Meta; cambiar: (m: Meta, c: { texto
               setEditando(false);
             }}
           >
-            <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={160} aria-label={`Meta de ${NOMBRE_META[meta.tipo]}`} className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/15 bg-bg px-3 text-[15px]" autoFocus />
-            <button type="submit" className="min-h-11 rounded-full bg-accent px-4 text-[14px] font-semibold text-bg">Guardar</button>
+            <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={160} aria-label={`Meta de ${NOMBRE_META[meta.tipo]}`} className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/15 bg-bg px-3 text-cuerpo" autoFocus />
+            <button type="submit" className="min-h-11 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg">Guardar</button>
           </form>
         ) : (
           <>
-            <Link to={meta.enlace} className={`block text-[15px] leading-snug ${meta.hecha ? 'text-muted line-through' : ''}`}>
+            <Link to={meta.enlace} className={`block text-cuerpo leading-snug ${meta.hecha ? 'text-muted line-through' : ''}`}>
               {meta.texto}
             </Link>
-            <button type="button" onClick={() => setEditando(true)} className="mt-0.5 min-h-8 text-[13px] text-muted">
+            <button type="button" onClick={() => setEditando(true)} className="mt-0.5 min-h-8 text-nota text-muted">
               Cambiar
             </button>
           </>
@@ -77,7 +77,7 @@ export function RitmoDeHoy() {
     p.then((d) => (setR(d), setAviso(''))).catch((e) => setAviso(e instanceof ApiError ? e.message : 'No se pudo guardar.'));
 
   if (estado === 'sin_sesion' || estado === 'error') return null; // Las demás tarjetas de Hoy ya explican cómo entrar.
-  if (!r) return <p className="mt-4 text-[15px] text-muted">Preparando tu día…</p>;
+  if (!r) return <p className="mt-4 text-cuerpo text-muted">Preparando tu día…</p>;
 
   const hechos = new Set(r.rutina.hechos);
   const mostrarRutina = !r.rutina.completa && horaLima() < 12;
@@ -88,7 +88,7 @@ export function RitmoDeHoy() {
         <section aria-label="Tu mañana" className={caja}>
           <div className="flex items-baseline justify-between gap-3">
             <h2 className={titulo}>Tu mañana</h2>
-            <span className="text-[13px] text-muted">
+            <span className="text-nota text-muted">
               {hechos.size} de {r.rutina.pasos.length}
               {r.rutina.racha > 0 ? ` · racha ${r.rutina.racha}` : ''}
             </span>
@@ -98,11 +98,11 @@ export function RitmoDeHoy() {
               <li key={p.id}>
                 <button type="button" onClick={() => hacer(ritmoApi.paso(p.id))} className="flex min-h-11 w-full items-center gap-3 py-1 text-left">
                   <Check hecho={hechos.has(p.id)} />
-                  <span className={`flex-1 text-[15px] ${hechos.has(p.id) ? 'text-muted line-through' : ''}`}>{p.titulo}</span>
-                  {p.minutos > 0 && <span className="text-[13px] text-muted">{p.minutos} min</span>}
+                  <span className={`flex-1 text-cuerpo ${hechos.has(p.id) ? 'text-muted line-through' : ''}`}>{p.titulo}</span>
+                  {p.minutos > 0 && <span className="text-nota text-muted">{p.minutos} min</span>}
                 </button>
                 {p.id.startsWith('ejercicio') && !hechos.has(p.id) && (
-                  <Link to="/explorar/mark" className="mb-1 ml-9 inline-flex min-h-9 items-center text-[14px] font-medium text-accent">
+                  <Link to="/explorar/mark" className="mb-1 ml-9 inline-flex min-h-9 items-center text-cuerpo font-medium text-accent">
                     Entrenar con MARK →
                   </Link>
                 )}
@@ -112,7 +112,7 @@ export function RitmoDeHoy() {
         </section>
       ) : (
         r.rutina.completa && (
-          <p className="mt-4 text-[14px] text-muted">
+          <p className="mt-4 text-cuerpo text-muted">
             Mañana completa{r.rutina.racha > 1 ? ` · ${r.rutina.racha} días seguidos` : ''}.
           </p>
         )
@@ -121,12 +121,12 @@ export function RitmoDeHoy() {
       {(porConfirmar > 0 || horaLima() >= 20) && (
         <div className="mt-4 flex flex-wrap gap-2">
           {porConfirmar > 0 && (
-            <Link to="/capturar" className="inline-flex min-h-11 items-center rounded-full border border-accent/50 px-4 text-[14px] font-medium text-accent">
+            <Link to="/capturar" className="inline-flex min-h-11 items-center rounded-full border border-accent/50 px-4 text-cuerpo font-medium text-accent">
               Bandeja: {porConfirmar} por confirmar
             </Link>
           )}
           {horaLima() >= 20 && (
-            <Link to="/cierre" className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-[14px] font-semibold text-bg">
+            <Link to="/cierre" className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg">
               Cierra tu día
             </Link>
           )}
@@ -136,7 +136,7 @@ export function RitmoDeHoy() {
       <section aria-label="Tus tres metas" className={caja}>
         <div className="flex items-baseline justify-between gap-3">
           <h2 className={titulo}>Tus tres metas</h2>
-          <span className="text-[13px] text-muted">{cumplidas} de 3</span>
+          <span className="text-nota text-muted">{cumplidas} de 3</span>
         </div>
         <ul className="mt-1 divide-y divide-white/5">
           {r.metas.map((m) => (
@@ -148,7 +148,7 @@ export function RitmoDeHoy() {
       <section aria-label="Briefing" className={caja}>
         <div className="flex items-baseline justify-between gap-3">
           <h2 className={titulo}>Briefing</h2>
-          <button type="button" onClick={() => hacer(ritmoApi.actualizar())} className="min-h-8 text-[14px] font-medium text-accent">
+          <button type="button" onClick={() => hacer(ritmoApi.actualizar())} className="min-h-8 text-cuerpo font-medium text-accent">
             Actualizar
           </button>
         </div>
@@ -157,17 +157,17 @@ export function RitmoDeHoy() {
             <article key={t.id} className="rounded-xl bg-bg/60 p-3">
               <div className="flex items-center gap-2">
                 {t.nivel && <span className="h-2.5 w-2.5 rounded-full" style={{ background: COLOR_NIVEL[t.nivel] }} aria-hidden="true" />}
-                <h3 className="text-[15px] font-semibold">{t.titulo}</h3>
+                <h3 className="text-cuerpo font-semibold">{t.titulo}</h3>
               </div>
-              <p className="mt-1 text-[14px] text-muted">{t.texto}</p>
+              <p className="mt-1 text-cuerpo text-muted">{t.texto}</p>
               {t.items && t.items.length > 0 && (
-                <ul className="mt-1 space-y-0.5 text-[14px]">
+                <ul className="mt-1 space-y-0.5 text-cuerpo">
                   {t.items.map((i) => (
                     <li key={i}>{i}</li>
                   ))}
                 </ul>
               )}
-              <div className="mt-2 flex items-center gap-3 text-[13px]">
+              <div className="mt-2 flex items-center gap-3 text-nota">
                 {t.enlace && (
                   <Link to={t.enlace} className="font-medium text-accent">
                     Abrir →
@@ -187,7 +187,7 @@ export function RitmoDeHoy() {
           ))}
         </div>
       </section>
-      {aviso && <p role="alert" className="mt-2 text-[14px] text-red-300">{aviso}</p>}
+      {aviso && <p role="alert" className="mt-2 text-cuerpo text-red-300">{aviso}</p>}
     </>
   );
 }

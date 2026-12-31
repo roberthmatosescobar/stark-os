@@ -41,7 +41,7 @@ export function Buscar() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <h1 className="font-display text-[32px] font-bold leading-tight">Buscar</h1>
+        <h1 className="font-display text-cifra font-semibold leading-tight">Buscar</h1>
         <p className="mt-1 text-muted">En todas las ediciones publicadas, sin importar tildes.</p>
       </header>
       <form role="search" className="mt-4" onSubmit={(e) => e.preventDefault()}>
@@ -57,7 +57,7 @@ export function Buscar() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Ej.: OpenAI, Sunat, startups, regulación"
-          className="min-h-12 w-full rounded-2xl border border-white/15 bg-surface px-4 text-[17px] text-ink placeholder:text-muted/80 focus:border-accent focus:outline-none"
+          className="min-h-12 w-full rounded-2xl border border-white/15 bg-surface px-4 text-sub text-ink placeholder:text-muted/80 focus:border-accent focus:outline-none"
         />
       </form>
 
@@ -71,7 +71,7 @@ export function Buscar() {
         )}
         {estado === 'ok' && resultados && (
           <>
-            <p className="text-[14px] text-muted">{resultados.length === 0 ? 'Sin resultados.' : resultados.length === 1 ? '1 resultado' : `${resultados.length} resultados`}</p>
+            <p className="text-cuerpo text-muted">{resultados.length === 0 ? 'Sin resultados.' : resultados.length === 1 ? '1 resultado' : `${resultados.length} resultados`}</p>
             <div className="mt-3 space-y-3">
               {resultados.map((a) => (
                 <FlipCard key={a.id} articulo={a} />

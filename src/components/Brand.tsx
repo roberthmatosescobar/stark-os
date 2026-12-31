@@ -15,7 +15,7 @@ export function BrandLogo() {
     <span className="flex items-center gap-2.5" aria-label="STARK OS">
       <HexMark size={30} />
       <span className="font-marca text-[23px] leading-none tracking-[0.04em]" aria-hidden="true">
-        <span className="font-bold text-ink">STARK</span> <span className="font-light text-accent">OS</span>
+        <span className="font-semibold text-ink">STARK</span> <span className="font-normal text-accent">OS</span>
       </span>
     </span>
   );

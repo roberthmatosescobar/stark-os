@@ -93,7 +93,7 @@ function leerSeccion(): Seccion {
 }
 
 const chip = (activo: boolean) =>
-  `min-h-11 shrink-0 rounded-full border px-3.5 text-[15px] font-medium transition-colors ${
+  `min-h-11 shrink-0 rounded-full border px-3.5 text-cuerpo font-medium transition-colors ${
     activo ? 'border-accent bg-accent text-bg' : 'border-white/15 bg-surface/80 text-ink hover:border-accent/50'
   }`;
 
@@ -123,10 +123,10 @@ function Lista({ titulo, items, fuentes }: { titulo: string; items: Item[]; fuen
   if (!items.length) return null;
   return (
     <div className="mt-4">
-      <h4 className="text-[13px] font-semibold uppercase tracking-wide text-muted">{titulo}</h4>
+      <h4 className="text-nota font-semibold uppercase tracking-wide text-muted">{titulo}</h4>
       <ul className="mt-1.5 space-y-1.5">
         {items.map((h, i) => (
-          <li key={i} className="flex gap-2 text-[16px] leading-snug">
+          <li key={i} className="flex gap-2 text-cuerpo leading-snug">
             <span aria-hidden="true" className="text-accent">
               •
             </span>
@@ -181,41 +181,41 @@ function InformeArea({ area, informe, onGenerar, ocupado }: { area: Area; inform
     <section aria-labelledby="informe" className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 id="informe" className="font-display text-[20px] font-semibold">
+          <h2 id="informe" className="font-display text-sub font-semibold">
             Informe semanal · {nombre}
           </h2>
           {informe ? (
-            <p className="mt-0.5 text-[13px] text-muted">
+            <p className="mt-0.5 text-nota text-muted">
               {informe.actual ? 'Esta semana' : `Semana ${informe.semana.slice(-2)}`} · {fechaCorta(informe.creado)} ·{' '}
               {informe.motor === 'gemini' ? 'Analizado por Gemini' : 'Motor esencial'} · {informe.notas} {informe.notas === 1 ? 'nota' : 'notas'}
             </p>
           ) : (
-            <p className="mt-0.5 text-[13px] text-muted">Sale solo cada domingo. También puedes generarlo ahora.</p>
+            <p className="mt-0.5 text-nota text-muted">Sale solo cada domingo. También puedes generarlo ahora.</p>
           )}
         </div>
       </div>
 
       {informe && (
         <>
-          <p className="mt-3 text-[16px] leading-relaxed">{informe.resumen}</p>
+          <p className="mt-3 text-cuerpo leading-relaxed">{informe.resumen}</p>
           <Lista titulo="Hallazgos" items={informe.hallazgos} fuentes={informe.fuentes} />
           <Lista titulo="Oportunidades" items={informe.oportunidades} fuentes={informe.fuentes} />
           <Lista titulo="Riesgos y cumplimiento" items={informe.riesgos} fuentes={informe.fuentes} />
           {informe.propuestas.length > 0 && (
             <div className="mt-4">
-              <h3 className="text-[13px] font-semibold uppercase tracking-wide text-muted">Propuestas para CAENE</h3>
+              <h3 className="text-nota font-semibold uppercase tracking-wide text-muted">Propuestas para CAENE</h3>
               <ul className="mt-1.5 space-y-2">
                 {informe.propuestas.map((p, i) => (
                   <li key={i} className="rounded-xl border border-accent/30 p-3">
                     <p className="font-semibold">{p.titulo}</p>
-                    <p className="mt-0.5 text-[15px] text-muted">
+                    <p className="mt-0.5 text-cuerpo text-muted">
                       {p.detalle}
                       <Citas fuentes={p.fuentes} todas={informe.fuentes} />
                     </p>
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-[12px] text-muted">Las propuestas son sugerencias a partir de noticias públicas: valídalas con el equipo antes de actuar.</p>
+              <p className="mt-2 text-nota text-muted">Las propuestas son sugerencias a partir de noticias públicas: valídalas con el equipo antes de actuar.</p>
             </div>
           )}
         </>
@@ -239,7 +239,7 @@ function InformeArea({ area, informe, onGenerar, ocupado }: { area: Area; inform
           </>
         )}
       </div>
-      <p role="status" aria-live="polite" className="mt-2 min-h-5 text-[14px] text-muted">
+      <p role="status" aria-live="polite" className="mt-2 min-h-5 text-cuerpo text-muted">
         {aviso}
       </p>
     </section>
@@ -287,10 +287,10 @@ function Vigilancia({ datos, onCambio }: { datos: Privado; onCambio: (d: Privado
 
   return (
     <section aria-labelledby="vigilancia" className="mt-6">
-      <h2 id="vigilancia" className="font-display text-[22px] font-semibold">
+      <h2 id="vigilancia" className="font-display text-titulo font-semibold">
         Vigilancia
       </h2>
-      <p className="mt-1 text-[15px] text-muted">
+      <p className="mt-1 text-cuerpo text-muted">
         Aliados, patrocinadores, socios y competidores. La lista es privada y nunca se envía a Gemini; ntfy solo te avisa cuántas notas nuevas hay.
       </p>
       <form onSubmit={(e) => void agregar(e)} className="mt-3 flex flex-wrap gap-2">
@@ -305,7 +305,7 @@ function Vigilancia({ datos, onCambio }: { datos: Privado; onCambio: (d: Privado
           autoComplete="off"
           enterKeyHint="done"
           placeholder="Ej.: Cámara de Comercio de Lima"
-          className="min-h-12 min-w-0 flex-[2_1_14rem] rounded-2xl border border-white/15 bg-surface px-4 text-[17px] placeholder:text-muted/80 focus:border-accent focus:outline-none"
+          className="min-h-12 min-w-0 flex-[2_1_14rem] rounded-2xl border border-white/15 bg-surface px-4 text-sub placeholder:text-muted/80 focus:border-accent focus:outline-none"
         />
         <label htmlFor="vigilar-tipo" className="sr-only">
           Tipo de relación
@@ -314,7 +314,7 @@ function Vigilancia({ datos, onCambio }: { datos: Privado; onCambio: (d: Privado
           id="vigilar-tipo"
           value={tipo}
           onChange={(e) => setTipo(e.target.value)}
-          className="min-h-12 flex-[1_1_8rem] rounded-2xl border border-white/15 bg-surface px-3 text-[17px] focus:border-accent focus:outline-none"
+          className="min-h-12 flex-[1_1_8rem] rounded-2xl border border-white/15 bg-surface px-3 text-sub focus:border-accent focus:outline-none"
         >
           {TIPOS.map((t) => (
             <option key={t.id} value={t.id}>
@@ -326,14 +326,14 @@ function Vigilancia({ datos, onCambio }: { datos: Privado; onCambio: (d: Privado
           Vigilar
         </button>
       </form>
-      <p role="status" aria-live="polite" className="mt-2 min-h-5 text-[14px] text-muted">
+      <p role="status" aria-live="polite" className="mt-2 min-h-5 text-cuerpo text-muted">
         {mensaje}
       </p>
 
       {datos.vigilados.length > 0 && (
         <ul aria-label="Organizaciones vigiladas" className="mt-1 flex flex-wrap gap-2">
           {datos.vigilados.map((v) => (
-            <li key={v.id} className="flex min-h-11 items-center gap-1 rounded-full border border-white/15 bg-surface/80 pl-4 pr-1 text-[15px]">
+            <li key={v.id} className="flex min-h-11 items-center gap-1 rounded-full border border-white/15 bg-surface/80 pl-4 pr-1 text-cuerpo">
               <span>{v.nombre}</span>
               <span className="text-muted">
                 · {nombreTipo(v.tipo)} · {v.total}
@@ -359,7 +359,7 @@ function Vigilancia({ datos, onCambio }: { datos: Privado; onCambio: (d: Privado
           <div className="mt-3 space-y-3">
             {datos.coincidencias.map((c) => (
               <div key={c.articulo.id}>
-                <p className="mb-1.5 text-[13px] text-muted">
+                <p className="mb-1.5 text-nota text-muted">
                   {c.nueva && <span className="mr-2 rounded-full bg-accent px-2 py-0.5 font-semibold text-bg">Nueva</span>}
                   Menciona: {c.nombres.join(', ')}
                 </p>
@@ -420,14 +420,14 @@ export function Caene() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <h1 className="font-display text-[32px] font-bold leading-tight">CAENE</h1>
+        <h1 className="font-display text-cifra font-semibold leading-tight">CAENE</h1>
         <p className="mt-1 text-muted">Inteligencia por área: noticias, oportunidades, vigilancia e informes.</p>
       </header>
 
       <Link to="/argos" className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface p-4" aria-label="Abrir ARGOS">
         <span>
           <span className="block font-semibold">ARGOS</span>
-          <span className="block text-[14px] text-muted">Facturas, contratos, OC, HES, convenios y contactos por organización.</span>
+          <span className="block text-cuerpo text-muted">Facturas, contratos, OC, HES, convenios y contactos por organización.</span>
         </span>
         <span aria-hidden className="text-accent">
           ›
@@ -437,7 +437,7 @@ export function Caene() {
       <Link to="/caene/ia" className="mt-2 flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface p-4" aria-label="Abrir IA en CAENE">
         <span>
           <span className="block font-semibold">IA en CAENE</span>
-          <span className="block text-[14px] text-muted">Inventario de usos de IA con su riesgo y controles, y portafolio de iniciativas.</span>
+          <span className="block text-cuerpo text-muted">Inventario de usos de IA con su riesgo y controles, y portafolio de iniciativas.</span>
         </span>
         <span aria-hidden className="text-accent">
           ›
@@ -451,13 +451,13 @@ export function Caene() {
           </button>
         ))}
       </div>
-      <p className="mt-2 text-[14px] text-muted">{info.descripcion}</p>
+      <p className="mt-2 text-cuerpo text-muted">{info.descripcion}</p>
 
       {seccion !== 'oportunidades' && seccion !== 'normativa' && estadoPrivado === 'ok' && privado && (
         <>
           <InformeArea area={seccion} informe={privado.informes[seccion]} onGenerar={() => void generar(seccion)} ocupado={generando} />
           {avisoInforme && (
-            <p role="alert" className="mt-2 text-[14px] text-muted">
+            <p role="alert" className="mt-2 text-cuerpo text-muted">
               {avisoInforme}
             </p>
           )}
@@ -468,7 +468,7 @@ export function Caene() {
 
       {seccion !== 'normativa' && (
         <section aria-labelledby="notas-area" className="mt-5">
-          <h2 id="notas-area" className="font-display text-[22px] font-semibold">
+          <h2 id="notas-area" className="font-display text-titulo font-semibold">
             {seccion === 'oportunidades' ? 'Oportunidades abiertas' : `Noticias · ${info.nombre}`}
           </h2>
           {publico.estado === 'cargando' && <Cargando />}
@@ -486,7 +486,7 @@ export function Caene() {
               </div>
             ))}
           {seccion === 'oportunidades' && notas.length > 0 && (
-            <p className="mt-3 text-[13px] text-muted">Revisa siempre bases, plazos y requisitos en la fuente oficial antes de postular.</p>
+            <p className="mt-3 text-nota text-muted">Revisa siempre bases, plazos y requisitos en la fuente oficial antes de postular.</p>
           )}
         </section>
       )}

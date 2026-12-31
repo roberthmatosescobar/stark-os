@@ -95,33 +95,33 @@ export function Expo() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Mostrar · EXPO</p>
-        <h1 className="font-display text-[30px] font-bold leading-tight">Tu marca personal</h1>
-        <p className="mt-1 text-[15px] text-muted">Tu meta 3 del día: tu red, lo que publicas y tu camino a speaker. JARVIS redacta en tu voz; publicas tú.</p>
+        <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Mostrar · EXPO</p>
+        <h1 className="font-display text-cifra font-semibold leading-tight">Tu marca personal</h1>
+        <p className="mt-1 text-cuerpo text-muted">Tu meta 3 del día: tu red, lo que publicas y tu camino a speaker. JARVIS redacta en tu voz; publicas tú.</p>
         <div className="mt-2 flex flex-wrap gap-x-5">
-          <Link to="/explorar/ideas" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
+          <Link to="/explorar/ideas" className="inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
             Banco de ideas →
           </Link>
-          <Link to="/mostrar/laboratorio" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
+          <Link to="/mostrar/laboratorio" className="inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
             Laboratorio de casos →
           </Link>
-          <Link to="/mostrar/radar" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
+          <Link to="/mostrar/radar" className="inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
             Radar de preguntas →
           </Link>
-          <Link to="/mostrar/simulador" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
+          <Link to="/mostrar/simulador" className="inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
             Simulador de preguntas →
           </Link>
-          <Link to="/mostrar/mapa" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
+          <Link to="/mostrar/mapa" className="inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
             Mapa de autoridad →
           </Link>
-          <Link to="/mostrar/escalera" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
+          <Link to="/mostrar/escalera" className="inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
             Escalera de la IA →
           </Link>
         </div>
       </header>
 
       {error === 'sin_sesion' && (
-        <p className="mt-3 rounded-2xl border border-white/10 bg-surface p-4 text-[15px]">
+        <p className="mt-3 rounded-2xl border border-white/10 bg-surface p-4 text-cuerpo">
           EXPO es privado.{' '}
           <Link to="/perfil" className="text-accent underline">
             Entra con tu passkey
@@ -129,9 +129,9 @@ export function Expo() {
           .
         </p>
       )}
-      {error && error !== 'sin_sesion' && <p className="mt-3 rounded-2xl border border-red-400/30 bg-surface p-4 text-[15px]">{error}</p>}
+      {error && error !== 'sin_sesion' && <p className="mt-3 rounded-2xl border border-red-400/30 bg-surface p-4 text-cuerpo">{error}</p>}
       {!datos && !error && (
-        <p role="status" className="mt-8 text-center text-[15px] text-muted">
+        <p role="status" className="mt-8 text-center text-cuerpo text-muted">
           Cargando…
         </p>
       )}
@@ -150,7 +150,7 @@ export function Expo() {
                   ref={(el) => {
                     if (vista === v.id && el) el.parentElement?.scrollTo({ left: el.offsetLeft - 8, behavior: 'smooth' });
                   }}
-                  className={`min-h-11 shrink-0 rounded-xl px-3 text-[13px] font-semibold ${vista === v.id ? 'bg-accent text-bg' : 'text-ink/85 hover:bg-white/5'}`}
+                  className={`min-h-11 shrink-0 rounded-xl px-3 text-nota font-semibold ${vista === v.id ? 'bg-accent text-bg' : 'text-ink/85 hover:bg-white/5'}`}
                 >
                   {v.nombre}
                 </button>
@@ -158,7 +158,7 @@ export function Expo() {
             </div>
           </nav>
           {aviso && (
-            <p role="status" className="mt-3 rounded-xl border border-white/10 bg-surface px-4 py-3 text-[15px]">
+            <p role="status" className="mt-3 rounded-xl border border-white/10 bg-surface px-4 py-3 text-cuerpo">
               {aviso}
             </p>
           )}
@@ -214,11 +214,11 @@ function Metas({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: Hacer; ocu
             if (await hacer(() => api.post('/api/private/expo/registro', { metrica: 'contactos', valor: Number(valor) }), 'Avance guardado.')) setValor('');
           }}
         >
-          <label className="block text-[15px]">
+          <label className="block text-cuerpo">
             ¿Cuántos contactos tienes hoy?
             <input className={campo} inputMode="numeric" pattern="[0-9]*" value={valor} onChange={(e) => setValor(e.target.value.replace(/\D/g, ''))} placeholder={actual != null ? nf.format(actual) : 'Ej. 850'} />
           </label>
-          <p className="mt-1 text-[13px] text-muted">Míralo en tu perfil de LinkedIn (Red → Contactos). Con dos registros separados por unos días, EXPO calcula tu ritmo real.</p>
+          <p className="mt-1 text-nota text-muted">Míralo en tu perfil de LinkedIn (Red → Contactos). Con dos registros separados por unos días, EXPO calcula tu ritmo real.</p>
           <button type="submit" className={`${botonFuerte} mt-3`} disabled={ocupado || !valor}>
             Guardar avance
           </button>
@@ -226,27 +226,27 @@ function Metas({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: Hacer; ocu
       </Seccion>
       <Seccion titulo="Tus metas">
         <NuevaMeta hacer={hacer} ocupado={ocupado} />
-        {datos.metas.length === 0 && <p className={`${tarjeta} text-[15px] text-muted`}>Aún no tienes metas: agrega la primera arriba.</p>}
+        {datos.metas.length === 0 && <p className={`${tarjeta} text-cuerpo text-muted`}>Aún no tienes metas: agrega la primera arriba.</p>}
         <div className="space-y-2.5">
           {datos.metas.map((m) => {
             const pct = m.actual != null ? Math.min(100, Math.round((m.actual / m.objetivo) * 100)) : 0;
             return (
               <article key={m.id} className={tarjeta}>
                 <div className="flex items-baseline justify-between gap-2">
-                  <h3 className="font-display text-[20px] font-semibold">{nf.format(m.objetivo)} contactos</h3>
-                  <span className="text-[14px] text-muted">al {fechaCorta(m.fecha)}</span>
+                  <h3 className="font-display text-sub font-semibold">{nf.format(m.objetivo)} contactos</h3>
+                  <span className="text-cuerpo text-muted">al {fechaCorta(m.fecha)}</span>
                 </div>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Avance hacia ${m.objetivo}`}>
                   <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-2">
-                  <p className={`text-[14px] font-semibold ${ESTADO_META[m.estado].color}`}>{ESTADO_META[m.estado].texto}</p>
-                  <button type="button" className="text-[13px] text-muted underline" onClick={() => hacer(() => api.del(`/api/private/expo/meta/${m.id}`), 'Meta quitada.')}>
+                  <p className={`text-cuerpo font-semibold ${ESTADO_META[m.estado].color}`}>{ESTADO_META[m.estado].texto}</p>
+                  <button type="button" className="text-nota text-muted underline" onClick={() => hacer(() => api.del(`/api/private/expo/meta/${m.id}`), 'Meta quitada.')}>
                     Quitar
                   </button>
                 </div>
                 {m.actual != null && (
-                  <p className="mt-1 text-[14px] text-muted">
+                  <p className="mt-1 text-cuerpo text-muted">
                     Tienes {nf.format(m.actual)} ({pct} %). Te faltan {nf.format(m.falta ?? 0)} en {m.dias} días: unos {nf.format(m.por_semana ?? 0)} por semana
                     {m.ritmo_semanal != null ? `; tu ritmo real es de ${nf.format(m.ritmo_semanal)} por semana` : ''}.
                   </p>
@@ -258,7 +258,7 @@ function Metas({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: Hacer; ocu
       </Seccion>
       {datos.registros.length > 0 && (
         <Seccion titulo="Tus registros">
-          <ul className={`${tarjeta} divide-y divide-white/5 text-[15px]`}>
+          <ul className={`${tarjeta} divide-y divide-white/5 text-cuerpo`}>
             {datos.registros.slice(0, 10).map((r, i) => (
               <li key={i} className="flex justify-between py-2">
                 <span>{fechaCorta(r.fecha)}</span>
@@ -278,7 +278,7 @@ function NuevaMeta({ hacer, ocupado }: { hacer: Hacer; ocupado: boolean }) {
   const [fecha, setFecha] = useState('');
   if (!abierta)
     return (
-      <button type="button" className="mb-2.5 text-[14px] font-semibold text-accent" onClick={() => setAbierta(true)}>
+      <button type="button" className="mb-2.5 text-cuerpo font-semibold text-accent" onClick={() => setAbierta(true)}>
         + Nueva meta de contactos
       </button>
     );
@@ -294,11 +294,11 @@ function NuevaMeta({ hacer, ocupado }: { hacer: Hacer; ocupado: boolean }) {
         }
       }}
     >
-      <label className="block text-[14px]">
+      <label className="block text-cuerpo">
         Contactos
         <input className={campo} inputMode="numeric" value={objetivo} onChange={(e) => setObjetivo(e.target.value.replace(/\D/g, ''))} placeholder="Ej. 1200" />
       </label>
-      <label className="block text-[14px]">
+      <label className="block text-cuerpo">
         Para el
         <input type="date" className={campo} value={fecha} onChange={(e) => setFecha(e.target.value)} />
       </label>
@@ -322,14 +322,14 @@ function Calendario({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: Hacer
       <Seccion
         titulo="Lo que viene"
         extra={
-          <button type="button" className="text-[14px] font-semibold text-accent" onClick={() => setNueva((v) => !v)}>
+          <button type="button" className="text-cuerpo font-semibold text-accent" onClick={() => setNueva((v) => !v)}>
             {nueva ? 'Cerrar' : '+ Nueva pieza'}
           </button>
         }
       >
         {nueva && <NuevaPieza datos={datos} hacer={hacer} ocupado={ocupado} cerrar={() => setNueva(false)} />}
-        <p className="mb-2.5 text-[14px] text-muted">Dos piezas por semana: el lunes «La señal de la semana» (una sola señal de IA traducida en una decisión para la gerencia peruana) y el jueves «Criterio» desde tu banco de historias. Además, el «Libro del mes» (primer lunes) y tu newsletter (último martes). Publica de martes a jueves entre las 8 y las 11 si puedes.</p>
-        {vencidas.length > 0 && <p className="mb-2 text-[14px] font-semibold text-amber-300">Pendientes de fechas pasadas: {vencidas.length}</p>}
+        <p className="mb-2.5 text-cuerpo text-muted">Dos piezas por semana: el lunes «La señal de la semana» (una sola señal de IA traducida en una decisión para la gerencia peruana) y el jueves «Criterio» desde tu banco de historias. Además, el «Libro del mes» (primer lunes) y tu newsletter (último martes). Publica de martes a jueves entre las 8 y las 11 si puedes.</p>
+        {vencidas.length > 0 && <p className="mb-2 text-cuerpo font-semibold text-amber-300">Pendientes de fechas pasadas: {vencidas.length}</p>}
         <div className="space-y-2.5">
           {[...vencidas, ...enCurso].slice(0, 14).map((p) => (
             <TarjetaPieza key={p.id} pieza={p} datos={datos} hacer={hacer} ocupado={ocupado} />
@@ -340,7 +340,7 @@ function Calendario({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: Hacer
         <Seccion
           titulo="Publicadas y descartadas"
           extra={
-            <button type="button" className="text-[14px] font-semibold text-accent" onClick={() => setVerPasadas((v) => !v)}>
+            <button type="button" className="text-cuerpo font-semibold text-accent" onClick={() => setVerPasadas((v) => !v)}>
               {verPasadas ? 'Ocultar' : `Ver (${hechas.length})`}
             </button>
           }
@@ -395,7 +395,7 @@ function NuevaPieza({ datos, hacer, ocupado, cerrar }: { datos: EstadoExpo; hace
         if (ok) cerrar();
       }}
     >
-      <label className="block text-[15px]">
+      <label className="block text-cuerpo">
         Tipo
         <select className={campo} value={tipo} onChange={(e) => setTipo(e.target.value as TipoPieza)}>
           {(Object.keys(TIPOS) as TipoPieza[])
@@ -407,7 +407,7 @@ function NuevaPieza({ datos, hacer, ocupado, cerrar }: { datos: EstadoExpo; hace
             ))}
         </select>
       </label>
-      <label className="mt-3 block text-[15px]">
+      <label className="mt-3 block text-cuerpo">
         Nace de (opcional)
         <select className={campo} value={origen} onChange={(e) => setOrigen(e.target.value)}>
           <option value="">Solo mi comentario</option>
@@ -441,12 +441,12 @@ function NuevaPieza({ datos, hacer, ocupado, cerrar }: { datos: EstadoExpo; hace
           )}
         </select>
       </label>
-      <label className="mt-3 block text-[15px]">
+      <label className="mt-3 block text-cuerpo">
         Título {oTipo ? '(opcional)' : ''}
         <input className={campo} value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="De qué trata" />
       </label>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <label className="block text-[15px]">
+        <label className="block text-cuerpo">
           Fecha
           <input type="date" className={campo} value={fecha} onChange={(e) => setFecha(e.target.value)} />
         </label>
@@ -489,17 +489,17 @@ function TarjetaPieza({ pieza, datos, hacer, ocupado }: { pieza: Pieza; datos: E
   return (
     <article className={`${tarjeta} ${vencida ? 'border-amber-300/30' : ''}`}>
       <button type="button" className="block w-full text-left" aria-expanded={abierta} onClick={() => setAbierta((v) => !v)}>
-        <div className="flex flex-wrap items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.12em]">
+        <div className="flex flex-wrap items-center gap-2 text-nota font-semibold uppercase tracking-[0.12em]">
           <span className="text-accent">{TIPOS[pieza.tipo]}</span>
           <span className="text-muted">· {fechaCorta(pieza.fecha)}</span>
           <span className={pieza.estado === 'publicado' ? 'text-emerald-300' : 'text-muted'}>· {ESTADOS_PIEZA[pieza.estado]}</span>
         </div>
-        <h3 className="mt-1 font-display text-[18px] font-semibold leading-snug">{pieza.titulo}</h3>
+        <h3 className="mt-1 font-display text-sub font-semibold leading-snug">{pieza.titulo}</h3>
       </button>
       {abierta && (
         <div className="mt-3">
           {pieza.tipo === 'libro_mes' && (
-            <label className="block text-[15px]">
+            <label className="block text-cuerpo">
               Libro de Chronos
               <select className={campo} value={libro} onChange={(e) => setLibro(e.target.value)}>
                 <option value="">El que estás leyendo (automático)</option>
@@ -512,7 +512,7 @@ function TarjetaPieza({ pieza, datos, hacer, ocupado }: { pieza: Pieza; datos: E
             </label>
           )}
           <ExtrasPieza pieza={pieza} datos={datos} hacer={hacer} ocupado={ocupado} />
-          <label className="mt-3 block text-[15px]">
+          <label className="mt-3 block text-cuerpo">
             Tu comentario (el corazón del post)
             <textarea className={`${campo} min-h-24`} value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Qué opinas tú, qué viste en tu trabajo, a quién le sirve" />
           </label>
@@ -533,11 +533,11 @@ function TarjetaPieza({ pieza, datos, hacer, ocupado }: { pieza: Pieza; datos: E
           </div>
           {(pieza.borrador || borrador) && (
             <>
-              <label className="mt-4 block text-[15px]">
+              <label className="mt-4 block text-cuerpo">
                 Borrador
-                <textarea className={`${campo} min-h-64 text-[15px] leading-relaxed`} value={borrador} onChange={(e) => setBorrador(e.target.value)} />
+                <textarea className={`${campo} min-h-64 text-cuerpo leading-relaxed`} value={borrador} onChange={(e) => setBorrador(e.target.value)} />
               </label>
-              <p className="mt-1 text-[13px] text-muted">{borrador.trim().split(/\s+/).filter(Boolean).length} palabras</p>
+              <p className="mt-1 text-nota text-muted">{borrador.trim().split(/\s+/).filter(Boolean).length} palabras</p>
               <RevisionPieza pieza={pieza} hacer={hacer} ocupado={ocupado} />
               <div className="mt-2 flex flex-wrap gap-2">
                 {borrador !== (pieza.borrador ?? '') && (
@@ -561,7 +561,7 @@ function TarjetaPieza({ pieza, datos, hacer, ocupado }: { pieza: Pieza; datos: E
           )}
           {pieza.estado !== 'publicado' ? (
             <div className="mt-4 border-t border-white/10 pt-3">
-              <label className="block text-[15px]">
+              <label className="block text-cuerpo">
                 Enlace de la publicación (cuando ya esté en LinkedIn)
                 <input className={campo} value={enlace} onChange={(e) => setEnlace(e.target.value)} placeholder="https://www.linkedin.com/posts/…" />
               </label>
@@ -580,7 +580,7 @@ function TarjetaPieza({ pieza, datos, hacer, ocupado }: { pieza: Pieza; datos: E
               </div>
             </div>
           ) : (
-            <div className="mt-3 text-[14px] text-muted">
+            <div className="mt-3 text-cuerpo text-muted">
               {pieza.enlace && (
                 <a className="text-accent underline" href={pieza.enlace} target="_blank" rel="noreferrer">
                   Ver publicación
@@ -603,7 +603,7 @@ function Escenario({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: Hacer;
     <>
       <Escalera datos={datos} />
       <Seccion titulo="Tus charlas">
-        {datos.charlas.length === 0 && <p className={`${tarjeta} mb-2.5 text-[15px] text-muted`}>Agrega tu primera charla abajo.</p>}
+        {datos.charlas.length === 0 && <p className={`${tarjeta} mb-2.5 text-cuerpo text-muted`}>Agrega tu primera charla abajo.</p>}
         <div className="space-y-2.5">
           {datos.charlas.map((c) => (
             <TarjetaCharla key={c.id} charla={c} datos={datos} hacer={hacer} ocupado={ocupado} />
@@ -643,28 +643,28 @@ function TarjetaCharla({ charla, datos, hacer, ocupado }: { charla: Charla; dato
   return (
     <article className={tarjeta}>
       <button type="button" className="block w-full text-left" aria-expanded={abierta} onClick={() => setAbierta((v) => !v)}>
-        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
+        <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
           {ESTADOS_CHARLA[charla.estado]} · {charla.duracion} min · {ensayos.length} ensayo{ensayos.length === 1 ? '' : 's'}
         </p>
-        <h3 className="mt-1 font-display text-[20px] font-semibold leading-snug">{charla.titulo}</h3>
+        <h3 className="mt-1 font-display text-sub font-semibold leading-snug">{charla.titulo}</h3>
       </button>
       {abierta && (
         <div className="mt-3">
-          <label className="block text-[15px]">
+          <label className="block text-cuerpo">
             Objetivo (qué quieres que el público piense o haga después)
             <textarea className={`${campo} min-h-20`} value={f.objetivo} onChange={(e) => setF({ ...f, objetivo: e.target.value })} />
           </label>
           <div className="mt-3 grid grid-cols-[1fr_7rem] gap-2">
-            <label className="block text-[15px]">
+            <label className="block text-cuerpo">
               Público
               <input className={campo} value={f.publico} onChange={(e) => setF({ ...f, publico: e.target.value })} />
             </label>
-            <label className="block text-[15px]">
+            <label className="block text-cuerpo">
               Minutos
               <input className={campo} inputMode="numeric" value={String(f.duracion)} onChange={(e) => setF({ ...f, duracion: Number(e.target.value.replace(/\D/g, '')) || 0 })} />
             </label>
           </div>
-          <label className="mt-3 block text-[15px]">
+          <label className="mt-3 block text-cuerpo">
             Etapa
             <select className={campo} value={f.estado} onChange={(e) => setF({ ...f, estado: e.target.value as EstadoCharla })}>
               {(Object.keys(ESTADOS_CHARLA) as EstadoCharla[]).map((k) => (
@@ -693,14 +693,14 @@ function TarjetaCharla({ charla, datos, hacer, ocupado }: { charla: Charla; dato
             </button>
           </div>
           {(f.estructura ?? '') !== '' && (
-            <label className="mt-4 block text-[15px]">
+            <label className="mt-4 block text-cuerpo">
               Estructura
-              <textarea className={`${campo} min-h-56 text-[15px] leading-relaxed`} value={f.estructura ?? ''} onChange={(e) => setF({ ...f, estructura: e.target.value })} />
+              <textarea className={`${campo} min-h-56 text-cuerpo leading-relaxed`} value={f.estructura ?? ''} onChange={(e) => setF({ ...f, estructura: e.target.value })} />
             </label>
           )}
-          <label className="mt-4 block text-[15px]">
+          <label className="mt-4 block text-cuerpo">
             Tu guion (escríbelo con tus palabras)
-            <textarea className={`${campo} min-h-56 text-[15px] leading-relaxed`} value={f.guion ?? ''} onChange={(e) => setF({ ...f, guion: e.target.value })} placeholder="Apertura, historias, datos, cierre…" />
+            <textarea className={`${campo} min-h-56 text-cuerpo leading-relaxed`} value={f.guion ?? ''} onChange={(e) => setF({ ...f, guion: e.target.value })} placeholder="Apertura, historias, datos, cierre…" />
           </label>
           {cambiado && (
             <button type="button" className={`${botonFuerte} mt-2`} disabled={ocupado} onClick={() => hacer(() => api.request(url, 'PATCH', f), 'Charla guardada.')}>
@@ -710,8 +710,8 @@ function TarjetaCharla({ charla, datos, hacer, ocupado }: { charla: Charla; dato
 
           <VersionesCharla charla={charla} hacer={hacer} ocupado={ocupado} />
           <div className="mt-5 border-t border-white/10 pt-3">
-            <h4 className="text-[15px] font-semibold">Ensayos</h4>
-            <p className="mt-1 text-[14px] text-muted">
+            <h4 className="text-cuerpo font-semibold">Ensayos</h4>
+            <p className="mt-1 text-cuerpo text-muted">
               Grábate en el{' '}
               <Link to="/explorar/executive/laboratorio" className="text-accent underline">
                 Laboratorio de voz
@@ -744,14 +744,14 @@ function TarjetaCharla({ charla, datos, hacer, ocupado }: { charla: Charla; dato
               </button>
             </form>
             {ensayos.length > 0 && (
-              <ul className="mt-2 divide-y divide-white/5 text-[14px]">
+              <ul className="mt-2 divide-y divide-white/5 text-cuerpo">
                 {ensayos.slice(0, 8).map((e) => (
                   <li key={e.id} className="flex justify-between gap-2 py-2">
                     <span>
                       {fechaCorta(e.fecha)} · {e.minutos} min{e.nota ? ` · ${e.nota}/5` : ''}
                       {e.aprendizaje ? <span className="block text-muted">{e.aprendizaje}</span> : null}
                     </span>
-                    <button type="button" className="text-[13px] text-muted underline" onClick={() => hacer(() => api.del(`/api/private/expo/ensayo/${e.id}`))}>
+                    <button type="button" className="text-nota text-muted underline" onClick={() => hacer(() => api.del(`/api/private/expo/ensayo/${e.id}`))}>
                       Quitar
                     </button>
                   </li>
@@ -770,7 +770,7 @@ function Escenarios({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: Hacer
   const [nuevo, setNuevo] = useState({ organizacion: '', tipo: 'evento' as TipoEvento });
   return (
     <>
-      <p className="mb-2.5 text-[14px] text-muted">Gremios, universidades y eventos donde podrías dar tu charla. Avanza cada uno de etapa y anota el próximo paso.</p>
+      <p className="mb-2.5 text-cuerpo text-muted">Gremios, universidades y eventos donde podrías dar tu charla. Avanza cada uno de etapa y anota el próximo paso.</p>
       <div className="space-y-2">
         {datos.eventos.map((e) => (
           <TarjetaEvento key={e.id} evento={e} hacer={hacer} ocupado={ocupado} />
@@ -808,17 +808,17 @@ function TarjetaEvento({ evento, hacer, ocupado }: { evento: Evento; hacer: Hace
     <article className={tarjeta}>
       <button type="button" className="flex w-full items-center justify-between gap-2 text-left" aria-expanded={abierto} onClick={() => setAbierto((v) => !v)}>
         <span>
-          <span className="block text-[16px] font-semibold">{evento.organizacion}</span>
-          <span className="text-[13px] text-muted">
+          <span className="block text-cuerpo font-semibold">{evento.organizacion}</span>
+          <span className="text-nota text-muted">
             {TIPOS_EVENTO[evento.tipo]}
             {evento.fecha ? ` · ${fechaCorta(evento.fecha)}` : ''}
           </span>
         </span>
-        <span className={`text-[13px] font-semibold ${evento.estado === 'aceptado' || evento.estado === 'dictado' ? 'text-emerald-300' : 'text-accent'}`}>{ESTADOS_EVENTO[evento.estado]}</span>
+        <span className={`text-nota font-semibold ${evento.estado === 'aceptado' || evento.estado === 'dictado' ? 'text-emerald-300' : 'text-accent'}`}>{ESTADOS_EVENTO[evento.estado]}</span>
       </button>
       {abierto && (
         <div className="mt-3">
-          <label className="block text-[15px]">
+          <label className="block text-cuerpo">
             Etapa
             <select className={campo} value={f.estado} onChange={(e) => setF({ ...f, estado: e.target.value as EstadoEvento })}>
               {(Object.keys(ESTADOS_EVENTO) as EstadoEvento[]).map((k) => (
@@ -828,15 +828,15 @@ function TarjetaEvento({ evento, hacer, ocupado }: { evento: Evento; hacer: Hace
               ))}
             </select>
           </label>
-          <label className="mt-3 block text-[15px]">
+          <label className="mt-3 block text-cuerpo">
             Contacto
             <input className={campo} value={f.contacto} onChange={(e) => setF({ ...f, contacto: e.target.value })} placeholder="Nombre y cargo de quien organiza" />
           </label>
-          <label className="mt-3 block text-[15px]">
+          <label className="mt-3 block text-cuerpo">
             Fecha (evento o próximo paso)
             <input type="date" className={campo} value={f.fecha ?? ''} onChange={(e) => setF({ ...f, fecha: e.target.value || null })} />
           </label>
-          <label className="mt-3 block text-[15px]">
+          <label className="mt-3 block text-cuerpo">
             Notas
             <textarea className={`${campo} min-h-20`} value={f.nota} onChange={(e) => setF({ ...f, nota: e.target.value })} />
           </label>
@@ -872,18 +872,18 @@ function ResultadosVista({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: 
             ['Visitas al perfil', nf.format(r.visitas_perfil)],
           ].map(([k, v]) => (
             <div key={k} className={tarjeta}>
-              <p className="text-[13px] text-muted">{k}</p>
-              <p className="mt-1 font-display text-[24px] font-semibold">{v}</p>
+              <p className="text-nota text-muted">{k}</p>
+              <p className="mt-1 font-display text-titulo font-semibold">{v}</p>
             </div>
           ))}
         </div>
-        <p className="mt-2 text-[13px] text-muted">
+        <p className="mt-2 text-nota text-muted">
           Interacción = (reacciones + comentarios + compartidos + guardados + envíos) ÷ impresiones. Guardados y envíos pesan más que las reacciones. Solo cuenta lo que anotaste ({r.medidas} de {r.publicaciones} publicaciones).
         </p>
       </Seccion>
       {r.por_tipo.length > 0 && (
         <Seccion titulo="Qué funciona mejor">
-          <ul className={`${tarjeta} divide-y divide-white/5 text-[15px]`}>
+          <ul className={`${tarjeta} divide-y divide-white/5 text-cuerpo`}>
             {r.por_tipo.map((x) => (
               <li key={x.tipo} className="flex justify-between gap-2 py-2">
                 <span>
@@ -897,7 +897,7 @@ function ResultadosVista({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: 
             ))}
           </ul>
           {r.mejores.length > 0 && (
-            <ol className="mt-2.5 space-y-1.5 text-[15px]">
+            <ol className="mt-2.5 space-y-1.5 text-cuerpo">
               {r.mejores.map((m, i) => (
                 <li key={m.id} className={tarjeta}>
                   <span className="text-accent">#{i + 1}</span> {m.titulo} <span className="text-muted">· {m.interaccion} % de interacción</span>
@@ -908,9 +908,9 @@ function ResultadosVista({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: 
         </Seccion>
       )}
       <Seccion titulo={sinMedir.length ? `Por anotar (${sinMedir.length})` : 'Tus publicaciones'}>
-        <p className="mb-2.5 text-[14px] text-muted">Abre cada publicación en LinkedIn (Ver estadísticas) entre 2 y 7 días después de publicarla y copia aquí sus cifras. Te aviso a los 2 días.</p>
+        <p className="mb-2.5 text-cuerpo text-muted">Abre cada publicación en LinkedIn (Ver estadísticas) entre 2 y 7 días después de publicarla y copia aquí sus cifras. Te aviso a los 2 días.</p>
         <div className="space-y-2.5">
-          {publicadas.length === 0 && <p className={`${tarjeta} text-[15px] text-muted`}>Cuando marques una pieza como publicada, aparecerá aquí.</p>}
+          {publicadas.length === 0 && <p className={`${tarjeta} text-cuerpo text-muted`}>Cuando marques una pieza como publicada, aparecerá aquí.</p>}
           {[...sinMedir, ...publicadas.filter((p) => p.medido)].slice(0, 30).map((p) => (
             <FormResultado key={p.id} pieza={p} hacer={hacer} ocupado={ocupado} />
           ))}
@@ -937,11 +937,11 @@ function FormResultado({ pieza, hacer, ocupado }: { pieza: Pieza; hacer: Hacer; 
   return (
     <article className={tarjeta}>
       <button type="button" className="block w-full text-left" aria-expanded={abierto} onClick={() => setAbierto((x) => !x)}>
-        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
+        <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
           {TIPOS[pieza.tipo]} · {fechaCorta(pieza.publicado ?? pieza.fecha)}
           {pieza.medido ? ` · ${pieza.impresiones != null ? nf.format(pieza.impresiones) : '—'} imp.` : ' · sin anotar'}
         </p>
-        <h3 className="mt-1 text-[16px] font-semibold leading-snug">{pieza.titulo}</h3>
+        <h3 className="mt-1 text-cuerpo font-semibold leading-snug">{pieza.titulo}</h3>
       </button>
       {abierto && (
         <form
@@ -953,7 +953,7 @@ function FormResultado({ pieza, hacer, ocupado }: { pieza: Pieza; hacer: Hacer; 
           }}
         >
           {CAMPOS_RES.map(([k, nombre]) => (
-            <label key={k} className="block text-[14px]">
+            <label key={k} className="block text-cuerpo">
               {nombre}
               <input className={campo} inputMode="numeric" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value.replace(/\D/g, '') })} />
             </label>
@@ -964,7 +964,7 @@ function FormResultado({ pieza, hacer, ocupado }: { pieza: Pieza; hacer: Hacer; 
         </form>
       )}
       {pieza.enlace && (
-        <a className="mt-2 inline-block text-[14px] text-accent underline" href={pieza.enlace} target="_blank" rel="noreferrer">
+        <a className="mt-2 inline-block text-cuerpo text-accent underline" href={pieza.enlace} target="_blank" rel="noreferrer">
           Abrir en LinkedIn
         </a>
       )}

@@ -51,15 +51,15 @@ function Rubrica({ valor, cambiar }: { valor: Partial<Record<Criterio, number>>;
   const total = CRITERIOS.every((c) => valor[c.id]) ? CRITERIOS.reduce((a, c) => a + (valor[c.id] ?? 0), 0) : null;
   return (
     <fieldset className="mt-4">
-      <legend className="flex w-full items-baseline justify-between text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">
+      <legend className="flex w-full items-baseline justify-between text-nota font-semibold uppercase tracking-[0.12em] text-muted">
         <span>Tu evaluación · rúbrica</span>
         <span className="normal-case tracking-normal">{total === null ? 'Completa los 6 criterios' : `Total: ${total} de 18`}</span>
       </legend>
       <div className="mt-2 grid gap-2">
         {CRITERIOS.map((c) => (
           <div key={c.id} className="rounded-xl border border-white/10 bg-bg/40 p-3">
-            <p className="text-[15px] font-semibold">{c.nombre}</p>
-            <p className="text-[13px] text-muted">{c.pregunta}</p>
+            <p className="text-cuerpo font-semibold">{c.nombre}</p>
+            <p className="text-nota text-muted">{c.pregunta}</p>
             <div className="mt-2 grid grid-cols-3 gap-1.5" role="group" aria-label={c.nombre}>
               {NIVELES.map((n, i) => {
                 const v = i + 1;
@@ -70,7 +70,7 @@ function Rubrica({ valor, cambiar }: { valor: Partial<Record<Criterio, number>>;
                     type="button"
                     aria-pressed={activo}
                     onClick={() => cambiar({ ...valor, [c.id]: activo ? undefined : v })}
-                    className={`min-h-10 rounded-lg border text-[13px] font-medium ${activo ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}
+                    className={`min-h-10 rounded-lg border text-nota font-medium ${activo ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}
                   >
                     {v} · {n}
                   </button>
@@ -168,11 +168,11 @@ export function LabIA() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <Link to={volver} className="text-[14px] text-accent">
+        <Link to={volver} className="text-cuerpo text-accent">
           ← {clase ?? 'STARK Academy'}
         </Link>
-        <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">Laboratorio de IA</h1>
-        <p className="mt-1 text-[15px] text-muted">
+        <h1 className="mt-2 font-display text-cifra font-semibold leading-tight">Laboratorio de IA</h1>
+        <p className="mt-1 text-cuerpo text-muted">
           Trabajas en tus suscripciones de ChatGPT, Claude y Gemini. Aquí guardas el prompt, la respuesta y tu evaluación para ver cómo mejoras.
         </p>
       </header>
@@ -195,15 +195,15 @@ export function LabIA() {
       {estado === 'ok' && (
         <>
           <section aria-label="Nueva práctica" className="mt-3 rounded-2xl border border-white/10 bg-card/70 p-4">
-            <h2 className="font-display text-[20px] font-semibold">Nueva práctica</h2>
+            <h2 className="font-display text-sub font-semibold">Nueva práctica</h2>
             {clase && (
-              <p className="mt-1 text-[13px] text-muted">
+              <p className="mt-1 text-nota text-muted">
                 Ejercicio de {clase}: {nombreEjercicio(ejercicioInicial || 'libre')}
               </p>
             )}
             {clase && /^(SEA|SAI)-\d{3}$/.test(clase) && ejercicioInicial && <ConsignaEjercicio clase={clase} ejercicio={ejercicioInicial} marcador="Practicar" />}
 
-            <p className="mt-3 text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Modelo</p>
+            <p className="mt-3 text-nota font-semibold uppercase tracking-[0.12em] text-muted">Modelo</p>
             <div className="mt-1.5 grid grid-cols-4 gap-1.5" role="group" aria-label="Modelo">
               {MODELOS.map((m) => (
                 <button
@@ -211,7 +211,7 @@ export function LabIA() {
                   type="button"
                   aria-pressed={modelo === m.id}
                   onClick={() => setModelo(m.id)}
-                  className={`min-h-11 rounded-xl border text-[14px] font-semibold ${modelo === m.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}
+                  className={`min-h-11 rounded-xl border text-cuerpo font-semibold ${modelo === m.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}
                 >
                   {m.nombre}
                 </button>
@@ -220,61 +220,61 @@ export function LabIA() {
 
             {!clase && (
               <label className="mt-3 block">
-                <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Ejercicio (opcional)</span>
+                <span className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Ejercicio (opcional)</span>
                 <input
                   value={ejercicio}
                   maxLength={120}
                   onChange={(e) => setEjercicio(e.target.value)}
                   placeholder="Práctica libre"
-                  className="mt-1.5 min-h-11 w-full rounded-xl border border-white/10 bg-surface px-3 text-[16px] focus:border-accent focus:outline-none"
+                  className="mt-1.5 min-h-11 w-full rounded-xl border border-white/10 bg-surface px-3 text-cuerpo focus:border-accent focus:outline-none"
                 />
               </label>
             )}
 
             <label className="mt-3 block">
-              <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">1 · Tu prompt</span>
+              <span className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">1 · Tu prompt</span>
               <textarea
                 value={prompt}
                 rows={5}
                 maxLength={40000}
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder="Rol, contexto, tarea, formato y criterios de calidad."
-                className="mt-1.5 w-full resize-y rounded-xl border border-white/10 bg-surface px-3 py-2 text-[16px] placeholder:text-muted/70 focus:border-accent focus:outline-none"
+                className="mt-1.5 w-full resize-y rounded-xl border border-white/10 bg-surface px-3 py-2 text-cuerpo placeholder:text-muted/70 focus:border-accent focus:outline-none"
               />
             </label>
             <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" disabled={!prompt.trim()} onClick={() => void copiar()} className="min-h-10 rounded-full border border-white/15 px-4 text-[14px] font-semibold disabled:opacity-40">
+              <button type="button" disabled={!prompt.trim()} onClick={() => void copiar()} className="min-h-10 rounded-full border border-white/15 px-4 text-cuerpo font-semibold disabled:opacity-40">
                 Copiar prompt
               </button>
               {url && (
-                <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-4 text-[14px] font-semibold">
+                <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-4 text-cuerpo font-semibold">
                   Abrir {nombreModelo(modelo)} ↗
                 </a>
               )}
             </div>
 
             <label className="mt-4 block">
-              <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">2 · La respuesta del modelo</span>
+              <span className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">2 · La respuesta del modelo</span>
               <textarea
                 value={respuesta}
                 rows={6}
                 maxLength={40000}
                 onChange={(e) => setRespuesta(e.target.value)}
                 placeholder="Pega aquí lo que respondió."
-                className="mt-1.5 w-full resize-y rounded-xl border border-white/10 bg-surface px-3 py-2 text-[16px] placeholder:text-muted/70 focus:border-accent focus:outline-none"
+                className="mt-1.5 w-full resize-y rounded-xl border border-white/10 bg-surface px-3 py-2 text-cuerpo placeholder:text-muted/70 focus:border-accent focus:outline-none"
               />
             </label>
 
             <Rubrica valor={rubrica} cambiar={setRubrica} />
 
             <label className="mt-4 block">
-              <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">3 · Qué cambiarías en el prompt</span>
+              <span className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">3 · Qué cambiarías en el prompt</span>
               <textarea
                 value={nota}
                 rows={2}
                 maxLength={4000}
                 onChange={(e) => setNota(e.target.value)}
-                className="mt-1.5 w-full resize-y rounded-xl border border-white/10 bg-surface px-3 py-2 text-[16px] focus:border-accent focus:outline-none"
+                className="mt-1.5 w-full resize-y rounded-xl border border-white/10 bg-surface px-3 py-2 text-cuerpo focus:border-accent focus:outline-none"
               />
             </label>
 
@@ -286,11 +286,11 @@ export function LabIA() {
             >
               {guardando ? 'Guardando…' : 'Guardar práctica'}
             </button>
-            <p aria-live="polite" className="mt-2 text-[14px] text-muted">
+            <p aria-live="polite" className="mt-2 text-cuerpo text-muted">
               {aviso}
             </p>
             {error && (
-              <p role="alert" className="mt-1 text-[14px] text-[var(--arc-p3)]">
+              <p role="alert" className="mt-1 text-cuerpo text-[var(--arc-p3)]">
                 {error}
               </p>
             )}
@@ -298,8 +298,8 @@ export function LabIA() {
 
           {comparacion.length > 0 && (
             <section aria-label="Comparación por modelo" className="mt-5">
-              <h2 className="font-display text-[20px] font-semibold">Comparación en este ejercicio</h2>
-              <p className="mt-1 text-[13px] text-muted">Mejor total de cada modelo, solo con rúbricas completas. Es tu evaluación, no una medición del modelo.</p>
+              <h2 className="font-display text-sub font-semibold">Comparación en este ejercicio</h2>
+              <p className="mt-1 text-nota text-muted">Mejor total de cada modelo, solo con rúbricas completas. Es tu evaluación, no una medición del modelo.</p>
               <ul className="mt-2 grid gap-2">
                 {comparacion.map(([m, t]) => (
                   <li key={m} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-surface p-3">
@@ -316,26 +316,26 @@ export function LabIA() {
 
           <section aria-label="Mis prácticas" className="mt-6">
             <div className="flex items-baseline justify-between gap-2">
-              <h2 className="font-display text-[20px] font-semibold">Mis prácticas</h2>
+              <h2 className="font-display text-sub font-semibold">Mis prácticas</h2>
               {ejercicioInicial && (
-                <button type="button" onClick={() => setFiltro(filtro === 'ejercicio' ? 'todas' : 'ejercicio')} className="text-[14px] text-accent">
+                <button type="button" onClick={() => setFiltro(filtro === 'ejercicio' ? 'todas' : 'ejercicio')} className="text-cuerpo text-accent">
                   {filtro === 'ejercicio' ? 'Ver todas' : 'Solo este ejercicio'}
                 </button>
               )}
             </div>
-            {!visibles.length && <p className="mt-2 text-[14px] text-muted">Todavía no hay prácticas aquí.</p>}
+            {!visibles.length && <p className="mt-2 text-cuerpo text-muted">Todavía no hay prácticas aquí.</p>}
             <ul className="mt-2 grid gap-2">
               {visibles.map((p) => (
                 <li key={p.id} className="rounded-2xl border border-white/10 bg-surface p-3">
                   <button type="button" aria-expanded={abierta === p.id} onClick={() => setAbierta(abierta === p.id ? null : p.id)} className="block w-full text-left">
                     <span className="flex items-baseline justify-between gap-2">
                       <span className="font-semibold">{nombreModelo(p.modelo)}</span>
-                      <span className="text-[13px] tabular-nums text-muted">{p.total === null ? 'Sin evaluar' : `${p.total}/18`}</span>
+                      <span className="text-nota tabular-nums text-muted">{p.total === null ? 'Sin evaluar' : `${p.total}/18`}</span>
                     </span>
-                    <span className="block text-[13px] text-muted">
+                    <span className="block text-nota text-muted">
                       {[p.clase_id, nombreEjercicio(p.ejercicio), fecha(p.creado)].filter(Boolean).join(' · ')}
                     </span>
-                    <span className="mt-1 line-clamp-2 block text-[14px]">{p.prompt}</span>
+                    <span className="mt-1 line-clamp-2 block text-cuerpo">{p.prompt}</span>
                   </button>
                   {abierta === p.id && <Detalle p={p} recargar={cargar} />}
                 </li>
@@ -372,26 +372,26 @@ function Detalle({ p, recargar }: { p: Practica; recargar: () => Promise<void> }
   };
   return (
     <div className="mt-3 border-t border-white/10 pt-3">
-      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Prompt</p>
-      <p className="mt-1 whitespace-pre-wrap text-[14px]">{p.prompt}</p>
+      <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Prompt</p>
+      <p className="mt-1 whitespace-pre-wrap text-cuerpo">{p.prompt}</p>
       {p.respuesta && (
         <>
-          <p className="mt-3 text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Respuesta</p>
-          <p className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap text-[14px]">{p.respuesta}</p>
+          <p className="mt-3 text-nota font-semibold uppercase tracking-[0.12em] text-muted">Respuesta</p>
+          <p className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap text-cuerpo">{p.respuesta}</p>
         </>
       )}
       {p.nota && (
         <>
-          <p className="mt-3 text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Qué cambiarías</p>
-          <p className="mt-1 whitespace-pre-wrap text-[14px]">{p.nota}</p>
+          <p className="mt-3 text-nota font-semibold uppercase tracking-[0.12em] text-muted">Qué cambiarías</p>
+          <p className="mt-1 whitespace-pre-wrap text-cuerpo">{p.nota}</p>
         </>
       )}
       <Rubrica valor={rubrica} cambiar={(v) => void cambiar(v)} />
-      <button type="button" onClick={() => void borrar()} className="mt-3 min-h-10 rounded-full border border-white/15 px-4 text-[14px] text-[var(--arc-p3)]">
+      <button type="button" onClick={() => void borrar()} className="mt-3 min-h-10 rounded-full border border-white/15 px-4 text-cuerpo text-[var(--arc-p3)]">
         Borrar práctica
       </button>
       {error && (
-        <p role="alert" className="mt-2 text-[14px] text-[var(--arc-p3)]">
+        <p role="alert" className="mt-2 text-cuerpo text-[var(--arc-p3)]">
           {error}
         </p>
       )}

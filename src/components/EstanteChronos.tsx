@@ -8,8 +8,8 @@ export function PortadaTipografica({ libro, grande = false }: { libro: Pick<Libr
   return (
     <div className="flex h-full w-full flex-col justify-between p-2.5" style={{ background: fondo, color: tinta }} aria-hidden="true">
       <span className="block h-px w-8 opacity-60" style={{ background: tinta }} />
-      <p className={`font-display font-semibold leading-tight [overflow-wrap:break-word] hyphens-auto ${grande ? 'text-[16px]' : 'line-clamp-5 text-[13px]'}`}>{libro.titulo}</p>
-      <p className={`uppercase tracking-[0.08em] opacity-80 ${grande ? 'text-[12px]' : 'line-clamp-2 text-[9px]'}`}>{libro.autor}</p>
+      <p className={`font-display font-semibold leading-tight [overflow-wrap:break-word] hyphens-auto ${grande ? 'text-cuerpo' : 'line-clamp-5 text-nota'}`}>{libro.titulo}</p>
+      <p className={`uppercase tracking-[0.08em] opacity-80 ${grande ? 'text-nota' : 'line-clamp-2 text-[9px]'}`}>{libro.autor}</p>
     </div>
   );
 }
@@ -62,10 +62,10 @@ function LibroEstante({ libro }: { libro: Libro }) {
           >
             <Portada libro={libro} />
             {libro.estado === 'terminado' ? (
-              <span className="absolute right-1 top-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white">✓</span>
+              <span className="absolute right-1 top-1 rounded-full bg-black/70 px-1.5 py-0.5 text-micro font-semibold text-white">✓</span>
             ) : (
               pct !== null && pct > 0 && (
-                <span data-testid="pct-portada" className="absolute right-0 top-0 rounded-bl-md bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                <span data-testid="pct-portada" className="absolute right-0 top-0 rounded-bl-md bg-black/80 px-1.5 py-0.5 text-micro font-semibold text-white">
                   {pct}%
                 </span>
               )
@@ -79,18 +79,18 @@ function LibroEstante({ libro }: { libro: Libro }) {
             className="absolute inset-0 flex flex-col overflow-hidden rounded-md border border-accent/40 bg-card p-2 outline-none [backface-visibility:hidden] [-webkit-backface-visibility:hidden] [transform:rotateY(180deg)]"
           >
             <button type="button" onClick={() => setVolteado(false)} className="flex min-h-0 flex-1 flex-col text-left" aria-label={`Volver a la portada de ${libro.titulo}`}>
-              <span className="line-clamp-2 text-[11px] font-semibold leading-tight">{libro.autor}</span>
-              <span className="mt-1 text-[10px] uppercase tracking-[0.06em] text-accent">{NOMBRE_ESTADO[libro.estado]}</span>
-              {libro.area && <span className="text-[10px] text-muted">{NOMBRE_AREA[libro.area]}</span>}
+              <span className="line-clamp-2 text-micro font-semibold leading-tight">{libro.autor}</span>
+              <span className="mt-1 text-micro uppercase tracking-[0.06em] text-accent">{NOMBRE_ESTADO[libro.estado]}</span>
+              {libro.area && <span className="text-micro text-muted">{NOMBRE_AREA[libro.area]}</span>}
               {pct !== null && (
-                <span className="text-[10px] text-muted">
+                <span className="text-micro text-muted">
                   {libro.paginas_total ? `Pág. ${libro.pagina_actual}/${libro.paginas_total} · ` : ''}
                   {pct} %
                 </span>
               )}
               {libro.idea && <span className="mt-1 line-clamp-4 text-[10.5px] leading-snug">{libro.idea}</span>}
             </button>
-            <Link to={ficha} className="mt-1 flex min-h-9 items-center justify-center rounded-full bg-accent text-[12px] font-semibold text-bg">
+            <Link to={ficha} className="mt-1 flex min-h-9 items-center justify-center rounded-full bg-accent text-nota font-semibold text-bg">
               Abrir ficha
             </Link>
           </div>

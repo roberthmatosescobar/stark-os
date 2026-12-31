@@ -217,44 +217,44 @@ export function GrabadoraIngles({
         </button>
       )}
       {fase === 'grabando' && vivo && (
-        <p className="mt-2 rounded-xl bg-surface/70 p-2 text-[15px]" lang="en-GB" data-testid="ingles-subtitulos" aria-live="polite">
+        <p className="mt-2 rounded-xl bg-surface/70 p-2 text-cuerpo" lang="en-GB" data-testid="ingles-subtitulos" aria-live="polite">
           {vivo}
         </p>
       )}
       {fase === 'analizando' && (
-        <p role="status" className="py-3 text-center text-[14px] text-muted">
+        <p role="status" className="py-3 text-center text-cuerpo text-muted">
           Analizando y transcribiendo…
         </p>
       )}
       {fase === 'revisar' && nueva && (
         <div className="rounded-2xl border border-white/10 bg-surface p-3">
           <audio controls src={nueva.url} className="w-full" />
-          <p className="mt-2 text-[13px] text-muted">
+          <p className="mt-2 text-nota text-muted">
             {seg(nueva.m.duracion_ms)} · hablando {seg(nueva.m.habla_ms)} · {nueva.m.pausas} pausas
             {nueva.palabras !== null && ` · ${nueva.palabras} palabras`}
           </p>
           {nueva.texto !== null ? (
-            <p className="mt-2 text-[15px]" data-testid="ingles-transcripcion">
+            <p className="mt-2 text-cuerpo" data-testid="ingles-transcripcion">
               «{nueva.texto || '(sin palabras reconocidas)'}»
             </p>
           ) : (
-            <p className="mt-2 text-[13px] text-amber-200">{nueva.nota}</p>
+            <p className="mt-2 text-nota text-amber-200">{nueva.nota}</p>
           )}
           {esperado && nueva.texto !== null && <Diferencias esperado={esperado} dicho={nueva.texto} />}
           <RitmoHabla ritmo={nueva.ritmo} muletillas={nueva.muletillas} />
           {comparar && esperado && <EscuchaComparada id={`${actividadId}-${itemId ?? ''}-${ronda ?? ''}`} modelo={esperado} miUrl={nueva.url} />}
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => { setNueva(null); setFase('lista'); }} className="min-h-11 rounded-full border border-white/15 text-[15px]">
+            <button type="button" onClick={() => { setNueva(null); setFase('lista'); }} className="min-h-11 rounded-full border border-white/15 text-cuerpo">
               Repetir
             </button>
-            <button type="button" disabled={guardando} onClick={guardar} className="min-h-11 rounded-full bg-accent text-[15px] font-semibold text-bg disabled:opacity-60">
+            <button type="button" disabled={guardando} onClick={guardar} className="min-h-11 rounded-full bg-accent text-cuerpo font-semibold text-bg disabled:opacity-60">
               {guardando ? 'Guardando…' : guardarTexto}
             </button>
           </div>
         </div>
       )}
       {aviso && (
-        <p role="alert" className="mt-2 text-[14px] text-amber-200">
+        <p role="alert" className="mt-2 text-cuerpo text-amber-200">
           {aviso}
         </p>
       )}

@@ -53,24 +53,24 @@ const REGIONES = [
   { id: 'INT', nombre: 'Mundo' },
 ];
 
-const chip = 'min-h-11 shrink-0 rounded-full border px-4 text-[15px] font-semibold';
+const chip = 'min-h-11 shrink-0 rounded-full border px-4 text-cuerpo font-semibold';
 
 function TarjetaCaso({ c }: { c: Caso }) {
   const [aviso, setAviso] = useState('');
   return (
     <article aria-labelledby={`caso-${c.id}`} className="rounded-2xl border border-white/10 bg-surface p-5">
-      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
+      <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
         {SECTORES[c.sector] ?? SECTORES.otros} · {USOS[c.uso] ?? USOS.otros}
       </p>
-      <p className="mt-2 font-display text-[30px] font-bold leading-none text-accent" aria-label={`Resultado: ${c.cifra}`}>
+      <p className="mt-2 font-display text-cifra font-semibold leading-none text-accent" aria-label={`Resultado: ${c.cifra}`}>
         {c.cifra}
       </p>
-      {c.empresa && <p className="mt-1 text-[15px] font-semibold">{c.empresa}</p>}
-      <h3 id={`caso-${c.id}`} className="mt-2 font-display text-[18px] font-semibold leading-snug">
+      {c.empresa && <p className="mt-1 text-cuerpo font-semibold">{c.empresa}</p>}
+      <h3 id={`caso-${c.id}`} className="mt-2 font-display text-sub font-semibold leading-snug">
         {c.titulo}
       </h3>
-      {c.resultado !== c.titulo && <blockquote className="mt-2 border-l-2 border-accent/50 pl-3 text-[15px] text-ink/90">«{c.resultado}»</blockquote>}
-      <p className="mt-2 text-[14px] text-muted">
+      {c.resultado !== c.titulo && <blockquote className="mt-2 border-l-2 border-accent/50 pl-3 text-cuerpo text-ink/90">«{c.resultado}»</blockquote>}
+      <p className="mt-2 text-cuerpo text-muted">
         {c.medio} · <time dateTime={c.publicado ?? undefined}>{haceCuanto(c.publicado)}</time> · {c.region === 'PE' ? 'Perú' : c.region === 'LATAM' ? 'Latinoamérica' : 'Mundo'}
       </p>
       <div className="mt-3 grid grid-cols-2 gap-2">
@@ -78,19 +78,19 @@ function TarjetaCaso({ c }: { c: Caso }) {
           href={c.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-3 text-[15px] font-semibold text-bg"
+          className="inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-3 text-cuerpo font-semibold text-bg"
         >
           Fuente<span className="sr-only"> en {c.medio} (se abre en otra pestaña)</span>
         </a>
         <button
           type="button"
           onClick={async () => setAviso(await guardarComoIdea('caso', c.id))}
-          className="min-h-11 rounded-full border border-white/20 px-3 text-[15px] font-semibold hover:border-accent/60"
+          className="min-h-11 rounded-full border border-white/20 px-3 text-cuerpo font-semibold hover:border-accent/60"
         >
           Guardar como idea
         </button>
       </div>
-      <p role="status" aria-live="polite" className="mt-1 min-h-4 text-center text-[13px] text-accent">
+      <p role="status" aria-live="polite" className="mt-1 min-h-4 text-center text-nota text-accent">
         {aviso}
       </p>
     </article>
@@ -120,11 +120,11 @@ export function Casos() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <Link to="/inteligencia" className="text-[14px] text-accent">
+        <Link to="/inteligencia" className="text-cuerpo text-accent">
           ← Inteligencia
         </Link>
-        <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">Casos del mundo</h1>
-        <p className="mt-1 text-[15px] text-muted">
+        <h1 className="mt-2 font-display text-cifra font-semibold leading-tight">Casos del mundo</h1>
+        <p className="mt-1 text-cuerpo text-muted">
           Organizaciones que reportan un resultado medible con IA. La cifra es la que publicó el medio, sin estimaciones: ábrela antes de citarla.
         </p>
       </header>
@@ -143,12 +143,12 @@ export function Casos() {
           </button>
         ))}
       </div>
-      <label className="mt-3 block text-[14px] text-muted">
+      <label className="mt-3 block text-cuerpo text-muted">
         Sector
         <select
           value={sector}
           onChange={(e) => setSector(e.target.value)}
-          className="mt-1 block min-h-11 w-full rounded-xl border border-white/15 bg-surface px-3 text-[16px] text-ink"
+          className="mt-1 block min-h-11 w-full rounded-xl border border-white/15 bg-surface px-3 text-cuerpo text-ink"
         >
           <option value="">Todos los sectores</option>
           {Object.entries(SECTORES).map(([id, nombre]) => (
@@ -166,7 +166,7 @@ export function Casos() {
         </p>
       )}
       {estado === 'ok' && datos && datos.casos.length === 0 && (
-        <p className="mt-4 rounded-2xl border border-white/10 bg-surface p-5 text-[15px] text-muted">
+        <p className="mt-4 rounded-2xl border border-white/10 bg-surface p-5 text-cuerpo text-muted">
           Aún no hay casos con cifra verificada {region || sector ? 'con este filtro' : ''}. Cada edición revisa las fuentes y suma los que encuentra.
         </p>
       )}

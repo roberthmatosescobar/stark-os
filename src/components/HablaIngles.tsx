@@ -26,10 +26,10 @@ export function Diferencias({ esperado, dicho }: { esperado: string; dicho: stri
   const cambiadas = r.palabras.filter((p) => p.estado === 'cambiada');
   return (
     <div className="mt-2 rounded-xl bg-surface/70 p-3" data-testid="ingles-diferencias">
-      <p className="text-[13px] text-muted">
+      <p className="text-nota text-muted">
         Se reconoció el <span className={`font-semibold ${r.reconocido >= 85 ? 'text-emerald-300' : r.reconocido >= 60 ? 'text-amber-200' : 'text-red-300'}`}>{r.reconocido}%</span> de lo que debías decir
       </p>
-      <p className="mt-1 flex flex-wrap gap-x-1.5 gap-y-1 text-[16px]" lang="en-GB">
+      <p className="mt-1 flex flex-wrap gap-x-1.5 gap-y-1 text-cuerpo" lang="en-GB">
         {r.palabras.map((p, i) => (
           <span key={i} className={COLOR[p.estado]} title={p.estado === 'cambiada' ? `Se oyó «${p.dicha}»` : undefined}>
             {p.esperada ?? p.dicha}
@@ -37,7 +37,7 @@ export function Diferencias({ esperado, dicho }: { esperado: string; dicho: stri
         ))}
       </p>
       {cambiadas.length > 0 && (
-        <p className="mt-1 text-[13px] text-amber-100">
+        <p className="mt-1 text-nota text-amber-100">
           Se oyó: {cambiadas.map((p, i) => (
             <Fragment key={i}>
               {i > 0 && ', '}«{p.dicha}» en vez de «{p.esperada}»
@@ -45,7 +45,7 @@ export function Diferencias({ esperado, dicho }: { esperado: string; dicho: stri
           ))}
         </p>
       )}
-      <p className="mt-1 text-[12px] text-muted">El transcriptor no mide tu acento: si una palabra sale distinta, escúchala, repítela más clara y vuelve a grabar.</p>
+      <p className="mt-1 text-nota text-muted">El transcriptor no mide tu acento: si una palabra sale distinta, escúchala, repítela más clara y vuelve a grabar.</p>
     </div>
   );
 }
@@ -54,7 +54,7 @@ export function Diferencias({ esperado, dicho }: { esperado: string; dicho: stri
 export function RitmoHabla({ ritmo, muletillas }: { ritmo: Ritmo | null; muletillas: { total: number; detalle: Record<string, number> } | null }) {
   if (!ritmo && !muletillas?.total) return null;
   return (
-    <div className="mt-2 rounded-xl bg-surface/70 p-3 text-[14px]" data-testid="ingles-ritmo">
+    <div className="mt-2 rounded-xl bg-surface/70 p-3 text-cuerpo" data-testid="ingles-ritmo">
       {ritmo && (
         <>
           <p>
@@ -62,7 +62,7 @@ export function RitmoHabla({ ritmo, muletillas }: { ritmo: Ritmo | null; muletil
             {ritmo.entreIdeas} pausas entre ideas · <span className={ritmo.aMitad ? 'text-amber-200' : ''}>{ritmo.aMitad} a mitad de frase</span>
           </p>
           {ritmo.pausas.some((p) => !p.entreIdeas) && (
-            <p className="mt-1 text-[13px] text-muted">
+            <p className="mt-1 text-nota text-muted">
               Te detuviste después de: {ritmo.pausas.filter((p) => !p.entreIdeas).map((p) => `«${p.despues}» (${p.segundos} s)`).join(', ')}. Agrupa esas palabras en un solo bloque.
             </p>
           )}
@@ -92,7 +92,7 @@ export function EscuchaComparada({ id, modelo, miUrl }: { id: string; modelo: st
         await reproducirToma(miUrl);
         setFase('');
       }}
-      className="mt-2 min-h-11 w-full rounded-full border border-accent/50 text-[15px] text-accent"
+      className="mt-2 min-h-11 w-full rounded-full border border-accent/50 text-cuerpo text-accent"
     >
       {fase === 'modelo' ? 'Sonando el modelo…' : fase === 'yo' ? 'Sonando tu toma…' : '▶ Comparar: modelo y luego yo'}
     </button>
@@ -115,32 +115,32 @@ function Diccionario({ palabra, onCerrar }: { palabra: string; onCerrar: () => v
       <div className="max-h-[70vh] w-full overflow-y-auto rounded-t-3xl border-t border-white/10 bg-card p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]" onClick={(x) => x.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="font-display text-[24px] font-semibold" lang="en-GB">
+            <p className="font-display text-titulo font-semibold" lang="en-GB">
               {palabra}
             </p>
-            {e?.fonetica && <p className="text-[15px] text-muted">{e.fonetica}</p>}
-            {e?.es && <p className="mt-1 text-[16px]">{e.es}</p>}
+            {e?.fonetica && <p className="text-cuerpo text-muted">{e.fonetica}</p>}
+            {e?.es && <p className="mt-1 text-cuerpo">{e.es}</p>}
           </div>
           <button type="button" onClick={onCerrar} aria-label="Cerrar diccionario" className="grid h-11 w-11 place-items-center rounded-full border border-white/15">
             ✕
           </button>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => h.hablar(palabra, 0.9)} className="min-h-11 rounded-full border border-white/15 px-4 text-[15px]">
+          <button type="button" onClick={() => h.hablar(palabra, 0.9)} className="min-h-11 rounded-full border border-white/15 px-4 text-cuerpo">
             {h.cargando ? 'Cargando…' : h.hablando ? '■ Detener' : '▶ Escuchar'}
           </button>
           {e && <GuardarFrase en={palabra} es={e.es} origen="diccionario" nota={e.significados[0]?.ejemplo ? `Ejemplo: ${e.significados[0].ejemplo}` : undefined} />}
         </div>
-        {!e && !aviso && <p className="mt-3 text-[14px] text-muted">Buscando…</p>}
-        {aviso && <p role="alert" className="mt-3 text-[14px] text-amber-200">{aviso}</p>}
+        {!e && !aviso && <p className="mt-3 text-cuerpo text-muted">Buscando…</p>}
+        {aviso && <p role="alert" className="mt-3 text-cuerpo text-amber-200">{aviso}</p>}
         {e && (
           <ul className="mt-3 space-y-2">
             {e.significados.map((s, i) => (
-              <li key={i} className="text-[15px]">
-                <span className="mr-1 rounded bg-white/10 px-1.5 text-[12px] text-muted">{s.tipo}</span>
+              <li key={i} className="text-cuerpo">
+                <span className="mr-1 rounded bg-white/10 px-1.5 text-nota text-muted">{s.tipo}</span>
                 <span lang="en">{s.definicion}</span>
                 {s.ejemplo && (
-                  <span className="block text-[14px] italic text-muted" lang="en">
+                  <span className="block text-cuerpo italic text-muted" lang="en">
                     «{s.ejemplo}»
                   </span>
                 )}
@@ -148,7 +148,7 @@ function Diccionario({ palabra, onCerrar }: { palabra: string; onCerrar: () => v
             ))}
           </ul>
         )}
-        {e && <p className="mt-3 text-[11px] text-muted">Fuente: {e.fuente}. Traducción breve de JARVIS; el audio es la voz de la academia.</p>}
+        {e && <p className="mt-3 text-micro text-muted">Fuente: {e.fuente}. Traducción breve de JARVIS; el audio es la voz de la academia.</p>}
       </div>
     </div>
   );
