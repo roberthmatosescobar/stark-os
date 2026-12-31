@@ -57,6 +57,8 @@
 
 html,
 body {
+  /* El paso entre día y noche dura un segundo. */
+  transition: background-color 1s ease, color 1s ease;
   background: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);
@@ -159,11 +161,12 @@ body {
   }
 }
 
-/* Tema claro «Marfil ejecutivo»: se activa con el modo claro del iPhone.
+/* Tema claro «Marfil ejecutivo». 0.74.4: lo decide src/lib/tema.ts (data-tema en <html>): con el iPhone en modo claro,
+   de día; de noche y con el modo oscuro, Grafito y champán.
    Contraste WCAG (claro): texto 14,0–17,2:1, secundario 5,9–7,3:1, acento 7,6–9,3:1, texto sobre acento 8,3:1.
    --color-white se invierte para que los bordes y fondos translúcidos (border-white/10…) sigan viéndose. */
-@media (prefers-color-scheme: light) {
-  :root {
+@media all {
+  :root[data-tema='claro'] {
     color-scheme: light;
     --color-bg: #f5f1ea;
     --color-surface: #ffffff;

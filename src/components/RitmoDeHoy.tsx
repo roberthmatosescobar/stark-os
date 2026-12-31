@@ -99,7 +99,7 @@ export function RitmoDeHoy() {
         <p className="mt-2 text-cuerpo text-muted">{estadoDia}</p>
         <div className="mt-4 grid grid-cols-3 gap-2" aria-hidden="true">
           {r.metas.map((m) => (
-            <span key={m.tipo} className={`h-1 rounded-full ${m.hecha ? 'bg-accent' : 'bg-white/10'}`} />
+            <span key={m.tipo} className={`h-1 rounded-full ${m.hecha ? 'bg-accent shadow-[0_0_12px_rgb(var(--acento-rgb)/0.55)]' : 'bg-white/10'}`} />
           ))}
         </div>
       </section>

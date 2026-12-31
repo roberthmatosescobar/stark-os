@@ -5,9 +5,11 @@ import '@fontsource/poppins/latin-500.css';
 import '@fontsource/poppins/latin-600.css';
 import '@fontsource-variable/fraunces';
 import './theme/tokens.css';
+import { vigilarTema } from './lib/tema';
 import { App } from './App';
 import { Router } from './lib/router';
 
+vigilarTema();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Router>
