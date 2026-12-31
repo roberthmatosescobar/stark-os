@@ -89,7 +89,7 @@ export function BarraPomodoro({ uso, abrir }: { uso: UsoPomodoro; abrir: () => v
     <button
       type="button"
       onClick={abrir}
-      className="fixed bottom-[calc(var(--nav-height)+var(--safe-bottom)+24px)] left-4 right-[max(6rem,calc(50%-18rem+6rem))] z-30 mx-auto flex min-h-14 max-w-md items-center gap-3 rounded-2xl border border-white/15 bg-card/95 px-4 text-left shadow-xl backdrop-blur"
+      className="fixed bottom-[calc(var(--nav-height)+var(--safe-bottom)+24px)] left-4 right-[max(6rem,calc(50%-18rem+6rem))] z-30 mx-auto flex min-h-14 max-w-md items-center gap-4 rounded-2xl border border-white/15 bg-card/95 px-4 text-left shadow-xl backdrop-blur"
       style={{ boxShadow: `inset 4px 0 0 ${colorDe(p)}` }}
     >
       <span className="text-titulo" aria-hidden="true">
@@ -176,7 +176,7 @@ export function PantallaPomodoro({
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Pomodoro" className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-bg">
-      <div className="mx-auto flex min-h-full w-full min-w-0 max-w-xl flex-col px-5 pb-[calc(var(--safe-bottom)+24px)] pt-[calc(var(--safe-top)+12px)]">
+      <div className="mx-auto flex min-h-full w-full min-w-0 max-w-xl flex-col px-6 pb-[calc(var(--safe-bottom)+24px)] pt-[calc(var(--safe-top)+12px)]">
         <div className="flex items-center justify-between">
           <button type="button" onClick={cerrar} aria-label="Cerrar" className="grid h-11 w-11 place-items-center rounded-full text-sub text-muted hover:bg-white/5">
             ⌄
@@ -190,15 +190,15 @@ export function PantallaPomodoro({
         {ajustes && aj && <PanelAjustes aj={aj} aplicar={aplicar} cerrar={() => setAjustes(false)} />}
 
         {(p || elegidoP) && (
-          <div className="mt-3 rounded-2xl border border-white/10 bg-surface/70 px-4 py-3 text-center">
+          <div className="mt-4 rounded-2xl border border-white/10 bg-surface/70 px-4 py-4 text-center">
             <p className="text-sub font-semibold leading-snug">{tituloBloque}</p>
             {(p?.tema ?? elegidoP?.tema) && p?.tipo !== 'descanso' && (
-              <p className="mt-0.5 text-nota font-medium" style={{ color: TEMAS[(p?.tema ?? elegidoP?.tema)!].color }}>
+              <p className="mt-1 text-nota font-medium" style={{ color: TEMAS[(p?.tema ?? elegidoP?.tema)!].color }}>
                 {TEMAS[(p?.tema ?? elegidoP?.tema)!].icono} {TEMAS[(p?.tema ?? elegidoP?.tema)!].nombre}
               </p>
             )}
             {p?.serie_total && (
-              <p className="mt-0.5 text-nota text-muted">
+              <p className="mt-1 text-nota text-muted">
                 {p.tipo === 'descanso' ? `Después sigue el pomodoro ${(p.serie_n ?? 0) + 1} de ${p.serie_total}` : `Pomodoro ${p.serie_n} de ${p.serie_total}`}
               </p>
             )}
@@ -222,14 +222,14 @@ export function PantallaPomodoro({
 
         <div className="mt-auto pt-6">
           {error && (
-            <p role="alert" className="mb-3 text-center text-cuerpo text-[var(--arc-p3)]">
+            <p role="alert" className="mb-4 text-center text-cuerpo text-[var(--arc-p3)]">
               {error}
             </p>
           )}
 
           {activo && (
-            <div className="grid gap-3">
-              <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-4">
+              <div className="grid grid-cols-2 gap-4">
                 {pausado ? (
                   <>
                     <button type="button" disabled={ocupado} onClick={() => void continuar()} className={`${boton} bg-ink text-bg`}>
@@ -268,7 +268,7 @@ export function PantallaPomodoro({
           )}
 
           {!activo && terminado && (
-            <div className="grid gap-3">
+            <div className="grid gap-4">
               {terminado.tipo === 'enfoque' ? (
                 <>
                   <button type="button" disabled={ocupado} onClick={() => void hacer(() => pomodoroApi.iniciar({ tipo: 'descanso', aviso_id: terminado.aviso_id }))} className={`${boton} bg-[var(--arc-p1)] text-bg`}>
@@ -306,7 +306,7 @@ export function PantallaPomodoro({
             <div className="grid min-w-0 gap-4 [&>*]:min-w-0">
               <ElegirTarea pendientes={pendientes} elegido={elegido} setElegido={setElegido} libre={libre} setLibre={setLibre} />
               <ElegirDuracion valor={duracion} base={aj?.enfoque ?? 25} cambiar={setMinutos} />
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface px-3 py-2">
+              <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-surface px-4 py-2">
                 <div>
                   <p className="text-cuerpo font-semibold">Pomodoros seguidos</p>
                   <p className="text-nota text-muted">
@@ -362,7 +362,7 @@ function ArcoReloj({ avance, color, children }: { avance: number; color: string;
   const grados = avance * 360;
   const mascara = 'radial-gradient(circle, transparent 61%, #000 61.5%, #000 70%, transparent 70.5%)';
   return (
-    <div className="relative mx-auto mt-5 grid h-[280px] w-[280px] place-items-center" aria-hidden={false}>
+    <div className="relative mx-auto mt-6 grid h-[280px] w-[280px] place-items-center" aria-hidden={false}>
       <svg viewBox="0 0 280 280" className="absolute inset-0" aria-hidden="true">
         {Array.from({ length: 60 }, (_, i) => {
           const a = (i / 60) * 2 * Math.PI;
@@ -423,7 +423,7 @@ function ElegirTarea({
   const lista = pendientes.filter(
     (p) => (area === 'todas' || p.tema === area) && (!buscar.trim() || p.titulo.toLowerCase().includes(buscar.trim().toLowerCase())),
   );
-  const chipCls = (on: boolean) => `min-h-10 shrink-0 rounded-full border px-3.5 text-cuerpo font-medium ${on ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`;
+  const chipCls = (on: boolean) => `min-h-10 shrink-0 rounded-full border px-4 text-cuerpo font-medium ${on ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`;
   return (
     <div>
       <p className="mb-2 text-nota font-semibold uppercase tracking-[0.12em] text-muted">¿En qué te vas a enfocar?</p>
@@ -443,17 +443,17 @@ function ElegirTarea({
       {area === 'libre' ? (
         <label className="mt-2 block">
           <span className="sr-only">Nombre del enfoque libre</span>
-          <input value={libre} maxLength={200} onChange={(e) => setLibre(e.target.value)} placeholder="Opcional: por ejemplo «Leer SEA-001»" className="min-h-12 w-full rounded-2xl border border-white/15 bg-surface px-3 text-cuerpo placeholder:text-muted/70" />
+          <input value={libre} maxLength={200} onChange={(e) => setLibre(e.target.value)} placeholder="Opcional: por ejemplo «Leer SEA-001»" className="min-h-12 w-full rounded-2xl border border-white/15 bg-surface px-4 text-cuerpo placeholder:text-muted/70" />
         </label>
       ) : (
         <>
           {pendientes.length > 6 && (
             <label className="mt-2 block">
               <span className="sr-only">Buscar tarea</span>
-              <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="🔍 Buscar tarea" className="min-h-11 w-full rounded-xl border border-white/10 bg-surface px-3 text-cuerpo placeholder:text-muted/70" />
+              <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="🔍 Buscar tarea" className="min-h-11 w-full rounded-xl border border-white/10 bg-surface px-4 text-cuerpo placeholder:text-muted/70" />
             </label>
           )}
-          <ul className="mt-2 grid max-h-56 gap-1.5 overflow-y-auto" role="listbox" aria-label="Tareas">
+          <ul className="mt-2 grid max-h-56 gap-2 overflow-y-auto" role="listbox" aria-label="Tareas">
             {lista.map((p) => {
               const sel = p.id === elegido;
               const t = p.tema ? TEMAS[p.tema] : null;
@@ -462,7 +462,7 @@ function ElegirTarea({
                   <button
                     type="button"
                     onClick={() => setElegido(sel ? '' : p.id)}
-                    className={`flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${sel ? 'border-accent bg-accent/10' : 'border-white/10 bg-surface'}`}
+                    className={`flex min-h-12 w-full items-center gap-4 rounded-xl border px-4 py-2 text-left ${sel ? 'border-accent bg-accent/10' : 'border-white/10 bg-surface'}`}
                     style={{ boxShadow: t ? `inset 3px 0 0 ${t.color}` : undefined }}
                   >
                     <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 text-micro ${sel ? 'border-accent bg-accent text-bg' : 'border-white/30'}`} aria-hidden="true">
@@ -479,7 +479,7 @@ function ElegirTarea({
                 </li>
               );
             })}
-            {!lista.length && <li className="px-1 py-3 text-cuerpo text-muted">No hay tareas abiertas en esta área.</li>}
+            {!lista.length && <li className="px-1 py-4 text-cuerpo text-muted">No hay tareas abiertas en esta área.</li>}
           </ul>
         </>
       )}
@@ -519,7 +519,7 @@ function ElegirDuracion({ valor, base, cambiar }: { valor: number; base: number;
               const n = Math.round(Number(e.target.value));
               if (n >= 1 && n <= 180) cambiar(n);
             }}
-            className="min-h-11 w-24 rounded-xl border border-white/15 bg-surface px-3 text-right text-cuerpo"
+            className="min-h-11 w-24 rounded-xl border border-white/15 bg-surface px-4 text-right text-cuerpo"
           />
           <span className="text-nota text-muted">de 1 a 180</span>
         </label>
@@ -574,7 +574,7 @@ function RelojCompleto({
       <button type="button" onClick={cerrar} aria-label="Salir de pantalla completa" className="absolute left-[max(16px,var(--safe-left,0px))] top-[calc(var(--safe-top)+12px)] z-10 grid h-11 w-11 place-items-center rounded-full bg-white text-sub font-semibold text-black">
         ✕
       </button>
-      <div className="grid flex-1 grid-cols-2 gap-3 p-4 pt-[calc(var(--safe-top)+64px)] pb-[calc(var(--safe-bottom)+96px)] landscape:grid-cols-4 landscape:pt-[calc(var(--safe-top)+16px)] landscape:pb-[calc(var(--safe-bottom)+16px)]" aria-hidden="true">
+      <div className="grid flex-1 grid-cols-2 gap-4 p-4 pt-[calc(var(--safe-top)+64px)] pb-[calc(var(--safe-bottom)+96px)] landscape:grid-cols-4 landscape:pt-[calc(var(--safe-top)+16px)] landscape:pb-[calc(var(--safe-bottom)+16px)]" aria-hidden="true">
         {digitos.map((d, i) => (
           <div key={i} className={`relative grid place-items-center overflow-hidden rounded-2xl bg-[#141414] ${i === 2 ? 'landscape:ml-4' : ''}`}>
             <span key={`${i}-${d}`} className="flip-digito font-sans font-semibold leading-none tabular-nums tracking-[-0.04em] text-[min(42vw,30vh)] landscape:text-[min(19vw,62vh)]">
@@ -587,7 +587,7 @@ function RelojCompleto({
       <p className="sr-only" aria-live="polite">
         {terminado ? 'Terminado' : pausado ? 'En pausa' : `Quedan ${Math.ceil(restante / 60_000)} minutos`}
       </p>
-      <div className="absolute bottom-[calc(var(--safe-bottom)+20px)] left-1/2 flex -translate-x-1/2 items-center gap-4 rounded-full bg-[#26262c]/95 px-5 py-3">
+      <div className="absolute bottom-[calc(var(--safe-bottom)+20px)] left-1/2 flex -translate-x-1/2 items-center gap-4 rounded-full bg-[#26262c]/95 px-6 py-4">
         {terminado ? (
           <span className="px-2 text-cuerpo font-semibold text-white">¡Terminado!</span>
         ) : pausado ? (
@@ -641,7 +641,7 @@ function PanelAjustes({ aj, aplicar, cerrar }: { aj: AjustesPomodoro; aplicar: (
     }
   }
   const campo = (k: string, etiqueta: string, unidad: string, ayuda: string) => (
-    <label className="flex items-center justify-between gap-3 border-b border-white/5 py-2">
+    <label className="flex items-center justify-between gap-4 border-b border-white/5 py-2">
       <span>
         <span className="block text-cuerpo">{etiqueta}</span>
         <span className="block text-micro text-muted">{ayuda}</span>
@@ -660,7 +660,7 @@ function PanelAjustes({ aj, aplicar, cerrar }: { aj: AjustesPomodoro; aplicar: (
   );
   return (
     <form
-      className="mt-3 rounded-2xl border border-white/10 bg-surface p-4"
+      className="mt-4 rounded-2xl border border-white/10 bg-surface p-4"
       onSubmit={(e) => {
         e.preventDefault();
         void guardar();
@@ -677,7 +677,7 @@ function PanelAjustes({ aj, aplicar, cerrar }: { aj: AjustesPomodoro; aplicar: (
           {error}
         </p>
       )}
-      <button type="submit" disabled={estado === 'guardando'} className="mt-3 min-h-11 w-full rounded-xl bg-accent font-semibold text-bg disabled:opacity-60">
+      <button type="submit" disabled={estado === 'guardando'} className="mt-4 min-h-11 w-full rounded-xl bg-accent font-semibold text-bg disabled:opacity-60">
         {estado === 'guardando' ? 'Guardando…' : estado === 'ok' ? '✓ Ajustes guardados' : 'Guardar ajustes'}
       </button>
     </form>
@@ -722,7 +722,7 @@ function Tarjeta({ titulo, valor, pie, abrir, abierta }: { titulo: string; valor
       type="button"
       onClick={abrir}
       aria-expanded={abierta}
-      className={`block h-full w-full rounded-2xl border p-3 text-left ${abierta ? 'border-accent bg-accent/10' : 'border-white/10 bg-surface hover:border-white/25'}`}
+      className={`block h-full w-full rounded-2xl border p-4 text-left ${abierta ? 'border-accent bg-accent/10' : 'border-white/10 bg-surface hover:border-white/25'}`}
     >
       <span className="flex items-start justify-between gap-2">
         <span className="min-w-0 text-nota font-semibold uppercase tracking-[0.1em] text-muted">{titulo}</span>
@@ -767,11 +767,11 @@ function DetalleReporte({ datos, tipo, cambiado }: { datos: Reporte; tipo: 'enfo
     }
   }
   return (
-    <section className="mt-3 rounded-2xl border border-accent/40 bg-surface p-3" aria-label={tipo === 'enfoque' ? 'Bloques de enfoque' : 'Pendientes completados'}>
+    <section className="mt-4 rounded-2xl border border-accent/40 bg-surface p-4" aria-label={tipo === 'enfoque' ? 'Bloques de enfoque' : 'Pendientes completados'}>
       <h3 className="text-cuerpo font-semibold">{tipo === 'enfoque' ? `Bloques de enfoque · ${items.length}` : `Pendientes completados · ${items.length}`}</h3>
       {!items.length && <p className="mt-2 text-cuerpo text-muted">Nada en este período.</p>}
       {dias.map((d) => (
-        <div key={d} className="mt-3">
+        <div key={d} className="mt-4">
           <p className="text-nota font-semibold uppercase tracking-[0.1em] text-muted">{etiquetaLarga(d)}</p>
           <ul className="mt-1">
             {items
@@ -845,14 +845,14 @@ export function Reportes({ volver }: { volver: () => void }) {
 
   return (
     <>
-      <div className="mt-3 flex items-center justify-between">
+      <div className="mt-4 flex items-center justify-between">
         <button type="button" onClick={volver} className="min-h-11 text-cuerpo font-semibold text-accent">
           ← Volver a la lista
         </button>
         <h2 className="font-display text-titulo font-semibold">📊 Reportes</h2>
       </div>
 
-      <div role="tablist" aria-label="Período" className="mt-3 grid grid-cols-3 gap-1 rounded-2xl border border-white/10 bg-surface p-1">
+      <div role="tablist" aria-label="Período" className="mt-4 grid grid-cols-3 gap-1 rounded-2xl border border-white/10 bg-surface p-1">
         {(['dia', 'semana', 'mes'] as Periodo[]).map((p) => (
           <button key={p} role="tab" type="button" aria-selected={periodo === p} onClick={() => (setPeriodo(p), setAncla(hoy))} className={`min-h-10 rounded-xl text-cuerpo font-semibold ${periodo === p ? 'bg-accent text-bg' : 'text-ink/85'}`}>
             {p === 'dia' ? 'Día' : p === 'semana' ? 'Semana' : 'Mes'}
@@ -878,7 +878,7 @@ export function Reportes({ volver }: { volver: () => void }) {
       </div>
 
       {error && (
-        <p role="alert" className="mt-3 text-[var(--arc-p3)]">
+        <p role="alert" className="mt-4 text-[var(--arc-p3)]">
           {error}
         </p>
       )}
@@ -896,7 +896,7 @@ export function Reportes({ volver }: { volver: () => void }) {
           {detalle && <DetalleReporte datos={datos} tipo={detalle} cambiado={() => setVersion((v) => v + 1)} />}
 
           {periodo === 'semana' && datos.meta_semanal > 0 && (
-            <div className="mt-3 rounded-2xl border border-white/10 bg-surface p-3">
+            <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-4">
               <div className="flex items-baseline justify-between">
                 <p className="text-cuerpo font-semibold">🎯 Meta semanal</p>
                 <p className="text-cuerpo text-muted">
@@ -913,7 +913,7 @@ export function Reportes({ volver }: { volver: () => void }) {
               >
                 <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, (datos.total.minutos / datos.meta_semanal) * 100)}%` }} />
               </div>
-              <p className="mt-1.5 text-nota text-muted">
+              <p className="mt-2 text-nota text-muted">
                 {datos.total.minutos >= datos.meta_semanal
                   ? '¡Meta cumplida! 🎉'
                   : `Te faltan ${horasMin(datos.meta_semanal - datos.total.minutos)} para cumplirla.`}
@@ -922,14 +922,14 @@ export function Reportes({ volver }: { volver: () => void }) {
           )}
 
           {periodo !== 'dia' && (
-            <section className="mt-4 rounded-2xl border border-white/10 bg-surface p-3" aria-label="Enfoque por día">
+            <section className="mt-4 rounded-2xl border border-white/10 bg-surface p-4" aria-label="Enfoque por día">
               <div className="flex items-baseline justify-between">
                 <h3 className="text-cuerpo font-semibold">Enfoque por día</h3>
                 <p className="text-nota text-muted" aria-live="polite">
                   {diaSel ? `${etiquetaDia(diaSel.dia)}: ${horasMin(diaSel.minutos)} · ⏱️ ${diaSel.pomodoros}` : 'Toca una barra'}
                 </p>
               </div>
-              <div className="relative mt-3 h-40">
+              <div className="relative mt-4 h-40">
                 <div className="absolute inset-x-0 top-0 border-t border-dashed border-white/10" aria-hidden="true" />
                 <span className="absolute right-0 top-0 -translate-y-full text-micro text-muted" aria-hidden="true">
                   {horasMin(max)}
@@ -962,7 +962,7 @@ export function Reportes({ volver }: { volver: () => void }) {
                   </span>
                 ))}
               </div>
-              <details className="mt-3">
+              <details className="mt-4">
                 <summary className="cursor-pointer text-nota text-accent">Ver como tabla</summary>
                 <table className="mt-2 w-full text-nota">
                   <thead className="text-left text-muted">
@@ -988,10 +988,10 @@ export function Reportes({ volver }: { volver: () => void }) {
             </section>
           )}
 
-          <section className="mt-4 rounded-2xl border border-white/10 bg-surface p-3" aria-label="Enfoque por área">
+          <section className="mt-4 rounded-2xl border border-white/10 bg-surface p-4" aria-label="Enfoque por área">
             <h3 className="text-cuerpo font-semibold">Por área</h3>
             {datos.temas.length ? (
-              <ul className="mt-2 grid gap-3">
+              <ul className="mt-2 grid gap-4">
                 {datos.temas.map((t) => {
                   const info = t.tema ? TEMAS[t.tema] : null;
                   const pct = totalTemas ? Math.round((t.minutos / totalTemas) * 100) : 0;
@@ -1018,11 +1018,11 @@ export function Reportes({ volver }: { volver: () => void }) {
           </section>
 
           {datos.pendientes.length > 0 && (
-            <section className="mt-4 rounded-2xl border border-white/10 bg-surface p-3" aria-label="Dónde se fue tu tiempo">
+            <section className="mt-4 rounded-2xl border border-white/10 bg-surface p-4" aria-label="Dónde se fue tu tiempo">
               <h3 className="text-cuerpo font-semibold">Dónde se fue tu tiempo</h3>
               <ol className="mt-2">
                 {datos.pendientes.map((p, i) => (
-                  <li key={`${p.aviso_id ?? p.titulo}-${i}`} className="flex items-center gap-3 border-t border-white/5 py-2 first:border-t-0" style={{ boxShadow: p.tema ? `inset 3px 0 0 ${TEMAS[p.tema].color}` : undefined }}>
+                  <li key={`${p.aviso_id ?? p.titulo}-${i}`} className="flex items-center gap-4 border-t border-white/5 py-2 first:border-t-0" style={{ boxShadow: p.tema ? `inset 3px 0 0 ${TEMAS[p.tema].color}` : undefined }}>
                     <span className="w-6 pl-2 text-nota text-muted">{i + 1}</span>
                     <span className="min-w-0 flex-1 truncate text-cuerpo">{p.titulo}</span>
                     <span className="shrink-0 text-nota tabular-nums text-muted">

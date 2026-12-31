@@ -92,7 +92,7 @@ export function Cierre() {
         <h1 className="mt-2 font-display text-cifra font-semibold leading-tight">Cierra tu día</h1>
         <p className="mt-1 text-muted">Dos minutos: qué lograste y qué queda para mañana. JARVIS lo ordena y tú confirmas cada cosa.</p>
       </header>
-      <section aria-label="Grabar cierre" className="mt-5 rounded-2xl border border-white/10 bg-surface p-4 text-center">
+      <section aria-label="Grabar cierre" className="mt-6 rounded-2xl border border-white/10 bg-surface p-4 text-center">
         <button
           type="button"
           onClick={grabar}
@@ -104,7 +104,7 @@ export function Cierre() {
         </button>
         <p className="mt-2 text-cuerpo text-muted">{grabando ? `${seg} s de 120` : formato ? 'Hasta 2 minutos. El audio no se guarda.' : 'Este navegador no graba audio: escribe tu cierre.'}</p>
       </section>
-      <label htmlFor="cierre-texto" className="mt-5 block text-nota font-semibold uppercase tracking-[0.14em] text-muted">
+      <label htmlFor="cierre-texto" className="mt-6 block text-nota font-semibold uppercase tracking-[0.14em] text-muted">
         Tu cierre
       </label>
       <textarea
@@ -114,14 +114,14 @@ export function Cierre() {
         maxLength={4000}
         rows={6}
         placeholder="Hoy terminé… Mañana tengo que…"
-        className="mt-2 w-full rounded-2xl border border-white/15 bg-surface p-3 text-cuerpo"
+        className="mt-2 w-full rounded-2xl border border-white/15 bg-surface p-4 text-cuerpo"
       />
       {estado && (
         <p role="status" className="mt-2 text-cuerpo text-accent">
           {estado}
         </p>
       )}
-      <button type="button" onClick={proponer} disabled={ocupado || grabando} className="mt-3 min-h-11 w-full rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg disabled:opacity-60">
+      <button type="button" onClick={proponer} disabled={ocupado || grabando} className="mt-4 min-h-11 w-full rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg disabled:opacity-60">
         {ocupado ? 'JARVIS está ordenando tu día…' : 'Proponer'}
       </button>
     </>

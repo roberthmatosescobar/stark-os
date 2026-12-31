@@ -23,9 +23,9 @@ const mensajeDe = (e: unknown) => (e instanceof ApiError ? e.message : 'No se pu
 
 function SinSesion({ p = PROGRAMAS.SEA }: { p?: Programa }) {
   return (
-    <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+    <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
       <p>{p.id === 'SEA' ? 'La Executive Academy' : 'La STARK Academy'} es privada: entra con tu passkey para ver tus clases y tu avance.</p>
-      <Link to="/perfil" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
+      <Link to="/perfil" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
         Ir a Perfil
       </Link>
     </div>
@@ -73,7 +73,7 @@ function CentroPrograma({ p }: { p: Programa }) {
 
       {estado === 'cargando' && <p className="mt-4 text-muted">Cargando…</p>}
       {estado === 'error' && (
-        <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+        <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
           {error}
         </p>
       )}
@@ -82,7 +82,7 @@ function CentroPrograma({ p }: { p: Programa }) {
       {estado === 'ok' && r && (
         <>
           {/* Centro de control */}
-          <section aria-label="Centro de control" className="mt-3 rounded-2xl border border-white/10 bg-card/70 p-4" style={{ boxShadow: `inset 3px 0 0 ${p.color}` }}>
+          <section aria-label="Centro de control" className="mt-4 rounded-2xl border border-white/10 bg-card/70 p-4" style={{ boxShadow: `inset 3px 0 0 ${p.color}` }}>
             <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Clase actual</p>
             {actual ? (
               <>
@@ -94,14 +94,14 @@ function CentroPrograma({ p }: { p: Programa }) {
                   {importadaActual && ` · v${importadaActual.version} · ${importadaActual.duracion} min`}
                 </p>
                 {importadaActual ? (
-                  <Link to={`${p.base}/aula?clase=${actual.id}`} className="mt-3 flex min-h-12 items-center justify-center rounded-2xl bg-accent font-semibold text-bg">
+                  <Link to={`${p.base}/aula?clase=${actual.id}`} className="mt-4 flex min-h-12 items-center justify-center rounded-2xl bg-accent font-semibold text-bg">
                     {estadoDe(actual.id, r) === 'disponible' ? 'Empezar la clase →' : 'Continuar donde te quedaste →'}
                   </Link>
                 ) : (
                   <p className="mt-2 text-cuerpo text-muted">Todavía no llega. Aparecerá aquí sola en cuanto esté lista.</p>
                 )}
                 {siguiente && (
-                  <p className="mt-3 text-nota text-muted">
+                  <p className="mt-4 text-nota text-muted">
                     Siguiente: {siguiente.id} · {siguiente.titulo}
                   </p>
                 )}
@@ -110,11 +110,11 @@ function CentroPrograma({ p }: { p: Programa }) {
               <p className="mt-1">Completaste la semana 1. 🎉</p>
             )}
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <div className="rounded-xl bg-bg/50 p-3">
+              <div className="rounded-xl bg-bg/50 p-4">
                 <p className="text-nota text-muted">Estudio real hoy</p>
                 <p className="font-display text-sub font-semibold">{horasMin(minutosHoy)}</p>
               </div>
-              <div className="rounded-xl bg-bg/50 p-3">
+              <div className="rounded-xl bg-bg/50 p-4">
                 <p className="text-nota text-muted">Estudio real acumulado</p>
                 <p className="font-display text-sub font-semibold">{horasMin(minutosTotales)}</p>
               </div>
@@ -126,7 +126,7 @@ function CentroPrograma({ p }: { p: Programa }) {
 
           <Link
             to={p.laboratorio.ruta}
-            className="mt-3 flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface px-4 py-3 hover:border-accent/50"
+            className="mt-4 flex min-h-14 items-center justify-between gap-4 rounded-2xl border border-white/10 bg-surface px-4 py-4 hover:border-accent/50"
           >
             <span>
               <span className="block font-semibold">{p.laboratorio.titulo}</span>
@@ -138,7 +138,7 @@ function CentroPrograma({ p }: { p: Programa }) {
           </Link>
 
           {/* Semana 1 */}
-          <section className="mt-5" aria-label="Semana 1">
+          <section className="mt-6" aria-label="Semana 1">
             <h2 className="font-display text-sub font-semibold">Semana 1 · Fundamentos</h2>
             <p className="mt-1 text-nota text-muted">{p.textoSemana1}</p>
             <ol className="mt-2 grid gap-2">
@@ -154,8 +154,8 @@ function CentroPrograma({ p }: { p: Programa }) {
                         {ESTADO_CLASE[e].texto}
                       </span>
                     </span>
-                    <span className="mt-0.5 block text-cuerpo font-medium leading-snug">{imp?.titulo ?? c.titulo}</span>
-                    <span className="mt-0.5 block text-nota text-muted">
+                    <span className="mt-1 block text-cuerpo font-medium leading-snug">{imp?.titulo ?? c.titulo}</span>
+                    <span className="mt-1 block text-nota text-muted">
                       {[c.nota, imp && `v${imp.version}`, est && `⏱️ ${horasMin(est.minutos)} estudiados`].filter(Boolean).join(' · ')}
                     </span>
                   </>
@@ -163,11 +163,11 @@ function CentroPrograma({ p }: { p: Programa }) {
                 return (
                   <li key={c.id}>
                     {imp ? (
-                      <Link to={`${p.base}/aula?clase=${c.id}`} className="block rounded-2xl border border-white/10 bg-surface p-3 hover:border-accent/50" style={{ boxShadow: `inset 3px 0 0 ${ESTADO_CLASE[e].color}` }}>
+                      <Link to={`${p.base}/aula?clase=${c.id}`} className="block rounded-2xl border border-white/10 bg-surface p-4 hover:border-accent/50" style={{ boxShadow: `inset 3px 0 0 ${ESTADO_CLASE[e].color}` }}>
                         {contenido}
                       </Link>
                     ) : (
-                      <div className="rounded-2xl border border-dashed border-white/10 p-3 opacity-80">{contenido}</div>
+                      <div className="rounded-2xl border border-dashed border-white/10 p-4 opacity-80">{contenido}</div>
                     )}
                   </li>
                 );
@@ -181,7 +181,7 @@ function CentroPrograma({ p }: { p: Programa }) {
             <p className="mt-1 text-nota text-muted">{p.notaMalla}</p>
             <ol className="mt-2 grid gap-2">
               {p.malla.map((m) => (
-                <li key={m.n} className="flex gap-3 rounded-2xl border border-white/10 bg-surface p-3">
+                <li key={m.n} className="flex gap-4 rounded-2xl border border-white/10 bg-surface p-4">
                   <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-cuerpo font-semibold ${m.n === 1 ? 'bg-accent text-bg' : 'bg-white/10'}`}>{m.n}</span>
                   <span className="min-w-0">
                     {p.id === 'SAI' && <span className="block text-nota text-muted">{m.etiqueta}</span>}
@@ -242,7 +242,7 @@ function Sincronizacion({ r, recargar }: { r: Resumen; recargar: () => void }) {
               {e.archivo}: {e.motivo}
             </p>
           ))}
-          <button type="button" disabled={ocupado} onClick={() => void ahora()} className="mt-3 min-h-11 w-full rounded-xl border border-white/15 font-semibold disabled:opacity-50">
+          <button type="button" disabled={ocupado} onClick={() => void ahora()} className="mt-4 min-h-11 w-full rounded-xl border border-white/15 font-semibold disabled:opacity-50">
             {ocupado ? 'Revisando…' : 'Revisar ahora'}
           </button>
         </>
@@ -356,7 +356,7 @@ export function Aula() {
         <Link to={p.base} className="text-cuerpo text-accent">
           ← {p.id === 'SEA' ? 'Executive Academy' : 'STARK Academy'}
         </Link>
-        <p role="alert" className="mt-3 rounded-2xl border border-white/10 bg-surface p-5">
+        <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
           {error || 'No encontré esta clase.'}
         </p>
       </div>
@@ -369,7 +369,7 @@ export function Aula() {
   return (
     <>
       <div ref={arriba} className="scroll-mt-24" />
-      <header className="pb-1 pt-5">
+      <header className="pb-1 pt-6">
         <Link to={p.base} className="text-cuerpo text-accent">
           ← {p.id === 'SEA' ? 'Executive Academy' : 'STARK Academy'}
         </Link>
@@ -385,7 +385,7 @@ export function Aula() {
       <div className="sticky top-[var(--alto-cabecera,calc(var(--safe-top)+64px))] z-10 -mx-4 bg-bg/90 px-4 py-2 backdrop-blur">
         <label className="block">
           <span className="sr-only">Sección de la clase</span>
-          <select value={sec} onChange={(e) => ir(Number(e.target.value))} className="min-h-11 w-full rounded-xl border border-white/15 bg-surface px-3 text-cuerpo font-semibold">
+          <select value={sec} onChange={(e) => ir(Number(e.target.value))} className="min-h-11 w-full rounded-xl border border-white/15 bg-surface px-4 text-cuerpo font-semibold">
             {secciones.map((s) => (
               <option key={s.indice} value={s.indice}>
                 {s.indice + 1}/{secciones.length} · {s.titulo}
@@ -393,22 +393,22 @@ export function Aula() {
             ))}
           </select>
         </label>
-        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
           <div className="h-full rounded-full" style={{ background: p.color, width: `${((vistas + 1) / secciones.length) * 100}%` }} />
         </div>
       </div>
 
-      <article className="mt-3" aria-label={actual.titulo}>
+      <article className="mt-4" aria-label={actual.titulo}>
         <CabeceraSeccion titulo={actual.titulo} franja={actual.franja} />
         {!pomodoro.activo && (
-          <button type="button" onClick={() => void estudiar()} className="mt-3 min-h-11 rounded-full border border-white/15 px-4 text-cuerpo font-semibold">
+          <button type="button" onClick={() => void estudiar()} className="mt-4 min-h-11 rounded-full border border-white/15 px-4 text-cuerpo font-semibold">
             ⏱️ Estudiar esta sección con Pomodoro
           </button>
         )}
         <ClaseMarkdown key={actual.indice} markdown={actual.markdown} entregables={esEntregables} ctx={{ claseId: id, seccion: actual.titulo, progreso, marcar, practicas }} />
 
         {esEntregables && (
-          <div className="mt-5 rounded-2xl border border-white/10 bg-surface p-3">
+          <div className="mt-6 rounded-2xl border border-white/10 bg-surface p-4">
             <p className="text-cuerpo font-semibold">Estado de la clase</p>
             <p className="mt-1 text-nota text-muted">Márcala tú: completar la clase no equivale a dominar la habilidad.</p>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -418,7 +418,7 @@ export function Aula() {
                   type="button"
                   aria-pressed={progreso.estado === e}
                   onClick={() => marcar('estado', progreso.estado === e ? null : e)}
-                  className={`min-h-10 rounded-full border px-3.5 text-cuerpo font-medium ${progreso.estado === e ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}
+                  className={`min-h-10 rounded-full border px-4 text-cuerpo font-medium ${progreso.estado === e ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}
                 >
                   {ESTADO_CLASE[e].texto}
                 </button>
@@ -446,7 +446,7 @@ export function Aula() {
         </button>
       </nav>
       {error && (
-        <p role="alert" className="mt-3 text-cuerpo text-[var(--arc-p3)]">
+        <p role="alert" className="mt-4 text-cuerpo text-[var(--arc-p3)]">
           {error}
         </p>
       )}
@@ -488,7 +488,7 @@ function Apuntes({ inicial, guardar }: { inicial: string; guardar: (t: string) =
           maxLength={20000}
           onChange={(e) => setTexto(e.target.value)}
           placeholder="Escribe con tus propias palabras: es parte de la recuperación activa."
-          className="mt-1.5 w-full resize-y rounded-xl border border-white/10 bg-surface px-3 py-2 text-cuerpo placeholder:text-muted/70 focus:border-accent focus:outline-none"
+          className="mt-2 w-full resize-y rounded-xl border border-white/10 bg-surface px-4 py-2 text-cuerpo placeholder:text-muted/70 focus:border-accent focus:outline-none"
         />
       </label>
     </section>

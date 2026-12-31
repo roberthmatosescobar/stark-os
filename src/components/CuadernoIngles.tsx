@@ -25,7 +25,7 @@ export function GuardarFrase({ en, es, origen, nota }: { en: string; es?: string
         }
       }}
       aria-label={`Guardar «${en}» en el cuaderno`}
-      className="min-h-9 shrink-0 rounded-full border border-white/15 px-3 text-nota text-accent disabled:text-emerald-300"
+      className="min-h-9 shrink-0 rounded-full border border-white/15 px-4 text-nota text-accent disabled:text-emerald-300"
     >
       {estado === 'ok' ? '✓ En tu cuaderno' : estado === 'ya' ? '✓ Ya estaba' : estado === 'guardando' ? 'Guardando…' : estado === 'error' ? 'Reintentar' : '+ Cuaderno'}
     </button>
@@ -60,20 +60,20 @@ export function Cuaderno() {
   const lista = (frases ?? []).filter((f) => !q || f.en.toLowerCase().includes(q) || (f.es ?? '').toLowerCase().includes(q));
 
   return (
-    <section aria-label="Cuaderno de frases" className="mt-3 rounded-2xl border border-white/10 bg-card/70 p-4" data-testid="ingles-cuaderno">
+    <section aria-label="Cuaderno de frases" className="mt-4 rounded-2xl border border-white/10 bg-card/70 p-4" data-testid="ingles-cuaderno">
       <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Mi cuaderno de frases · {frases?.length ?? 0}</p>
       <p className="mt-1 text-cuerpo text-muted">Guarda frases completas, no palabras sueltas. Con el significado en español entran a tus repasos desde mañana.</p>
       <form className="mt-2 grid gap-2" onSubmit={(e) => (e.preventDefault(), void agregar())}>
-        <input value={en} onChange={(e) => setEn(e.target.value)} maxLength={300} lang="en" placeholder="Frase en inglés" aria-label="Frase en inglés" className="min-h-11 rounded-xl border border-white/15 bg-surface px-3 text-cuerpo" />
-        <input value={es} onChange={(e) => setEs(e.target.value)} maxLength={300} placeholder="Significado en español (para repasarla)" aria-label="Significado en español" className="min-h-11 rounded-xl border border-white/15 bg-surface px-3 text-cuerpo" />
-        <input value={nota} onChange={(e) => setNota(e.target.value)} maxLength={500} placeholder="Nota (dónde la oíste, cuándo usarla)" aria-label="Nota" className="min-h-11 rounded-xl border border-white/15 bg-surface px-3 text-cuerpo" />
+        <input value={en} onChange={(e) => setEn(e.target.value)} maxLength={300} lang="en" placeholder="Frase en inglés" aria-label="Frase en inglés" className="min-h-11 rounded-xl border border-white/15 bg-surface px-4 text-cuerpo" />
+        <input value={es} onChange={(e) => setEs(e.target.value)} maxLength={300} placeholder="Significado en español (para repasarla)" aria-label="Significado en español" className="min-h-11 rounded-xl border border-white/15 bg-surface px-4 text-cuerpo" />
+        <input value={nota} onChange={(e) => setNota(e.target.value)} maxLength={500} placeholder="Nota (dónde la oíste, cuándo usarla)" aria-label="Nota" className="min-h-11 rounded-xl border border-white/15 bg-surface px-4 text-cuerpo" />
         <button type="submit" className="min-h-11 rounded-full bg-accent font-semibold text-bg">
           Guardar frase
         </button>
       </form>
       {aviso && <p role="status" className="mt-2 text-cuerpo text-amber-200">{aviso}</p>}
       {(frases?.length ?? 0) > 5 && (
-        <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar en el cuaderno" aria-label="Buscar en el cuaderno" className="mt-3 min-h-11 w-full rounded-xl border border-white/15 bg-surface px-3 text-cuerpo" />
+        <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar en el cuaderno" aria-label="Buscar en el cuaderno" className="mt-4 min-h-11 w-full rounded-xl border border-white/15 bg-surface px-4 text-cuerpo" />
       )}
       <ul className="mt-2 divide-y divide-white/5">
         {lista.map((f) => (
@@ -98,7 +98,7 @@ function FraseItem({ f, onCambio }: { f: FraseCuaderno; onCambio: () => void }) 
     }
   };
   return (
-    <li className="py-2.5">
+    <li className="py-2">
       <div className="flex items-start gap-2">
         <EscucharMini id={`cuaderno-${f.id}`} texto={f.en} />
         <div className="min-w-0 flex-1">
@@ -108,15 +108,15 @@ function FraseItem({ f, onCambio }: { f: FraseCuaderno; onCambio: () => void }) 
           {f.es ? (
             <p className="text-cuerpo text-muted">{f.es}</p>
           ) : (
-            <form className="mt-1 flex gap-1.5" onSubmit={(e) => (e.preventDefault(), void accion(inglesApi.editarFrase(f.id, { es, repasar: true })))}>
+            <form className="mt-1 flex gap-2" onSubmit={(e) => (e.preventDefault(), void accion(inglesApi.editarFrase(f.id, { es, repasar: true })))}>
               <input value={es} onChange={(e) => setEs(e.target.value)} maxLength={300} placeholder="¿Qué significa?" aria-label={`Significado de ${f.en}`} className="min-h-9 min-w-0 flex-1 rounded-lg border border-white/15 bg-surface px-2 text-cuerpo" />
-              <button type="submit" disabled={!es.trim()} className="min-h-9 rounded-full border border-white/15 px-3 text-nota disabled:opacity-50">
+              <button type="submit" disabled={!es.trim()} className="min-h-9 rounded-full border border-white/15 px-4 text-nota disabled:opacity-50">
                 Guardar
               </button>
             </form>
           )}
           {f.nota && <p className="text-nota text-muted">📝 {f.nota}</p>}
-          <p className="mt-0.5 text-nota text-muted">
+          <p className="mt-1 text-nota text-muted">
             {ORIGEN[f.origen]}
             {f.es && (
               <>

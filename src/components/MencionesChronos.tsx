@@ -8,7 +8,7 @@ import { BuscarObra } from './BuscarObra';
 const LectorChronos = lazy(() => import('./LectorChronos').then((m) => ({ default: m.LectorChronos })));
 
 const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-cuerpo font-medium disabled:opacity-50';
-const botonPrincipal = 'min-h-11 rounded-full bg-accent px-5 text-cuerpo font-semibold text-bg disabled:opacity-50';
+const botonPrincipal = 'min-h-11 rounded-full bg-accent px-6 text-cuerpo font-semibold text-bg disabled:opacity-50';
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : 'Algo salió mal.');
 
 /** Recorre el libro y verifica los candidatos en Open Library, por tandas. */
@@ -111,7 +111,7 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
         Las obras que el autor cita en este libro, con autor, año y datos verificados en Open Library, y el lugar exacto donde aparecen.
       </p>
 
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         {conTexto ? (
           <button type="button" className={botonPrincipal} disabled={!!progreso} onClick={() => void buscar()}>
             {busqueda ? 'Buscar de nuevo' : 'Buscar libros mencionados'}
@@ -160,7 +160,7 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
                 type="button"
                 role="tab"
                 aria-selected={vista === k}
-                className={`min-h-11 border-b-2 px-3 text-cuerpo ${vista === k ? 'border-accent font-semibold' : 'border-transparent text-muted'}`}
+                className={`min-h-11 border-b-2 px-4 text-cuerpo ${vista === k ? 'border-accent font-semibold' : 'border-transparent text-muted'}`}
                 onClick={() => setVista(k)}
               >
                 {t} ({de(k).length})
@@ -168,15 +168,15 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
             ))}
           </div>
           {vista === 'pendiente' && verificadasPendientes > 0 && (
-            <button type="button" className={`${boton} mt-3`} onClick={() => void chronos.confirmarVerificadas(id).then(cargar)}>
+            <button type="button" className={`${boton} mt-4`} onClick={() => void chronos.confirmarVerificadas(id).then(cargar)}>
               Confirmar las {verificadasPendientes} verificadas
             </button>
           )}
-          <ul className="mt-3 space-y-3">
+          <ul className="mt-4 space-y-4">
             {de(vista)
               .sort((a, b) => Number(b.verificado) - Number(a.verificado) || (a.n ?? 9e4) - (b.n ?? 9e4) || (a.b ?? 0) - (b.b ?? 0))
               .map((m) => (
-                <li key={m.id} className="rounded-xl border border-white/10 bg-bg p-3">
+                <li key={m.id} className="rounded-xl border border-white/10 bg-bg p-4">
                   <p className="font-display text-sub font-semibold leading-snug">{m.titulo}</p>
                   <p className="text-cuerpo">
                     {[m.autor, m.anio !== null ? (m.anio < 0 ? `${-m.anio} a. C.` : String(m.anio)) : null].filter(Boolean).join(' · ') || (
@@ -203,8 +203,8 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
                       {m.veces > 1 ? ` · ${m.veces} veces` : ''}
                     </p>
                   )}
-                  {m.fragmento && <blockquote className="mt-1 border-l-2 border-accent/50 pl-3 text-cuerpo italic text-muted">{m.fragmento}</blockquote>}
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  {m.fragmento && <blockquote className="mt-1 border-l-2 border-accent/50 pl-4 text-cuerpo italic text-muted">{m.fragmento}</blockquote>}
+                  <div className="mt-4 flex flex-wrap gap-2">
                     {m.estado !== 'confirmado' && (
                       <button type="button" className={boton} onClick={() => void cambiar(m, 'confirmado')}>
                         {m.estado === 'descartado' ? 'Restaurar' : 'Confirmar'}
@@ -237,7 +237,7 @@ export function MencionesLibro({ ficha }: { ficha: Ficha }) {
           </ul>
         </>
       )}
-      {lista && !lista.length && !progreso && <p className="mt-3 text-cuerpo text-muted">Todavía no hay obras registradas para este libro.</p>}
+      {lista && !lista.length && !progreso && <p className="mt-4 text-cuerpo text-muted">Todavía no hay obras registradas para este libro.</p>}
 
       {agregar && (
         <BuscarObra

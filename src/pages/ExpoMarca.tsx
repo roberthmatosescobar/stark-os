@@ -38,7 +38,7 @@ export function SemanaResumen({ datos }: { datos: Props['datos'] }) {
   const pctCom = Math.min(100, Math.round((s.comentarios / Math.max(1, s.meta_comentarios)) * 100));
   return (
     <Seccion titulo={`Tu semana · ${fechaCorta(s.desde).slice(0, 5)} al ${fechaCorta(s.hasta).slice(0, 5)}`}>
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-2">
         <div className={tarjeta}>
           <p className="text-nota text-muted">Publicaste</p>
           <p className="mt-1 font-display text-titulo font-semibold">
@@ -55,7 +55,7 @@ export function SemanaResumen({ datos }: { datos: Props['datos'] }) {
           </div>
         </div>
       </div>
-      <div className={`${tarjeta} mt-2.5 space-y-1.5 text-cuerpo`}>
+      <div className={`${tarjeta} mt-2 space-y-2 text-cuerpo`}>
         {s.meta ? (
           <p>
             Meta: {nf.format(s.meta.objetivo)} contactos al {fechaCorta(s.meta.fecha)}.{' '}
@@ -90,7 +90,7 @@ export function Rutina({ datos, hacer, ocupado }: Props) {
     <Seccion titulo="Rutina de interacción">
       <Ayuda>15 a 30 minutos al día comentando con criterio en publicaciones de tus referentes. Primero los que hace más tiempo no comentas.</Ayuda>
       {referentes.length === 0 && (
-        <p className={`${tarjeta} mb-2.5 text-cuerpo text-muted`}>
+        <p className={`${tarjeta} mb-2 text-cuerpo text-muted`}>
           Agrega tus referentes (gerentes, líderes de gremios, voces de IA) en la pestaña{' '}
           <Link to="/explorar/expo?vista=red" className="text-accent underline">
             Red
@@ -109,13 +109,13 @@ export function Rutina({ datos, hacer, ocupado }: Props) {
                   {p.rol || 'Referente'} · {dias == null ? 'nunca comentaste' : dias === 0 ? 'hoy' : `hace ${dias} días`}
                 </span>
               </span>
-              <span className="flex shrink-0 gap-1.5">
+              <span className="flex shrink-0 gap-2">
                 {p.enlace && (
-                  <a className={`${boton} inline-flex items-center px-3`} href={p.enlace} target="_blank" rel="noreferrer">
+                  <a className={`${boton} inline-flex items-center px-4`} href={p.enlace} target="_blank" rel="noreferrer">
                     Ver
                   </a>
                 )}
-                <button type="button" className={`${botonFuerte} px-3`} disabled={ocupado} onClick={() => hacer(() => api.post(`/api/private/expo/persona/${p.id}/comentario`, {}), `Comentario a ${p.nombre} anotado.`)}>
+                <button type="button" className={`${botonFuerte} px-4`} disabled={ocupado} onClick={() => hacer(() => api.post(`/api/private/expo/persona/${p.id}/comentario`, {}), `Comentario a ${p.nombre} anotado.`)}>
                   Comenté
                 </button>
               </span>
@@ -124,7 +124,7 @@ export function Rutina({ datos, hacer, ocupado }: Props) {
         })}
       </ul>
       <form
-        className="mt-2.5 flex gap-2"
+        className="mt-2 flex gap-2"
         onSubmit={async (e) => {
           e.preventDefault();
           if (await hacer(() => api.post('/api/private/expo/comentario', { nota }), 'Comentario anotado.')) setNota('');
@@ -152,7 +152,7 @@ export function Pilares({ datos, hacer, ocupado }: Props) {
       </div>
       {datos.pilares.length < 5 && (
         <form
-          className="mt-2.5 flex gap-2"
+          className="mt-2 flex gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
             if (await hacer(() => api.post('/api/private/expo/pilar', { nombre: nuevo }), 'Pilar agregado: escribe tu postura.')) setNuevo('');
@@ -210,7 +210,7 @@ export function Historias({ datos, hacer, ocupado }: Props) {
       <Ayuda>Experiencias reales tuyas (ELE, empresas, clases, tu equipo). Son la evidencia que ninguna IA puede inventar: tus posts de criterio salen de aquí.</Ayuda>
       {abierta && (
         <form
-          className={`${tarjeta} mb-2.5`}
+          className={`${tarjeta} mb-2`}
           onSubmit={async (e) => {
             e.preventDefault();
             if (await hacer(() => api.post('/api/private/expo/historia', { ...f, pilar: f.pilar || null, fecha: f.fecha || null }), 'Historia guardada.')) {
@@ -223,22 +223,22 @@ export function Historias({ datos, hacer, ocupado }: Props) {
             Título
             <input className={campo} value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} placeholder="Ej. El piloto que nadie usó" />
           </label>
-          <label className="mt-3 block text-cuerpo">
+          <label className="mt-4 block text-cuerpo">
             Qué pasó (con detalles concretos)
             <textarea className={`${campo} min-h-24`} value={f.que_paso} onChange={(e) => setF({ ...f, que_paso: e.target.value })} />
           </label>
-          <label className="mt-3 block text-cuerpo">
+          <label className="mt-4 block text-cuerpo">
             Qué aprendiste
             <textarea className={`${campo} min-h-16`} value={f.aprendizaje} onChange={(e) => setF({ ...f, aprendizaje: e.target.value })} />
           </label>
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="mt-4 grid grid-cols-2 gap-2">
             <SelectorPilar pilares={datos.pilares} valor={f.pilar} cambiar={(pilar) => setF({ ...f, pilar })} />
             <label className="block text-cuerpo">
               Cuándo
               <input type="date" className={campo} value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value })} />
             </label>
           </div>
-          <button type="submit" className={`${botonFuerte} mt-3`} disabled={ocupado || !f.titulo.trim()}>
+          <button type="submit" className={`${botonFuerte} mt-4`} disabled={ocupado || !f.titulo.trim()}>
             Guardar historia
           </button>
         </form>
@@ -270,7 +270,7 @@ function TarjetaHistoria({ historia, datos, hacer, ocupado }: { historia: Histor
         <div className="mt-2 text-cuerpo">
           {historia.que_paso && <p className="whitespace-pre-line">{historia.que_paso}</p>}
           {historia.aprendizaje && <p className="mt-2 text-muted">Aprendizaje: {historia.aprendizaje}</p>}
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2">
             {proximoCriterio && !historia.usada && (
               <button
                 type="button"
@@ -320,7 +320,7 @@ export function ExtrasPieza({ pieza, datos, hacer }: { pieza: Pieza } & Props) {
   const url = `/api/private/expo/pieza/${pieza.id}`;
   const puedeHistoria = pieza.tipo === 'criterio' || pieza.tipo === 'post' || pieza.tipo === 'articulo';
   return (
-    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+    <div className="mt-4 grid gap-2 sm:grid-cols-2">
       <SelectorPilar pilares={datos.pilares} valor={pieza.pilar ?? ''} cambiar={(v) => hacer(() => api.request(url, 'PATCH', { pilar: v || null }), 'Pilar asignado.')} />
       {puedeHistoria && datos.historias.length > 0 && pieza.origen_tipo !== 'charla' && (
         <label className="block text-cuerpo">
@@ -355,9 +355,9 @@ function RevisionJarvis({ pieza, hacer, ocupado }: { pieza: Pieza; hacer: Hacer;
   return (
     <div className="mt-2">
       {ev && (
-        <div aria-label="Revisión de JARVIS" className="rounded-xl border border-white/10 bg-bg/60 p-3 text-cuerpo">
+        <div aria-label="Revisión de JARVIS" className="rounded-xl border border-white/10 bg-bg/60 p-4 text-cuerpo">
           <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Revisión de JARVIS</p>
-          <ul className="mt-1.5 space-y-1">
+          <ul className="mt-2 space-y-1">
             {ev.criterios.map((c) => (
               <li key={c.nombre}>
                 <span aria-label={c.ok ? 'Cumple' : 'No cumple'} className={c.ok ? 'text-accent' : 'text-red-300'}>
@@ -367,7 +367,7 @@ function RevisionJarvis({ pieza, hacer, ocupado }: { pieza: Pieza; hacer: Hacer;
               </li>
             ))}
           </ul>
-          {ev.resumen && <p className="mt-1.5 text-muted">{ev.resumen}</p>}
+          {ev.resumen && <p className="mt-2 text-muted">{ev.resumen}</p>}
         </div>
       )}
       <button type="button" className={`${boton} mt-2`} disabled={ocupado} onClick={() => hacer(() => api.post(`/api/private/expo/pieza/${pieza.id}/calidad`), 'Revisión lista: mira qué cumple y qué no.')}>
@@ -383,7 +383,7 @@ export function RevisionPieza({ pieza, hacer, ocupado }: { pieza: Pieza; hacer: 
     <>
       {pieza.borrador && pieza.estado !== 'publicado' && <RevisionJarvis pieza={pieza} hacer={hacer} ocupado={ocupado} />}
       {pieza.calidad.length > 0 && (
-        <ul className="mt-2 space-y-1 rounded-xl border border-amber-300/25 bg-amber-300/5 p-3 text-cuerpo">
+        <ul className="mt-2 space-y-1 rounded-xl border border-amber-300/25 bg-amber-300/5 p-4 text-cuerpo">
           {pieza.calidad.map((c) => (
             <li key={c}>• {c}</li>
           ))}
@@ -414,7 +414,7 @@ export function TrasPublicar({ pieza, datos }: { pieza: Pieza; datos: Props['dat
   const hasta = new Date(Date.parse(pieza.publicado_ts) + 90 * 60e3).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Lima' });
   const mensaje = `Hola, acabo de publicar «${pieza.titulo}». Si te parece útil, me ayudaría mucho tu comentario o que lo compartas con alguien a quien le sirva.${pieza.enlace ? ` ${pieza.enlace}` : ''}`;
   return (
-    <div className="mt-3 rounded-xl border border-accent/30 bg-accent/5 p-3 text-cuerpo">
+    <div className="mt-4 rounded-xl border border-accent/30 bg-accent/5 p-4 text-cuerpo">
       {min <= 90 && <p className="font-semibold">Hora dorada: responde cada comentario hasta las {hasta}. La primera hora decide cuánto se difunde.</p>}
       {aliados.length > 0 && (
         <>
@@ -451,7 +451,7 @@ export function RedVista({ datos, hacer, ocupado }: Props) {
       <Seccion titulo={`Tu red (${datos.personas.length})`}>
         <Ayuda>Referentes: a quienes comentas. Aliados: quienes pueden ayudarte a difundir. Periodistas y organizadores: medios y escenarios.</Ayuda>
         <form
-          className={`${tarjeta} mb-2.5 grid grid-cols-2 gap-2`}
+          className={`${tarjeta} mb-2 grid grid-cols-2 gap-2`}
           onSubmit={async (e) => {
             e.preventDefault();
             if (await hacer(() => api.post('/api/private/expo/persona', { ...f, enlace: f.enlace || null }), 'Agregado a tu red.')) setF({ nombre: '', rol: '', tipo: f.tipo, enlace: '' });
@@ -471,9 +471,9 @@ export function RedVista({ datos, hacer, ocupado }: Props) {
             Agregar
           </button>
         </form>
-        <div className="mb-2 flex flex-wrap gap-1.5">
+        <div className="mb-2 flex flex-wrap gap-2">
           {(['', ...Object.keys(TIPOS_PERSONA)] as (TipoPersona | '')[]).map((k) => (
-            <button key={k || 'todos'} type="button" onClick={() => setFiltro(k)} className={`min-h-9 rounded-full border px-3 text-nota font-semibold ${filtro === k ? 'border-accent bg-accent text-bg' : 'border-white/15'}`}>
+            <button key={k || 'todos'} type="button" onClick={() => setFiltro(k)} className={`min-h-9 rounded-full border px-4 text-nota font-semibold ${filtro === k ? 'border-accent bg-accent text-bg' : 'border-white/15'}`}>
               {k ? TIPOS_PERSONA[k] : 'Todos'} ({k ? datos.personas.filter((p) => p.tipo === k).length : datos.personas.length})
             </button>
           ))}
@@ -511,7 +511,7 @@ function TarjetaPersona({ persona, datos, hacer, ocupado }: { persona: Persona }
         </span>
       </button>
       {abierta && (
-        <div className="mt-3">
+        <div className="mt-4">
           <p className="text-cuerpo text-muted">{coms} comentario{coms === 1 ? '' : 's'} en las últimas 8 semanas.</p>
           <label className="mt-2 block text-cuerpo">
             Nota
@@ -554,7 +554,7 @@ function Medios({ datos, hacer, ocupado }: Props) {
     <Seccion titulo="Medios">
       <Ayuda>Columnas de opinión que puedes proponer (una por trimestre). JARVIS redacta el correo con tu ángulo; tú lo revisas y lo envías.</Ayuda>
       <form
-        className={`${tarjeta} mb-2.5 grid grid-cols-2 gap-2`}
+        className={`${tarjeta} mb-2 grid grid-cols-2 gap-2`}
         onSubmit={async (e) => {
           e.preventDefault();
           if (await hacer(() => api.post('/api/private/expo/medio', f), 'Medio agregado.')) setF({ medio: '', seccion: '', tema: '' });
@@ -597,7 +597,7 @@ function TarjetaMedio({ medio, hacer, ocupado }: { medio: Medio; hacer: Hacer; o
         </span>
       </button>
       {abierta && (
-        <div className="mt-3 space-y-2">
+        <div className="mt-4 space-y-2">
           <label className="block text-cuerpo">
             Contacto (editor o periodista)
             <input className={campo} value={f.contacto} onChange={(e) => setF({ ...f, contacto: e.target.value })} />
@@ -667,7 +667,7 @@ export function Escalera({ datos }: { datos: Props['datos'] }) {
   const n = pasos.filter((p) => p.hecho).length;
   return (
     <Seccion titulo={`Escalera de speaker · ${n} de ${pasos.length}`}>
-      <ol className={`${tarjeta} space-y-1.5 text-cuerpo`}>
+      <ol className={`${tarjeta} space-y-2 text-cuerpo`}>
         {pasos.map((p, i) => (
           <li key={i} className={p.hecho ? 'text-ink' : 'text-muted'}>
             <span className={p.hecho ? 'text-emerald-300' : ''}>{p.hecho ? '✓' : `${i + 1}.`}</span> {p.texto}
@@ -683,12 +683,12 @@ export function VersionesCharla({ charla, hacer, ocupado }: { charla: Charla; ha
   const [ver, setVer] = useState<string | null>(null);
   const opciones = [15, 30, 45].filter((m) => m !== charla.duracion);
   return (
-    <div className="mt-4 border-t border-white/10 pt-3">
+    <div className="mt-4 border-t border-white/10 pt-4">
       <h4 className="text-cuerpo font-semibold">Versiones</h4>
       <p className="mt-1 text-cuerpo text-muted">Los organizadores piden duraciones distintas: ten lista la misma charla en otros formatos.</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {opciones.map((m) => (
-          <span key={m} className="flex gap-1.5">
+          <span key={m} className="flex gap-2">
             {versiones[String(m)] ? (
               <button type="button" className={boton} onClick={() => setVer(ver === String(m) ? null : String(m))}>
                 {m} min ✓
@@ -707,7 +707,7 @@ export function VersionesCharla({ charla, hacer, ocupado }: { charla: Charla; ha
         ))}
       </div>
       {!charla.estructura && <p className="mt-1 text-nota text-muted">Primero arma la estructura principal.</p>}
-      {ver && versiones[ver] && <pre className="mt-2 whitespace-pre-wrap rounded-xl border border-white/10 bg-bg p-3 font-sans text-cuerpo leading-relaxed">{versiones[ver]}</pre>}
+      {ver && versiones[ver] && <pre className="mt-2 whitespace-pre-wrap rounded-xl border border-white/10 bg-bg p-4 font-sans text-cuerpo leading-relaxed">{versiones[ver]}</pre>}
     </div>
   );
 }
@@ -717,7 +717,7 @@ export function DictadosCharla({ charla, datos, hacer, ocupado }: { charla: Char
   const [abierto, setAbierto] = useState(false);
   const dictados = datos.dictados.filter((d) => d.charla_id === charla.id);
   return (
-    <div className="mt-4 border-t border-white/10 pt-3">
+    <div className="mt-4 border-t border-white/10 pt-4">
       <div className="flex items-center justify-between">
         <h4 className="text-cuerpo font-semibold">Dónde la diste ({dictados.length})</h4>
         <button type="button" className={enlace} onClick={() => setAbierto((v) => !v)}>
@@ -753,7 +753,7 @@ export function DictadosCharla({ charla, datos, hacer, ocupado }: { charla: Char
       )}
       <ul className="mt-2 space-y-2 text-cuerpo">
         {dictados.map((d) => (
-          <li key={d.id} className="rounded-xl border border-white/10 p-3">
+          <li key={d.id} className="rounded-xl border border-white/10 p-4">
             <p className="font-semibold">
               {d.lugar} · {fechaCorta(d.fecha)}
               {d.asistentes ? ` · ${nf.format(d.asistentes)} personas` : ''}
@@ -811,7 +811,7 @@ export function Convocatorias({ datos, hacer, ocupado }: Props) {
     <Seccion titulo="Convocatorias para hablar">
       <Ayuda>Congresos, foros y TEDx con fecha límite para postular. Te aviso 7 días y 1 día antes del cierre.</Ayuda>
       <form
-        className={`${tarjeta} mb-2.5 grid grid-cols-2 gap-2`}
+        className={`${tarjeta} mb-2 grid grid-cols-2 gap-2`}
         onSubmit={async (e) => {
           e.preventDefault();
           if (await hacer(() => api.post('/api/private/expo/convocatoria', { ...f, fecha_limite: f.fecha_limite || null, enlace: f.enlace || null }), 'Convocatoria agregada.'))
@@ -876,12 +876,12 @@ export function IndiceVista({ datos, hacer, ocupado }: Props) {
           <p className="text-cuerpo">
             Tu investigación propia: una encuesta anual a gerentes de tu red sobre cómo usan la IA en sus empresas. Es lo que más diferencia a un referente, porque los datos son tuyos y nadie más los tiene.
           </p>
-          <ol className="mt-2 list-decimal space-y-1 pl-5 text-cuerpo text-muted">
+          <ol className="mt-2 list-decimal space-y-1 pl-6 text-cuerpo text-muted">
             <li>Tocas «Empezar»: JARVIS propone el cuestionario al instante y tú lo revisas.</li>
             <li>Tocas «Publicar»: te doy un enlace para enviar por WhatsApp o LinkedIn.</li>
             <li>Las respuestas llegan solas y el índice se calcula en vivo; te aviso cada 10 respuestas.</li>
           </ol>
-          <button type="button" className={`${botonFuerte} mt-3`} disabled={ocupado} onClick={() => hacer(() => api.post('/api/private/expo/encuesta', {}), 'Cuestionario listo: revísalo y publícalo.')}>
+          <button type="button" className={`${botonFuerte} mt-4`} disabled={ocupado} onClick={() => hacer(() => api.post('/api/private/expo/encuesta', {}), 'Cuestionario listo: revísalo y publícalo.')}>
             {ocupado ? 'JARVIS está armando el cuestionario…' : 'Empezar el índice'}
           </button>
         </div>
@@ -977,7 +977,7 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
             <p className="text-cuerpo">Cuando el cuestionario te guste, publícalo: tendrás un enlace que cualquiera puede responder desde el celular, sin cuentas ni formularios externos. Es anónima.</p>
             <button
               type="button"
-              className={`${botonFuerte} mt-3`}
+              className={`${botonFuerte} mt-4`}
               disabled={ocupado || e.preguntas.length === 0 || cambiadas}
               onClick={() => hacer(() => api.request(url, 'PATCH', { estado: 'recoleccion' }), 'Encuesta publicada: comparte el enlace.')}
             >
@@ -991,7 +991,7 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
               <>
                 <p className="text-cuerpo font-semibold text-emerald-300">Recibiendo respuestas</p>
                 <p className="mt-1 break-all text-cuerpo text-muted">{e.enlace}</p>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-4 flex flex-wrap gap-2">
                   <Copiar texto={invitacion} etiqueta="Copiar invitación" />
                   <a className={`${boton} inline-flex items-center`} href={`https://wa.me/?text=${encodeURIComponent(invitacion)}`} target="_blank" rel="noreferrer">
                     WhatsApp
@@ -1003,7 +1003,7 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
                     Ver encuesta
                   </a>
                 </div>
-                <button type="button" className="mt-3 text-nota text-muted underline" onClick={() => hacer(() => api.request(url, 'PATCH', { estado: 'analisis' }), 'Recepción cerrada.')}>
+                <button type="button" className="mt-4 text-nota text-muted underline" onClick={() => hacer(() => api.request(url, 'PATCH', { estado: 'analisis' }), 'Recepción cerrada.')}>
                   Cerrar la recepción de respuestas
                 </button>
               </>
@@ -1023,7 +1023,7 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
         <div className="h-2 overflow-hidden rounded-full bg-white/10">
           <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, r.respuestas)}%` }} />
         </div>
-        <details className="mt-3">
+        <details className="mt-4">
           <summary className="cursor-pointer text-cuerpo text-muted">¿Tienes respuestas de otro formulario (CSV)?</summary>
           <input
             type="file"
@@ -1066,7 +1066,7 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
             {r.respuestas < 30 && <p className="mt-2 text-nota text-amber-300">Con menos de 30 respuestas, preséntalo como resultado preliminar, no como representativo.</p>}
           </div>
           {r.dimensiones.length > 0 && (
-            <ul className={`${tarjeta} mt-2.5 space-y-2`}>
+            <ul className={`${tarjeta} mt-2 space-y-2`}>
               {r.dimensiones.map((d) => (
                 <li key={d.dimension}>
                   <div className="flex justify-between text-cuerpo">
@@ -1080,7 +1080,7 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
               ))}
             </ul>
           )}
-          <div className="mt-2.5 space-y-2">
+          <div className="mt-2 space-y-2">
             {r.preguntas.map((p, i) => (
               <article key={i} className={`${tarjeta} text-cuerpo`}>
                 <p className="font-semibold">
@@ -1139,11 +1139,11 @@ export function PerfilVista({ datos, hacer, ocupado }: Props) {
             Titular actual
             <input className={campo} value={titular} onChange={(e) => setTitular(e.target.value)} />
           </label>
-          <label className="mt-3 block text-cuerpo">
+          <label className="mt-4 block text-cuerpo">
             Tus datos reales (cargos, logros, lo que haces; JARVIS no inventa nada fuera de esto)
             <textarea className={`${campo} min-h-32`} value={datosP} onChange={(e) => setDatosP(e.target.value)} />
           </label>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2">
             {cambiado && (
               <button type="button" className={botonFuerte} disabled={ocupado} onClick={() => hacer(() => api.request('/api/private/expo/perfil', 'PUT', { datos: datosP, titular }), 'Guardado.')}>
                 Guardar
@@ -1163,7 +1163,7 @@ export function PerfilVista({ datos, hacer, ocupado }: Props) {
           </div>
         </div>
         {p && (
-          <div className="mt-2.5 space-y-2.5">
+          <div className="mt-2 space-y-2">
             {p.titulares.map((x, i) => (
               <article key={i} className={tarjeta}>
                 <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Titular {i + 1}</p>
@@ -1199,7 +1199,7 @@ export function PerfilVista({ datos, hacer, ocupado }: Props) {
         ) : (
           <div className={`${tarjeta} text-cuerpo`}>
             <p>Mientras no lo conectes, los avisos de EXPO llegan por ntfy. Para tener tu bot propio (2 minutos, desde el iPhone):</p>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-cuerpo">
+            <ol className="mt-2 list-decimal space-y-1 pl-6 text-cuerpo">
               <li>En Telegram abre @BotFather, escribe /newbot y ponle un nombre (por ejemplo, «EXPO de STARK OS»).</li>
               <li>Copia el token que te da (no me lo envíes a mí).</li>
               <li>En GitHub: stark-os → Settings → Environments → produccion → Add secret, con el nombre EXPO_TELEGRAM_TOKEN y el token como valor.</li>
@@ -1209,7 +1209,7 @@ export function PerfilVista({ datos, hacer, ocupado }: Props) {
         )}
       </Seccion>
       <Seccion titulo="Ajustes">
-        <div className={`${tarjeta} space-y-3`}>
+        <div className={`${tarjeta} space-y-4`}>
           <label className="block text-cuerpo">
             Nombre de tu serie de los lunes
             <span className="mt-1 flex gap-2">
@@ -1287,7 +1287,7 @@ export function Oportunidades({ datos, hacer, ocupado }: Props) {
       <Seccion titulo={`Resultados de negocio (${datos.oportunidades.length})`}>
         <Ayuda>Lo que de verdad importa: conversaciones, invitaciones a hablar y oportunidades para CAENE que nacieron de lo que publicas. Mucho de lo que se comparte va por chat o correo y LinkedIn no lo cuenta.</Ayuda>
         <form
-          className={`${tarjeta} mb-2.5 grid grid-cols-2 gap-2`}
+          className={`${tarjeta} mb-2 grid grid-cols-2 gap-2`}
           onSubmit={async (e) => {
             e.preventDefault();
             if (await hacer(() => api.post('/api/private/expo/oportunidad', { ...f, pieza_id: f.pieza_id ? Number(f.pieza_id) : null }), 'Anotado.')) setF({ ...f, descripcion: '', pieza_id: '' });

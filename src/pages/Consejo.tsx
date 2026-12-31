@@ -10,9 +10,9 @@ import { consejoApi, okrApi, type Consejo as DatosConsejo, type Kr, type Mentor,
 
 const caja = 'mt-4 rounded-2xl border border-white/10 bg-surface p-4';
 const h2 = 'text-nota font-semibold uppercase tracking-[0.14em] text-muted';
-const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-3 py-2 text-cuerpo';
+const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-4 py-2 text-cuerpo';
 const boton = 'min-h-11 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg disabled:opacity-60';
-const botonSec = 'min-h-10 rounded-full border border-white/15 px-3 text-cuerpo disabled:opacity-60';
+const botonSec = 'min-h-10 rounded-full border border-white/15 px-4 text-cuerpo disabled:opacity-60';
 const LECTURA = { logrado: 'Logrado', avanza: 'Avanza', rezagado: 'Rezagado' } as const;
 const COLOR = { logrado: 'text-accent', avanza: 'text-amber-200', rezagado: 'text-red-300' } as const;
 const pct = (x: number) => `${Math.round(x * 100)} %`;
@@ -33,13 +33,13 @@ export function Consejo() {
       </header>
       <div role="tablist" aria-label="Sección" className="mt-4 flex gap-2">
         {(['okr', 'consejo'] as const).map((v) => (
-          <button key={v} role="tab" aria-selected={vista === v} type="button" onClick={() => setVista(v)} className={`min-h-10 flex-1 rounded-full border px-3 text-cuerpo ${vista === v ? 'border-accent bg-accent/15 font-semibold text-accent' : 'border-white/15'}`}>
+          <button key={v} role="tab" aria-selected={vista === v} type="button" onClick={() => setVista(v)} className={`min-h-10 flex-1 rounded-full border px-4 text-cuerpo ${vista === v ? 'border-accent bg-accent/15 font-semibold text-accent' : 'border-white/15'}`}>
             {v === 'okr' ? 'Tus OKR' : 'Consejo de mentores'}
           </button>
         ))}
       </div>
       {sinSesion ? (
-        <p className="mt-5 text-cuerpo text-muted">
+        <p className="mt-6 text-cuerpo text-muted">
           Esta sección es privada.{' '}
           <Link to="/perfil" className="text-accent">
             Entra con tu passkey
@@ -83,8 +83,8 @@ function SeccionOkr({ onSinSesion }: { onSinSesion: () => void }) {
   const [porQue, setPorQue] = useState('');
   const [frente, setFrente] = useState('');
   const [tipo, setTipo] = useState<'aspiracional' | 'comprometido'>('aspiracional');
-  if (fallo) return <p className="mt-5 text-cuerpo text-muted">No se pudieron cargar tus OKR.</p>;
-  if (!d) return <p className="mt-5 text-cuerpo text-muted">Cargando…</p>;
+  if (fallo) return <p className="mt-6 text-cuerpo text-muted">No se pudieron cargar tus OKR.</p>;
+  if (!d) return <p className="mt-6 text-cuerpo text-muted">Cargando…</p>;
   const activos = d.objetivos.filter((o) => o.estado === 'activo');
   const cerrados = d.objetivos.filter((o) => o.estado === 'cerrado');
   return (
@@ -103,13 +103,13 @@ function SeccionOkr({ onSinSesion }: { onSinSesion: () => void }) {
         </label>
       </div>
       {aviso && (
-        <p role="status" className="mt-3 text-cuerpo text-accent">
+        <p role="status" className="mt-4 text-cuerpo text-accent">
           {aviso}
         </p>
       )}
       <details className={caja}>
         <summary className="min-h-8 cursor-pointer text-cuerpo font-medium">Cómo funcionan los OKR</summary>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-cuerpo text-muted">
+        <ul className="mt-2 list-disc space-y-1 pl-6 text-cuerpo text-muted">
           {d.guia.reglas.map((r) => (
             <li key={r}>{r}</li>
           ))}
@@ -145,10 +145,10 @@ function SeccionOkr({ onSinSesion }: { onSinSesion: () => void }) {
           </select>
           <fieldset className="mt-2 flex gap-4 text-cuerpo">
             <legend className="sr-only">Tipo</legend>
-            <label className="flex min-h-8 items-center gap-1.5">
+            <label className="flex min-h-8 items-center gap-2">
               <input type="radio" name="tipo" checked={tipo === 'aspiracional'} onChange={() => setTipo('aspiracional')} /> Aspiracional (logrado al 70 %)
             </label>
-            <label className="flex min-h-8 items-center gap-1.5">
+            <label className="flex min-h-8 items-center gap-2">
               <input type="radio" name="tipo" checked={tipo === 'comprometido'} onChange={() => setTipo('comprometido')} /> Comprometido (100 %)
             </label>
           </fieldset>
@@ -177,7 +177,7 @@ function SeccionOkr({ onSinSesion }: { onSinSesion: () => void }) {
 
 function Barra({ valor }: { valor: number }) {
   return (
-    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(valor * 100)}>
+    <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(valor * 100)}>
       <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round(valor * 100)}%` }} />
     </div>
   );
@@ -190,26 +190,26 @@ function TarjetaObjetivo({ o, ocupado, hacer }: { o: Objetivo; ocupado: boolean;
   const [unidad, setUnidad] = useState('');
   return (
     <section aria-label={o.titulo} className={caja}>
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-4">
         <h3 className="text-sub font-semibold leading-snug">{o.titulo}</h3>
         <span className={`shrink-0 text-cuerpo font-semibold ${COLOR[o.lectura]}`}>
           {o.nota.toFixed(2)} · {LECTURA[o.lectura]}
         </span>
       </div>
-      <p className="mt-0.5 text-nota text-muted">
+      <p className="mt-1 text-nota text-muted">
         {o.tipo === 'aspiracional' ? 'Aspiracional' : 'Comprometido'}
         {o.frente ? ` · ${nombreFrente(o.frente)}` : ''}
       </p>
       {o.por_que && <p className="mt-1 text-cuerpo text-muted">{o.por_que}</p>}
       <Barra valor={o.nota} />
-      <ul className="mt-3 space-y-3">
+      <ul className="mt-4 space-y-4">
         {o.krs.map((k) => (
           <FilaKr key={k.id} k={k} ocupado={ocupado} hacer={hacer} />
         ))}
       </ul>
       {o.krs.length === 0 && <p className="mt-2 text-cuerpo text-muted">Agrega de 3 a 5 resultados clave: cómo sabrás, con un número, que lo lograste.</p>}
       {o.krs.length < 5 && (
-        <details className="mt-3">
+        <details className="mt-4">
           <summary className="min-h-8 cursor-pointer text-cuerpo text-accent">+ Agregar resultado clave</summary>
           <form
             aria-label={`Nuevo resultado clave de ${o.titulo}`}
@@ -230,7 +230,7 @@ function TarjetaObjetivo({ o, ocupado, hacer }: { o: Objetivo; ocupado: boolean;
           </form>
         </details>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         <button
           type="button"
           disabled={ocupado}
@@ -272,7 +272,7 @@ function FilaKr({ k, ocupado, hacer }: { k: Kr; ocupado: boolean; hacer: (p: Pro
           void hacer(okrApi.avance(k.id, { valor: Number(valor), confianza: conf ? Number(conf) : undefined }), 'Avance registrado.', () => (setValor(''), setConf('')));
         }}
       >
-        <input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" aria-label={`Valor actual de ${k.texto}`} placeholder="Valor actual" className="min-h-10 w-0 flex-1 rounded-xl border border-white/15 bg-bg px-3 text-cuerpo" />
+        <input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" aria-label={`Valor actual de ${k.texto}`} placeholder="Valor actual" className="min-h-10 w-0 flex-1 rounded-xl border border-white/15 bg-bg px-4 text-cuerpo" />
         <select value={conf} onChange={(e) => setConf(e.target.value)} aria-label="Confianza (1 a 10)" className="min-h-10 rounded-xl border border-white/15 bg-bg px-2 text-cuerpo">
           <option value="">Confianza</option>
           {Array.from({ length: 10 }, (_, i) => (
@@ -298,8 +298,8 @@ function SeccionConsejo({ onSinSesion }: { onSinSesion: () => void }) {
   const [pregunta, setPregunta] = useState('');
   const [elegidos, setElegidos] = useState<string[] | null>(null);
   const [ultima, setUltima] = useState<{ pregunta: string; respuesta: Respuesta } | null>(null);
-  if (fallo) return <p className="mt-5 text-cuerpo text-muted">No se pudo cargar el consejo.</p>;
-  if (!d) return <p className="mt-5 text-cuerpo text-muted">Cargando…</p>;
+  if (fallo) return <p className="mt-6 text-cuerpo text-muted">No se pudo cargar el consejo.</p>;
+  if (!d) return <p className="mt-6 text-cuerpo text-muted">Cargando…</p>;
   const activos = d.mentores.filter((m) => m.activo);
   const sel = elegidos ?? activos.map((m) => m.slug);
   const preguntar = (p: Promise<DatosConsejo & { respuesta: Respuesta }>, texto: string) => {
@@ -311,11 +311,11 @@ function SeccionConsejo({ onSinSesion }: { onSinSesion: () => void }) {
   };
   return (
     <>
-      <p className="mt-4 rounded-xl border border-amber-300/25 bg-amber-300/5 p-3 text-nota text-muted">
+      <p className="mt-4 rounded-xl border border-amber-300/25 bg-amber-300/5 p-4 text-nota text-muted">
         Cada respuesta es una <b className="text-ink">interpretación de JARVIS</b> basada en los libros y artículos de cada mentor. No son sus palabras ni hablan por ellos: úsalas para pensar, no como cita.
       </p>
       {aviso && (
-        <p role="status" className="mt-3 text-cuerpo text-accent">
+        <p role="status" className="mt-4 text-cuerpo text-accent">
           {aviso}
         </p>
       )}
@@ -340,14 +340,14 @@ function SeccionConsejo({ onSinSesion }: { onSinSesion: () => void }) {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setElegidos(on ? sel.filter((s) => s !== m.slug) : [...sel, m.slug])}
-                className={`min-h-9 rounded-full border px-3 text-nota ${on ? 'border-accent bg-accent/15 text-accent' : 'border-white/15 text-muted'}`}
+                className={`min-h-9 rounded-full border px-4 text-nota ${on ? 'border-accent bg-accent/15 text-accent' : 'border-white/15 text-muted'}`}
               >
                 {m.nombre.split(' (')[0]}
               </button>
             );
           })}
         </div>
-        <button type="submit" disabled={ocupado || !sel.length} className={`${boton} mt-3 w-full`}>
+        <button type="submit" disabled={ocupado || !sel.length} className={`${boton} mt-4 w-full`}>
           Preguntar al consejo
         </button>
         <button type="button" disabled={ocupado} onClick={() => void preguntar(consejoApi.trimestral(), 'Sesión trimestral sobre tus OKR')} className={`${botonSec} mt-2 w-full`}>
@@ -404,7 +404,7 @@ function VistaRespuesta({ titulo, r, mentores, compacta = false }: { titulo: str
         })}
       </ul>
       {(r.coinciden || r.difieren || r.siguiente_paso) && (
-        <div className="mt-4 space-y-1.5 border-t border-white/10 pt-3 text-cuerpo">
+        <div className="mt-4 space-y-2 border-t border-white/10 pt-4 text-cuerpo">
           {r.coinciden && (
             <p>
               <b className="font-medium">Coinciden:</b> {r.coinciden}

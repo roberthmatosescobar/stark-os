@@ -44,16 +44,16 @@ export function EstadoEdicion({ edicion }: { edicion: MetaEdicion }) {
         {edicion.fuentes.ok} fuentes
       </p>
       {atrasada && (
-        <p role="status" className="rounded-xl border border-amber-300/40 bg-amber-300/10 px-3 py-2 text-cuerpo text-amber-100">
+        <p role="status" className="rounded-xl border border-amber-300/40 bg-amber-300/10 px-4 py-2 text-cuerpo text-amber-100">
           Estás viendo la última edición disponible, de {haceCuanto(edicion.generado)}. La siguiente aparecerá aquí apenas se publique.
         </p>
       )}
       {caidas > 0 && (
-        <details className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-cuerpo text-muted">
+        <details className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-cuerpo text-muted">
           <summary className="cursor-pointer">
             {caidas === 1 ? '1 fuente no respondió' : `${caidas} fuentes no respondieron`}; la edición se armó con las demás.
           </summary>
-          <ul className="mt-2 list-disc pl-5">
+          <ul className="mt-2 list-disc pl-6">
             {edicion.fuentes.fallidas.map((f) => (
               <li key={f.id}>{f.nombre}</li>
             ))}
@@ -69,10 +69,10 @@ export function EstadoEdicion({ edicion }: { edicion: MetaEdicion }) {
 
 export function ErrorCarga({ mensaje, reintentar }: { mensaje: string; reintentar: () => void }) {
   return (
-    <div role="alert" className="rounded-2xl border border-white/10 bg-surface p-5">
+    <div role="alert" className="rounded-2xl border border-white/10 bg-surface p-6">
       <p>{mensaje}</p>
       <p className="mt-1 text-cuerpo text-muted">Si estás sin conexión, se muestra la última edición guardada en el teléfono cuando existe.</p>
-      <button type="button" onClick={reintentar} className="mt-3 min-h-11 rounded-full border border-accent/60 px-4 font-semibold text-accent">
+      <button type="button" onClick={reintentar} className="mt-4 min-h-11 rounded-full border border-accent/60 px-4 font-semibold text-accent">
         Reintentar
       </button>
     </div>
@@ -81,7 +81,7 @@ export function ErrorCarga({ mensaje, reintentar }: { mensaje: string; reintenta
 
 export function Cargando({ texto = 'Cargando la edición…' }: { texto?: string }) {
   return (
-    <div aria-busy="true" className="space-y-3">
+    <div aria-busy="true" className="space-y-4">
       <p className="sr-only">{texto}</p>
       {[0, 1, 2].map((i) => (
         <div key={i} className="h-40 animate-pulse rounded-2xl bg-surface/80" />

@@ -20,12 +20,12 @@ export function Privado() {
         <h1 className="font-display text-cifra font-semibold">Privado</h1>
         <p className="mt-1 text-muted">Recurso protegido de prueba.</p>
       </header>
-      <section className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+      <section className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
         {!note && !problem && <p className="text-muted">Comprobando tu sesión…</p>}
         {note && (
           <>
             <FixtureBadge />
-            <p className="mt-3 text-sub" data-testid="private-note">
+            <p className="mt-4 text-sub" data-testid="private-note">
               {note}
             </p>
           </>

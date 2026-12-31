@@ -65,14 +65,14 @@ export function Buscar() {
         {estado === 'inicio' && <p className="text-muted">Escribe al menos dos letras.</p>}
         {estado === 'buscando' && <p className="text-muted">Buscando…</p>}
         {estado === 'error' && (
-          <p role="alert" className="rounded-2xl border border-white/10 bg-surface p-5">
+          <p role="alert" className="rounded-2xl border border-white/10 bg-surface p-6">
             {error}
           </p>
         )}
         {estado === 'ok' && resultados && (
           <>
             <p className="text-cuerpo text-muted">{resultados.length === 0 ? 'Sin resultados.' : resultados.length === 1 ? '1 resultado' : `${resultados.length} resultados`}</p>
-            <div className="mt-3 space-y-3">
+            <div className="mt-4 space-y-4">
               {resultados.map((a) => (
                 <FlipCard key={a.id} articulo={a} />
               ))}

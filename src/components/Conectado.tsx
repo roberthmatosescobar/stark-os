@@ -6,7 +6,7 @@ import { MIN_SENALES, type Pesos } from '../lib/intereses';
 import { activarGuardadosSinConexion, guardadosSinConexion } from '../lib/offline';
 import { TEMAS } from '../lib/noticias';
 
-const tarjeta = 'rounded-2xl border border-white/10 bg-surface p-5';
+const tarjeta = 'rounded-2xl border border-white/10 bg-surface p-6';
 
 export function Intereses() {
   const [pesos, setPesos] = useState<Pesos | null>(null);
@@ -36,11 +36,11 @@ export function Intereses() {
         Las destacadas de Inteligencia suben según lo que amplías, guardas, escuchas o llevas a JARVIS (últimos 30 días). Es privado y solo vive en tu base.
       </p>
       {pesos.senales < MIN_SENALES ? (
-        <p className="mt-3 text-cuerpo">
+        <p className="mt-4 text-cuerpo">
           Aún aprendo: llevo {pesos.senales} de {MIN_SENALES} señales para empezar a ordenar.
         </p>
       ) : (
-        <ul className="mt-3 space-y-2" aria-label="Temas que más lees">
+        <ul className="mt-4 space-y-2" aria-label="Temas que más lees">
           {orden.map(([t, p]) => (
             <li key={t}>
               <div className="flex justify-between text-cuerpo">
@@ -76,7 +76,7 @@ export function SinConexion() {
       <p className="mt-1 text-cuerpo text-muted">
         La última edición que abriste y sus imágenes quedan en el iPhone automáticamente. Tus guardados son privados: tú decides si se copian.
       </p>
-      <label className="mt-3 flex min-h-11 items-center gap-3">
+      <label className="mt-4 flex min-h-11 items-center gap-4">
         <input
           type="checkbox"
           checked={activo}
@@ -102,7 +102,7 @@ export function CompartirInfo() {
         Compartir a STARK OS
       </h2>
       <p className="mt-1 text-cuerpo text-muted">Guarda enlaces desde Safari, LinkedIn o cualquier app, y STARK OS te muestra notas relacionadas del archivo.</p>
-      <Link to="/compartir" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
+      <Link to="/compartir" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
         Abrir mi bandeja
       </Link>
     </section>

@@ -25,7 +25,7 @@ const PESTANAS: { id: Pestana; nombre: string }[] = [
   { id: 'practica', nombre: 'Práctica' },
   { id: 'progreso', nombre: 'Progreso' },
 ];
-const caja = 'mt-3 rounded-2xl border border-white/10 bg-card/70 p-4';
+const caja = 'mt-4 rounded-2xl border border-white/10 bg-card/70 p-4';
 const etiqueta = 'text-nota font-semibold uppercase tracking-[0.12em] text-muted';
 const HABILIDAD: Record<string, string> = {
   listening: 'Listening', speaking: 'Speaking', grammar: 'Grammar', writing: 'Writing', reading: 'Reading',
@@ -123,7 +123,7 @@ function Clase({ r, leccionId, actividadId, pomodoro }: { r: ResumenIngles; lecc
           {hechas === 0 && !r.cursor ? 'Empezar la clase' : 'Continuar donde quedaste'}
         </Link>
       )}
-      <Link to={`${BASE_INGLES}?planb=1`} className="mt-3 flex min-h-12 items-center justify-between rounded-2xl border border-white/10 bg-card/70 px-4" data-testid="ingles-planb-entrada">
+      <Link to={`${BASE_INGLES}?planb=1`} className="mt-4 flex min-h-12 items-center justify-between rounded-2xl border border-white/10 bg-card/70 px-4" data-testid="ingles-planb-entrada">
         <span>
           <span className="block text-cuerpo font-semibold">¿Día corto? Plan B · 15 min</span>
           <span className="block text-nota text-muted">Repasos, shadowing y un minuto hablando: mantiene el hábito.</span>
@@ -144,7 +144,7 @@ function Clase({ r, leccionId, actividadId, pomodoro }: { r: ResumenIngles; lecc
               const hecha = d.progreso[a.id]?.estado === 'hecha';
               return (
                 <li key={a.id}>
-                  <Link to={`${BASE_INGLES}?leccion=${l.id}&actividad=${a.id}`} className="flex min-h-14 items-center gap-3 py-2">
+                  <Link to={`${BASE_INGLES}?leccion=${l.id}&actividad=${a.id}`} className="flex min-h-14 items-center gap-4 py-2">
                     <span aria-hidden="true" className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border text-nota ${hecha ? 'border-emerald-400/70 text-emerald-300' : 'border-white/20 text-muted'}`}>
                       {hecha ? '✓' : ''}
                     </span>
@@ -163,7 +163,7 @@ function Clase({ r, leccionId, actividadId, pomodoro }: { r: ResumenIngles; lecc
         </section>
       ))}
       <InmersionClase l={l} />
-      <p className="mt-3 text-nota text-muted">{l.fuente}</p>
+      <p className="mt-4 text-nota text-muted">{l.fuente}</p>
     </>
   );
 }
@@ -180,7 +180,7 @@ function Sincronizar() {
           .then((r) => setEstado(r.sync?.estado === 'ok' ? `Listo: ${r.sync.cargados.length ? r.sync.cargados.join(', ') : 'sin cambios'}.` : r.sync?.estado === 'sin_token' ? 'Falta configurar el acceso al repositorio privado.' : 'No se pudo sincronizar.'))
           .catch(() => setEstado('No se pudo sincronizar.'));
       }}
-      className="mt-3 min-h-11 rounded-full border border-accent/50 px-4 text-cuerpo text-accent"
+      className="mt-4 min-h-11 rounded-full border border-accent/50 px-4 text-cuerpo text-accent"
     >
       {estado || 'Sincronizar ahora'}
     </button>
@@ -239,7 +239,7 @@ function Ruta({ r, horasHechas }: { r: ResumenIngles; horasHechas: number }) {
       </section>
       <section className={caja} aria-label="Metas a largo plazo">
         <p className={etiqueta}>Hacia un inglés de nivel nativo</p>
-        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-cuerpo">
+        <ul className="mt-2 list-disc space-y-2 pl-6 text-cuerpo">
           <li>Vocabulario: {METAS_VOCABULARIO.hablado}; {METAS_VOCABULARIO.escrito}.</li>
           <li>Pronunciación: la meta es que te entiendan sin esfuerzo. Pocos adultos llegan a un acento nativo, y no hace falta para comunicarte al más alto nivel.</li>
           <li>C2 es lo más cercano a «nativo» que se puede medir.</li>
@@ -249,7 +249,7 @@ function Ruta({ r, horasHechas }: { r: ResumenIngles; horasHechas: number }) {
       <GuiaEtapas nivelActual={r.lecciones.at(-1)?.nivel ?? 'A1'} />
       <Recordatorios />
       <Respaldo />
-      <section aria-label="Técnicas" className="mt-5">
+      <section aria-label="Técnicas" className="mt-6">
         <h2 className="font-display text-titulo font-semibold">Técnicas que usarás</h2>
         <p className="mt-1 text-cuerpo text-muted">Cada actividad indica qué técnica entrena. Tócalas para ver cómo aplicarlas.</p>
         {TECNICAS.map((t) => (
@@ -258,7 +258,7 @@ function Ruta({ r, horasHechas }: { r: ResumenIngles; horasHechas: number }) {
               <span className="text-cuerpo font-semibold">{t.nombre}</span>
               <span className="block text-nota text-muted">{t.para}</span>
             </summary>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-cuerpo">
+            <ol className="mt-2 list-decimal space-y-1 pl-6 text-cuerpo">
               {t.como.map((c, i) => (
                 <li key={i}>{c}</li>
               ))}
@@ -285,7 +285,7 @@ function Ruta({ r, horasHechas }: { r: ResumenIngles; horasHechas: number }) {
         <ul className="mt-1">
           {r.lecciones.map((l) => (
             <li key={l.id}>
-              <Link to={`${BASE_INGLES}?leccion=${l.id}`} className="flex min-h-12 items-center justify-between gap-2 py-1.5 text-cuerpo">
+              <Link to={`${BASE_INGLES}?leccion=${l.id}`} className="flex min-h-12 items-center justify-between gap-2 py-2 text-cuerpo">
                 <span>
                   <span className="text-muted">S{l.semana}·D{l.dia}</span> {l.titulo}
                 </span>
@@ -315,7 +315,7 @@ function ProbarAudio() {
   const [r, setR] = useState<{ resultados: ResultadoVoz[]; ultimo_fallo: { modelo: string; mensaje: string; momento: string } | null; aura_usada_hoy: number; tope_aura: number; ai_configurado: boolean } | null>(null);
   const sonido = useHablar('prueba-audio');
   return (
-    <div className="mt-4 border-t border-white/10 pt-3" data-testid="ingles-probar-audio">
+    <div className="mt-4 border-t border-white/10 pt-4" data-testid="ingles-probar-audio">
       <p className="text-cuerpo text-muted">¿No se escucha? Toca «Escuchar» con el volumen alto. Si no suena, toca «Revisar el audio» y mándame una captura del resultado.</p>
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" onClick={() => sonido.hablar('Hello! This is your English Academy. Can you hear me?', 1)} className="min-h-11 rounded-full border border-accent/50 px-4 text-cuerpo text-accent">
@@ -339,7 +339,7 @@ function ProbarAudio() {
       {sonido.aviso && <p role="alert" className="mt-2 text-nota text-amber-200">{sonido.aviso}</p>}
       {estado === 'error' && <p role="alert" className="mt-2 text-nota text-red-300">No se pudo revisar. Revisa tu conexión.</p>}
       {r && (
-        <ul className="mt-3 space-y-1.5 text-nota">
+        <ul className="mt-4 space-y-2 text-nota">
           {!r.ai_configurado && <li className="text-red-300">Workers AI no está configurado en el servidor.</li>}
           {r.resultados.map((x) => (
             <li key={x.modelo}>
@@ -437,7 +437,7 @@ function Tarjetas({ p, onCambio }: { p: Practica; onCambio: () => void }) {
           autoCorrect="off"
           spellCheck={false}
           aria-label="Respuesta en inglés"
-          className="mt-2 min-h-12 w-full rounded-xl border border-white/15 bg-surface px-3 text-sub focus:border-accent focus:outline-none"
+          className="mt-2 min-h-12 w-full rounded-xl border border-white/15 bg-surface px-4 text-sub focus:border-accent focus:outline-none"
         />
         {!r && (
           <button type="submit" className="mt-2 min-h-12 w-full rounded-full bg-accent font-semibold text-bg">
@@ -447,7 +447,7 @@ function Tarjetas({ p, onCambio }: { p: Practica; onCambio: () => void }) {
       </form>
       {aviso && <p role="alert" className="mt-1 text-cuerpo text-red-300">{aviso}</p>}
       {r && (
-        <div role="status" className={`mt-2 rounded-xl p-3 ${r.correcto ? 'bg-emerald-400/10' : 'bg-red-400/10'}`}>
+        <div role="status" className={`mt-2 rounded-xl p-4 ${r.correcto ? 'bg-emerald-400/10' : 'bg-red-400/10'}`}>
           <p className="font-semibold">{r.correcto ? '✓ Correcto' : `✗ Era: ${r.respuestas[0]}`}</p>
           <p className="text-cuerpo text-muted">Vuelve el {fecha(r.vence)}{r.correcto ? '' : ' · hoy otra vez al final'}</p>
           <button type="button" onClick={() => (setI(i + 1), setResp(''), setR(null))} className="mt-2 min-h-11 w-full rounded-full border border-white/15">
@@ -463,7 +463,7 @@ function ErrorItem({ e, onCambio }: { e: Practica['errores'][number]; onCambio: 
   const [resp, setResp] = useState('');
   const [r, setR] = useState<{ correcto: boolean | null; error: { cerrado: boolean; aciertos: number } | null } | null>(null);
   return (
-    <li className="py-3">
+    <li className="py-4">
       <p className="text-nota text-muted">
         {HABILIDAD[e.habilidad] ?? e.habilidad} · {e.leccion_id} · {e.recurrencia > 1 ? `${e.recurrencia} veces` : '1 vez'} · aciertos sin ayuda: {e.aciertos.length}/2
       </p>
@@ -492,7 +492,7 @@ function ErrorItem({ e, onCambio }: { e: Practica['errores'][number]; onCambio: 
               .catch(() => undefined);
           }}
         >
-          <input value={resp} onChange={(x) => setResp(x.target.value)} lang="en" autoCorrect="off" aria-label="Respuesta" placeholder="Respuesta en inglés" className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/15 bg-surface px-3 text-cuerpo" />
+          <input value={resp} onChange={(x) => setResp(x.target.value)} lang="en" autoCorrect="off" aria-label="Respuesta" placeholder="Respuesta en inglés" className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/15 bg-surface px-4 text-cuerpo" />
           <button type="submit" className="min-h-11 rounded-full bg-accent px-4 font-semibold text-bg">
             Comprobar
           </button>
@@ -516,7 +516,7 @@ function Inmersion({ minutosSemana, onCambio }: { minutosSemana: number; onCambi
       <Barra valor={minutosSemana} max={420} />
       <p className="mt-2 text-nota text-muted">Material en el que entiendas casi todo: series con subtítulos en inglés, podcasts, audiolibros con texto.</p>
       <form
-        className="mt-3 grid grid-cols-[1fr_1fr] gap-2"
+        className="mt-4 grid grid-cols-[1fr_1fr] gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           const n = Number(m);
@@ -527,14 +527,14 @@ function Inmersion({ minutosSemana, onCambio }: { minutosSemana: number; onCambi
             .catch(() => setAviso('No se pudo guardar.'));
         }}
       >
-        <input value={m} onChange={(e) => (setM(e.target.value), setAviso(''))} inputMode="numeric" aria-label="Minutos" placeholder="Minutos" className="min-h-11 rounded-xl border border-white/15 bg-surface px-3 text-cuerpo" />
-        <select value={tipo} onChange={(e) => setTipo(e.target.value)} aria-label="Qué hiciste" className="min-h-11 rounded-xl border border-white/15 bg-surface px-3 text-cuerpo">
+        <input value={m} onChange={(e) => (setM(e.target.value), setAviso(''))} inputMode="numeric" aria-label="Minutos" placeholder="Minutos" className="min-h-11 rounded-xl border border-white/15 bg-surface px-4 text-cuerpo" />
+        <select value={tipo} onChange={(e) => setTipo(e.target.value)} aria-label="Qué hiciste" className="min-h-11 rounded-xl border border-white/15 bg-surface px-4 text-cuerpo">
           <option value="escuchar">Escuché</option>
           <option value="ver">Vi</option>
           <option value="leer">Leí</option>
           <option value="conversar">Conversé</option>
         </select>
-        <input value={detalle} onChange={(e) => setDetalle(e.target.value)} maxLength={300} aria-label="Qué (opcional)" placeholder="Qué (opcional)" className="col-span-2 min-h-11 rounded-xl border border-white/15 bg-surface px-3 text-cuerpo" />
+        <input value={detalle} onChange={(e) => setDetalle(e.target.value)} maxLength={300} aria-label="Qué (opcional)" placeholder="Qué (opcional)" className="col-span-2 min-h-11 rounded-xl border border-white/15 bg-surface px-4 text-cuerpo" />
         <button type="submit" className="col-span-2 min-h-11 rounded-full border border-accent/50 text-accent">
           Anotar
         </button>
@@ -640,7 +640,7 @@ function ProgresoTab({ r }: { r: ResumenIngles }) {
         <p className={etiqueta}>Nota interna por habilidad</p>
         <ul className="mt-2 divide-y divide-white/5">
           {Object.keys(HABILIDAD).map((h) => (
-            <li key={h} className="flex justify-between py-1.5 text-cuerpo">
+            <li key={h} className="flex justify-between py-2 text-cuerpo">
               <span>{HABILIDAD[h]}</span>
               <span className="text-muted">{p.evaluacion[h] ?? 'sin evaluar'}</span>
             </li>
@@ -691,7 +691,7 @@ function PlanB({ r }: { r: ResumenIngles }) {
         <h1 className="mt-2 font-display text-titulo font-semibold leading-tight">Plan B · 15 min</h1>
         <p className="mt-1 text-cuerpo text-muted">Para días cortos: mantiene el hábito y tu memoria activa. No reemplaza la clase; el tiempo sí cuenta en tu semana.</p>
       </header>
-      <nav aria-label="Pasos del Plan B" className="mt-3 grid grid-cols-3 gap-1 rounded-2xl border border-white/10 bg-surface p-1">
+      <nav aria-label="Pasos del Plan B" className="mt-4 grid grid-cols-3 gap-1 rounded-2xl border border-white/10 bg-surface p-1">
         {PASOS_B.map((x, i) => (
           <button key={x.id} type="button" aria-pressed={paso === x.id} onClick={() => setPaso(x.id)} className={`min-h-11 rounded-xl text-nota font-semibold ${paso === x.id ? 'bg-accent text-bg' : 'text-muted'}`}>
             {i + 1}. {x.id === 'repasos' ? 'Repasos' : x.id === 'shadowing' ? 'Shadowing' : 'Hablar'}
@@ -705,12 +705,12 @@ function PlanB({ r }: { r: ResumenIngles }) {
             <PasoTiempo id={x.id} />
           </div>
           <p className="mt-1 text-cuerpo text-muted">{x.que}</p>
-          {x.id === 'repasos' && <div className="mt-3">{p ? <Tarjetas p={p} onCambio={cargar} /> : <p className="text-muted">Cargando…</p>}</div>}
+          {x.id === 'repasos' && <div className="mt-4">{p ? <Tarjetas p={p} onCambio={cargar} /> : <p className="text-muted">Cargando…</p>}</div>}
           {x.id === 'shadowing' && (
-            <ol className="mt-3 space-y-3">
+            <ol className="mt-4 space-y-4">
               {!frases.length && <li className="text-cuerpo text-muted">Aún no hay frases de clase cargadas.</li>}
               {frases.map((f, k) => (
-                <li key={f} className="rounded-xl border border-white/10 p-3">
+                <li key={f} className="rounded-xl border border-white/10 p-4">
                   <p className="text-sub font-medium" lang="en-GB">
                     {f}
                   </p>
@@ -724,7 +724,7 @@ function PlanB({ r }: { r: ResumenIngles }) {
             </ol>
           )}
           {x.id === 'speaking' && (
-            <div className="mt-3">
+            <div className="mt-4">
               <p className="text-sub font-medium" lang="en-GB">
                 {tema.en}
               </p>
@@ -776,7 +776,7 @@ export function Ingles() {
   const botonPomodoro = (id: string, titulo: string) =>
     uso.activo ? null : (
       <>
-        <button type="button" onClick={() => void estudiar(id, titulo)} className="mt-3 min-h-11 rounded-full border border-white/15 px-4 text-cuerpo font-semibold">
+        <button type="button" onClick={() => void estudiar(id, titulo)} className="mt-4 min-h-11 rounded-full border border-white/15 px-4 text-cuerpo font-semibold">
           ⏱️ Estudiar con Pomodoro
         </button>
         {avisoPomodoro && <p role="alert" className="mt-1 text-nota text-amber-200">{avisoPomodoro}</p>}
@@ -809,7 +809,7 @@ export function Ingles() {
         </Link>
         <span className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Stark English Academy</span>
       </div>
-      <nav aria-label="Secciones de la academia" className="mt-3">
+      <nav aria-label="Secciones de la academia" className="mt-4">
         <ul className="grid grid-cols-4 gap-1 rounded-2xl border border-white/10 bg-surface p-1">
           {PESTANAS.map((p) => (
             <li key={p.id}>
@@ -820,7 +820,7 @@ export function Ingles() {
               >
                 {p.nombre}
                 {p.id === 'practica' && r && r.repasos_hoy + r.errores.hoy > 0 && (
-                  <span className={`ml-1 rounded-full px-1.5 text-micro ${tab === p.id ? 'bg-bg/20' : 'bg-accent/20 text-accent'}`} aria-label={`${r.repasos_hoy + r.errores.hoy} pendientes`}>
+                  <span className={`ml-1 rounded-full px-2 text-micro ${tab === p.id ? 'bg-bg/20' : 'bg-accent/20 text-accent'}`} aria-label={`${r.repasos_hoy + r.errores.hoy} pendientes`}>
                     {r.repasos_hoy + r.errores.hoy}
                   </span>
                 )}

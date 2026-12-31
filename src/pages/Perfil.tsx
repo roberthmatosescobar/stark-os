@@ -71,17 +71,17 @@ export function Perfil() {
         <p className="mt-1 text-muted">Acceso, preferencias y datos privados.</p>
       </header>
 
-      <section aria-labelledby="acceso" className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+      <section aria-labelledby="acceso" className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
         <h2 id="acceso" className="flex items-center gap-2 font-display text-sub font-semibold">
           <IconLock className="text-accent" /> Acceso
         </h2>
 
-        {!auth && <p className="mt-3 text-muted">Consultando tu sesión…</p>}
+        {!auth && <p className="mt-4 text-muted">Consultando tu sesión…</p>}
 
-        {auth && !supported && <p className="mt-3 text-muted">Este navegador no admite passkeys. Usa Safari o la app instalada en tu iPhone.</p>}
+        {auth && !supported && <p className="mt-4 text-muted">Este navegador no admite passkeys. Usa Safari o la app instalada en tu iPhone.</p>}
 
         {auth && supported && auth.authenticated && me && (
-          <div className="mt-3 space-y-3">
+          <div className="mt-4 space-y-4">
             <p>
               Sesión iniciada con {me.session.method === 'passkey' ? 'passkey' : 'código de recuperación'}. Passkeys registradas: {me.passkeys}. Códigos de recuperación
               disponibles: {me.recoveryCodesLeft}.
@@ -108,7 +108,7 @@ export function Perfil() {
         )}
 
         {auth && supported && !auth.authenticated && auth.enrollmentOpen && (
-          <form className="mt-3 space-y-3" onSubmit={onEnroll}>
+          <form className="mt-4 space-y-4" onSubmit={onEnroll}>
             <p className="text-muted">Alta inicial: escribe el código de alta que guardaste en GitHub y crea tu passkey con Face ID.</p>
             <label className="block">
               <span className="mb-1 block text-cuerpo">Código de alta</span>
@@ -121,7 +121,7 @@ export function Perfil() {
         )}
 
         {auth && supported && !auth.authenticated && auth.enrolled && (
-          <div className="mt-3 space-y-3">
+          <div className="mt-4 space-y-4">
             <button className={primary} disabled={busy} onClick={() => run(login, 'Sesión iniciada.')}>
               Entrar con passkey
             </button>
@@ -129,7 +129,7 @@ export function Perfil() {
               Usar un código de recuperación
             </button>
             {showRecovery && (
-              <form className="space-y-3" onSubmit={onRecover}>
+              <form className="space-y-4" onSubmit={onRecover}>
                 <input name="recovery" className={input} placeholder="XXXX-XXXX-XXXX-XXXX" autoComplete="off" autoCapitalize="characters" required />
                 <button className={secondary} disabled={busy}>
                   Entrar con el código
@@ -140,11 +140,11 @@ export function Perfil() {
         )}
 
         {auth && supported && !auth.authenticated && !auth.enrolled && !auth.enrollmentOpen && (
-          <p className="mt-3 text-muted">El alta está cerrada. Para abrirla, define un código de alta nuevo en los secretos del despliegue.</p>
+          <p className="mt-4 text-muted">El alta está cerrada. Para abrirla, define un código de alta nuevo en los secretos del despliegue.</p>
         )}
 
         {message && (
-          <p role="status" className="mt-4 rounded-xl bg-bg/70 p-3 text-cuerpo">
+          <p role="status" className="mt-4 rounded-xl bg-bg/70 p-4 text-cuerpo">
             {message}
           </p>
         )}
@@ -153,19 +153,19 @@ export function Perfil() {
           <div className="mt-4 rounded-xl border border-accent/50 p-4" role="alert">
             <p className="font-semibold">Guarda estos códigos de recuperación ahora. No se volverán a mostrar.</p>
             <p className="mt-1 text-cuerpo text-muted">Guárdalos en una nota bloqueada o en papel. No los pegues en ningún chat.</p>
-            <ul className="mt-3 grid grid-cols-1 gap-1 font-mono text-cuerpo">
+            <ul className="mt-4 grid grid-cols-1 gap-1 font-mono text-cuerpo">
               {codes.map((c) => (
                 <li key={c}>{c}</li>
               ))}
             </ul>
-            <button className={`${secondary} mt-3`} onClick={() => setCodes(null)}>
+            <button className={`${secondary} mt-4`} onClick={() => setCodes(null)}>
               Ya los guardé
             </button>
           </div>
         )}
       </section>
 
-      <div className="mt-4 space-y-3">
+      <div className="mt-4 space-y-4">
         {auth?.authenticated && me && (
           <>
             <Intereses />
@@ -173,7 +173,7 @@ export function Perfil() {
             <CompartirInfo />
           </>
         )}
-        <Link to="/diagnostico" className="flex min-h-12 items-center justify-between rounded-2xl border border-white/10 bg-surface px-5 font-medium">
+        <Link to="/diagnostico" className="flex min-h-12 items-center justify-between rounded-2xl border border-white/10 bg-surface px-6 font-medium">
           Diagnóstico y prueba de voz <IconChevron />
         </Link>
       </div>

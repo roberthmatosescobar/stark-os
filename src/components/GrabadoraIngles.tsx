@@ -204,7 +204,7 @@ export function GrabadoraIngles({
   }
 
   return (
-    <div className="mt-3">
+    <div className="mt-4">
       {fase === 'lista' && (
         <button type="button" onClick={empezar} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-accent font-semibold text-bg">
           <span aria-hidden="true">●</span> {etiqueta}
@@ -222,12 +222,12 @@ export function GrabadoraIngles({
         </p>
       )}
       {fase === 'analizando' && (
-        <p role="status" className="py-3 text-center text-cuerpo text-muted">
+        <p role="status" className="py-4 text-center text-cuerpo text-muted">
           Analizando y transcribiendo…
         </p>
       )}
       {fase === 'revisar' && nueva && (
-        <div className="rounded-2xl border border-white/10 bg-surface p-3">
+        <div className="rounded-2xl border border-white/10 bg-surface p-4">
           <audio controls src={nueva.url} className="w-full" />
           <p className="mt-2 text-nota text-muted">
             {seg(nueva.m.duracion_ms)} · hablando {seg(nueva.m.habla_ms)} · {nueva.m.pausas} pausas
@@ -243,7 +243,7 @@ export function GrabadoraIngles({
           {esperado && nueva.texto !== null && <Diferencias esperado={esperado} dicho={nueva.texto} />}
           <RitmoHabla ritmo={nueva.ritmo} muletillas={nueva.muletillas} />
           {comparar && esperado && <EscuchaComparada id={`${actividadId}-${itemId ?? ''}-${ronda ?? ''}`} modelo={esperado} miUrl={nueva.url} />}
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="mt-4 grid grid-cols-2 gap-2">
             <button type="button" onClick={() => { setNueva(null); setFase('lista'); }} className="min-h-11 rounded-full border border-white/15 text-cuerpo">
               Repetir
             </button>

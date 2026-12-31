@@ -58,7 +58,7 @@ export function IndicePublico() {
   return (
     <main className="mx-auto min-h-screen max-w-xl px-4 pb-16 pt-[calc(var(--safe-top,0px)+28px)]">
       {estado === 'cargando' && <p className="mt-10 text-center text-cuerpo text-muted">Cargando…</p>}
-      {estado === 'error' && <p className="mt-10 rounded-2xl border border-white/10 bg-surface p-5 text-cuerpo">{msg}</p>}
+      {estado === 'error' && <p className="mt-10 rounded-2xl border border-white/10 bg-surface p-6 text-cuerpo">{msg}</p>}
       {estado === 'gracias' && (
         <section className="mt-10 rounded-2xl border border-white/10 bg-surface p-6 text-center">
           <h1 className="font-display text-titulo font-semibold">¡Gracias!</h1>
@@ -71,7 +71,7 @@ export function IndicePublico() {
             <p className="text-nota font-semibold uppercase tracking-[0.14em] text-accent">Encuesta · menos de 6 minutos</p>
             <h1 className="mt-2 font-display text-titulo font-semibold leading-tight">{d.nombre}</h1>
             {d.autor && <p className="mt-1 text-cuerpo text-muted">{d.autor}</p>}
-            <p className="mt-3 text-cuerpo leading-relaxed">
+            <p className="mt-4 text-cuerpo leading-relaxed">
               {d.intro || 'Un estudio sobre cómo las empresas en el Perú están adoptando la inteligencia artificial.'} Es anónima: no pedimos tu nombre ni tu correo, y los resultados se publican solo de forma agregada.
             </p>
           </header>
@@ -90,7 +90,7 @@ export function IndicePublico() {
                   <span className="text-muted">{i + 1}.</span> {p.texto}
                 </p>
                 {p.tipo === 'escala' && (
-                  <div className="mt-3 grid grid-cols-5 gap-1.5">
+                  <div className="mt-4 grid grid-cols-5 gap-2">
                     {ESCALA.map((nombre, k) => {
                       const v = String(k + 1);
                       return (
@@ -112,7 +112,7 @@ export function IndicePublico() {
                   </div>
                 )}
                 {p.tipo === 'opcion' && (
-                  <div className="mt-3 flex flex-wrap gap-1.5">
+                  <div className="mt-4 flex flex-wrap gap-2">
                     {p.opciones.map((o) => (
                       <button
                         key={o}
@@ -128,7 +128,7 @@ export function IndicePublico() {
                 )}
                 {p.tipo === 'texto' && (
                   <textarea
-                    className="mt-3 block min-h-20 w-full rounded-xl border border-white/15 bg-bg px-3 py-2 text-cuerpo text-ink"
+                    className="mt-4 block min-h-20 w-full rounded-xl border border-white/15 bg-bg px-4 py-2 text-cuerpo text-ink"
                     aria-label={`Respuesta a la pregunta ${i + 1}`}
                     placeholder="Opcional"
                     maxLength={1000}
@@ -139,7 +139,7 @@ export function IndicePublico() {
               </fieldset>
             ))}
             {msg && (
-              <p role="alert" className="rounded-xl border border-red-400/30 bg-surface px-4 py-3 text-cuerpo">
+              <p role="alert" className="rounded-xl border border-red-400/30 bg-surface px-4 py-4 text-cuerpo">
                 {msg}
               </p>
             )}

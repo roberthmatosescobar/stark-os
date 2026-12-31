@@ -7,8 +7,8 @@ import { mapaApi, type Dimension, type EstadoDim, type EventoDictado, type Mapa 
 
 const caja = 'mt-4 rounded-2xl border border-white/10 bg-surface p-4';
 const h2 = 'text-nota font-semibold uppercase tracking-[0.14em] text-muted';
-const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-3 py-2 text-cuerpo';
-const botonSec = 'min-h-10 rounded-full border border-white/15 px-3 text-cuerpo disabled:opacity-60';
+const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-4 py-2 text-cuerpo';
+const botonSec = 'min-h-10 rounded-full border border-white/15 px-4 text-cuerpo disabled:opacity-60';
 const ESTADO: Record<EstadoDim, { icono: string; texto: string }> = {
   sin_medir: { icono: '○', texto: 'Sin medir' },
   linea_base: { icono: '◔', texto: 'Midiendo línea base' },
@@ -46,7 +46,7 @@ export function Mapa() {
         <p className="mt-1 text-muted">Las siete dimensiones de tu estrategia contra su meta a diciembre de 2027, calculadas con tus datos. Se mide evidencia, no apariencia.</p>
       </header>
       {estado === 'sin_sesion' && (
-        <p className="mt-5 text-cuerpo text-muted">
+        <p className="mt-6 text-cuerpo text-muted">
           El mapa es privado.{' '}
           <Link to="/perfil" className="text-accent">
             Entra con tu passkey
@@ -54,9 +54,9 @@ export function Mapa() {
           .
         </p>
       )}
-      {estado === 'error' && <p className="mt-5 text-cuerpo text-muted">No se pudo cargar el mapa.</p>}
+      {estado === 'error' && <p className="mt-6 text-cuerpo text-muted">No se pudo cargar el mapa.</p>}
       {aviso && (
-        <p role="status" className="mt-3 text-cuerpo text-accent">
+        <p role="status" className="mt-4 text-cuerpo text-accent">
           {aviso}
         </p>
       )}
@@ -68,7 +68,7 @@ export function Mapa() {
               ['Dimensiones medidas', `${d.resumen.medidas} de 7`],
               ['Metas logradas', d.resumen.logradas],
             ].map(([n, v]) => (
-              <div key={n as string} className="rounded-xl border border-white/10 bg-surface px-2 py-2.5">
+              <div key={n as string} className="rounded-xl border border-white/10 bg-surface px-2 py-2">
                 <dd className="font-display text-titulo font-semibold">{v}</dd>
                 <dt className="text-micro leading-tight text-muted">{n}</dt>
               </div>
@@ -77,7 +77,7 @@ export function Mapa() {
           <p className="mt-2 text-nota text-muted">El promedio solo usa las dimensiones que se pueden medir hoy.</p>
           <section aria-label="Las siete dimensiones" className={caja}>
             <h2 className={h2}>Avance hacia cada meta</h2>
-            <ul className="mt-2 space-y-3">
+            <ul className="mt-2 space-y-4">
               {d.dimensiones.map((x) => (
                 <FilaMedidor key={x.id} x={x} tendencia={d.tendencia} />
               ))}
@@ -101,9 +101,9 @@ export function Mapa() {
               <tbody>
                 {d.dimensiones.map((x) => (
                   <tr key={x.id} className="border-t border-white/5">
-                    <td className="py-1.5 pr-2">{x.nombre}</td>
-                    <td className="py-1.5 pr-2 text-muted">{x.meta}</td>
-                    <td className="py-1.5 text-right">{x.progreso === null ? 'sin medir' : pct(x.progreso)}</td>
+                    <td className="py-2 pr-2">{x.nombre}</td>
+                    <td className="py-2 pr-2 text-muted">{x.meta}</td>
+                    <td className="py-2 text-right">{x.progreso === null ? 'sin medir' : pct(x.progreso)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -140,7 +140,7 @@ function FilaMedidor({ x, tendencia }: { x: Dimension; tendencia: Datos['tendenc
       >
         {x.progreso !== null && <div className="h-full rounded-full bg-accent" style={{ width: `${Math.max(x.progreso * 100, x.progreso > 0 ? 3 : 0)}%` }} />}
       </div>
-      <p className="mt-0.5 text-nota text-muted">
+      <p className="mt-1 text-nota text-muted">
         <span aria-hidden>{e.icono}</span> {e.texto} · meta: {x.meta}
       </p>
     </li>
@@ -156,7 +156,7 @@ function Detalle({ x }: { x: Dimension }) {
       </summary>
       <ul className="mt-2 space-y-1 text-cuerpo">
         {x.valores.map((v) => (
-          <li key={v.etiqueta} className="flex justify-between gap-3">
+          <li key={v.etiqueta} className="flex justify-between gap-4">
             <span className="text-muted">{v.etiqueta}</span>
             <span className="shrink-0 font-medium">{v.valor === null ? '—' : v.valor}</span>
           </li>
@@ -195,7 +195,7 @@ function FilaEvento({ e, ocupado, hacer }: { e: EventoDictado; ocupado: boolean;
   return (
     <form
       aria-label={`Evaluación de ${e.organizacion}`}
-      className="mt-3 border-t border-white/5 pt-3"
+      className="mt-4 border-t border-white/5 pt-4"
       onSubmit={(ev) => {
         ev.preventDefault();
         void hacer(mapaApi.evaluar(e.id, { eval_n: Number(n), eval_promedio: Number(prom.replace(',', '.')), es_piloto: piloto }), 'Evaluación guardada.');
@@ -246,7 +246,7 @@ function Menciones({ d, ocupado, hacer }: { d: Datos; ocupado: boolean; hacer: (
       </ul>
       <form
         aria-label="Nueva validación externa"
-        className="mt-3"
+        className="mt-4"
         onSubmit={(e) => {
           e.preventDefault();
           void hacer(

@@ -27,7 +27,7 @@ interface Recurso {
 const B = biblioteca as { notaPrompts: string; prompts: Prompt[]; recursos: Recurso[] };
 
 const chip = (activo: boolean) =>
-  `min-h-11 shrink-0 rounded-full border px-3.5 text-cuerpo font-medium ${activo ? 'border-accent bg-accent text-bg' : 'border-white/15 bg-surface/80 hover:border-accent/50'}`;
+  `min-h-11 shrink-0 rounded-full border px-4 text-cuerpo font-medium ${activo ? 'border-accent bg-accent text-bg' : 'border-white/15 bg-surface/80 hover:border-accent/50'}`;
 
 function TarjetaPrompt({ p }: { p: Prompt }) {
   const [abierto, setAbierto] = useState(false);
@@ -42,14 +42,14 @@ function TarjetaPrompt({ p }: { p: Prompt }) {
     }
   }
   return (
-    <li className="rounded-2xl border border-white/10 bg-surface p-5">
+    <li className="rounded-2xl border border-white/10 bg-surface p-6">
       <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
         {p.categoria} · {p.para}
       </p>
       <h3 className="mt-1 font-display text-sub font-semibold leading-snug">{p.titulo}</h3>
       <p className="mt-1 text-cuerpo text-muted">{p.uso}</p>
-      {abierto && <pre className="mt-3 whitespace-pre-wrap rounded-xl border border-white/10 bg-bg p-3 font-sans text-cuerpo leading-relaxed">{p.texto}</pre>}
-      <div className="mt-3 flex gap-2">
+      {abierto && <pre className="mt-4 whitespace-pre-wrap rounded-xl border border-white/10 bg-bg p-4 font-sans text-cuerpo leading-relaxed">{p.texto}</pre>}
+      <div className="mt-4 flex gap-2">
         <button type="button" onClick={() => void copiar()} className="min-h-11 flex-1 rounded-full bg-accent px-4 font-semibold text-bg">
           Copiar prompt
         </button>
@@ -89,7 +89,7 @@ function TarjetaLibro({ l, especial = false }: { l: Libro; especial?: boolean })
                     .join(' · ')}
             </p>
             <h3 className="mt-1 font-display text-sub font-semibold leading-snug">{titulo}</h3>
-            {l.tituloEs && l.tituloEs !== l.titulo && <p className="mt-0.5 text-nota text-muted">Título original: {l.titulo}</p>}
+            {l.tituloEs && l.tituloEs !== l.titulo && <p className="mt-1 text-nota text-muted">Título original: {l.titulo}</p>}
             <p className="mt-1 text-cuerpo text-muted">
               {l.autor} · {l.anio}
             </p>
@@ -99,11 +99,11 @@ function TarjetaLibro({ l, especial = false }: { l: Libro; especial?: boolean })
       reverso={
         <>
           <h3 className="font-display text-sub font-semibold leading-snug">{titulo}</h3>
-          <h4 className="mt-3 text-nota font-semibold uppercase tracking-wide text-accent">De qué trata</h4>
+          <h4 className="mt-4 text-nota font-semibold uppercase tracking-wide text-accent">De qué trata</h4>
           <p className="mt-1 text-cuerpo leading-relaxed">{l.resumen}</p>
-          <h4 className="mt-3 text-nota font-semibold uppercase tracking-wide text-accent">Por qué te importa</h4>
+          <h4 className="mt-4 text-nota font-semibold uppercase tracking-wide text-accent">Por qué te importa</h4>
           <p className="mt-1 text-cuerpo leading-relaxed">{l.importancia}</p>
-          {especial && l.notaEspecial && <p className="mt-3 rounded-xl border border-accent/40 p-3 text-cuerpo">{l.notaEspecial}</p>}
+          {especial && l.notaEspecial && <p className="mt-4 rounded-xl border border-accent/40 p-4 text-cuerpo">{l.notaEspecial}</p>}
           <a
             href={l.url}
             target="_blank"
@@ -139,7 +139,7 @@ function TarjetaNovedad({ n }: { n: Novedad }) {
       reverso={
         <>
           <h3 className="font-display text-sub font-semibold leading-snug">{n.titulo}</h3>
-          <h4 className="mt-3 text-nota font-semibold uppercase tracking-wide text-accent">De qué trata (según la editorial)</h4>
+          <h4 className="mt-4 text-nota font-semibold uppercase tracking-wide text-accent">De qué trata (según la editorial)</h4>
           <p className="mt-1 text-cuerpo leading-relaxed">{n.resumen}</p>
           <a
             href={n.url}
@@ -168,10 +168,10 @@ function ListaMedios({ grupo, tipo }: { grupo: DatosBiblioteca['podcasts']; tipo
               Esta semana no encontré {tipo === 'podcast' ? 'podcasts' : 'canales'} activos de {r.nombre === 'Perú' ? 'Perú' : r.nombre.toLowerCase()} sobre tus temas.
             </p>
           ) : (
-            <ul className="mt-2 space-y-3">
+            <ul className="mt-2 space-y-4">
               {grupo[r.id].map((m) => (
                 <li key={m.id} className="rounded-2xl border border-white/10 bg-surface p-4">
-                  <div className="flex gap-3">
+                  <div className="flex gap-4">
                     {m.imagen ? (
                       <img src={m.imagen} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
                     ) : (
@@ -185,7 +185,7 @@ function ListaMedios({ grupo, tipo }: { grupo: DatosBiblioteca['podcasts']; tipo
                     </div>
                   </div>
                   {m.ultimo && (
-                    <a href={m.ultimo.url} target="_blank" rel="noopener noreferrer" className="mt-3 block rounded-xl border border-white/10 p-3 hover:border-accent/50">
+                    <a href={m.ultimo.url} target="_blank" rel="noopener noreferrer" className="mt-4 block rounded-xl border border-white/10 p-4 hover:border-accent/50">
                       <p className="text-nota font-semibold uppercase tracking-wide text-accent">
                         {tipo === 'podcast' ? 'Último episodio' : 'Video recomendado'} · {fechaCorta(m.ultimo.fecha)}
                       </p>
@@ -223,7 +223,7 @@ export function Biblioteca() {
         <h1 className="mt-2 font-display text-cifra font-semibold leading-tight">Biblioteca</h1>
         <p className="mt-1 text-cuerpo text-muted">Cada lunes: 7 libros elegidos para ti más una recomendación especial, novedades, podcasts y canales.</p>
       </header>
-      <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Secciones de la biblioteca">
+      <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Secciones de la biblioteca">
         {(
           [
             ['libros', 'Libros'],
@@ -240,8 +240,8 @@ export function Biblioteca() {
 
       {pestana === 'prompts' && (
         <>
-          <p className="mt-3 text-cuerpo text-muted">{B.notaPrompts}</p>
-          <ul className="mt-3 space-y-3">
+          <p className="mt-4 text-cuerpo text-muted">{B.notaPrompts}</p>
+          <ul className="mt-4 space-y-4">
             {B.prompts.map((p) => (
               <TarjetaPrompt key={p.id} p={p} />
             ))}
@@ -251,24 +251,24 @@ export function Biblioteca() {
 
       {pestana !== 'prompts' && estado === 'cargando' && <p className="mt-4 text-muted">Cargando la biblioteca de la semana…</p>}
       {pestana !== 'prompts' && estado === 'error' && (
-        <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+        <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
           {error}
         </p>
       )}
       {pestana !== 'prompts' && estado === 'vacia' && (
-        <p className="mt-4 rounded-2xl border border-white/10 bg-surface p-5 text-muted">La biblioteca de esta semana todavía no está lista.</p>
+        <p className="mt-4 rounded-2xl border border-white/10 bg-surface p-6 text-muted">La biblioteca de esta semana todavía no está lista.</p>
       )}
 
       {estado === 'ok' && datos && pestana === 'libros' && (
         <>
-          <p className="mt-3 text-cuerpo text-muted">
+          <p className="mt-4 text-cuerpo text-muted">
             Semana {datos.semana.slice(-2)} · Tema del mes: {NOMBRE_TEMA[datos.tema] ?? datos.tema}. Toca un libro para ver de qué trata y por qué te importa.
           </p>
-          <section aria-labelledby="libros-semana" className="mt-3">
+          <section aria-labelledby="libros-semana" className="mt-4">
             <h2 id="libros-semana" className="sr-only">
               Libros de la semana
             </h2>
-            <div className="space-y-3">
+            <div className="space-y-4">
               {datos.libros.map((l) => (
                 <TarjetaLibro key={l.id} l={l} />
               ))}
@@ -279,7 +279,7 @@ export function Biblioteca() {
               <h2 id="libro-especial" className="font-display text-titulo font-semibold">
                 El octavo: recomendación especial
               </h2>
-              <div className="mt-3">
+              <div className="mt-4">
                 <TarjetaLibro l={datos.especial} especial />
               </div>
             </section>
@@ -292,7 +292,7 @@ export function Biblioteca() {
               <p className="mt-1 text-cuerpo text-muted">
                 Libros recientes sobre IA y negocios de editoriales reconocidas. La descripción es la de la editorial, traducida al español.
               </p>
-              <div className="mt-3 space-y-3">
+              <div className="mt-4 space-y-4">
                 {datos.novedades.map((n) => (
                   <TarjetaNovedad key={n.id} n={n} />
                 ))}

@@ -87,8 +87,8 @@ const fechaHora = new Intl.DateTimeFormat('es-PE', {
 export const contarPalabras = (t: string) => t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : 'Algo salió mal.');
 const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-cuerpo font-medium disabled:opacity-50';
-const botonPrincipal = 'min-h-11 rounded-full bg-accent px-5 text-cuerpo font-semibold text-bg disabled:opacity-50';
-const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-3 py-2.5 text-cuerpo focus:border-accent focus:outline-none';
+const botonPrincipal = 'min-h-11 rounded-full bg-accent px-6 text-cuerpo font-semibold text-bg disabled:opacity-50';
+const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-4 py-2 text-cuerpo focus:border-accent focus:outline-none';
 /** Fecha AAAA-MM-DD en Lima, con un desfase en días. */
 const fechaLima = (dias = 0) => new Date(Date.now() - 5 * 3_600_000 + dias * 86_400_000).toISOString().slice(0, 10);
 const fechaDia = new Intl.DateTimeFormat('es-PE', {
@@ -123,7 +123,7 @@ function SeguirLeyendo({ libros }: { libros: Libro[] }) {
       <Link
         to={`${BASE_CHRONOS}?libro=${encodeURIComponent(l.id)}&leer=1`}
         aria-label={`Seguir leyendo ${l.titulo}`}
-        className="glass fixed inset-x-3 z-20 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-white/10 p-2 pr-4 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+        className="glass fixed inset-x-3 z-20 mx-auto flex max-w-xl items-center gap-4 rounded-2xl border border-white/10 p-2 pr-4 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
         style={{
           bottom: 'calc(var(--nav-height) + var(--safe-bottom) + 10px)',
         }}
@@ -199,7 +199,7 @@ function Principal({ vista }: { vista: Vista }) {
         <Link to="/aprender" className="text-cuerpo text-accent">
           ← Aprender
         </Link>
-        <div className="mt-2 flex items-end justify-between gap-3">
+        <div className="mt-2 flex items-end justify-between gap-4">
           <h1 className="font-display text-cifra font-semibold leading-none">Chronos</h1>
           {estado === 'ok' && (
             <Link to={`${BASE_CHRONOS}?nuevo=1`} className="flex min-h-11 items-center rounded-full border border-accent/60 px-4 text-cuerpo font-semibold text-accent">
@@ -211,7 +211,7 @@ function Principal({ vista }: { vista: Vista }) {
       </header>
       <nav
         aria-label="Secciones de Chronos"
-        className="sticky top-[var(--alto-cabecera,calc(var(--safe-top)+64px))] z-10 -mx-4 mt-3 border-b border-white/10 bg-bg/95 px-4 backdrop-blur"
+        className="sticky top-[var(--alto-cabecera,calc(var(--safe-top)+64px))] z-10 -mx-4 mt-4 border-b border-white/10 bg-bg/95 px-4 backdrop-blur"
       >
         <ul className="flex gap-1">
           {PESTANAS.map(([v, t]) => (
@@ -220,7 +220,7 @@ function Principal({ vista }: { vista: Vista }) {
                 type="button"
                 aria-current={vista === v ? 'page' : undefined}
                 onClick={() => go(`${BASE_CHRONOS}${v === 'inicio' ? '' : `?ver=${v}`}`)}
-                className={`min-h-11 border-b-2 px-3 text-cuerpo ${vista === v ? 'border-accent font-semibold text-ink' : 'border-transparent text-muted'}`}
+                className={`min-h-11 border-b-2 px-4 text-cuerpo ${vista === v ? 'border-accent font-semibold text-ink' : 'border-transparent text-muted'}`}
               >
                 {t}
               </button>
@@ -276,7 +276,7 @@ function Inicio({ d }: { d: EstadoChronos }) {
   const recientes = activos.slice(0, 6);
   if (!d.libros.length)
     return (
-      <section className="mt-6 rounded-2xl border border-white/10 bg-surface p-5">
+      <section className="mt-6 rounded-2xl border border-white/10 bg-surface p-6">
         <h2 className="font-display text-titulo font-semibold">Tu estante está vacío</h2>
         <p className="mt-2 text-cuerpo leading-relaxed text-muted">
           Registra el libro que estás leyendo, o trae tus libros de CHRONOS v1.5 desde <strong className="text-ink">Datos</strong>. Cuando proceses un libro conmigo, su ficha
@@ -295,7 +295,7 @@ function Inicio({ d }: { d: EstadoChronos }) {
   return (
     <>
       {actual && (
-        <section aria-label="Sigue leyendo" className="mt-5 flex gap-4 rounded-2xl border border-accent/40 bg-card/70 p-4">
+        <section aria-label="Sigue leyendo" className="mt-6 flex gap-4 rounded-2xl border border-accent/40 bg-card/70 p-4">
           <Link
             to={`${BASE_CHRONOS}?libro=${encodeURIComponent(actual.id)}`}
             className="block aspect-[2/3] w-[84px] shrink-0 overflow-hidden rounded-md ring-1 ring-white/10"
@@ -349,7 +349,7 @@ function Inicio({ d }: { d: EstadoChronos }) {
         ) : null;
       })()}
       {d.repaso && d.repaso.total > 0 && (
-        <section aria-label="Repaso de hoy" className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface p-4">
+        <section aria-label="Repaso de hoy" className="mt-4 flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-surface p-4">
           <div>
             <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Repaso de hoy</p>
             <p className="mt-1 text-cuerpo">
@@ -373,7 +373,7 @@ function Inicio({ d }: { d: EstadoChronos }) {
           [d.semana.dias, d.semana.dias === 1 ? 'día leído' : 'días leídos'],
           [d.notas, 'notas'],
         ].map(([n, t]) => (
-          <div key={String(t)} className="rounded-2xl border border-white/10 bg-surface p-3">
+          <div key={String(t)} className="rounded-2xl border border-white/10 bg-surface p-4">
             <p className="font-display text-titulo font-semibold">{n}</p>
             <p className="text-nota text-muted">{t}</p>
           </div>
@@ -388,7 +388,7 @@ function Inicio({ d }: { d: EstadoChronos }) {
             Ver todos ({activos.length})
           </Link>
         </div>
-        <div className="mt-3">
+        <div className="mt-4">
           <Estante libros={recientes} />
         </div>
       </section>
@@ -450,11 +450,11 @@ function PreguntaJarvis({ libro }: { libro?: string }) {
         </p>
       )}
       {r && (
-        <div className="mt-3 rounded-xl border border-white/10 bg-bg p-3" aria-live="polite">
+        <div className="mt-4 rounded-xl border border-white/10 bg-bg p-4" aria-live="polite">
           {r.aviso && <p className="mb-2 text-nota text-amber-300">{r.aviso}</p>}
           <p className="whitespace-pre-line">{r.respuesta}</p>
           {r.fuentes.length > 0 && (
-            <ol className="mt-3 space-y-1 border-t border-white/10 pt-2 text-nota text-muted" aria-label="Fuentes de la respuesta">
+            <ol className="mt-4 space-y-1 border-t border-white/10 pt-2 text-nota text-muted" aria-label="Fuentes de la respuesta">
               {r.fuentes.map((f) => (
                 <li key={f.n}>
                   [{f.n}] {libro ? '' : `${f.libro} · `}
@@ -500,7 +500,7 @@ function Biblioteca({ d }: { d: EstadoChronos }) {
   const sel = 'min-h-11 rounded-xl border border-white/15 bg-bg px-2 text-cuerpo';
   return (
     <section className="mt-4">
-      <Link to={`${BASE_CHRONOS}?ver=mapa`} className="mb-3 flex min-h-11 items-center justify-between rounded-2xl border border-white/10 bg-surface px-4 text-cuerpo">
+      <Link to={`${BASE_CHRONOS}?ver=mapa`} className="mb-4 flex min-h-11 items-center justify-between rounded-2xl border border-white/10 bg-surface px-4 text-cuerpo">
         <span>
           <span className="font-semibold">Mapa de conexiones</span> <span className="text-muted">· cómo se relacionan tus libros</span>
         </span>
@@ -550,7 +550,7 @@ function Biblioteca({ d }: { d: EstadoChronos }) {
         <input type="checkbox" checked={archivados} onChange={(e) => setArchivados(e.target.checked)} className="h-5 w-5 accent-[var(--color-accent)]" />
         Ver archivados
       </label>
-      <p className="mb-3 text-nota text-muted" aria-live="polite">
+      <p className="mb-4 text-nota text-muted" aria-live="polite">
         {lista.length} {lista.length === 1 ? 'libro' : 'libros'}
       </p>
       {lista.length ? <Estante libros={lista} /> : <p className="mt-6 text-center text-cuerpo text-muted">Ningún libro coincide con lo que buscas.</p>}
@@ -565,16 +565,16 @@ function Progreso({ d }: { d: EstadoChronos }) {
   const enCurso = activos.filter((l) => l.estado === 'leyendo' || l.estado === 'pausa');
   const porEstado = ESTADOS.map((s) => [s, activos.filter((l) => l.estado === s).length] as const);
   return (
-    <section className="mt-5">
+    <section className="mt-6">
       <div className="grid grid-cols-3 gap-2" aria-label="Lectura, memoria y aplicación" role="group">
-        <div className="rounded-2xl border border-white/10 bg-surface p-3">
+        <div className="rounded-2xl border border-white/10 bg-surface p-4">
           <p className="text-micro font-semibold uppercase tracking-[0.1em] text-accent">Lectura</p>
           <p className="mt-1 font-display text-titulo font-semibold leading-none">{d.semana.paginas}</p>
           <p className="mt-1 text-nota leading-snug text-muted">
             págs. en 7 días · {terminados.length} {terminados.length === 1 ? 'terminado' : 'terminados'} en {anio}
           </p>
         </div>
-        <div className="rounded-2xl border border-white/10 bg-surface p-3">
+        <div className="rounded-2xl border border-white/10 bg-surface p-4">
           <p className="text-micro font-semibold uppercase tracking-[0.1em] text-accent">Memoria</p>
           <p className="mt-1 font-display text-titulo font-semibold leading-none">
             {d.repaso?.medicion.dias7.porcentaje != null ? `${d.repaso.medicion.dias7.porcentaje} %` : '—'}
@@ -583,7 +583,7 @@ function Progreso({ d }: { d: EstadoChronos }) {
             {d.repaso?.medicion.dias7.intentos ? `${d.repaso.medicion.dias7.aciertos} de ${d.repaso.medicion.dias7.intentos} sin ayuda, 7 días` : 'Sin datos todavía'}
           </p>
         </div>
-        <div className="rounded-2xl border border-white/10 bg-surface p-3">
+        <div className="rounded-2xl border border-white/10 bg-surface p-4">
           <p className="text-micro font-semibold uppercase tracking-[0.1em] text-accent">Aplicación</p>
           <p className="mt-1 font-display text-titulo font-semibold leading-none">{d.aplicacion?.verificadas_30 ?? 0}</p>
           <p className="mt-1 text-nota leading-snug text-muted">
@@ -597,12 +597,12 @@ function Progreso({ d }: { d: EstadoChronos }) {
       </p>
       <h2 className="mt-6 font-display text-sub font-semibold">En curso</h2>
       {enCurso.length ? (
-        <ul className="mt-3 space-y-3">
+        <ul className="mt-4 space-y-4">
           {enCurso.map((l) => {
             const pct = avanceDe(l);
             return (
               <li key={l.id}>
-                <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(l.id)}`} className="flex gap-3 rounded-2xl border border-white/10 bg-surface p-3">
+                <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(l.id)}`} className="flex gap-4 rounded-2xl border border-white/10 bg-surface p-4">
                   <span className="block aspect-[2/3] w-12 shrink-0 overflow-hidden rounded">
                     <Portada libro={l} />
                   </span>
@@ -612,7 +612,7 @@ function Progreso({ d }: { d: EstadoChronos }) {
                       {NOMBRE_ESTADO[l.estado]} · {pct !== null ? `${pct} % · pág. ${l.pagina_actual}/${l.paginas_total}` : `pág. ${l.pagina_actual}`}
                       {l.ultima_lectura ? ` · ${fecha.format(new Date(l.ultima_lectura))}` : ''}
                     </span>
-                    <span className="mt-1.5 block">
+                    <span className="mt-2 block">
                       <BarraLectura libro={l} />
                     </span>
                     {d.ritmo?.[l.id] && (
@@ -630,7 +630,7 @@ function Progreso({ d }: { d: EstadoChronos }) {
       <h2 className="mt-6 font-display text-sub font-semibold">Por estado</h2>
       <ul className="mt-2 divide-y divide-white/10 rounded-2xl border border-white/10 bg-surface">
         {porEstado.map(([s, n]) => (
-          <li key={s} className="flex justify-between px-4 py-3 text-cuerpo">
+          <li key={s} className="flex justify-between px-4 py-4 text-cuerpo">
             <span>{NOMBRE_ESTADO[s]}</span>
             <span className="text-muted">{n}</span>
           </li>
@@ -649,7 +649,7 @@ function Progreso({ d }: { d: EstadoChronos }) {
             {d.repaso.en_repaso} de {d.repaso.total} tarjetas ya entraron al repaso · hoy te tocan {d.repaso.pendientes}
           </p>
           {d.repaso.pendientes > 0 && (
-            <Link to={`${BASE_CHRONOS}?ver=repaso`} className={`${botonPrincipal} mt-3 inline-flex items-center`}>
+            <Link to={`${BASE_CHRONOS}?ver=repaso`} className={`${botonPrincipal} mt-4 inline-flex items-center`}>
               Repasar ahora
             </Link>
           )}
@@ -708,11 +708,11 @@ function Repaso({ de, tema, alTerminar }: { de: string | null; tema: string | nu
   const t = d.cola[i];
   const temas =
     !de && d.temas?.length ? (
-      <nav aria-label="Repasar por tema" className="mt-4 flex flex-wrap gap-1.5">
+      <nav aria-label="Repasar por tema" className="mt-4 flex flex-wrap gap-2">
         <Link
           to={`${BASE_CHRONOS}?ver=repaso`}
           aria-current={!tema ? 'page' : undefined}
-          className={`min-h-9 rounded-full px-3 py-1.5 text-nota ${!tema ? 'bg-accent font-semibold text-bg' : 'border border-white/15'}`}
+          className={`min-h-9 rounded-full px-4 py-2 text-nota ${!tema ? 'bg-accent font-semibold text-bg' : 'border border-white/15'}`}
         >
           Todos
         </Link>
@@ -721,7 +721,7 @@ function Repaso({ de, tema, alTerminar }: { de: string | null; tema: string | nu
             key={x.nombre}
             to={`${BASE_CHRONOS}?ver=repaso&tema=${encodeURIComponent(x.nombre)}`}
             aria-current={tema === x.nombre ? 'page' : undefined}
-            className={`min-h-9 rounded-full px-3 py-1.5 text-nota ${tema === x.nombre ? 'bg-accent font-semibold text-bg' : 'border border-white/15'}`}
+            className={`min-h-9 rounded-full px-4 py-2 text-nota ${tema === x.nombre ? 'bg-accent font-semibold text-bg' : 'border border-white/15'}`}
           >
             {x.nombre} <span className="opacity-70">({x.total})</span>
           </Link>
@@ -753,7 +753,7 @@ function Repaso({ de, tema, alTerminar }: { de: string | null; tema: string | nu
     return (
       <>
         {temas}
-        <section className="mt-6 rounded-2xl border border-white/10 bg-surface p-5">
+        <section className="mt-6 rounded-2xl border border-white/10 bg-surface p-6">
           <h2 className="font-display text-titulo font-semibold">{hechas.length ? 'Repaso terminado' : tema ? `Al día en «${tema}»` : 'Estás al día'}</h2>
           <p className="mt-2 text-cuerpo">
             {hechas.length ? `Hoy: ${sin} de ${hechas.length} sin ayuda. Las que fallaste vuelven mañana.` : 'No te toca ninguna tarjeta por ahora.'}
@@ -767,19 +767,19 @@ function Repaso({ de, tema, alTerminar }: { de: string | null; tema: string | nu
     );
   }
   return (
-    <section aria-label="Tarjeta de repaso" className="mt-5">
+    <section aria-label="Tarjeta de repaso" className="mt-6">
       {i === 0 && temas}
-      <p className="mt-3 text-nota text-muted">
+      <p className="mt-4 text-nota text-muted">
         Tarjeta {i + 1} de {d.cola.length}
         {t.nueva ? ' · nueva' : ''}
       </p>
-      <div className="mt-2 rounded-2xl border border-white/10 bg-surface p-5">
+      <div className="mt-2 rounded-2xl border border-white/10 bg-surface p-6">
         <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">{t.libro_titulo}</p>
         {t.idea && <p className="text-nota text-muted">{t.idea}</p>}
-        <h2 className="mt-3 font-display text-titulo font-semibold leading-snug">{t.pregunta}</h2>
+        <h2 className="mt-4 font-display text-titulo font-semibold leading-snug">{t.pregunta}</h2>
         {!ver ? (
           <>
-            <p className="mt-3 text-cuerpo text-muted">Respóndela de memoria antes de mirar. Ese esfuerzo es lo que fija el recuerdo.</p>
+            <p className="mt-4 text-cuerpo text-muted">Respóndela de memoria antes de mirar. Ese esfuerzo es lo que fija el recuerdo.</p>
             <button type="button" onClick={() => setVer(true)} className={`${botonPrincipal} mt-4 w-full`}>
               Ver respuesta
             </button>
@@ -835,7 +835,7 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
   const leerArchivo = (f: File | undefined) => (f ? f.text() : Promise.reject(new Error('Elige un archivo.')));
 
   return (
-    <section className="mt-5 space-y-6">
+    <section className="mt-6 space-y-6">
       <EpubsEnBloque libros={d.libros} recargar={recargar} />
       <div className="rounded-2xl border border-white/10 bg-surface p-4">
         <h2 className="font-display text-sub font-semibold">Traer tus libros de CHRONOS v1.5</h2>
@@ -848,7 +848,7 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
           accept=".json,.html,application/json,text/html"
           aria-label="Archivo de CHRONOS v1.5"
           disabled={ocupado}
-          className="mt-3 block w-full text-cuerpo"
+          className="mt-4 block w-full text-cuerpo"
           onChange={(e) =>
             void correr(async () => {
               const datos = await leerArchivoV15(await leerArchivo(e.target.files?.[0]));
@@ -857,7 +857,7 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
           }
         />
         {v15 && (
-          <div className="mt-3 rounded-xl border border-accent/30 bg-bg p-3 text-cuerpo">
+          <div className="mt-4 rounded-xl border border-accent/30 bg-bg p-4 text-cuerpo">
             <p className="font-semibold">Vista previa</p>
             <p className="mt-1">
               {v15.vista.conteos.libros} libros · {v15.vista.conteos.ideas} ideas · {v15.vista.conteos.evidencias} evidencias · {v15.vista.conteos.relaciones} relaciones ·{' '}
@@ -866,7 +866,7 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
             <p className="mt-1 text-muted">
               {v15.vista.nuevos} nuevos · {v15.vista.ya_importados} ya estaban
             </p>
-            <ul className="mt-2 list-disc pl-5">
+            <ul className="mt-2 list-disc pl-6">
               {v15.vista.libros.map((l) => (
                 <li key={l.id}>
                   {l.titulo} — {l.autor} ({l.ideas} ideas)
@@ -879,7 +879,7 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
                 {a}
               </p>
             ))}
-            <div className="mt-3 flex gap-2">
+            <div className="mt-4 flex gap-2">
               <button
                 type="button"
                 disabled={ocupado || v15.vista.errores.length > 0}
@@ -909,7 +909,7 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
         <button
           type="button"
           disabled={ocupado}
-          className={`${boton} mt-3`}
+          className={`${boton} mt-4`}
           onClick={() =>
             void correr(async () => {
               const { respaldo } = await chronos.respaldo();
@@ -941,11 +941,11 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
           }
         />
         {rest && (
-          <div className="mt-3 rounded-xl border border-accent/30 bg-bg p-3 text-cuerpo">
+          <div className="mt-4 rounded-xl border border-accent/30 bg-bg p-4 text-cuerpo">
             <p>
               Libros: {rest.vista.nuevos.ch_libro ?? 0} nuevos, {rest.vista.actualizados.ch_libro ?? 0} actualizados · Notas: {rest.vista.nuevos.ch_nota ?? 0} nuevas
             </p>
-            <div className="mt-3 flex gap-2">
+            <div className="mt-4 flex gap-2">
               <button
                 type="button"
                 disabled={ocupado}
@@ -1080,7 +1080,7 @@ function Datos({ d, recargar }: { d: EstadoChronos; recargar: () => void }) {
         <button
           type="button"
           disabled={ocupado || !d.sync_configurado}
-          className={`${boton} mt-3`}
+          className={`${boton} mt-4`}
           onClick={() =>
             void correr(async () => {
               const r = await chronos.sincronizar();
@@ -1199,7 +1199,7 @@ function Registro() {
         <h1 className="mt-2 font-display text-titulo font-semibold">Registrar un libro</h1>
       </header>
       <form
-        className="mt-3 space-y-4"
+        className="mt-4 space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           void guardar();
@@ -1266,7 +1266,7 @@ function Registro() {
           </label>
           <input id="r-autor" required maxLength={300} value={f.autor} onChange={set('autor')} className={campo} />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <div>
             <label htmlFor="r-paginas" className={etiqueta}>
               Páginas
@@ -1301,7 +1301,7 @@ function Registro() {
         </div>
         <details>
           <summary className="min-h-11 cursor-pointer py-2 text-cuerpo text-accent">Más datos (subtítulo, edición, etiquetas)</summary>
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div>
               <label htmlFor="r-sub" className={etiqueta}>
                 Subtítulo
@@ -1325,7 +1325,7 @@ function Registro() {
         {duplicado ? (
           <div className="rounded-2xl border border-amber-200/40 bg-surface p-4 text-cuerpo">
             <p>{aviso}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap gap-2">
               {duplicado.id && (
                 <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(duplicado.id)}`} className={`${botonPrincipal} flex items-center`}>
                   Abrir el que ya tengo
@@ -1433,7 +1433,7 @@ function FichaLibro({ id }: { id: string }) {
     <>
       <header className="pb-2 pt-6">
         {volver}
-        <div className="mt-3 flex gap-4">
+        <div className="mt-4 flex gap-4">
           <div className="aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-md shadow-[0_8px_20px_rgba(0,0,0,0.5)] ring-1 ring-white/10">
             <Portada libro={l} grande />
           </div>
@@ -1453,7 +1453,7 @@ function FichaLibro({ id }: { id: string }) {
         </div>
       </header>
 
-      <div className="mt-3 space-y-3">
+      <div className="mt-4 space-y-4">
         <TuAvance ficha={f} recargar={cargar} />
         {p ? (
           <CapasPaquete ficha={f} recargar={cargar} />
@@ -1472,7 +1472,7 @@ function FichaLibro({ id }: { id: string }) {
           <p className="text-cuerpo text-muted">
             Lleva una idea del libro a un problema real: hipótesis, acción, indicador y resultado. Solo cuenta como verificada con evidencia.
           </p>
-          <ul className="mt-3 space-y-2">
+          <ul className="mt-4 space-y-2">
             {(f.casos ?? []).map((c) => (
               <li key={c.id}>
                 <TarjetaCaso caso={c} ideas={p?.ideas ?? []} recargar={cargar} />
@@ -1576,7 +1576,7 @@ function EpubsEnBloque({ libros, recargar }: { libros: EstadoChronos['libros']; 
         Elige uno o varios EPUB o PDF: cada uno se une al libro de tu estante con el mismo título y queda listo para leer con resaltados de 5 colores. El texto se convierte en tu iPhone
         y se guarda en tu cuenta privada.
       </p>
-      <label className={`${boton} mt-3 inline-flex cursor-pointer items-center ${ocupado ? 'pointer-events-none opacity-50' : ''}`}>
+      <label className={`${boton} mt-4 inline-flex cursor-pointer items-center ${ocupado ? 'pointer-events-none opacity-50' : ''}`}>
         Elegir EPUB o PDF
         <input
           type="file"
@@ -1591,7 +1591,7 @@ function EpubsEnBloque({ libros, recargar }: { libros: EstadoChronos['libros']; 
         />
       </label>
       {filas.length > 0 && (
-        <ul className="mt-3 space-y-1 text-cuerpo">
+        <ul className="mt-4 space-y-1 text-cuerpo">
           {filas.map((f, i) => (
             <li key={i}>
               <span className="font-semibold">{f.libro ?? f.archivo}</span> · <span className="text-muted">{f.estado}</span>
@@ -1663,7 +1663,7 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
   const terminado = l.estado === 'terminado';
   return (
     <section id="avance" aria-labelledby="t-avance" className="rounded-2xl border border-accent/40 bg-card/70 p-4">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h2 id="t-avance" className="font-display text-sub font-semibold">
             Tu avance
@@ -1693,14 +1693,14 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
         <BarraLectura libro={l} />
       </div>
       {!terminado && (ficha.ritmo || restante) && (
-        <div className="mt-2 space-y-0.5 text-nota text-muted" data-testid="estimacion">
+        <div className="mt-2 space-y-1 text-nota text-muted" data-testid="estimacion">
           {ficha.ritmo && <p className={ficha.ritmo.alerta ? 'text-amber-300' : ''}>{textoRitmo(ficha.ritmo, !!l.paginas_total)}</p>}
           {restante && <p>{restante}</p>}
         </div>
       )}
 
       {!disponible && !progreso && (
-        <div className="mt-3">
+        <div className="mt-4">
           <p className="text-nota text-muted">
             {lec?.incompleto ? 'La carga del libro quedó a medias: vuelve a elegir el archivo.' : 'Agrega el EPUB o el PDF para leerlo aquí, como en el Kindle.'}
           </p>
@@ -1720,7 +1720,7 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
         </div>
       )}
       {progreso && (
-        <div className="mt-3">
+        <div className="mt-4">
           <progress className="w-full" value={progreso[0]} max={progreso[1]} aria-label="Subiendo el libro" />
           <p className="text-nota text-muted">
             Subiendo {progreso[0]} de {progreso[1]} secciones…
@@ -1728,7 +1728,7 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
         </div>
       )}
 
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         {terminado ? (
           <button type="button" disabled={ocupado} className={boton} onClick={() => void enviar({ releer: true }, 'Empezaste una relectura.')}>
             Releer desde el inicio
@@ -1741,7 +1741,7 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
       </div>
 
       {!terminado && (
-        <details className="mt-3 rounded-xl border border-white/10 p-3" open={!disponible}>
+        <details className="mt-4 rounded-xl border border-white/10 p-4" open={!disponible}>
           <summary className="min-h-9 cursor-pointer text-cuerpo font-semibold">{disponible ? '¿Leíste fuera de Chronos? Regístralo' : 'Registrar lo que leíste'}</summary>
           <form
             className="mt-2"
@@ -1762,7 +1762,7 @@ function TuAvance({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
                   type="button"
                   role="radio"
                   aria-checked={modo === k}
-                  className={`min-h-9 rounded-full border px-3 text-nota ${modo === k ? 'border-accent text-accent' : 'border-white/15 text-muted'}`}
+                  className={`min-h-9 rounded-full border px-4 text-nota ${modo === k ? 'border-accent text-accent' : 'border-white/15 text-muted'}`}
                   onClick={() => setModo(k)}
                 >
                   {t}
@@ -1840,7 +1840,7 @@ function ExtensionResumen({ partes }: { partes: { texto: string; te_llevas?: str
 function Lista({ items }: { items?: string[] }) {
   if (!items?.length) return null;
   return (
-    <ul className="mt-2 list-disc space-y-1 pl-5">
+    <ul className="mt-2 list-disc space-y-1 pl-6">
       {items.map((x) => (
         <li key={x}>{x}</li>
       ))}
@@ -1902,12 +1902,12 @@ function PlanLibro({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) 
   return (
     <>
       {plan.nota && <p>{plan.nota}</p>}
-      <ol className="mt-3 space-y-2">
+      <ol className="mt-4 space-y-2">
         {pasos.map((x) => {
           const e = enviados.get(x.id);
           return (
-            <li key={x.id} className="rounded-xl border border-white/10 bg-bg p-3">
-              <label className="flex gap-3">
+            <li key={x.id} className="rounded-xl border border-white/10 bg-bg p-4">
+              <label className="flex gap-4">
                 <input
                   type="checkbox"
                   className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-accent)]"
@@ -1924,7 +1924,7 @@ function PlanLibro({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) 
                 <span className="min-w-0">
                   <span className="block text-nota font-semibold uppercase tracking-[0.08em] text-accent">Día {x.dia}</span>
                   <span className="block font-semibold leading-snug">{x.titulo}</span>
-                  {x.detalle && <span className="mt-0.5 block text-cuerpo text-muted">{x.detalle}</span>}
+                  {x.detalle && <span className="mt-1 block text-cuerpo text-muted">{x.detalle}</span>}
                   {e && (
                     <span className="mt-1 block text-nota text-accent">
                       ✓ En ARC
@@ -1938,12 +1938,12 @@ function PlanLibro({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) 
         })}
       </ol>
       {enviados.size < pasos.length ? (
-        <div className="mt-4 rounded-xl border border-white/10 bg-bg p-3">
+        <div className="mt-4 rounded-xl border border-white/10 bg-bg p-4">
           <p className="font-semibold">Enviar a ARC</p>
           <p className="mt-1 text-cuerpo text-muted">
             Cada paso llega a ARC como pendiente de {tema}, con su fecha según el día del plan, y te avisa por Telegram a la hora que elijas. Si lo envías de nuevo, no se duplica.
           </p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="mt-4 grid grid-cols-2 gap-2">
             <label className="text-cuerpo">
               Empiezo el
               <input type="date" className={campo} value={inicio} min={fechaLima()} onChange={(e) => setInicio(e.target.value)} />
@@ -1953,12 +1953,12 @@ function PlanLibro({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) 
               <input type="time" className={campo} value={hora} onChange={(e) => setHora(e.target.value)} />
             </label>
           </div>
-          <button type="button" disabled={enviando || !pendientes.length || !inicio || !hora} onClick={enviar} className={`${botonPrincipal} mt-3 w-full`}>
+          <button type="button" disabled={enviando || !pendientes.length || !inicio || !hora} onClick={enviar} className={`${botonPrincipal} mt-4 w-full`}>
             {enviando ? 'Enviando…' : `Enviar ${pendientes.length} ${pendientes.length === 1 ? 'paso' : 'pasos'} a ARC`}
           </button>
         </div>
       ) : (
-        <p className="mt-3 text-cuerpo text-accent">Todo el plan ya está en ARC.</p>
+        <p className="mt-4 text-cuerpo text-accent">Todo el plan ya está en ARC.</p>
       )}
       {estado && (
         <p role={estado.tipo === 'error' ? 'alert' : 'status'} className={`mt-2 text-cuerpo ${estado.tipo === 'error' ? 'text-red-300' : 'text-accent'}`}>
@@ -1972,7 +1972,7 @@ function PlanLibro({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) 
 function Parecidas({ lista }: { lista?: Parecida[] }) {
   if (!lista?.length) return null;
   return (
-    <p className="mt-2 rounded-lg border border-white/10 bg-bg px-3 py-2 text-nota">
+    <p className="mt-2 rounded-lg border border-white/10 bg-bg px-4 py-2 text-nota">
       <span className="font-semibold text-accent">Parecida en otro libro: </span>
       {lista.map((x, i) => (
         <span key={`${x.libro_id}-${x.idea_id}`}>
@@ -1996,20 +1996,20 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
       <Capa titulo="En 1 minuto" abierta>
         {p.tesis && <p className="font-display text-sub leading-snug">{p.tesis}</p>}
         {p.para_ti && (
-          <p className="mt-3">
+          <p className="mt-4">
             <span className="font-semibold">Por qué te importa: </span>
             {p.para_ti}
           </p>
         )}
         <Lista items={p.vista_rapida} />
         {p.contraintuitivo && (
-          <p className="mt-3">
+          <p className="mt-4">
             <span className="font-semibold">Lo contraintuitivo: </span>
             {p.contraintuitivo}
           </p>
         )}
         {v && (
-          <div className="mt-4 rounded-xl border border-white/10 bg-bg p-3">
+          <div className="mt-4 rounded-xl border border-white/10 bg-bg p-4">
             <p className="text-nota font-semibold uppercase tracking-[0.1em] text-accent">
               Veredicto · {v.nota}/10 · {NOMBRE_LECTURA[v.lectura]}
             </p>
@@ -2029,7 +2029,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
             )}
           </div>
         )}
-        {p.pregunta && <p className="mt-3 italic">{p.pregunta}</p>}
+        {p.pregunta && <p className="mt-4 italic">{p.pregunta}</p>}
       </Capa>
       {p.resumen && (
         <Capa titulo="En 1 página">
@@ -2040,14 +2040,14 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
       {p.rutas_lectura?.length ? (
         <Capa titulo="Rutas de lectura">
           <p className="text-cuerpo text-muted">Qué leer según el tiempo que tienes hoy.</p>
-          <div className="mt-3 space-y-3">
+          <div className="mt-4 space-y-4">
             {p.rutas_lectura.map((r) => (
-              <div key={r.titulo} className="rounded-xl border border-white/10 bg-bg p-3">
+              <div key={r.titulo} className="rounded-xl border border-white/10 bg-bg p-4">
                 <p className="text-nota font-semibold uppercase tracking-[0.1em] text-accent">
                   {r.minutos >= 120 ? `${Math.round(r.minutos / 60)} horas` : r.minutos >= 60 ? '1 hora' : `${r.minutos} minutos`}
                 </p>
                 <p className="font-semibold">{r.titulo}</p>
-                <ol className="mt-1 list-decimal space-y-1 pl-5 text-cuerpo">
+                <ol className="mt-1 list-decimal space-y-1 pl-6 text-cuerpo">
                   {r.pasos.map((x) => (
                     <li key={x}>{x}</li>
                   ))}
@@ -2062,9 +2062,9 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
           <p className="text-cuerpo text-muted">Capítulo por capítulo, con más detalle que «En 1 página». Escrito con mis palabras: te ayuda a estudiar, no reemplaza al libro.</p>
           <ExtensionResumen partes={p.resumen_extenso} />
           <Escuchar etiqueta="Escuchar todo" texto={p.resumen_extenso.map((c) => `${c.titulo}. ${c.texto}${c.te_llevas ? ` Qué te llevas: ${c.te_llevas}` : ''}`).join('\n\n')} />
-          <nav aria-label="Partes del resumen extenso" className="mt-3 flex flex-wrap gap-1.5">
+          <nav aria-label="Partes del resumen extenso" className="mt-4 flex flex-wrap gap-2">
             {p.resumen_extenso.map((c, i) => (
-              <a key={i} href={`#rx-${i}`} className="rounded-full border border-white/15 px-2.5 py-1 text-nota text-muted">
+              <a key={i} href={`#rx-${i}`} className="rounded-full border border-white/15 px-2 py-1 text-nota text-muted">
                 {c.n}
               </a>
             ))}
@@ -2078,7 +2078,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
                 <Escuchar texto={`${c.titulo}. ${c.texto}${c.te_llevas ? ` Qué te llevas: ${c.te_llevas}` : ''}`} />
                 <Parrafos texto={c.texto} />
                 {c.te_llevas && (
-                  <p className="mt-3 rounded-xl border border-accent/40 bg-bg p-3">
+                  <p className="mt-4 rounded-xl border border-accent/40 bg-bg p-4">
                     <span className="font-semibold text-accent">Qué te llevas: </span>
                     {c.te_llevas}
                   </p>
@@ -2093,7 +2093,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
           <ol className="space-y-4">
             {p.ideas.map((i) => (
               <li key={i.id} className="border-b border-white/10 pb-4 last:border-0 last:pb-0">
-                <span className={`inline-block rounded-full px-2 py-0.5 text-micro font-semibold tracking-[0.08em] ${etiquetaMat[i.materialidad]}`}>
+                <span className={`inline-block rounded-full px-2 py-1 text-micro font-semibold tracking-[0.08em] ${etiquetaMat[i.materialidad]}`}>
                   {NOMBRE_MATERIALIDAD[i.materialidad]}
                 </span>
                 <h3 className="mt-1 font-display text-sub font-semibold leading-snug">{i.titulo}</h3>
@@ -2146,14 +2146,14 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
       ) : null}
       {p.capitulos?.length ? (
         <Capa titulo="Capítulo a capítulo">
-          <ol className="space-y-3">
+          <ol className="space-y-4">
             {p.capitulos.map((c) => (
               <li key={c.n}>
                 <p className="font-semibold">
                   {c.n}. {c.titulo}
                   {c.paginas && <span className="font-normal text-muted"> · pp. {c.paginas}</span>}
                 </p>
-                <p className="mt-0.5">{c.esencia}</p>
+                <p className="mt-1">{c.esencia}</p>
               </li>
             ))}
           </ol>
@@ -2214,9 +2214,9 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
               <p>{x.detalle}</p>
             </div>
           ))}
-          {p.aplicacion.ejercicios?.length ? <p className="mt-3 font-semibold">Ejercicios</p> : null}
+          {p.aplicacion.ejercicios?.length ? <p className="mt-4 font-semibold">Ejercicios</p> : null}
           <Lista items={p.aplicacion.ejercicios} />
-          {p.aplicacion.acciones?.length ? <p className="mt-3 font-semibold">Acciones</p> : null}
+          {p.aplicacion.acciones?.length ? <p className="mt-4 font-semibold">Acciones</p> : null}
           <Lista items={p.aplicacion.acciones} />
         </Capa>
       )}
@@ -2234,14 +2234,14 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
           {(p.ensenar.duracion_min || p.ensenar.publico) && (
             <p className="mt-1 text-cuerpo text-muted">{[p.ensenar.duracion_min && `${p.ensenar.duracion_min} minutos`, p.ensenar.publico].filter(Boolean).join(' · ')}</p>
           )}
-          {p.ensenar.puntos_clave?.length ? <p className="mt-3 font-semibold">Lo que deben llevarse</p> : null}
+          {p.ensenar.puntos_clave?.length ? <p className="mt-4 font-semibold">Lo que deben llevarse</p> : null}
           <Lista items={p.ensenar.puntos_clave} />
           {p.ensenar.dinamica?.length ? (
             <>
-              <p className="mt-3 font-semibold">Dinámica</p>
+              <p className="mt-4 font-semibold">Dinámica</p>
               <ol className="mt-2 space-y-2">
                 {p.ensenar.dinamica.map((x, i) => (
-                  <li key={i} className="flex gap-3">
+                  <li key={i} className="flex gap-4">
                     <span className="w-14 shrink-0 text-nota font-semibold text-accent">{x.min} min</span>
                     <span>{x.paso}</span>
                   </li>
@@ -2249,9 +2249,9 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
               </ol>
             </>
           ) : null}
-          {p.ensenar.preguntas?.length ? <p className="mt-3 font-semibold">Preguntas para la conversación</p> : null}
+          {p.ensenar.preguntas?.length ? <p className="mt-4 font-semibold">Preguntas para la conversación</p> : null}
           <Lista items={p.ensenar.preguntas} />
-          {p.ensenar.materiales?.length ? <p className="mt-3 font-semibold">Materiales</p> : null}
+          {p.ensenar.materiales?.length ? <p className="mt-4 font-semibold">Materiales</p> : null}
           <Lista items={p.ensenar.materiales} />
         </Capa>
       )}
@@ -2279,7 +2279,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
           <ul className="space-y-2">
             {p.tarjetas?.map((t) => (
               <li key={t.id}>
-                <details className="rounded-xl border border-white/10 bg-bg p-3">
+                <details className="rounded-xl border border-white/10 bg-bg p-4">
                   <summary className="cursor-pointer font-medium">{t.pregunta}</summary>
                   <p className="mt-2">{t.respuesta}</p>
                 </details>
@@ -2287,7 +2287,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
             ))}
             {p.quiz?.map((t) => (
               <li key={t.id}>
-                <details className="rounded-xl border border-white/10 bg-bg p-3">
+                <details className="rounded-xl border border-white/10 bg-bg p-4">
                   <summary className="cursor-pointer font-medium">{t.pregunta}</summary>
                   <p className="mt-2 text-muted">Respuesta modelo: {t.respuesta_modelo}</p>
                 </details>
@@ -2295,7 +2295,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
             ))}
           </ul>
           {ficha.repaso && ficha.repaso.total > 0 && (
-            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-bg p-3">
+            <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-bg p-4">
               <p className="text-cuerpo">
                 {ficha.repaso.pendientes
                   ? `Hoy te tocan ${ficha.repaso.pendientes} de este libro.`
@@ -2315,11 +2315,11 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
       ) : null}
       {p.citas?.length ? (
         <Capa titulo="Citas">
-          <ul className="space-y-3">
+          <ul className="space-y-4">
             {p.citas.map((c) => (
               <li key={c.texto}>
-                <blockquote className="border-l-2 border-accent pl-3 italic">{c.texto}</blockquote>
-                <p className="mt-0.5 text-nota text-muted">{ubicacionCita(c.pagina)}</p>
+                <blockquote className="border-l-2 border-accent pl-4 italic">{c.texto}</blockquote>
+                <p className="mt-1 text-nota text-muted">{ubicacionCita(c.pagina)}</p>
               </li>
             ))}
           </ul>
@@ -2444,7 +2444,7 @@ function Notas({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
           void guardar();
         }}
       >
-        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Tipo de nota">
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Tipo de nota">
           {TIPOS_NOTA.map((t) => (
             <button
               key={t}
@@ -2452,7 +2452,7 @@ function Notas({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
               role="radio"
               aria-checked={tipo === t}
               onClick={() => setTipo(t)}
-              className={`min-h-9 rounded-full px-3 text-nota ${tipo === t ? 'bg-accent font-semibold text-bg' : 'border border-white/15'}`}
+              className={`min-h-9 rounded-full px-4 text-nota ${tipo === t ? 'bg-accent font-semibold text-bg' : 'border border-white/15'}`}
             >
               {NOMBRE_TIPO_NOTA[t]}
             </button>
@@ -2511,9 +2511,9 @@ function Notas({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
         </button>
       )}
       <ImportarKindle ficha={ficha} recargar={recargar} />
-      <ul className="mt-3 space-y-3" aria-label="Notas guardadas">
+      <ul className="mt-4 space-y-4" aria-label="Notas guardadas">
         {ficha.notas.map((n) => (
-          <li key={n.id} className="rounded-xl border border-white/10 bg-bg p-3">
+          <li key={n.id} className="rounded-xl border border-white/10 bg-bg p-4">
             <p className="text-nota font-semibold uppercase tracking-[0.08em] text-accent">
               {NOMBRE_TIPO_NOTA[n.tipo]}
               {n.pagina ? ` · ${ubicacionNota(n.pagina)}` : ''}
@@ -2521,7 +2521,7 @@ function Notas({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
             </p>
             <p className={`mt-1 whitespace-pre-line [overflow-wrap:anywhere] ${n.tipo === 'cita' ? 'italic' : ''}`}>{n.texto}</p>
             {n.tipo === 'aplicacion' && <Verificacion nota={n} recargar={recargar} />}
-            <div className="mt-1 flex gap-3 text-nota">
+            <div className="mt-1 flex gap-4 text-nota">
               <button
                 type="button"
                 className="min-h-9 text-muted underline"
@@ -2679,7 +2679,7 @@ function ImportarKindle({ ficha, recargar }: { ficha: Ficha; recargar: () => voi
     }
   }
   return (
-    <details className="mt-3 rounded-xl border border-white/10 bg-bg p-3">
+    <details className="mt-4 rounded-xl border border-white/10 bg-bg p-4">
       <summary className="cursor-pointer text-cuerpo font-semibold">Importar subrayados de Kindle</summary>
       <p className="mt-2 text-cuerpo text-muted">
         En la app de Kindle abre el libro, entra a Cuaderno, toca Exportar y guarda el archivo que llega a tu correo. También sirve «My Clippings.txt» de un lector Kindle. El
@@ -2699,7 +2699,7 @@ function ImportarKindle({ ficha, recargar }: { ficha: Ficha; recargar: () => voi
         />
       </label>
       {todos && (
-        <div className="mt-3">
+        <div className="mt-4">
           {titulos.length > 1 || !titulos.some((x) => mismoLibro(x.libro, l.titulo)) ? (
             <label className="block text-cuerpo">
               Libro del archivo
@@ -2804,7 +2804,7 @@ function MetasLectura({ d, anio, terminados }: { d: EstadoChronos; anio: number;
           </button>
         </form>
       ) : (
-        <div className="mt-2 space-y-3 rounded-2xl border border-white/10 bg-surface p-4 text-cuerpo">
+        <div className="mt-2 space-y-4 rounded-2xl border border-white/10 bg-surface p-4 text-cuerpo">
           <div>
             <p>
               <span className="font-semibold">Esta semana:</span> {h(minutos)} leídos{metaMin ? ` de ${h(metaMin)}` : ''}
@@ -2908,7 +2908,7 @@ function MapaConexiones() {
         Mapa de conexiones
       </h2>
       <p className="mt-1 text-cuerpo text-muted">Toca un libro para ver solo sus conexiones. Las líneas grises unen libros con ideas parecidas.</p>
-      <svg viewBox="0 0 340 340" className="mt-3 w-full rounded-2xl border border-white/10 bg-surface" role="img" aria-label={`Mapa de ${n} libros y ${aristas.length} conexiones`}>
+      <svg viewBox="0 0 340 340" className="mt-4 w-full rounded-2xl border border-white/10 bg-surface" role="img" aria-label={`Mapa de ${n} libros y ${aristas.length} conexiones`}>
         {aristas.map((a, i) => {
           const p1 = pos.get(a.desde)!;
           const p2 = pos.get(a.hacia)!;
@@ -2959,7 +2959,7 @@ function MapaConexiones() {
         ))}
       </ul>
       {sel && (
-        <p className="mt-3">
+        <p className="mt-4">
           <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(sel)}`} className="font-semibold text-accent underline">
             Abrir {titulo(sel)}
           </Link>
@@ -2968,7 +2968,7 @@ function MapaConexiones() {
       <h3 className="mt-4 font-semibold">{sel ? `Conexiones de ${titulo(sel)}` : 'Todas las conexiones'}</h3>
       <ul className="mt-2 space-y-2" aria-label="Lista de conexiones">
         {deSel.map((a, i) => (
-          <li key={i} className="rounded-xl border border-white/10 bg-surface p-3 text-cuerpo">
+          <li key={i} className="rounded-xl border border-white/10 bg-surface p-4 text-cuerpo">
             <p>
               <span className="font-semibold">{titulo(a.desde)}</span>{' '}
               <span className="text-nota uppercase tracking-[0.06em]" style={{ color: COLOR_RELACION[a.tipo] }}>
@@ -3037,13 +3037,13 @@ function NuevoCaso({ libroId, ideas, area, creado }: { libroId: string; ideas: {
   }
   if (!abierto)
     return (
-      <button type="button" className={`${boton} mt-3`} onClick={() => setAbierto(true)}>
+      <button type="button" className={`${boton} mt-4`} onClick={() => setAbierto(true)}>
         + Nuevo caso
       </button>
     );
   return (
     <form
-      className="mt-3 space-y-2 rounded-xl border border-white/10 bg-bg p-3"
+      className="mt-4 space-y-2 rounded-xl border border-white/10 bg-bg p-4"
       onSubmit={(e) => {
         e.preventDefault();
         void crear();
@@ -3140,9 +3140,9 @@ function TarjetaCaso({ caso, ideas, recargar, conLibro = false }: { caso: Caso; 
     descartada: [['propuesta', 'Reabrir']],
   };
   return (
-    <details className="rounded-xl border border-white/10 bg-bg p-3">
+    <details className="rounded-xl border border-white/10 bg-bg p-4">
       <summary className="cursor-pointer list-none">
-        <span className={`mr-2 inline-block rounded-full px-2 py-0.5 text-micro font-semibold ${COLOR_ESTADO_CASO[c.estado]}`}>{NOMBRE_ESTADO_CASO[c.estado]}</span>
+        <span className={`mr-2 inline-block rounded-full px-2 py-1 text-micro font-semibold ${COLOR_ESTADO_CASO[c.estado]}`}>{NOMBRE_ESTADO_CASO[c.estado]}</span>
         <span className="font-semibold">{c.titulo}</span>
         <span className="block text-nota text-muted">
           {NOMBRE_AMBITO[c.ambito]}
@@ -3152,7 +3152,7 @@ function TarjetaCaso({ caso, ideas, recargar, conLibro = false }: { caso: Caso; 
       </summary>
       <form
         ref={formulario}
-        className="mt-3 space-y-2"
+        className="mt-4 space-y-2"
         onSubmit={(e) => {
           e.preventDefault();
           void guardar(valores());
@@ -3168,7 +3168,7 @@ function TarjetaCaso({ caso, ideas, recargar, conLibro = false }: { caso: Caso; 
           Guardar cambios
         </button>
       </form>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         {(siguiente[c.estado] ?? []).map(([e, t]) => (
           <button
             key={e}
@@ -3351,7 +3351,7 @@ function Ajustes({ ficha, colecciones, recargar }: { ficha: Ficha; colecciones: 
   };
   return (
     <Capa titulo="Datos del libro">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-4">
         <div>
           <label htmlFor="a-total" className="text-cuerpo font-semibold">
             Total de páginas
@@ -3387,15 +3387,15 @@ function Ajustes({ ficha, colecciones, recargar }: { ficha: Ficha; colecciones: 
           </select>
         </div>
       </div>
-      <p className="mt-3 text-cuerpo font-semibold">Estado</p>
-      <div className="mt-1 flex flex-wrap gap-1.5">
+      <p className="mt-4 text-cuerpo font-semibold">Estado</p>
+      <div className="mt-1 flex flex-wrap gap-2">
         {(['pausa', 'abandonado', 'leyendo'] as const)
           .filter((s) => s !== l.estado)
           .map((s) => (
             <button
               key={s}
               type="button"
-              className="min-h-9 rounded-full border border-white/15 px-3 text-nota"
+              className="min-h-9 rounded-full border border-white/15 px-4 text-nota"
               onClick={() => void cambiar({ estado: s }, `Marcado: ${NOMBRE_ESTADO[s]}.`)}
             >
               {s === 'leyendo' ? 'Retomar' : NOMBRE_ESTADO[s]}
@@ -3403,7 +3403,7 @@ function Ajustes({ ficha, colecciones, recargar }: { ficha: Ficha; colecciones: 
           ))}
       </div>
       {colecciones.length > 0 && (
-        <fieldset className="mt-3">
+        <fieldset className="mt-4">
           <legend className="text-cuerpo font-semibold">Colecciones</legend>
           {colecciones.map((c) => (
             <label key={c.id} className="flex min-h-11 items-center gap-2 text-cuerpo">
@@ -3425,7 +3425,7 @@ function Ajustes({ ficha, colecciones, recargar }: { ficha: Ficha; colecciones: 
           ))}
         </fieldset>
       )}
-      <label className={`${boton} mt-3 flex cursor-pointer items-center justify-center`}>
+      <label className={`${boton} mt-4 flex cursor-pointer items-center justify-center`}>
         {l.tiene_portada ? 'Cambiar portada' : 'Poner portada'}
         <input
           type="file"
@@ -3441,7 +3441,7 @@ function Ajustes({ ficha, colecciones, recargar }: { ficha: Ficha; colecciones: 
           }}
         />
       </label>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         <button
           type="button"
           className={boton}

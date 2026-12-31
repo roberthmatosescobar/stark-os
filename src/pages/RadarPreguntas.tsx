@@ -7,9 +7,9 @@ import { radarApi, type PreguntaRadar, type Radar as Datos } from '../lib/radar'
 
 const caja = 'mt-4 rounded-2xl border border-white/10 bg-surface p-4';
 const h2 = 'text-nota font-semibold uppercase tracking-[0.14em] text-muted';
-const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-3 py-2 text-cuerpo';
+const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-4 py-2 text-cuerpo';
 const boton = 'min-h-11 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg disabled:opacity-60';
-const botonSec = 'min-h-10 rounded-full border border-white/15 px-3 text-cuerpo';
+const botonSec = 'min-h-10 rounded-full border border-white/15 px-4 text-cuerpo';
 
 export function RadarPreguntas() {
   const [d, setD] = useState<Datos | null>(null);
@@ -43,7 +43,7 @@ export function RadarPreguntas() {
         <p className="mt-1 text-muted">Las preguntas reales que te hacen sobre IA, por tema. Las que más se repiten son tus mejores piezas y charlas.</p>
       </header>
       {estado === 'sin_sesion' && (
-        <p className="mt-5 text-cuerpo text-muted">
+        <p className="mt-6 text-cuerpo text-muted">
           Tu radar es privado.{' '}
           <Link to="/perfil" className="text-accent">
             Entra con tu passkey
@@ -51,9 +51,9 @@ export function RadarPreguntas() {
           .
         </p>
       )}
-      {estado === 'error' && <p className="mt-5 text-cuerpo text-muted">No se pudo cargar el radar.</p>}
+      {estado === 'error' && <p className="mt-6 text-cuerpo text-muted">No se pudo cargar el radar.</p>}
       {aviso && (
-        <p role="status" className="mt-3 text-cuerpo text-accent">
+        <p role="status" className="mt-4 text-cuerpo text-accent">
           {aviso}
         </p>
       )}
@@ -79,7 +79,7 @@ export function RadarPreguntas() {
             </p>
           </form>
 
-          <div className="mt-5 flex items-center justify-between gap-2">
+          <div className="mt-6 flex items-center justify-between gap-2">
             <h2 className={h2}>Por tema ({d.total})</h2>
             {d.total >= 2 && (
               <button type="button" disabled={ocupado} onClick={() => hacer(radarApi.agrupar(), 'JARVIS agrupó tus preguntas por tema.')} className={botonSec}>
@@ -105,7 +105,7 @@ export function RadarPreguntas() {
           {d.usadas.length > 0 && (
             <details className={caja}>
               <summary className="min-h-8 cursor-pointer text-cuerpo font-medium">Ya usadas o respondidas ({d.usadas.length})</summary>
-              <ul className="mt-2 space-y-1.5 text-cuerpo text-muted">
+              <ul className="mt-2 space-y-2 text-cuerpo text-muted">
                 {d.usadas.map((p) => (
                   <li key={p.id}>
                     {p.texto} · {p.estado === 'en_idea' ? 'en el banco de ideas' : 'respondida'}
@@ -136,9 +136,9 @@ export function RadarPreguntas() {
 
 function FilaPregunta({ p, ocupado, hacer }: { p: PreguntaRadar; ocupado: boolean; hacer: (x: Promise<Datos>, ok?: string) => Promise<void> }) {
   return (
-    <li className="py-3">
+    <li className="py-4">
       <p className="text-cuerpo">{p.texto}</p>
-      <p className="mt-0.5 text-nota text-muted">
+      <p className="mt-1 text-nota text-muted">
         {p.veces > 1 ? `Te la hicieron ${p.veces} veces` : 'Una vez'} · {p.fuente === 'captura' ? 'desde la bandeja' : 'anotada aquí'}
       </p>
       <div className="mt-2 flex flex-wrap gap-2">

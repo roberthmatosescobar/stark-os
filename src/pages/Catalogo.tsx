@@ -33,7 +33,7 @@ const fecha = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short',
 const f = (d: string) => fecha.format(new Date(`${d}T12:00:00-05:00`));
 
 const chip = (activo: boolean) =>
-  `min-h-11 shrink-0 rounded-full border px-3.5 text-cuerpo font-medium ${activo ? 'border-accent bg-accent text-bg' : 'border-white/15 bg-surface/80 hover:border-accent/50'}`;
+  `min-h-11 shrink-0 rounded-full border px-4 text-cuerpo font-medium ${activo ? 'border-accent bg-accent text-bg' : 'border-white/15 bg-surface/80 hover:border-accent/50'}`;
 
 export function Catalogo() {
   const [filtro, setFiltro] = useState('todo');
@@ -48,22 +48,22 @@ export function Catalogo() {
         <p className="mt-1 text-cuerpo text-muted">{CATALOGO.nota}</p>
         <p className="mt-1 text-nota text-muted">Contenido revisado en las fuentes oficiales el {f(CATALOGO.verificadoContenido)}.</p>
       </header>
-      <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filtrar el catálogo">
+      <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filtrar el catálogo">
         {FILTROS.map((x) => (
           <button key={x.id} type="button" aria-pressed={filtro === x.id} className={chip(filtro === x.id)} onClick={() => setFiltro(x.id)}>
             {x.nombre}
           </button>
         ))}
       </div>
-      <ul className="mt-4 space-y-3">
+      <ul className="mt-4 space-y-4">
         {lista.map((i) => (
-          <li key={i.id} className={`rounded-2xl border p-5 ${i.tuPlan ? 'border-accent/50 bg-card/70' : 'border-white/10 bg-surface'}`}>
-            <div className="flex items-start justify-between gap-3">
+          <li key={i.id} className={`rounded-2xl border p-6 ${i.tuPlan ? 'border-accent/50 bg-card/70' : 'border-white/10 bg-surface'}`}>
+            <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">{i.empresa}</p>
                 <h2 className="font-display text-sub font-semibold leading-snug">{i.nombre}</h2>
               </div>
-              {i.tuPlan && <span className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-nota font-semibold text-bg">Ya lo tienes</span>}
+              {i.tuPlan && <span className="shrink-0 rounded-full bg-accent px-2 py-1 text-nota font-semibold text-bg">Ya lo tienes</span>}
             </div>
             <p className="mt-2 text-cuerpo font-semibold text-accent">{i.precio}</p>
             <ul className="mt-2 space-y-1 text-cuerpo">
@@ -75,7 +75,7 @@ export function Catalogo() {
               ))}
             </ul>
             {i.nota && <p className="mt-2 text-cuerpo text-muted">{i.nota}</p>}
-            <p className="mt-3 text-nota text-muted">
+            <p className="mt-4 text-nota text-muted">
               Fuente oficial:{' '}
               {i.fuentes.map((fu, k) => (
                 <span key={fu.url}>

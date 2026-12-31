@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { inglesApi, uid, useHablar, usePrecargarAudio, type Leccion } from '../lib/ingles';
 import { PalabrasTocables } from './HablaIngles';
 
-const caja = 'mt-3 rounded-2xl border border-white/10 bg-card/70 p-4';
+const caja = 'mt-4 rounded-2xl border border-white/10 bg-card/70 p-4';
 const etiqueta = 'text-nota font-semibold uppercase tracking-[0.12em] text-muted';
 
 /** Botón compacto: un toque escucha la frase (diálogos con su voz por personaje). */
@@ -32,7 +32,7 @@ export function KitClase({ l, abierto = true }: { l: Leccion; abierto?: boolean 
           <span className="text-nota text-accent group-open:hidden">Ver ▾</span>
           <span className="hidden text-nota text-muted group-open:inline">Ocultar ▴</span>
         </span>
-        <span className="mt-0.5 block text-cuerpo text-muted">
+        <span className="mt-1 block text-cuerpo text-muted">
           {l.tarjetas.length} frases{l.kit ? ` · ${l.kit.verbos.length} verbos · consejo y reto del día` : ''}. Al terminar la clase, las frases entran a tus repasos.
         </span>
       </summary>
@@ -40,7 +40,7 @@ export function KitClase({ l, abierto = true }: { l: Leccion; abierto?: boolean 
       <p className={`${etiqueta} mt-4`}>Frases clave</p>
       <ul className="mt-1 divide-y divide-white/5">
         {l.tarjetas.map((t) => (
-          <li key={t.id} className="flex items-center gap-3 py-2">
+          <li key={t.id} className="flex items-center gap-4 py-2">
             <EscucharMini id={`kit-${t.id}`} texto={t.en[0]} />
             <span className="min-w-0">
               <span className="block text-cuerpo font-medium" lang="en-GB">
@@ -48,7 +48,7 @@ export function KitClase({ l, abierto = true }: { l: Leccion; abierto?: boolean 
               </span>
               <span className="block text-nota text-muted">
                 {t.es}
-                {t.us && <span className="ml-1 rounded bg-white/10 px-1.5 text-nota">en EE. UU.: {t.us}</span>}
+                {t.us && <span className="ml-1 rounded bg-white/10 px-2 text-nota">en EE. UU.: {t.us}</span>}
               </span>
             </span>
           </li>
@@ -58,23 +58,23 @@ export function KitClase({ l, abierto = true }: { l: Leccion; abierto?: boolean 
       {l.kit && l.kit.verbos.length > 0 && (
         <>
           <p className={`${etiqueta} mt-4`}>Verbos del día</p>
-          <ul className="mt-1 space-y-3">
+          <ul className="mt-1 space-y-4">
             {l.kit.verbos.map((v) => (
-              <li key={v.verbo} className="rounded-xl border border-white/10 p-3">
+              <li key={v.verbo} className="rounded-xl border border-white/10 p-4">
                 <p className="text-cuerpo">
                   <span className="font-semibold" lang="en-GB">
                     {v.verbo}
                   </span>{' '}
                   <span className="text-muted">· {v.es}</span>
                 </p>
-                <div className="mt-1.5 flex flex-wrap gap-1.5" lang="en-GB">
+                <div className="mt-2 flex flex-wrap gap-2" lang="en-GB">
                   {v.formas.map((f) => (
-                    <span key={f} className="rounded-full bg-accent/15 px-2.5 py-0.5 text-cuerpo text-accent">
+                    <span key={f} className="rounded-full bg-accent/15 px-2 py-1 text-cuerpo text-accent">
                       {f}
                     </span>
                   ))}
                 </div>
-                <p className="mt-1.5 text-cuerpo italic" lang="en-GB">
+                <p className="mt-2 text-cuerpo italic" lang="en-GB">
                   <PalabrasTocables texto={v.ejemplo} />
                 </p>
               </li>
@@ -85,11 +85,11 @@ export function KitClase({ l, abierto = true }: { l: Leccion; abierto?: boolean 
 
       {l.kit && (
         <div className="mt-4 grid gap-2">
-          <div className="rounded-xl bg-accent/10 p-3">
+          <div className="rounded-xl bg-accent/10 p-4">
             <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Consejo del día</p>
             <p className="mt-1 text-cuerpo">{l.kit.consejo}</p>
           </div>
-          <div className="rounded-xl bg-emerald-400/10 p-3">
+          <div className="rounded-xl bg-emerald-400/10 p-4">
             <p className="text-nota font-semibold uppercase tracking-[0.12em] text-emerald-300">Úsalo hoy</p>
             <p className="mt-1 text-cuerpo">{l.kit.usalo_hoy}</p>
           </div>
@@ -97,7 +97,7 @@ export function KitClase({ l, abierto = true }: { l: Leccion; abierto?: boolean 
       )}
 
       {[...(l.tips ?? []).map((t) => ({ ...t, clase: 'tip' as const })), ...(l.datos ?? []).map((t) => ({ ...t, clase: 'dato' as const }))].map((t, i) => (
-        <div key={i} className={`mt-2 rounded-xl p-3 ${t.clase === 'tip' ? 'bg-amber-400/10' : 'bg-teal-400/10'}`}>
+        <div key={i} className={`mt-2 rounded-xl p-4 ${t.clase === 'tip' ? 'bg-amber-400/10' : 'bg-teal-400/10'}`}>
           <p className="text-nota font-semibold uppercase tracking-[0.12em]">{t.clase === 'tip' ? '💡 Tip' : '📊 Dato'}</p>
           <p className="mt-1 text-cuerpo">{t.texto}</p>
           {t.fuente && (
@@ -120,14 +120,14 @@ export function KitClase({ l, abierto = true }: { l: Leccion; abierto?: boolean 
           <p className={`${etiqueta} mt-4`}>Errores típicos de hispanohablantes</p>
           <ul className="mt-1 space-y-2">
             {l.errores_tipicos.map((e) => (
-              <li key={e.mal} className="rounded-xl border border-white/10 p-3 text-cuerpo">
+              <li key={e.mal} className="rounded-xl border border-white/10 p-4 text-cuerpo">
                 <p lang="en-GB">
                   <span className="text-red-300 line-through">✗ {e.mal}</span>
                 </p>
                 <p lang="en-GB" className="text-emerald-300">
                   ✓ {e.bien}
                 </p>
-                <p className="mt-0.5 text-cuerpo text-muted">{e.por_que}</p>
+                <p className="mt-1 text-cuerpo text-muted">{e.por_que}</p>
               </li>
             ))}
           </ul>
@@ -146,14 +146,14 @@ export function InmersionClase({ l, onAnotado }: { l: Leccion; onAnotado?: () =>
   return (
     <section aria-label="Inmersión de la clase" className={caja} data-testid="ingles-inmersion">
       <h2 className="font-display text-sub font-semibold">Inmersión de la clase</h2>
-      <p className="mt-0.5 text-cuerpo text-muted">Material gratuito con hablantes reales, elegido para este tema y tu nivel. Cuenta para tus 7 h semanales.</p>
-      <ul className="mt-2 space-y-3">
+      <p className="mt-1 text-cuerpo text-muted">Material gratuito con hablantes reales, elegido para este tema y tu nivel. Cuenta para tus 7 h semanales.</p>
+      <ul className="mt-2 space-y-4">
         {l.inmersion.map((r) => (
-          <li key={r.url} className="rounded-xl border border-white/10 p-3">
+          <li key={r.url} className="rounded-xl border border-white/10 p-4">
             <p className="text-nota text-muted">
               {ICONO[r.tipo]} {TIPO[r.tipo]} · {r.fuente} · {r.minutos} min
             </p>
-            <p className="mt-0.5 text-cuerpo font-semibold" lang="en-GB">
+            <p className="mt-1 text-cuerpo font-semibold" lang="en-GB">
               {r.titulo}
             </p>
             <p className="mt-1 text-cuerpo">

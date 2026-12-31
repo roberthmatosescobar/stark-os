@@ -49,7 +49,7 @@ export function Capturar() {
       </header>
 
       {estado === 'sin_sesion' ? (
-        <p className="mt-5 text-cuerpo text-muted">
+        <p className="mt-6 text-cuerpo text-muted">
           Tu bandeja es privada.{' '}
           <Link to="/perfil" className="text-accent">
             Entra con tu passkey
@@ -58,7 +58,7 @@ export function Capturar() {
         </p>
       ) : (
         <>
-          <form onSubmit={enviar} className="mt-5">
+          <form onSubmit={enviar} className="mt-6">
             <label htmlFor="captura-texto" className="text-nota font-semibold uppercase tracking-[0.14em] text-muted">
               Nueva captura
             </label>
@@ -69,14 +69,14 @@ export function Capturar() {
               maxLength={2000}
               rows={3}
               placeholder="Ej.: el lunes a las 10 llamar a la gerente de un gremio"
-              className="mt-2 w-full rounded-2xl border border-white/15 bg-surface p-3 text-cuerpo"
+              className="mt-2 w-full rounded-2xl border border-white/15 bg-surface p-4 text-cuerpo"
             />
             <button type="submit" disabled={ocupado} className="mt-2 min-h-11 w-full rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg disabled:opacity-60">
               {ocupado ? 'JARVIS está proponiendo…' : 'Capturar'}
             </button>
           </form>
           {aviso && (
-            <p role="status" className="mt-3 text-cuerpo text-accent">
+            <p role="status" className="mt-4 text-cuerpo text-accent">
               {aviso}
             </p>
           )}
@@ -86,7 +86,7 @@ export function Capturar() {
             {estado === 'cargando' && <p className="mt-2 text-cuerpo text-muted">Cargando…</p>}
             {estado === 'error' && <p className="mt-2 text-cuerpo text-muted">No se pudo cargar la bandeja.</p>}
             {b && b.pendientes.length === 0 && <p className="mt-2 text-cuerpo text-muted">Bandeja vacía. Todo está en su lugar.</p>}
-            <div className="mt-2 space-y-3">
+            <div className="mt-2 space-y-4">
               {b?.pendientes.map((e) => (
                 <Propuesta key={e.id} entrada={e} alCambiar={(d, a) => (setB(d), setAviso(a))} />
               ))}
@@ -101,7 +101,7 @@ export function Capturar() {
               </p>
               <ul className="mt-2 space-y-2">
                 {b.preguntas.map((q) => (
-                  <li key={q.id} className="rounded-xl bg-surface p-3 text-cuerpo">
+                  <li key={q.id} className="rounded-xl bg-surface p-4 text-cuerpo">
                     {q.titulo}
                   </li>
                 ))}
@@ -111,7 +111,7 @@ export function Capturar() {
 
           <details className="mt-6 rounded-2xl border border-white/10 bg-surface p-4">
             <summary className="min-h-8 cursor-pointer text-cuerpo font-medium">Capturar con Siri o Telegram</summary>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-cuerpo text-muted">
+            <ol className="mt-2 list-decimal space-y-1 pl-6 text-cuerpo text-muted">
               <li>En el iPhone, abre Atajos y crea un atajo nuevo llamado «Capturar en STARK».</li>
               <li>Añade la acción «Dictar texto».</li>
               <li>
@@ -119,7 +119,7 @@ export function Capturar() {
               </li>
               <li>Di «Oye Siri, Capturar en STARK», dicta y toca «Capturar».</li>
             </ol>
-            <p className="mt-3 text-cuerpo text-muted">En Telegram: escribe cualquier texto al bot de EXPO (o usa /captura) y llega a esta bandeja.</p>
+            <p className="mt-4 text-cuerpo text-muted">En Telegram: escribe cualquier texto al bot de EXPO (o usa /captura) y llega a esta bandeja.</p>
           </details>
         </>
       )}

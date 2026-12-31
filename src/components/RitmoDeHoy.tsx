@@ -25,8 +25,8 @@ function FilaMeta({ meta, cambiar }: { meta: Meta; cambiar: (m: Meta, c: { texto
   const [editando, setEditando] = useState(false);
   const [texto, setTexto] = useState(meta.texto);
   return (
-    <li className="flex items-start gap-3 py-2">
-      <button type="button" onClick={() => cambiar(meta, { hecha: !meta.hecha })} aria-label={`${meta.hecha ? 'Desmarcar' : 'Marcar'} meta de ${NOMBRE_META[meta.tipo]}`} className="mt-0.5 min-h-6">
+    <li className="flex items-start gap-4 py-2">
+      <button type="button" onClick={() => cambiar(meta, { hecha: !meta.hecha })} aria-label={`${meta.hecha ? 'Desmarcar' : 'Marcar'} meta de ${NOMBRE_META[meta.tipo]}`} className="mt-1 min-h-6">
         <Check hecho={meta.hecha} />
       </button>
       <div className="min-w-0 flex-1">
@@ -40,7 +40,7 @@ function FilaMeta({ meta, cambiar }: { meta: Meta; cambiar: (m: Meta, c: { texto
               setEditando(false);
             }}
           >
-            <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={160} aria-label={`Meta de ${NOMBRE_META[meta.tipo]}`} className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/15 bg-bg px-3 text-cuerpo" autoFocus />
+            <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={160} aria-label={`Meta de ${NOMBRE_META[meta.tipo]}`} className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/15 bg-bg px-4 text-cuerpo" autoFocus />
             <button type="submit" className="min-h-11 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg">Guardar</button>
           </form>
         ) : (
@@ -48,7 +48,7 @@ function FilaMeta({ meta, cambiar }: { meta: Meta; cambiar: (m: Meta, c: { texto
             <Link to={meta.enlace} className={`block text-cuerpo leading-snug ${meta.hecha ? 'text-muted line-through' : ''}`}>
               {meta.texto}
             </Link>
-            <button type="button" onClick={() => setEditando(true)} className="mt-0.5 min-h-8 text-nota text-muted">
+            <button type="button" onClick={() => setEditando(true)} className="mt-1 min-h-8 text-nota text-muted">
               Cambiar
             </button>
           </>
@@ -86,7 +86,7 @@ export function RitmoDeHoy() {
     <>
       {mostrarRutina ? (
         <section aria-label="Tu mañana" className={caja}>
-          <div className="flex items-baseline justify-between gap-3">
+          <div className="flex items-baseline justify-between gap-4">
             <h2 className={titulo}>Tu mañana</h2>
             <span className="text-nota text-muted">
               {hechos.size} de {r.rutina.pasos.length}
@@ -96,13 +96,13 @@ export function RitmoDeHoy() {
           <ul className="mt-2">
             {r.rutina.pasos.map((p) => (
               <li key={p.id}>
-                <button type="button" onClick={() => hacer(ritmoApi.paso(p.id))} className="flex min-h-11 w-full items-center gap-3 py-1 text-left">
+                <button type="button" onClick={() => hacer(ritmoApi.paso(p.id))} className="flex min-h-11 w-full items-center gap-4 py-1 text-left">
                   <Check hecho={hechos.has(p.id)} />
                   <span className={`flex-1 text-cuerpo ${hechos.has(p.id) ? 'text-muted line-through' : ''}`}>{p.titulo}</span>
                   {p.minutos > 0 && <span className="text-nota text-muted">{p.minutos} min</span>}
                 </button>
                 {p.id.startsWith('ejercicio') && !hechos.has(p.id) && (
-                  <Link to="/explorar/mark" className="mb-1 ml-9 inline-flex min-h-9 items-center text-cuerpo font-medium text-accent">
+                  <Link to="/explorar/mark" className="mb-1 ml-10 inline-flex min-h-9 items-center text-cuerpo font-medium text-accent">
                     Entrenar con MARK →
                   </Link>
                 )}
@@ -134,7 +134,7 @@ export function RitmoDeHoy() {
       )}
 
       <section aria-label="Tus tres metas" className={caja}>
-        <div className="flex items-baseline justify-between gap-3">
+        <div className="flex items-baseline justify-between gap-4">
           <h2 className={titulo}>Tus tres metas</h2>
           <span className="text-nota text-muted">{cumplidas} de 3</span>
         </div>
@@ -146,28 +146,28 @@ export function RitmoDeHoy() {
       </section>
 
       <section aria-label="Briefing" className={caja}>
-        <div className="flex items-baseline justify-between gap-3">
+        <div className="flex items-baseline justify-between gap-4">
           <h2 className={titulo}>Briefing</h2>
           <button type="button" onClick={() => hacer(ritmoApi.actualizar())} className="min-h-8 text-cuerpo font-medium text-accent">
             Actualizar
           </button>
         </div>
-        <div className="mt-2 space-y-3">
+        <div className="mt-2 space-y-4">
           {r.tarjetas.map((t) => (
-            <article key={t.id} className="rounded-xl bg-bg/60 p-3">
+            <article key={t.id} className="rounded-xl bg-bg/60 p-4">
               <div className="flex items-center gap-2">
                 {t.nivel && <span className="h-2.5 w-2.5 rounded-full" style={{ background: COLOR_NIVEL[t.nivel] }} aria-hidden="true" />}
                 <h3 className="text-cuerpo font-semibold">{t.titulo}</h3>
               </div>
               <p className="mt-1 text-cuerpo text-muted">{t.texto}</p>
               {t.items && t.items.length > 0 && (
-                <ul className="mt-1 space-y-0.5 text-cuerpo">
+                <ul className="mt-1 space-y-1 text-cuerpo">
                   {t.items.map((i) => (
                     <li key={i}>{i}</li>
                   ))}
                 </ul>
               )}
-              <div className="mt-2 flex items-center gap-3 text-nota">
+              <div className="mt-2 flex items-center gap-4 text-nota">
                 {t.enlace && (
                   <Link to={t.enlace} className="font-medium text-accent">
                     Abrir →

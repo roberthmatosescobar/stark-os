@@ -31,7 +31,7 @@ export function Volteable({
     setVolteada(v);
     requestAnimationFrame(() => (v ? reversoRef : frenteRef).current?.focus());
   };
-  const cara = 'flex flex-col rounded-2xl p-5 [backface-visibility:hidden] [-webkit-backface-visibility:hidden]';
+  const cara = 'flex flex-col rounded-2xl p-6 [backface-visibility:hidden] [-webkit-backface-visibility:hidden]';
   const borde = destacada ? 'glow-border bg-card/70' : 'border border-white/10 bg-surface/90';
   return (
     <article aria-label={titulo} className="flip [perspective:1400px]" data-volteada={volteada || undefined}>
@@ -45,7 +45,7 @@ export function Volteable({
           onClick={tocar(() => voltear(true))}
         >
           {frente}
-          <div className="mt-3 flex justify-end">
+          <div className="mt-4 flex justify-end">
             <button
               type="button"
               onClick={() => voltear(true)}

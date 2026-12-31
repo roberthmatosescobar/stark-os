@@ -10,9 +10,9 @@ import {
 } from '../lib/inventarioIa';
 
 const caja = 'mt-4 rounded-2xl border border-white/10 bg-surface p-4';
-const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-3 py-2 text-cuerpo';
+const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-4 py-2 text-cuerpo';
 const boton = 'min-h-11 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg disabled:opacity-60';
-const botonSec = 'min-h-10 rounded-full border border-white/15 px-3 text-cuerpo disabled:opacity-60';
+const botonSec = 'min-h-10 rounded-full border border-white/15 px-4 text-cuerpo disabled:opacity-60';
 const COLOR_NIVEL = { alto: 'border-red-300/40 text-red-300', medio: 'border-amber-300/40 text-amber-200', bajo: 'border-accent/40 text-accent' } as const;
 type Hacer = (p: Promise<Inventario>, ok?: string, siOk?: () => void) => Promise<void>;
 
@@ -55,7 +55,7 @@ export function CaeneIa() {
         <p className="mt-1 text-muted">Cada uso de IA con sus datos, riesgo y controles, y las iniciativas ordenadas por valor y esfuerzo.</p>
       </header>
       {estado === 'sin_sesion' && (
-        <p className="mt-5 text-cuerpo text-muted">
+        <p className="mt-6 text-cuerpo text-muted">
           Esta sección es privada.{' '}
           <Link to="/perfil" className="text-accent">
             Entra con tu passkey
@@ -63,10 +63,10 @@ export function CaeneIa() {
           .
         </p>
       )}
-      {estado === 'error' && <p className="mt-5 text-cuerpo text-muted">No se pudo cargar el inventario.</p>}
+      {estado === 'error' && <p className="mt-6 text-cuerpo text-muted">No se pudo cargar el inventario.</p>}
       {d && (
         <>
-          <p className="mt-3 rounded-xl border border-amber-300/25 bg-amber-300/5 p-3 text-nota text-muted">
+          <p className="mt-4 rounded-xl border border-amber-300/25 bg-amber-300/5 p-4 text-nota text-muted">
             Registra solo con permiso de los socios. Vive en tu base privada. La clasificación sigue las categorías del Reglamento de la Ley 31814 y es una guía interna: para un caso de riesgo alto, confirma con asesoría legal.
           </p>
           <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
@@ -78,14 +78,14 @@ export function CaeneIa() {
               ['Iniciativas', d.resumen.iniciativas],
               ['Con caso medido', d.resumen.con_caso],
             ].map(([n, v]) => (
-              <div key={n as string} className="rounded-xl border border-white/10 bg-surface px-2 py-2.5">
+              <div key={n as string} className="rounded-xl border border-white/10 bg-surface px-2 py-2">
                 <dd className="font-display text-titulo font-semibold">{v}</dd>
                 <dt className="text-micro leading-tight text-muted">{n}</dt>
               </div>
             ))}
           </dl>
           {d.resumen.indebido > 0 && (
-            <p role="alert" className="mt-3 rounded-xl border border-red-300/40 bg-red-300/10 p-3 text-cuerpo text-red-200">
+            <p role="alert" className="mt-4 rounded-xl border border-red-300/40 bg-red-300/10 p-4 text-cuerpo text-red-200">
               Hay {d.resumen.indebido} {d.resumen.indebido === 1 ? 'uso' : 'usos'} en la categoría de uso indebido: deben detenerse y revisarse.
             </p>
           )}
@@ -95,13 +95,13 @@ export function CaeneIa() {
             </button>
           </div>
           {aviso && (
-            <p role="status" className="mt-3 text-cuerpo text-accent">
+            <p role="status" className="mt-4 text-cuerpo text-accent">
               {aviso}
             </p>
           )}
           <div role="tablist" aria-label="Sección" className="mt-4 flex gap-2">
             {(['inventario', 'portafolio'] as const).map((v) => (
-              <button key={v} role="tab" aria-selected={vista === v} type="button" onClick={() => setVista(v)} className={`min-h-10 flex-1 rounded-full border px-3 text-cuerpo ${vista === v ? 'border-accent bg-accent/15 font-semibold text-accent' : 'border-white/15'}`}>
+              <button key={v} role="tab" aria-selected={vista === v} type="button" onClick={() => setVista(v)} className={`min-h-10 flex-1 rounded-full border px-4 text-cuerpo ${vista === v ? 'border-accent bg-accent/15 font-semibold text-accent' : 'border-white/15'}`}>
                 {v === 'inventario' ? 'Inventario' : 'Portafolio'}
               </button>
             ))}
@@ -128,7 +128,7 @@ function SeccionInventario({ d, ocupado, hacer }: { d: Inventario; ocupado: bool
 
 function Marcas<T extends string>({ titulo, opciones, valor, onCambio }: { titulo: string; opciones: { id: T; nombre: string }[]; valor: T[]; onCambio: (v: T[]) => void }) {
   return (
-    <fieldset className="mt-3">
+    <fieldset className="mt-4">
       <legend className="text-nota text-muted">{titulo}</legend>
       {opciones.map((o) => (
         <label key={o.id} className="mt-1 flex min-h-9 items-start gap-2 text-cuerpo">
@@ -147,9 +147,9 @@ function TarjetaUso({ u, ocupado, hacer }: { u: Uso; ocupado: boolean; hacer: Ha
     <section aria-label={u.nombre} className={`${caja} ${u.estado === 'retirado' ? 'opacity-60' : ''}`}>
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-sub font-semibold leading-snug">{u.nombre}</h3>
-        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-nota font-semibold ${COLOR_NIVEL[c.nivel]}`}>Nivel {c.nivel}</span>
+        <span className={`shrink-0 rounded-full border px-2 py-1 text-nota font-semibold ${COLOR_NIVEL[c.nivel]}`}>Nivel {c.nivel}</span>
       </div>
-      <p className="mt-0.5 text-nota text-muted">
+      <p className="mt-1 text-nota text-muted">
         {u.herramienta}
         {u.area ? ` · ${u.area}` : ''}
         {u.responsable ? ` · ${u.responsable}` : ''}
@@ -161,7 +161,7 @@ function TarjetaUso({ u, ocupado, hacer }: { u: Uso; ocupado: boolean; hacer: Ha
       {u.proposito && <p className="mt-1 text-cuerpo text-muted">{u.proposito}</p>}
       {u.datos.length > 0 && <p className="mt-1 text-nota text-muted">Datos: {u.datos.map((x) => DATOS.find((y) => y.id === x)!.nombre).join(' · ')}</p>}
       {c.pendientes.length > 0 ? (
-        <div className="mt-2 rounded-xl border border-amber-300/25 bg-amber-300/5 p-3">
+        <div className="mt-2 rounded-xl border border-amber-300/25 bg-amber-300/5 p-4">
           <p className="text-nota font-semibold text-amber-200">Controles pendientes ({c.pendientes.length})</p>
           {c.pendientes.map((p) => (
             <label key={p} className="mt-1 flex min-h-9 items-start gap-2 text-cuerpo">
@@ -178,8 +178,8 @@ function TarjetaUso({ u, ocupado, hacer }: { u: Uso; ocupado: boolean; hacer: Ha
         {u.proxima_revision ? ` · próxima revisión: ${u.proxima_revision}` : ''}
         {u.revision_vencida ? ' · revisión vencida' : ''}
       </p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <select aria-label={`Estado de ${u.nombre}`} value={u.estado} disabled={ocupado} onChange={(e) => void hacer(inventarioApi.editarUso(u.id, { estado: e.target.value as EstadoUso }), 'Estado actualizado.')} className="min-h-10 rounded-full border border-white/15 bg-bg px-3 text-cuerpo">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <select aria-label={`Estado de ${u.nombre}`} value={u.estado} disabled={ocupado} onChange={(e) => void hacer(inventarioApi.editarUso(u.id, { estado: e.target.value as EstadoUso }), 'Estado actualizado.')} className="min-h-10 rounded-full border border-white/15 bg-bg px-4 text-cuerpo">
           {ESTADOS_USO.map((e) => (
             <option key={e.id} value={e.id}>
               {e.nombre}
@@ -232,7 +232,7 @@ function NuevoUso({ ocupado, hacer }: { ocupado: boolean; hacer: Hacer }) {
         <Marcas titulo="¿Qué datos toca?" opciones={DATOS} valor={f.datos} onCambio={(datos) => setF({ ...f, datos })} />
         <Marcas titulo="Cuestionario de riesgo (marca las que sí)" opciones={PREGUNTAS.map((p) => ({ id: p.id, nombre: p.texto }))} valor={f.preguntas} onCambio={(preguntas) => setF({ ...f, preguntas })} />
         <Marcas titulo="Controles que ya tiene" opciones={CONTROLES} valor={f.controles} onCambio={(controles) => setF({ ...f, controles })} />
-        <button type="submit" disabled={ocupado || f.nombre.trim().length < 3 || f.herramienta.trim().length < 2} className={`${boton} mt-3 w-full`}>
+        <button type="submit" disabled={ocupado || f.nombre.trim().length < 3 || f.herramienta.trim().length < 2} className={`${boton} mt-4 w-full`}>
           Registrar uso
         </button>
       </form>
@@ -256,7 +256,7 @@ function Matriz({ inis }: { inis: Iniciativa[] }) {
           <span
             key={i.id}
             title={i.nombre}
-            className="absolute flex h-7 min-w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-accent px-1.5 text-nota font-semibold text-bg"
+            className="absolute flex h-7 min-w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-accent px-2 text-nota font-semibold text-bg"
             style={{ left: `${((i.esfuerzo - 0.5) / 5) * 100 + ((n % 3) - 1) * 2}%`, top: `${100 - ((i.valor - 0.5) / 5) * 100 + ((n % 2) - 0.5) * 3}%` }}
           >
             {n + 1}
@@ -268,7 +268,7 @@ function Matriz({ inis }: { inis: Iniciativa[] }) {
         <span>Esfuerzo →</span>
       </figcaption>
       {activas.length > 0 && (
-        <ol className="mt-2 list-decimal space-y-0.5 pl-5 text-nota text-muted">
+        <ol className="mt-2 list-decimal space-y-1 pl-6 text-nota text-muted">
           {activas.map((i) => (
             <li key={i.id}>{i.nombre}</li>
           ))}
@@ -313,12 +313,12 @@ function TarjetaIni({ i, d, ocupado, hacer }: { i: Iniciativa; d: Inventario; oc
     <section aria-label={i.nombre} className={`${caja} ${i.estado === 'descartado' ? 'opacity-60' : ''}`}>
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-sub font-semibold leading-snug">{i.nombre}</h3>
-        <span className="shrink-0 rounded-full border border-accent/40 px-2 py-0.5 text-nota font-semibold text-accent">{q.nombre}</span>
+        <span className="shrink-0 rounded-full border border-accent/40 px-2 py-1 text-nota font-semibold text-accent">{q.nombre}</span>
       </div>
-      <p className="mt-0.5 text-nota text-muted">{q.idea}</p>
+      <p className="mt-1 text-nota text-muted">{q.idea}</p>
       {i.problema && <p className="mt-1 text-cuerpo">{i.problema}</p>}
       {i.metrica && <p className="mt-1 text-nota text-muted">Se medirá: {i.metrica}</p>}
-      <div className="mt-3 flex flex-wrap gap-3">
+      <div className="mt-4 flex flex-wrap gap-4">
         <Escala etiqueta="Valor" valor={i.valor} disabled={ocupado} onCambio={(valor) => editar({ valor })} />
         <Escala etiqueta="Esfuerzo" valor={i.esfuerzo} disabled={ocupado} onCambio={(esfuerzo) => editar({ esfuerzo })} />
         <select aria-label={`Estado de ${i.nombre}`} value={i.estado} disabled={ocupado} onChange={(e) => editar({ estado: e.target.value as Iniciativa['estado'] })} className="min-h-9 rounded-lg border border-white/15 bg-bg px-2 text-cuerpo">
@@ -410,7 +410,7 @@ function NuevaIni({ d, ocupado, hacer }: { d: Inventario; ocupado: boolean; hace
             </option>
           ))}
         </select>
-        <button type="submit" disabled={ocupado || f.nombre.trim().length < 3} className={`${boton} mt-3 w-full`}>
+        <button type="submit" disabled={ocupado || f.nombre.trim().length < 3} className={`${boton} mt-4 w-full`}>
           Agregar iniciativa
         </button>
       </form>

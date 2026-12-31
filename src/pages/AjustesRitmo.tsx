@@ -4,16 +4,16 @@ import { Link } from '../lib/router';
 import { ApiError } from '../lib/api';
 import { DIAS, ritmoApi, type Bloque, type Presupuesto, type Ritmo } from '../lib/ritmo';
 
-const caja = 'mt-5 rounded-2xl border border-white/10 bg-surface p-4';
+const caja = 'mt-6 rounded-2xl border border-white/10 bg-surface p-4';
 const h2 = 'text-nota font-semibold uppercase tracking-[0.14em] text-muted';
-const campo = 'min-h-11 rounded-xl border border-white/15 bg-bg px-3 text-cuerpo';
+const campo = 'min-h-11 rounded-xl border border-white/15 bg-bg px-4 text-cuerpo';
 
 function EditorBloque({ nombre, valor, cambiar, conDesde }: { nombre: string; valor: Bloque; cambiar: (b: Bloque) => void; conDesde?: boolean }) {
   const alternar = (d: number) => cambiar({ ...valor, dias: valor.dias.includes(d) ? valor.dias.filter((x) => x !== d) : [...valor.dias, d].sort() });
   return (
-    <fieldset className="mt-3">
+    <fieldset className="mt-4">
       <legend className="text-cuerpo font-medium">{nombre}</legend>
-      <div className="mt-1.5 flex flex-wrap gap-1.5">
+      <div className="mt-2 flex flex-wrap gap-2">
         {DIAS.map((d, i) => (
           <button key={d} type="button" aria-pressed={valor.dias.includes(i)} onClick={() => alternar(i)} className={`min-h-10 min-w-11 rounded-full px-2 text-cuerpo ${valor.dias.includes(i) ? 'bg-accent font-semibold text-bg' : 'border border-white/15 text-muted'}`}>
             {d}
@@ -80,7 +80,7 @@ export function AjustesRitmo() {
         <p className="mt-1 text-muted">Tu mañana, tu briefing, tus horarios reales y la agenda en tu iPhone.</p>
       </header>
       {aviso && (
-        <p role="status" className="mt-3 text-cuerpo text-accent">
+        <p role="status" className="mt-4 text-cuerpo text-accent">
           {aviso}
         </p>
       )}
@@ -98,7 +98,7 @@ export function AjustesRitmo() {
             </li>
           ))}
         </ol>
-        <div className="mt-3 flex gap-2">
+        <div className="mt-4 flex gap-2">
           {pasos.length < 12 && (
             <button type="button" onClick={() => setPasos([...pasos, { titulo: '', minutos: 0 }])} className="min-h-11 rounded-full border border-white/15 px-4 text-cuerpo">
               Añadir paso
@@ -133,7 +133,7 @@ export function AjustesRitmo() {
         <EditorBloque nombre="CAENE" valor={disp.caene} cambiar={(caene) => setDisp({ ...disp, caene })} />
         <EditorBloque nombre="Universidad" valor={disp.universidad} cambiar={(universidad) => setDisp({ ...disp, universidad })} conDesde />
         <p className="mt-2 text-nota text-muted">Con esto se calculan tus horas libres de cada día. La universidad cuenta solo desde la fecha que pongas.</p>
-        <button type="button" onClick={() => guardar(ritmoApi.ajustes({ hora_briefing: hora, hora_cierre: cierre, disponibilidad: disp }), 'Horarios guardados.')} className="mt-3 min-h-11 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg">
+        <button type="button" onClick={() => guardar(ritmoApi.ajustes({ hora_briefing: hora, hora_cierre: cierre, disponibilidad: disp }), 'Horarios guardados.')} className="mt-4 min-h-11 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg">
           Guardar horarios
         </button>
       </section>
@@ -160,7 +160,7 @@ export function AjustesRitmo() {
             <input type="time" value={avisos.silencioFin} onChange={(e) => setAvisos({ ...avisos, silencioFin: e.target.value })} className={campo} />
           </label>
         </div>
-        <button type="button" onClick={() => guardar(ritmoApi.ajustes({ avisos }), 'Presupuesto de avisos guardado.')} className="mt-3 min-h-11 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg">
+        <button type="button" onClick={() => guardar(ritmoApi.ajustes({ avisos }), 'Presupuesto de avisos guardado.')} className="mt-4 min-h-11 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg">
           Guardar avisos
         </button>
       </section>
@@ -168,7 +168,7 @@ export function AjustesRitmo() {
       <section aria-label="Agenda en tu iPhone" className={caja}>
         <h2 className={h2}>Agenda en tu iPhone</h2>
         <p className="mt-2 text-cuerpo text-muted">Tus pendientes de ARC, publicaciones, convocatorias y charlas en el Calendario del iPhone. Se actualiza solo.</p>
-        <p className="mt-2 break-all rounded-xl bg-bg/60 p-3 text-nota">{r.calendario_url}</p>
+        <p className="mt-2 break-all rounded-xl bg-bg/60 p-4 text-nota">{r.calendario_url}</p>
         <div className="mt-2 flex flex-wrap gap-2">
           <button
             type="button"
@@ -181,7 +181,7 @@ export function AjustesRitmo() {
             Renovar enlace
           </button>
         </div>
-        <ol className="mt-3 list-decimal space-y-1 pl-5 text-cuerpo text-muted">
+        <ol className="mt-4 list-decimal space-y-1 pl-6 text-cuerpo text-muted">
           <li>Copia el enlace.</li>
           <li>En el iPhone: Ajustes › Calendario › Cuentas › Añadir cuenta › Otra.</li>
           <li>Toca «Añadir calendario suscrito», pega el enlace y guarda.</li>

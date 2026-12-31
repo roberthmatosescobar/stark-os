@@ -12,7 +12,7 @@ import { Diferencias, PalabrasTocables } from './HablaIngles';
 import { GuardarFrase } from './CuadernoIngles';
 
 const NOMBRE_BLOQUE: Record<string, string> = { academico: 'Bloque académico', escucha: 'Bloque de escucha', comunicacion: 'Bloque de comunicación' };
-const caja = 'mt-3 rounded-2xl border border-white/10 bg-card/70 p-4';
+const caja = 'mt-4 rounded-2xl border border-white/10 bg-card/70 p-4';
 const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-cuerpo';
 const principal = 'min-h-12 w-full rounded-full bg-accent text-cuerpo font-semibold text-bg disabled:opacity-50';
 
@@ -64,7 +64,7 @@ function ParrafosTocables({ texto }: { texto: string }) {
 function Ejemplo({ titulo, e, id }: { titulo: string; e: Actividad['ejemplo']; id: string }) {
   if (!e.en) return null;
   return (
-    <div className="mt-3 rounded-xl border-l-2 border-accent bg-surface/70 px-3 py-2.5">
+    <div className="mt-4 rounded-xl border-l-2 border-accent bg-surface/70 px-4 py-2">
       <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">{titulo}</p>
       <p className="mt-1 text-sub font-medium" lang="en">
         <PalabrasTocables texto={e.en} />
@@ -88,7 +88,7 @@ export function Instruccion({ ins, nivel }: { ins?: { en: string; es: string }; 
   const a1 = nivel === 'A1';
   const a2 = nivel === 'A2';
   return (
-    <div className="mt-2 rounded-xl bg-surface/80 px-3 py-2" data-testid="ingles-instruccion">
+    <div className="mt-2 rounded-xl bg-surface/80 px-4 py-2" data-testid="ingles-instruccion">
       <p className="text-cuerpo font-semibold" lang="en">
         {ins.en}
       </p>
@@ -133,7 +133,7 @@ export function Jarvis({ leccionId, a, itemId, texto, oral, tomaId, inicial, tem
       </div>
     );
   return (
-    <div className="mt-3 rounded-xl border border-accent/40 bg-accent/10 p-3" data-testid="ingles-jarvis">
+    <div className="mt-4 rounded-xl border border-accent/40 bg-accent/10 p-4" data-testid="ingles-jarvis">
       <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">JARVIS</p>
       {c.bien && <p className="mt-1 text-cuerpo">✓ {c.bien}</p>}
       {c.marcas.length === 0 ? (
@@ -141,7 +141,7 @@ export function Jarvis({ leccionId, a, itemId, texto, oral, tomaId, inicial, tem
       ) : (
         <>
           <p className="mt-2 text-cuerpo text-muted">Revisa estas partes e intenta corregirlas tú antes de ver la solución:</p>
-          <ul className="mt-1 space-y-1.5">
+          <ul className="mt-1 space-y-2">
             {c.marcas.map((m, i) => (
               <li key={i} className="text-cuerpo">
                 <span className="rounded bg-amber-400/15 px-1" lang="en">{m.fragmento}</span> — {m.pista}
@@ -235,7 +235,7 @@ function Guiada({ leccionId, nivel, a, inicio, resueltos, onAvance }: { leccionI
       </div>
       <Instruccion ins={a.instruccion} nivel={nivel} />
       <IlustracionIngles id={it.ilustracion} className="mt-2" />
-      {it.enunciado && <p className="mt-3 text-sub font-medium">{it.enunciado}</p>}
+      {it.enunciado && <p className="mt-4 text-sub font-medium">{it.enunciado}</p>}
       {it.audio && a.tipo !== 'oral' && (
         <div className="mt-2">
           <Escuchar id={`${a.id}-${it.id}`} texto={it.audio} />
@@ -243,7 +243,7 @@ function Guiada({ leccionId, nivel, a, inicio, resueltos, onAvance }: { leccionI
         </div>
       )}
       {eleccion ? (
-        <div className="mt-3 grid gap-2">
+        <div className="mt-4 grid gap-2">
           {it.opciones!.map((o, k) => {
             const elegido = r && resp === String(k);
             const correcta = r && k === it.correcta;
@@ -256,7 +256,7 @@ function Guiada({ leccionId, nivel, a, inicio, resueltos, onAvance }: { leccionI
                   setResp(String(k));
                   void responder(String(k));
                 }}
-                className={`min-h-12 rounded-xl border px-3 text-left text-cuerpo ${correcta ? 'border-emerald-400/70 bg-emerald-400/10' : elegido ? 'border-red-400/70 bg-red-400/10' : 'border-white/15'}`}
+                className={`min-h-12 rounded-xl border px-4 text-left text-cuerpo ${correcta ? 'border-emerald-400/70 bg-emerald-400/10' : elegido ? 'border-red-400/70 bg-red-400/10' : 'border-white/15'}`}
                 lang="en"
               >
                 {o}
@@ -266,7 +266,7 @@ function Guiada({ leccionId, nivel, a, inicio, resueltos, onAvance }: { leccionI
         </div>
       ) : (
         <form
-          className="mt-3"
+          className="mt-4"
           onSubmit={(e) => {
             e.preventDefault();
             void responder(resp);
@@ -282,7 +282,7 @@ function Guiada({ leccionId, nivel, a, inicio, resueltos, onAvance }: { leccionI
             spellCheck={false}
             aria-label="Tu respuesta en inglés"
             placeholder="Escribe en inglés…"
-            className="min-h-12 w-full rounded-xl border border-white/15 bg-surface px-3 text-sub focus:border-accent focus:outline-none"
+            className="min-h-12 w-full rounded-xl border border-white/15 bg-surface px-4 text-sub focus:border-accent focus:outline-none"
           />
           {!r && (
             <button type="submit" disabled={enviando} className={`${principal} mt-2`}>
@@ -293,7 +293,7 @@ function Guiada({ leccionId, nivel, a, inicio, resueltos, onAvance }: { leccionI
       )}
       {aviso && <p role="alert" className="mt-2 text-cuerpo text-red-300">{aviso}</p>}
       {!r && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
           {it.pista && (
             <button type="button" onClick={() => (setPista(true), setAyuda(true))} className={boton}>
               Pista
@@ -320,7 +320,7 @@ function Guiada({ leccionId, nivel, a, inicio, resueltos, onAvance }: { leccionI
       )}
       {ayuda && !r && <p className="mt-1 text-nota text-muted">Este intento quedará como «con ayuda».</p>}
       {r && (
-        <div role="status" className={`mt-3 rounded-xl p-3 ${r.correcto ? 'bg-emerald-400/10' : 'bg-red-400/10'}`}>
+        <div role="status" className={`mt-4 rounded-xl p-4 ${r.correcto ? 'bg-emerald-400/10' : 'bg-red-400/10'}`}>
           <p className="font-semibold">{r.correcto ? '✓ Correcto' : '✗ No es correcto'}{r.modo === 'asistido' ? ' · con ayuda' : ''}</p>
           {r.solucion && (
             <p className="mt-1 text-cuerpo" lang="en">
@@ -328,7 +328,7 @@ function Guiada({ leccionId, nivel, a, inicio, resueltos, onAvance }: { leccionI
             </p>
           )}
           {(r.explicacion ?? it.explicacion) && <p className="mt-1 text-cuerpo">{r.explicacion ?? it.explicacion}</p>}
-          <button type="button" onClick={siguiente} className={`${principal} mt-3`}>
+          <button type="button" onClick={siguiente} className={`${principal} mt-4`}>
             {i + 1 < items.length ? 'Siguiente' : 'Terminar práctica'}
           </button>
         </div>
@@ -457,7 +457,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
           lang="en"
           spellCheck={false}
           aria-label="Tu texto en inglés"
-          className="mt-2 w-full rounded-xl border border-white/15 bg-surface px-3 py-2 text-sub focus:border-accent focus:outline-none"
+          className="mt-2 w-full rounded-xl border border-white/15 bg-surface px-4 py-2 text-sub focus:border-accent focus:outline-none"
         />
         <p className="text-nota text-muted">
           {palabras} palabras (mínimo {a.min_palabras}) · se guarda solo
@@ -493,7 +493,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
       <section aria-label="Shadowing" className={caja}>
         <Instruccion ins={a.instruccion} nivel={l.nivel} />
         <p className="text-cuerpo text-muted">Escucha, repite encima del audio y marca cada repetición. Tres por frase; la tercera, sin leer. Con «Grabarme» ves qué palabras se entendieron y comparas tu voz con el modelo (cada toma guardada cuenta como una repetición).</p>
-        <ol className="mt-2 space-y-3">
+        <ol className="mt-2 space-y-4">
           {a.frases!.map((f, k) => {
             const marcar = () => {
               const n = reps.map((x, j) => (j === k ? Math.min(3, x + 1) : x));
@@ -502,7 +502,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
             };
             const t = ultimaDe(`f${k}`);
             return (
-              <li key={k} className="rounded-xl border border-white/10 p-3">
+              <li key={k} className="rounded-xl border border-white/10 p-4">
                 <p className="text-sub font-medium" lang="en">
                   <PalabrasTocables texto={f} />
                 </p>
@@ -548,7 +548,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
         {rondas.map((s, k) => {
           const t = ultimaDe(undefined, k + 1);
           return (
-            <div key={k} className="mt-3 rounded-xl border border-white/10 p-3">
+            <div key={k} className="mt-4 rounded-xl border border-white/10 p-4">
               <p className="text-cuerpo font-semibold">
                 Ronda {k + 1} · {s} s{t && ` · ${ppm.ppm[k] ?? '—'} palabras/min · ${t.pausas} pausas`}
               </p>
@@ -557,7 +557,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
           );
         })}
         {ppm.cambio !== null && (
-          <p className="mt-3 text-cuerpo">
+          <p className="mt-4 text-cuerpo">
             De la ronda 1 a la 3: {ppm.cambio >= 0 ? '+' : ''}
             {ppm.cambio} palabras por minuto.
           </p>
@@ -572,7 +572,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
         <Link to={`${BASE_INGLES}?leccion=${l.id}`} className="text-cuerpo text-accent">
           ← {l.id} · {l.titulo}
         </Link>
-        <p className="mt-3 text-nota font-semibold uppercase tracking-[0.12em] text-accent">
+        <p className="mt-4 text-nota font-semibold uppercase tracking-[0.12em] text-accent">
           {NOMBRE_BLOQUE[a.bloque]} · {NOMBRE_TIPO[a.practica]} · {a.minutos} min
         </p>
         <h1 className="mt-1 font-display text-titulo font-semibold leading-tight">{a.titulo}</h1>
@@ -595,13 +595,13 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
       </section>
 
       {tecnica(a.tecnica) && (
-        <details className="mt-3 rounded-2xl border border-accent/30 bg-accent/5 p-4" data-testid="ingles-tecnica">
+        <details className="mt-4 rounded-2xl border border-accent/30 bg-accent/5 p-4" data-testid="ingles-tecnica">
           <summary className="cursor-pointer text-cuerpo">
             <span className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Técnica · </span>
             {tecnica(a.tecnica)!.nombre}
           </summary>
           <p className="mt-2 text-cuerpo text-muted">{tecnica(a.tecnica)!.para}</p>
-          <ol className="mt-2 list-decimal space-y-1 pl-5 text-cuerpo">
+          <ol className="mt-2 list-decimal space-y-1 pl-6 text-cuerpo">
             {tecnica(a.tecnica)!.como.map((c, i) => (
               <li key={i}>{c}</li>
             ))}
@@ -642,7 +642,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
           )}
         </div>
         <Ejemplo titulo="Segundo ejemplo" e={a.ejemplo2} id={`${a.id}-ej2`} />
-        <p className="mt-3 text-cuerpo">
+        <p className="mt-4 text-cuerpo">
           <span className="font-semibold">Evidencia:</span> {a.evidencia}
         </p>
       </section>
@@ -660,7 +660,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
         )}
         {aviso && <p role="status" className="mt-2 text-center text-cuerpo text-accent">{aviso}</p>}
         {siguiente && (
-          <Link to={`${BASE_INGLES}?leccion=${l.id}&actividad=${siguiente}`} className="mt-3 flex min-h-12 items-center justify-center rounded-full border border-accent/50 font-semibold text-accent">
+          <Link to={`${BASE_INGLES}?leccion=${l.id}&actividad=${siguiente}`} className="mt-4 flex min-h-12 items-center justify-center rounded-full border border-accent/50 font-semibold text-accent">
             Siguiente actividad →
           </Link>
         )}

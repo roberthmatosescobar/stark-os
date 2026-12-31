@@ -93,7 +93,7 @@ function leerSeccion(): Seccion {
 }
 
 const chip = (activo: boolean) =>
-  `min-h-11 shrink-0 rounded-full border px-3.5 text-cuerpo font-medium transition-colors ${
+  `min-h-11 shrink-0 rounded-full border px-4 text-cuerpo font-medium transition-colors ${
     activo ? 'border-accent bg-accent text-bg' : 'border-white/15 bg-surface/80 text-ink hover:border-accent/50'
   }`;
 
@@ -124,7 +124,7 @@ function Lista({ titulo, items, fuentes }: { titulo: string; items: Item[]; fuen
   return (
     <div className="mt-4">
       <h4 className="text-nota font-semibold uppercase tracking-wide text-muted">{titulo}</h4>
-      <ul className="mt-1.5 space-y-1.5">
+      <ul className="mt-2 space-y-2">
         {items.map((h, i) => (
           <li key={i} className="flex gap-2 text-cuerpo leading-snug">
             <span aria-hidden="true" className="text-accent">
@@ -178,37 +178,37 @@ function InformeArea({ area, informe, onGenerar, ocupado }: { area: Area; inform
   }
 
   return (
-    <section aria-labelledby="informe" className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
-      <div className="flex items-start justify-between gap-3">
+    <section aria-labelledby="informe" className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
+      <div className="flex items-start justify-between gap-4">
         <div>
           <h2 id="informe" className="font-display text-sub font-semibold">
             Informe semanal · {nombre}
           </h2>
           {informe ? (
-            <p className="mt-0.5 text-nota text-muted">
+            <p className="mt-1 text-nota text-muted">
               {informe.actual ? 'Esta semana' : `Semana ${informe.semana.slice(-2)}`} · {fechaCorta(informe.creado)} ·{' '}
               {informe.motor === 'gemini' ? 'Analizado por Gemini' : 'Motor esencial'} · {informe.notas} {informe.notas === 1 ? 'nota' : 'notas'}
             </p>
           ) : (
-            <p className="mt-0.5 text-nota text-muted">Sale solo cada domingo. También puedes generarlo ahora.</p>
+            <p className="mt-1 text-nota text-muted">Sale solo cada domingo. También puedes generarlo ahora.</p>
           )}
         </div>
       </div>
 
       {informe && (
         <>
-          <p className="mt-3 text-cuerpo leading-relaxed">{informe.resumen}</p>
+          <p className="mt-4 text-cuerpo leading-relaxed">{informe.resumen}</p>
           <Lista titulo="Hallazgos" items={informe.hallazgos} fuentes={informe.fuentes} />
           <Lista titulo="Oportunidades" items={informe.oportunidades} fuentes={informe.fuentes} />
           <Lista titulo="Riesgos y cumplimiento" items={informe.riesgos} fuentes={informe.fuentes} />
           {informe.propuestas.length > 0 && (
             <div className="mt-4">
               <h3 className="text-nota font-semibold uppercase tracking-wide text-muted">Propuestas para CAENE</h3>
-              <ul className="mt-1.5 space-y-2">
+              <ul className="mt-2 space-y-2">
                 {informe.propuestas.map((p, i) => (
-                  <li key={i} className="rounded-xl border border-accent/30 p-3">
+                  <li key={i} className="rounded-xl border border-accent/30 p-4">
                     <p className="font-semibold">{p.titulo}</p>
-                    <p className="mt-0.5 text-cuerpo text-muted">
+                    <p className="mt-1 text-cuerpo text-muted">
                       {p.detalle}
                       <Citas fuentes={p.fuentes} todas={informe.fuentes} />
                     </p>
@@ -293,7 +293,7 @@ function Vigilancia({ datos, onCambio }: { datos: Privado; onCambio: (d: Privado
       <p className="mt-1 text-cuerpo text-muted">
         Aliados, patrocinadores, socios y competidores. La lista es privada y nunca se envía a Gemini; ntfy solo te avisa cuántas notas nuevas hay.
       </p>
-      <form onSubmit={(e) => void agregar(e)} className="mt-3 flex flex-wrap gap-2">
+      <form onSubmit={(e) => void agregar(e)} className="mt-4 flex flex-wrap gap-2">
         <label htmlFor="vigilar-nombre" className="sr-only">
           Organización a vigilar
         </label>
@@ -314,7 +314,7 @@ function Vigilancia({ datos, onCambio }: { datos: Privado; onCambio: (d: Privado
           id="vigilar-tipo"
           value={tipo}
           onChange={(e) => setTipo(e.target.value)}
-          className="min-h-12 flex-[1_1_8rem] rounded-2xl border border-white/15 bg-surface px-3 text-sub focus:border-accent focus:outline-none"
+          className="min-h-12 flex-[1_1_8rem] rounded-2xl border border-white/15 bg-surface px-4 text-sub focus:border-accent focus:outline-none"
         >
           {TIPOS.map((t) => (
             <option key={t.id} value={t.id}>
@@ -322,7 +322,7 @@ function Vigilancia({ datos, onCambio }: { datos: Privado; onCambio: (d: Privado
             </option>
           ))}
         </select>
-        <button type="submit" disabled={ocupado || nombre.trim().length < 2} className="min-h-12 rounded-2xl bg-accent px-5 font-semibold text-bg disabled:opacity-50">
+        <button type="submit" disabled={ocupado || nombre.trim().length < 2} className="min-h-12 rounded-2xl bg-accent px-6 font-semibold text-bg disabled:opacity-50">
           Vigilar
         </button>
       </form>
@@ -343,7 +343,7 @@ function Vigilancia({ datos, onCambio }: { datos: Privado; onCambio: (d: Privado
                 disabled={ocupado}
                 onClick={() => void quitar(v)}
                 aria-label={`Dejar de vigilar ${v.nombre}`}
-                className="ml-1 grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-white/10 hover:text-ink"
+                className="ml-1 grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-white/10 hover:text-ink"
               >
                 <span aria-hidden="true">✕</span>
               </button>
@@ -354,13 +354,13 @@ function Vigilancia({ datos, onCambio }: { datos: Privado; onCambio: (d: Privado
 
       {datos.vigilados.length > 0 &&
         (datos.coincidencias.length === 0 ? (
-          <p className="mt-3 text-muted">Nada en las últimas dos semanas. Te aviso cuando aparezca en una edición.</p>
+          <p className="mt-4 text-muted">Nada en las últimas dos semanas. Te aviso cuando aparezca en una edición.</p>
         ) : (
-          <div className="mt-3 space-y-3">
+          <div className="mt-4 space-y-4">
             {datos.coincidencias.map((c) => (
               <div key={c.articulo.id}>
-                <p className="mb-1.5 text-nota text-muted">
-                  {c.nueva && <span className="mr-2 rounded-full bg-accent px-2 py-0.5 font-semibold text-bg">Nueva</span>}
+                <p className="mb-2 text-nota text-muted">
+                  {c.nueva && <span className="mr-2 rounded-full bg-accent px-2 py-1 font-semibold text-bg">Nueva</span>}
                   Menciona: {c.nombres.join(', ')}
                 </p>
                 <FlipCard articulo={c.articulo} />
@@ -424,7 +424,7 @@ export function Caene() {
         <p className="mt-1 text-muted">Inteligencia por área: noticias, oportunidades, vigilancia e informes.</p>
       </header>
 
-      <Link to="/argos" className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface p-4" aria-label="Abrir ARGOS">
+      <Link to="/argos" className="mt-4 flex min-h-11 items-center justify-between gap-4 rounded-2xl border border-white/10 bg-surface p-4" aria-label="Abrir ARGOS">
         <span>
           <span className="block font-semibold">ARGOS</span>
           <span className="block text-cuerpo text-muted">Facturas, contratos, OC, HES, convenios y contactos por organización.</span>
@@ -434,7 +434,7 @@ export function Caene() {
         </span>
       </Link>
 
-      <Link to="/caene/ia" className="mt-2 flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface p-4" aria-label="Abrir IA en CAENE">
+      <Link to="/caene/ia" className="mt-2 flex min-h-11 items-center justify-between gap-4 rounded-2xl border border-white/10 bg-surface p-4" aria-label="Abrir IA en CAENE">
         <span>
           <span className="block font-semibold">IA en CAENE</span>
           <span className="block text-cuerpo text-muted">Inventario de usos de IA con su riesgo y controles, y portafolio de iniciativas.</span>
@@ -444,7 +444,7 @@ export function Caene() {
         </span>
       </Link>
 
-      <div role="group" aria-label="Áreas de CAENE" className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
+      <div role="group" aria-label="Áreas de CAENE" className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {SECCIONES.map((s) => (
           <button key={s.id} type="button" aria-pressed={seccion === s.id} onClick={() => cambiar(s.id)} className={chip(seccion === s.id)}>
             {s.nombre}
@@ -467,7 +467,7 @@ export function Caene() {
       {seccion === 'normativa' && <NormativaIA />}
 
       {seccion !== 'normativa' && (
-        <section aria-labelledby="notas-area" className="mt-5">
+        <section aria-labelledby="notas-area" className="mt-6">
           <h2 id="notas-area" className="font-display text-titulo font-semibold">
             {seccion === 'oportunidades' ? 'Oportunidades abiertas' : `Noticias · ${info.nombre}`}
           </h2>
@@ -479,22 +479,22 @@ export function Caene() {
                 {publico.datos?.secciones ? 'No hay notas de esta área en la edición más reciente.' : 'La sección CAENE aparecerá con la próxima edición.'}
               </p>
             ) : (
-              <div className="mt-3 space-y-3">
+              <div className="mt-4 space-y-4">
                 {notas.map((a) => (
                   <FlipCard key={a.id} articulo={a} />
                 ))}
               </div>
             ))}
           {seccion === 'oportunidades' && notas.length > 0 && (
-            <p className="mt-3 text-nota text-muted">Revisa siempre bases, plazos y requisitos en la fuente oficial antes de postular.</p>
+            <p className="mt-4 text-nota text-muted">Revisa siempre bases, plazos y requisitos en la fuente oficial antes de postular.</p>
           )}
         </section>
       )}
 
       {estadoPrivado === 'sin_sesion' && (
-        <div className="mt-6 rounded-2xl border border-white/10 bg-surface p-5">
+        <div className="mt-6 rounded-2xl border border-white/10 bg-surface p-6">
           <p>La vigilancia y los informes semanales son privados: entra con tu passkey para verlos.</p>
-          <Link to="/perfil" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
+          <Link to="/perfil" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
             Ir a Perfil
           </Link>
         </div>

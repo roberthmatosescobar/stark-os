@@ -98,7 +98,7 @@ export function Expo() {
         <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Mostrar · EXPO</p>
         <h1 className="font-display text-cifra font-semibold leading-tight">Tu marca personal</h1>
         <p className="mt-1 text-cuerpo text-muted">Tu meta 3 del día: tu red, lo que publicas y tu camino a speaker. JARVIS redacta en tu voz; publicas tú.</p>
-        <div className="mt-2 flex flex-wrap gap-x-5">
+        <div className="mt-2 flex flex-wrap gap-x-6">
           <Link to="/explorar/ideas" className="inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
             Banco de ideas →
           </Link>
@@ -121,7 +121,7 @@ export function Expo() {
       </header>
 
       {error === 'sin_sesion' && (
-        <p className="mt-3 rounded-2xl border border-white/10 bg-surface p-4 text-cuerpo">
+        <p className="mt-4 rounded-2xl border border-white/10 bg-surface p-4 text-cuerpo">
           EXPO es privado.{' '}
           <Link to="/perfil" className="text-accent underline">
             Entra con tu passkey
@@ -129,7 +129,7 @@ export function Expo() {
           .
         </p>
       )}
-      {error && error !== 'sin_sesion' && <p className="mt-3 rounded-2xl border border-red-400/30 bg-surface p-4 text-cuerpo">{error}</p>}
+      {error && error !== 'sin_sesion' && <p className="mt-4 rounded-2xl border border-red-400/30 bg-surface p-4 text-cuerpo">{error}</p>}
       {!datos && !error && (
         <p role="status" className="mt-8 text-center text-cuerpo text-muted">
           Cargando…
@@ -138,7 +138,7 @@ export function Expo() {
 
       {datos && (
         <>
-          <nav aria-label="Vistas de EXPO" className="sticky top-[var(--alto-cabecera,calc(var(--safe-top)+64px))] z-10 -mx-4 mt-3 bg-bg/90 px-4 py-2 backdrop-blur">
+          <nav aria-label="Vistas de EXPO" className="sticky top-[var(--alto-cabecera,calc(var(--safe-top)+64px))] z-10 -mx-4 mt-4 bg-bg/90 px-4 py-2 backdrop-blur">
             <div role="tablist" className="flex gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-surface p-1 [scrollbar-width:none]">
               {VISTAS.map((v) => (
                 <button
@@ -150,7 +150,7 @@ export function Expo() {
                   ref={(el) => {
                     if (vista === v.id && el) el.parentElement?.scrollTo({ left: el.offsetLeft - 8, behavior: 'smooth' });
                   }}
-                  className={`min-h-11 shrink-0 rounded-xl px-3 text-nota font-semibold ${vista === v.id ? 'bg-accent text-bg' : 'text-ink/85 hover:bg-white/5'}`}
+                  className={`min-h-11 shrink-0 rounded-xl px-4 text-nota font-semibold ${vista === v.id ? 'bg-accent text-bg' : 'text-ink/85 hover:bg-white/5'}`}
                 >
                   {v.nombre}
                 </button>
@@ -158,7 +158,7 @@ export function Expo() {
             </div>
           </nav>
           {aviso && (
-            <p role="status" className="mt-3 rounded-xl border border-white/10 bg-surface px-4 py-3 text-cuerpo">
+            <p role="status" className="mt-4 rounded-xl border border-white/10 bg-surface px-4 py-4 text-cuerpo">
               {aviso}
             </p>
           )}
@@ -219,7 +219,7 @@ function Metas({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: Hacer; ocu
             <input className={campo} inputMode="numeric" pattern="[0-9]*" value={valor} onChange={(e) => setValor(e.target.value.replace(/\D/g, ''))} placeholder={actual != null ? nf.format(actual) : 'Ej. 850'} />
           </label>
           <p className="mt-1 text-nota text-muted">Míralo en tu perfil de LinkedIn (Red → Contactos). Con dos registros separados por unos días, EXPO calcula tu ritmo real.</p>
-          <button type="submit" className={`${botonFuerte} mt-3`} disabled={ocupado || !valor}>
+          <button type="submit" className={`${botonFuerte} mt-4`} disabled={ocupado || !valor}>
             Guardar avance
           </button>
         </form>
@@ -227,7 +227,7 @@ function Metas({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: Hacer; ocu
       <Seccion titulo="Tus metas">
         <NuevaMeta hacer={hacer} ocupado={ocupado} />
         {datos.metas.length === 0 && <p className={`${tarjeta} text-cuerpo text-muted`}>Aún no tienes metas: agrega la primera arriba.</p>}
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {datos.metas.map((m) => {
             const pct = m.actual != null ? Math.min(100, Math.round((m.actual / m.objetivo) * 100)) : 0;
             return (
@@ -278,13 +278,13 @@ function NuevaMeta({ hacer, ocupado }: { hacer: Hacer; ocupado: boolean }) {
   const [fecha, setFecha] = useState('');
   if (!abierta)
     return (
-      <button type="button" className="mb-2.5 text-cuerpo font-semibold text-accent" onClick={() => setAbierta(true)}>
+      <button type="button" className="mb-2 text-cuerpo font-semibold text-accent" onClick={() => setAbierta(true)}>
         + Nueva meta de contactos
       </button>
     );
   return (
     <form
-      className={`${tarjeta} mb-2.5 grid grid-cols-2 gap-2`}
+      className={`${tarjeta} mb-2 grid grid-cols-2 gap-2`}
       onSubmit={async (e) => {
         e.preventDefault();
         if (await hacer(() => api.post('/api/private/expo/meta', { metrica: 'contactos', objetivo: Number(objetivo), fecha }), 'Meta agregada.')) {
@@ -328,9 +328,9 @@ function Calendario({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: Hacer
         }
       >
         {nueva && <NuevaPieza datos={datos} hacer={hacer} ocupado={ocupado} cerrar={() => setNueva(false)} />}
-        <p className="mb-2.5 text-cuerpo text-muted">Dos piezas por semana: el lunes «La señal de la semana» (una sola señal de IA traducida en una decisión para la gerencia peruana) y el jueves «Criterio» desde tu banco de historias. Además, el «Libro del mes» (primer lunes) y tu newsletter (último martes). Publica de martes a jueves entre las 8 y las 11 si puedes.</p>
+        <p className="mb-2 text-cuerpo text-muted">Dos piezas por semana: el lunes «La señal de la semana» (una sola señal de IA traducida en una decisión para la gerencia peruana) y el jueves «Criterio» desde tu banco de historias. Además, el «Libro del mes» (primer lunes) y tu newsletter (último martes). Publica de martes a jueves entre las 8 y las 11 si puedes.</p>
         {vencidas.length > 0 && <p className="mb-2 text-cuerpo font-semibold text-amber-300">Pendientes de fechas pasadas: {vencidas.length}</p>}
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {[...vencidas, ...enCurso].slice(0, 14).map((p) => (
             <TarjetaPieza key={p.id} pieza={p} datos={datos} hacer={hacer} ocupado={ocupado} />
           ))}
@@ -346,7 +346,7 @@ function Calendario({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: Hacer
           }
         >
           {verPasadas && (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {hechas.slice(0, 30).map((p) => (
                 <TarjetaPieza key={p.id} pieza={p} datos={datos} hacer={hacer} ocupado={ocupado} />
               ))}
@@ -374,7 +374,7 @@ function NuevaPieza({ datos, hacer, ocupado, cerrar }: { datos: EstadoExpo; hace
   const [oTipo, oId] = origen.split(':');
   return (
     <form
-      className={`${tarjeta} mb-3`}
+      className={`${tarjeta} mb-4`}
       onSubmit={async (e) => {
         e.preventDefault();
         const idea = oTipo === 'idea' ? ideas.find((i) => String(i.id) === oId) : null;
@@ -407,7 +407,7 @@ function NuevaPieza({ datos, hacer, ocupado, cerrar }: { datos: EstadoExpo; hace
             ))}
         </select>
       </label>
-      <label className="mt-3 block text-cuerpo">
+      <label className="mt-4 block text-cuerpo">
         Nace de (opcional)
         <select className={campo} value={origen} onChange={(e) => setOrigen(e.target.value)}>
           <option value="">Solo mi comentario</option>
@@ -441,18 +441,18 @@ function NuevaPieza({ datos, hacer, ocupado, cerrar }: { datos: EstadoExpo; hace
           )}
         </select>
       </label>
-      <label className="mt-3 block text-cuerpo">
+      <label className="mt-4 block text-cuerpo">
         Título {oTipo ? '(opcional)' : ''}
         <input className={campo} value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="De qué trata" />
       </label>
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2">
         <label className="block text-cuerpo">
           Fecha
           <input type="date" className={campo} value={fecha} onChange={(e) => setFecha(e.target.value)} />
         </label>
         <SelectorPilar pilares={datos.pilares} valor={pilar} cambiar={setPilar} />
       </div>
-      <button type="submit" className={`${botonFuerte} mt-3`} disabled={ocupado || (!titulo && !oTipo)}>
+      <button type="submit" className={`${botonFuerte} mt-4`} disabled={ocupado || (!titulo && !oTipo)}>
         Agregar
       </button>
     </form>
@@ -497,7 +497,7 @@ function TarjetaPieza({ pieza, datos, hacer, ocupado }: { pieza: Pieza; datos: E
         <h3 className="mt-1 font-display text-sub font-semibold leading-snug">{pieza.titulo}</h3>
       </button>
       {abierta && (
-        <div className="mt-3">
+        <div className="mt-4">
           {pieza.tipo === 'libro_mes' && (
             <label className="block text-cuerpo">
               Libro de Chronos
@@ -512,11 +512,11 @@ function TarjetaPieza({ pieza, datos, hacer, ocupado }: { pieza: Pieza; datos: E
             </label>
           )}
           <ExtrasPieza pieza={pieza} datos={datos} hacer={hacer} ocupado={ocupado} />
-          <label className="mt-3 block text-cuerpo">
+          <label className="mt-4 block text-cuerpo">
             Tu comentario (el corazón del post)
             <textarea className={`${campo} min-h-24`} value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Qué opinas tú, qué viste en tu trabajo, a quién le sirve" />
           </label>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" className={botonFuerte} disabled={ocupado} onClick={redactar}>
               {pieza.borrador ? 'Rehacer borrador' : 'Redactar con JARVIS'}
             </button>
@@ -560,7 +560,7 @@ function TarjetaPieza({ pieza, datos, hacer, ocupado }: { pieza: Pieza; datos: E
             </>
           )}
           {pieza.estado !== 'publicado' ? (
-            <div className="mt-4 border-t border-white/10 pt-3">
+            <div className="mt-4 border-t border-white/10 pt-4">
               <label className="block text-cuerpo">
                 Enlace de la publicación (cuando ya esté en LinkedIn)
                 <input className={campo} value={enlace} onChange={(e) => setEnlace(e.target.value)} placeholder="https://www.linkedin.com/posts/…" />
@@ -580,7 +580,7 @@ function TarjetaPieza({ pieza, datos, hacer, ocupado }: { pieza: Pieza; datos: E
               </div>
             </div>
           ) : (
-            <div className="mt-3 text-cuerpo text-muted">
+            <div className="mt-4 text-cuerpo text-muted">
               {pieza.enlace && (
                 <a className="text-accent underline" href={pieza.enlace} target="_blank" rel="noreferrer">
                   Ver publicación
@@ -603,14 +603,14 @@ function Escenario({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: Hacer;
     <>
       <Escalera datos={datos} />
       <Seccion titulo="Tus charlas">
-        {datos.charlas.length === 0 && <p className={`${tarjeta} mb-2.5 text-cuerpo text-muted`}>Agrega tu primera charla abajo.</p>}
-        <div className="space-y-2.5">
+        {datos.charlas.length === 0 && <p className={`${tarjeta} mb-2 text-cuerpo text-muted`}>Agrega tu primera charla abajo.</p>}
+        <div className="space-y-2">
           {datos.charlas.map((c) => (
             <TarjetaCharla key={c.id} charla={c} datos={datos} hacer={hacer} ocupado={ocupado} />
           ))}
         </div>
         <form
-          className="mt-3 flex gap-2"
+          className="mt-4 flex gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
             if (await hacer(() => api.post('/api/private/expo/charla', { titulo: nuevaCharla }), 'Charla agregada.')) setNuevaCharla('');
@@ -649,12 +649,12 @@ function TarjetaCharla({ charla, datos, hacer, ocupado }: { charla: Charla; dato
         <h3 className="mt-1 font-display text-sub font-semibold leading-snug">{charla.titulo}</h3>
       </button>
       {abierta && (
-        <div className="mt-3">
+        <div className="mt-4">
           <label className="block text-cuerpo">
             Objetivo (qué quieres que el público piense o haga después)
             <textarea className={`${campo} min-h-20`} value={f.objetivo} onChange={(e) => setF({ ...f, objetivo: e.target.value })} />
           </label>
-          <div className="mt-3 grid grid-cols-[1fr_7rem] gap-2">
+          <div className="mt-4 grid grid-cols-[1fr_7rem] gap-2">
             <label className="block text-cuerpo">
               Público
               <input className={campo} value={f.publico} onChange={(e) => setF({ ...f, publico: e.target.value })} />
@@ -664,7 +664,7 @@ function TarjetaCharla({ charla, datos, hacer, ocupado }: { charla: Charla; dato
               <input className={campo} inputMode="numeric" value={String(f.duracion)} onChange={(e) => setF({ ...f, duracion: Number(e.target.value.replace(/\D/g, '')) || 0 })} />
             </label>
           </div>
-          <label className="mt-3 block text-cuerpo">
+          <label className="mt-4 block text-cuerpo">
             Etapa
             <select className={campo} value={f.estado} onChange={(e) => setF({ ...f, estado: e.target.value as EstadoCharla })}>
               {(Object.keys(ESTADOS_CHARLA) as EstadoCharla[]).map((k) => (
@@ -674,7 +674,7 @@ function TarjetaCharla({ charla, datos, hacer, ocupado }: { charla: Charla; dato
               ))}
             </select>
           </label>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2">
             {cambiado && (
               <button type="button" className={botonFuerte} disabled={ocupado} onClick={() => hacer(() => api.request(url, 'PATCH', f), 'Charla guardada.')}>
                 Guardar
@@ -709,7 +709,7 @@ function TarjetaCharla({ charla, datos, hacer, ocupado }: { charla: Charla; dato
           )}
 
           <VersionesCharla charla={charla} hacer={hacer} ocupado={ocupado} />
-          <div className="mt-5 border-t border-white/10 pt-3">
+          <div className="mt-6 border-t border-white/10 pt-4">
             <h4 className="text-cuerpo font-semibold">Ensayos</h4>
             <p className="mt-1 text-cuerpo text-muted">
               Grábate en el{' '}
@@ -770,14 +770,14 @@ function Escenarios({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: Hacer
   const [nuevo, setNuevo] = useState({ organizacion: '', tipo: 'evento' as TipoEvento });
   return (
     <>
-      <p className="mb-2.5 text-cuerpo text-muted">Gremios, universidades y eventos donde podrías dar tu charla. Avanza cada uno de etapa y anota el próximo paso.</p>
+      <p className="mb-2 text-cuerpo text-muted">Gremios, universidades y eventos donde podrías dar tu charla. Avanza cada uno de etapa y anota el próximo paso.</p>
       <div className="space-y-2">
         {datos.eventos.map((e) => (
           <TarjetaEvento key={e.id} evento={e} hacer={hacer} ocupado={ocupado} />
         ))}
       </div>
       <form
-        className="mt-3 grid grid-cols-[1fr_8rem] gap-2"
+        className="mt-4 grid grid-cols-[1fr_8rem] gap-2"
         onSubmit={async (ev) => {
           ev.preventDefault();
           if (await hacer(() => api.post('/api/private/expo/evento', nuevo), 'Escenario agregado.')) setNuevo({ organizacion: '', tipo: 'evento' });
@@ -817,7 +817,7 @@ function TarjetaEvento({ evento, hacer, ocupado }: { evento: Evento; hacer: Hace
         <span className={`text-nota font-semibold ${evento.estado === 'aceptado' || evento.estado === 'dictado' ? 'text-emerald-300' : 'text-accent'}`}>{ESTADOS_EVENTO[evento.estado]}</span>
       </button>
       {abierto && (
-        <div className="mt-3">
+        <div className="mt-4">
           <label className="block text-cuerpo">
             Etapa
             <select className={campo} value={f.estado} onChange={(e) => setF({ ...f, estado: e.target.value as EstadoEvento })}>
@@ -828,19 +828,19 @@ function TarjetaEvento({ evento, hacer, ocupado }: { evento: Evento; hacer: Hace
               ))}
             </select>
           </label>
-          <label className="mt-3 block text-cuerpo">
+          <label className="mt-4 block text-cuerpo">
             Contacto
             <input className={campo} value={f.contacto} onChange={(e) => setF({ ...f, contacto: e.target.value })} placeholder="Nombre y cargo de quien organiza" />
           </label>
-          <label className="mt-3 block text-cuerpo">
+          <label className="mt-4 block text-cuerpo">
             Fecha (evento o próximo paso)
             <input type="date" className={campo} value={f.fecha ?? ''} onChange={(e) => setF({ ...f, fecha: e.target.value || null })} />
           </label>
-          <label className="mt-3 block text-cuerpo">
+          <label className="mt-4 block text-cuerpo">
             Notas
             <textarea className={`${campo} min-h-20`} value={f.nota} onChange={(e) => setF({ ...f, nota: e.target.value })} />
           </label>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" className={botonFuerte} disabled={ocupado} onClick={() => hacer(() => api.request(url, 'PATCH', f), 'Escenario guardado.')}>
               Guardar
             </button>
@@ -862,7 +862,7 @@ function ResultadosVista({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: 
   return (
     <>
       <Seccion titulo="Resumen">
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-2">
           {[
             ['Publicaciones', nf.format(r.publicaciones)],
             ['Impresiones', nf.format(r.impresiones)],
@@ -897,7 +897,7 @@ function ResultadosVista({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: 
             ))}
           </ul>
           {r.mejores.length > 0 && (
-            <ol className="mt-2.5 space-y-1.5 text-cuerpo">
+            <ol className="mt-2 space-y-2 text-cuerpo">
               {r.mejores.map((m, i) => (
                 <li key={m.id} className={tarjeta}>
                   <span className="text-accent">#{i + 1}</span> {m.titulo} <span className="text-muted">· {m.interaccion} % de interacción</span>
@@ -908,8 +908,8 @@ function ResultadosVista({ datos, hacer, ocupado }: { datos: EstadoExpo; hacer: 
         </Seccion>
       )}
       <Seccion titulo={sinMedir.length ? `Por anotar (${sinMedir.length})` : 'Tus publicaciones'}>
-        <p className="mb-2.5 text-cuerpo text-muted">Abre cada publicación en LinkedIn (Ver estadísticas) entre 2 y 7 días después de publicarla y copia aquí sus cifras. Te aviso a los 2 días.</p>
-        <div className="space-y-2.5">
+        <p className="mb-2 text-cuerpo text-muted">Abre cada publicación en LinkedIn (Ver estadísticas) entre 2 y 7 días después de publicarla y copia aquí sus cifras. Te aviso a los 2 días.</p>
+        <div className="space-y-2">
           {publicadas.length === 0 && <p className={`${tarjeta} text-cuerpo text-muted`}>Cuando marques una pieza como publicada, aparecerá aquí.</p>}
           {[...sinMedir, ...publicadas.filter((p) => p.medido)].slice(0, 30).map((p) => (
             <FormResultado key={p.id} pieza={p} hacer={hacer} ocupado={ocupado} />
@@ -945,7 +945,7 @@ function FormResultado({ pieza, hacer, ocupado }: { pieza: Pieza; hacer: Hacer; 
       </button>
       {abierto && (
         <form
-          className="mt-3 grid grid-cols-2 gap-2"
+          className="mt-4 grid grid-cols-2 gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
             const cuerpo = Object.fromEntries(CAMPOS_RES.map(([k]) => [k, v[k] === '' ? null : Number(v[k])]));

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ApiError } from '../lib/api';
 import { DESTINO, FRENTES, TIPOS, capturaApi, type Bandeja, type Entrada, type Frente, type Tipo } from '../lib/captura';
 
-const campo = 'min-h-11 w-full rounded-xl border border-white/15 bg-bg px-3 text-cuerpo';
+const campo = 'min-h-11 w-full rounded-xl border border-white/15 bg-bg px-4 text-cuerpo';
 const ORIGEN: Record<string, string> = { app: 'Captura', siri: 'Siri', telegram: 'Bot de EXPO', cierre: 'Cierre del día' };
 
 export function Propuesta({ entrada, alCambiar }: { entrada: Entrada; alCambiar: (b: Bandeja, aviso: string) => void }) {
@@ -33,9 +33,9 @@ export function Propuesta({ entrada, alCambiar }: { entrada: Entrada; alCambiar:
         {ORIGEN[entrada.origen] ?? 'Captura'} · {new Date(entrada.creado).toLocaleString('es-PE', { timeZone: 'America/Lima', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
       </p>
       {entrada.texto !== entrada.titulo && <p className="mt-1 line-clamp-3 text-nota text-muted">«{entrada.texto}»</p>}
-      <div role="radiogroup" aria-label="Destino" className="mt-2 flex flex-wrap gap-1.5">
+      <div role="radiogroup" aria-label="Destino" className="mt-2 flex flex-wrap gap-2">
         {TIPOS.map((t) => (
-          <button key={t.id} type="button" role="radio" aria-checked={tipo === t.id} onClick={() => setTipo(t.id)} className={`min-h-10 rounded-full px-3 text-cuerpo ${tipo === t.id ? 'bg-accent font-semibold text-bg' : 'border border-white/15 text-muted'}`}>
+          <button key={t.id} type="button" role="radio" aria-checked={tipo === t.id} onClick={() => setTipo(t.id)} className={`min-h-10 rounded-full px-4 text-cuerpo ${tipo === t.id ? 'bg-accent font-semibold text-bg' : 'border border-white/15 text-muted'}`}>
             {t.nombre}
           </button>
         ))}
@@ -74,7 +74,7 @@ export function Propuesta({ entrada, alCambiar }: { entrada: Entrada; alCambiar:
           {error}
         </p>
       )}
-      <div className="mt-3 flex gap-2">
+      <div className="mt-4 flex gap-2">
         <button type="button" disabled={ocupado} onClick={confirmar} className="min-h-11 flex-1 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg disabled:opacity-60">
           Confirmar
         </button>

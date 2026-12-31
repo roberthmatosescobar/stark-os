@@ -239,26 +239,26 @@ export function PruebaVoz() {
         Modo actual: <strong>{modo()}</strong>
       </p>
 
-      <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+      <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
         <h3 className="font-semibold">1. Grabación</h3>
         <button
           type="button"
           onClick={() => void probarGrabacion()}
           disabled={ocupado}
-          className="mt-3 min-h-11 rounded-full bg-accent px-5 font-semibold text-bg disabled:opacity-50"
+          className="mt-4 min-h-11 rounded-full bg-accent px-6 font-semibold text-bg disabled:opacity-50"
         >
           {grabacion.estado === 'probando' ? `Grabando… ${restante} s` : 'Probar grabación (5 s)'}
         </button>
         {grabacion.estado === 'probando' && (
-          <div className="mt-3 h-3 overflow-hidden rounded-full bg-white/10" role="meter" aria-label="Nivel del micrófono" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(nivel * 100)}>
+          <div className="mt-4 h-3 overflow-hidden rounded-full bg-white/10" role="meter" aria-label="Nivel del micrófono" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(nivel * 100)}>
             <div className="h-full rounded-full bg-accent transition-[width] duration-75" style={{ width: `${Math.round(nivel * 100)}%` }} />
           </div>
         )}
         <Resultado estado={grabacion.estado} detalle={grabacion.detalle} testid="voz-grabacion" />
         {grabacion.url && (
           <>
-            <audio controls src={grabacion.url} className="mt-3 w-full" />
-            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-cuerpo">
+            <audio controls src={grabacion.url} className="mt-4 w-full" />
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 text-cuerpo">
               <dt className="text-muted">Formato</dt>
               <dd>{grabacion.formato}</dd>
               <dt className="text-muted">Tamaño</dt>
@@ -270,13 +270,13 @@ export function PruebaVoz() {
         )}
       </div>
 
-      <div className="mt-3 rounded-2xl border border-white/10 bg-surface p-5">
+      <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
         <h3 className="font-semibold">2. Dictado de Safari</h3>
         <button
           type="button"
           onClick={probarDictado}
           disabled={ocupado}
-          className="mt-3 min-h-11 rounded-full border border-accent/60 px-5 font-semibold text-accent disabled:opacity-50"
+          className="mt-4 min-h-11 rounded-full border border-accent/60 px-6 font-semibold text-accent disabled:opacity-50"
         >
           {dictado.estado === 'probando' ? 'Escuchando…' : 'Probar dictado'}
         </button>
@@ -284,7 +284,7 @@ export function PruebaVoz() {
         {dictado.texto && <p className="mt-2 text-cuerpo">«{dictado.texto}»</p>}
       </div>
 
-      <button type="button" onClick={() => void copiar()} className="mt-4 min-h-11 rounded-full border border-white/20 px-5 font-semibold">
+      <button type="button" onClick={() => void copiar()} className="mt-4 min-h-11 rounded-full border border-white/20 px-6 font-semibold">
         Copiar resultado
       </button>
       {copiado && (
@@ -300,7 +300,7 @@ function Resultado({ estado, detalle, testid }: { estado: Estado; detalle: strin
   if (estado === 'sin probar') return null;
   const icono = estado === 'funciona' ? '✅' : estado === 'no funciona' ? '⛔' : '⏳';
   return (
-    <p role="status" className="mt-3 text-cuerpo" data-testid={testid}>
+    <p role="status" className="mt-4 text-cuerpo" data-testid={testid}>
       <span aria-hidden="true">{icono}</span> <strong>{estado === 'funciona' ? 'Funciona' : estado === 'no funciona' ? 'No funciona' : 'Probando'}</strong>
       {detalle ? ` · ${detalle}` : ''}
     </p>
