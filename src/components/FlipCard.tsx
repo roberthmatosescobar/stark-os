@@ -91,7 +91,7 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
 
   const enOtroIdioma = a.idioma !== 'es' && !a.traducida;
   // La cara visible ocupa el flujo (y define la altura); la oculta queda superpuesta sin estirar la tarjeta.
-  const cara = 'flex flex-col rounded-2xl p-5 [backface-visibility:hidden] [-webkit-backface-visibility:hidden]';
+  const cara = 'flex flex-col rounded-2xl p-6 [backface-visibility:hidden] [-webkit-backface-visibility:hidden]';
   const enFlujo = 'relative';
   const superpuesta = 'absolute inset-x-0 top-0';
 
@@ -117,7 +117,7 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
                 onError={() => setImagenRota(true)}
                 className="aspect-[16/9] w-full rounded-t-2xl bg-bg object-cover"
               />
-              <figcaption className="px-5 pt-1.5 text-right text-micro text-muted">Imagen: {a.medio}</figcaption>
+              <figcaption className="px-6 pt-2 text-right text-micro text-muted">Imagen: {a.medio}</figcaption>
             </figure>
           )}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-nota font-semibold uppercase tracking-[0.12em] text-accent">
@@ -125,7 +125,7 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
             <span aria-hidden="true" className="text-muted">·</span>
             <span className="text-muted">{lugar(a)}</span>
           </div>
-          <div className="mt-2 flex items-start gap-3">
+          <div className="mt-2 flex items-start gap-4">
             <h3 id={`${id}-t`} ref={frenteRef} tabIndex={-1} className={`min-w-0 flex-1 font-display font-semibold leading-snug ${grande ? 'text-titulo' : 'text-sub'}`}>
               {a.titulo}
             </h3>
@@ -142,10 +142,10 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
           </div>
           <p className="mt-2 text-cuerpo text-muted">
             {a.medio} · <time dateTime={a.publicado ?? undefined}>{haceCuanto(a.publicado)}</time>
-            {enOtroIdioma && <span className="ml-2 rounded-full border border-white/15 px-2 py-0.5 text-nota">En {nombreIdioma(a.idioma)}</span>}
+            {enOtroIdioma && <span className="ml-2 rounded-full border border-white/15 px-2 py-1 text-nota">En {nombreIdioma(a.idioma)}</span>}
           </p>
-          {a.resumen && <p className={`mt-3 text-cuerpo leading-relaxed text-ink/90 ${grande ? 'line-clamp-5' : 'line-clamp-3'}`}>{a.resumen}</p>}
-          <div className="mt-4 flex items-center justify-between gap-3">
+          {a.resumen && <p className={`mt-4 text-cuerpo leading-relaxed text-ink/90 ${grande ? 'line-clamp-5' : 'line-clamp-3'}`}>{a.resumen}</p>}
+          <div className="mt-4 flex items-center justify-between gap-4">
             <a
               href={a.url}
               target="_blank"
@@ -177,7 +177,7 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
             {a.titulo}
           </h3>
           {p ? (
-            <div className="mt-3 space-y-4 text-cuerpo leading-relaxed">
+            <div className="mt-4 space-y-4 text-cuerpo leading-relaxed">
               {p.ampliado && (
                 <section aria-label="Resumen ampliado">
                   <h4 className={etiqueta}>Resumen ampliado</h4>
@@ -187,7 +187,7 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
               {p.datos.length > 0 && (
                 <section aria-label="Datos clave">
                   <h4 className={etiqueta}>Datos clave</h4>
-                  <ul className="mt-1 space-y-1.5">
+                  <ul className="mt-1 space-y-2">
                     {p.datos.map((d) => (
                       <li key={d} className="flex gap-2">
                         <span aria-hidden="true" className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
@@ -219,14 +219,14 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
                   </dl>
                 </section>
               )}
-              {textoPlanes(p) && <p className="rounded-xl border border-accent/30 bg-accent/10 px-3 py-2 text-cuerpo">{textoPlanes(p)}</p>}
+              {textoPlanes(p) && <p className="rounded-xl border border-accent/30 bg-accent/10 px-4 py-2 text-cuerpo">{textoPlanes(p)}</p>}
               <p className="text-nota text-muted">{textoBase(p.base, a.medio)}</p>
             </div>
           ) : (
-            <p className="mt-3 text-cuerpo text-muted">Esta nota no tiene análisis ampliado. Las destacadas de cada edición sí lo tienen; la fuente original está a un toque.</p>
+            <p className="mt-4 text-cuerpo text-muted">Esta nota no tiene análisis ampliado. Las destacadas de cada edición sí lo tienen; la fuente original está a un toque.</p>
           )}
 
-          <p className="mt-4 border-t border-white/10 pt-3 text-nota leading-relaxed text-muted">
+          <p className="mt-4 border-t border-white/10 pt-4 text-nota leading-relaxed text-muted">
             {textoEnlace(a)} · {fechaHora(a.publicado)}
             {a.relacionadas.length > 0 && (
               <>

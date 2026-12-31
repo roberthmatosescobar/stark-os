@@ -42,17 +42,17 @@ export function Header() {
   }, []);
   return (
     <header ref={ref} className="sticky top-0 z-20 glass border-b border-white/5 pt-[var(--safe-top)]">
-      <div className="mx-auto grid max-w-xl grid-cols-[88px_1fr_88px] items-center px-3 py-2">
-        <div className="flex justify-start gap-0.5">
+      <div className="mx-auto grid max-w-xl grid-cols-[88px_minmax(0,1fr)_88px] items-center px-2 py-2">
+        <div className="flex justify-start gap-0">
           <Link to="/buscar" className={btn} aria-label="Buscar noticias">
             <IconSearch />
           </Link>
         </div>
         <Link to="/" className="flex flex-col items-center gap-1 py-1" aria-label="STARK OS Tu sistema personal de inteligencia, ir a Hoy">
           <BrandLogo />
-          <span className="whitespace-nowrap text-nota text-muted">Tu sistema personal de inteligencia</span>
+          <span className="text-balance text-center text-micro text-muted min-[400px]:whitespace-nowrap min-[400px]:text-nota">Tu sistema personal de inteligencia</span>
         </Link>
-        <div className="flex justify-end gap-0.5">
+        <div className="flex justify-end gap-0">
           <Link to="/seguimientos" className={btn} aria-label={nuevas ? `Seguimientos: ${nuevas} ${nuevas === 1 ? 'nota nueva' : 'notas nuevas'}` : 'Seguimientos'}>
             <IconBell />
             {nuevas > 0 && <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-accent" aria-hidden="true" />}

@@ -163,11 +163,11 @@ export function Jarvis() {
     <>
       <header className="flex flex-col items-center pb-2 pt-6 text-center">
         <JarvisEmblem size={72} />
-        <h1 className="mt-3 font-display text-cifra font-semibold leading-tight">JARVIS</h1>
+        <h1 className="mt-4 font-display text-cifra font-semibold leading-tight">JARVIS</h1>
         <p className="mt-1 max-w-[34ch] text-cuerpo text-muted">Pregúntame por tus ediciones. Para lo personal o lo profundo, te llevo a tu Claude Pro o ChatGPT Plus.</p>
       </header>
 
-      <Link to="/arc" className="glow-border mt-3 flex min-h-16 items-center gap-3 rounded-2xl bg-card/70 px-4 py-3">
+      <Link to="/arc" className="glow-border mt-4 flex min-h-16 items-center gap-4 rounded-2xl bg-card/70 px-4 py-4">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/15 text-sub" aria-hidden="true">
           ◎
         </span>
@@ -181,9 +181,9 @@ export function Jarvis() {
       </Link>
 
       {sesion === 'no' && (
-        <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+        <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
           <p>JARVIS es privado: entra con tu passkey para usarlo.</p>
-          <Link to="/perfil" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
+          <Link to="/perfil" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
             Ir a Perfil
           </Link>
         </div>
@@ -191,7 +191,7 @@ export function Jarvis() {
 
       {sesion === 'si' && (
         <>
-          <p className="mt-3 rounded-xl border border-white/10 bg-surface px-3 py-2 text-cuerpo text-muted">
+          <p className="mt-4 rounded-xl border border-white/10 bg-surface px-4 py-2 text-cuerpo text-muted">
             Aquí respondo sobre tus ediciones con Gemini gratuito (Google puede usar lo que escribes). Para lo personal, lo de CAENE o lo profundo, «Continuar en Claude», «en ChatGPT» o «en Gemini» abre tu suscripción con el contexto listo: esas cuentas no
             permiten conectarse a otras apps.
           </p>
@@ -221,12 +221,12 @@ export function Jarvis() {
             <div className="mt-2 flex flex-wrap gap-2">
               {articulo &&
                 SUGERENCIAS.map((s) => (
-                  <button key={s} type="button" disabled={ocupado} onClick={() => void preguntar(s)} className="min-h-11 rounded-full border border-accent/50 px-3.5 text-cuerpo text-accent">
+                  <button key={s} type="button" disabled={ocupado} onClick={() => void preguntar(s)} className="min-h-11 rounded-full border border-accent/50 px-4 text-cuerpo text-accent">
                     {s}
                   </button>
                 ))}
             </div>
-            <div className="mt-3 flex gap-2">
+            <div className="mt-4 flex gap-2">
               <button type="submit" disabled={ocupado} className="min-h-12 flex-1 rounded-full bg-accent px-4 font-semibold text-bg disabled:opacity-50">
                 {ocupado ? 'Pensando…' : 'Preguntar'}
               </button>
@@ -243,7 +243,7 @@ export function Jarvis() {
           </p>
 
           {resp && (
-            <section aria-label="Respuesta de JARVIS" className="glow-border mt-2 rounded-2xl bg-card/80 p-5">
+            <section aria-label="Respuesta de JARVIS" className="glow-border mt-2 rounded-2xl bg-card/80 p-6">
               <p className="text-nota text-muted">{resp.pregunta}</p>
               <p className="mt-1 text-nota font-semibold uppercase tracking-[0.12em] text-accent">{resp.motor === 'gemini' ? 'JARVIS · Gemini gratis' : resp.motor === 'argos' ? 'JARVIS · ARGOS (tus datos, sin IA externa)' : 'JARVIS · motor esencial'}</p>
               {resp.aviso && <p className="mt-1 text-nota text-amber-200">{resp.aviso}</p>}
@@ -251,7 +251,7 @@ export function Jarvis() {
                 <ConCitas texto={resp.respuesta} fuentes={resp.fuentes} />
               </div>
               {resp.enlaces?.length ? (
-                <p className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
+                <p className="mt-4 flex flex-wrap gap-2 border-t border-white/10 pt-4">
                   {resp.enlaces.map((e) => (
                     <Link key={e.url} to={e.url} className="inline-flex min-h-11 items-center rounded-full border border-white/15 px-4 text-cuerpo text-accent">
                       {e.texto}
@@ -260,7 +260,7 @@ export function Jarvis() {
                 </p>
               ) : null}
               {resp.fuentes.length > 0 && (
-                <ol className="mt-3 space-y-1 border-t border-white/10 pt-3 text-nota text-muted">
+                <ol className="mt-4 space-y-1 border-t border-white/10 pt-4 text-nota text-muted">
                   {resp.fuentes.map((f) => (
                     <li key={f.id}>
                       [{f.n}]{' '}
@@ -284,13 +284,13 @@ export function Jarvis() {
           )}
 
           {borrador && (
-            <section aria-label="Borrador de LinkedIn" className="mt-4 rounded-2xl border border-accent/40 bg-card p-5">
+            <section aria-label="Borrador de LinkedIn" className="mt-4 rounded-2xl border border-accent/40 bg-card p-6">
               <h2 className="font-display text-sub font-semibold">Borrador para LinkedIn</h2>
               <p className="mt-1 text-nota text-muted">Revísalo y edítalo: es un punto de partida a partir de la noticia.</p>
               <label htmlFor="borrador" className="sr-only">
                 Texto del borrador
               </label>
-              <textarea id="borrador" value={borrador} onChange={(e) => setBorrador(e.target.value)} rows={10} className="mt-2 w-full rounded-xl border border-white/15 bg-bg p-3 text-cuerpo leading-relaxed" />
+              <textarea id="borrador" value={borrador} onChange={(e) => setBorrador(e.target.value)} rows={10} className="mt-2 w-full rounded-xl border border-white/15 bg-bg p-4 text-cuerpo leading-relaxed" />
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -312,7 +312,7 @@ export function Jarvis() {
             </section>
           )}
 
-          <section aria-label="Continuar fuera de la app" className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+          <section aria-label="Continuar fuera de la app" className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
             <h2 className="font-display text-sub font-semibold">Profundizar en tu cuenta</h2>
             <p className="mt-1 text-cuerpo text-muted">Abro tu Claude Pro, ChatGPT Plus o Gemini (Google AI Plus) con el contexto listo. Lo privado solo viaja si lo marcas.</p>
             <label className="mt-2 flex min-h-11 items-center gap-2 text-cuerpo">
@@ -336,12 +336,12 @@ export function Jarvis() {
           <MemoriaLista memoria={memoria} alCambiar={cargar} />
 
           {historial.length > 0 && (
-            <details className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+            <details className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
               <summary className="cursor-pointer font-display text-sub font-semibold">Historial ({historial.length})</summary>
               {uso && <p className="mt-1 text-nota text-muted">Hoy: {uso.hoy} de {uso.limite} respuestas con Gemini.</p>}
-              <ul className="mt-3 space-y-3">
+              <ul className="mt-4 space-y-4">
                 {historial.map((c) => (
-                  <li key={c.id} className="border-t border-white/10 pt-3">
+                  <li key={c.id} className="border-t border-white/10 pt-4">
                     <p className="text-nota text-muted">
                       {fechaHora.format(new Date(c.creado))} · {c.tipo === 'linkedin' ? 'LinkedIn' : c.motor === 'gemini' ? 'Gemini' : c.motor === 'argos' ? 'ARGOS' : 'Motor esencial'}
                     </p>
@@ -371,7 +371,7 @@ function Perfil({ perfil, alGuardar }: { perfil: string; alGuardar: () => void }
   const [aviso, setAviso] = useState('');
   useEffect(() => setTexto(perfil), [perfil]);
   return (
-    <details className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+    <details className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
       <summary className="cursor-pointer font-display text-sub font-semibold">Mi perfil profesional (privado)</summary>
       <p className="mt-1 text-cuerpo text-muted">Rol, temas, logros y tono. Solo se usa al personalizar en Claude o ChatGPT; nunca va a Gemini.</p>
       <label htmlFor="perfil-texto" className="sr-only">
@@ -384,7 +384,7 @@ function Perfil({ perfil, alGuardar }: { perfil: string; alGuardar: () => void }
         rows={6}
         maxLength={3000}
         placeholder="Ej.: Cofundador y VP de una organización de educación ejecutiva en Lima. Escribo sobre IA aplicada a negocios. Tono: claro, práctico, sin exageraciones."
-        className="mt-2 w-full rounded-xl border border-white/15 bg-bg p-3 text-cuerpo leading-relaxed"
+        className="mt-2 w-full rounded-xl border border-white/15 bg-bg p-4 text-cuerpo leading-relaxed"
       />
       <button
         type="button"
@@ -411,7 +411,7 @@ function Perfil({ perfil, alGuardar }: { perfil: string; alGuardar: () => void }
 function MemoriaLista({ memoria, alCambiar }: { memoria: Memoria[]; alCambiar: () => void }) {
   const [nueva, setNueva] = useState('');
   return (
-    <details className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+    <details className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
       <summary className="cursor-pointer font-display text-sub font-semibold">Memoria de JARVIS ({memoria.length})</summary>
       <p className="mt-1 text-cuerpo text-muted">Lo que decides guardar. Es privada y nunca va a Gemini.</p>
       <div className="mt-2 flex gap-2">
@@ -424,7 +424,7 @@ function MemoriaLista({ memoria, alCambiar }: { memoria: Memoria[]; alCambiar: (
           onChange={(e) => setNueva(e.target.value)}
           maxLength={2000}
           placeholder="Ej.: Me interesa la regulación de IA en Perú"
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/15 bg-bg px-3 text-cuerpo"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/15 bg-bg px-4 text-cuerpo"
         />
         <button
           type="button"
@@ -438,7 +438,7 @@ function MemoriaLista({ memoria, alCambiar }: { memoria: Memoria[]; alCambiar: (
           Guardar
         </button>
       </div>
-      <ul className="mt-3 space-y-2">
+      <ul className="mt-4 space-y-2">
         {memoria.map((m) => (
           <li key={m.id} className="flex items-start justify-between gap-2 border-t border-white/10 pt-2 text-cuerpo">
             <span className="whitespace-pre-wrap">{m.texto}</span>

@@ -14,22 +14,22 @@ export function enLinea(t: string): ReactNode[] {
 export function TarjetaConsigna({ consigna, origen }: { consigna: Consigna; origen?: string }) {
   const [abierta, setAbierta] = useState(true);
   return (
-    <section aria-label="Qué tienes que hacer" className="mt-3 rounded-2xl border border-accent/40 bg-accent/10 p-4">
-      <button type="button" onClick={() => setAbierta(!abierta)} aria-expanded={abierta} className="flex w-full items-start justify-between gap-3 text-left">
+    <section aria-label="Qué tienes que hacer" className="mt-4 rounded-2xl border border-accent/40 bg-accent/10 p-4">
+      <button type="button" onClick={() => setAbierta(!abierta)} aria-expanded={abierta} className="flex w-full items-start justify-between gap-4 text-left">
         <span className="min-w-0">
           <span className="block text-nota font-semibold uppercase tracking-[0.12em] text-accent">Qué tienes que hacer</span>
-          <span className="mt-0.5 block font-display text-sub font-semibold leading-snug">{consigna.titulo}</span>
-          {(consigna.duracion || origen) && <span className="mt-0.5 block text-nota text-muted">{[origen, consigna.duracion].filter(Boolean).join(' · ')}</span>}
+          <span className="mt-1 block font-display text-sub font-semibold leading-snug">{consigna.titulo}</span>
+          {(consigna.duracion || origen) && <span className="mt-1 block text-nota text-muted">{[origen, consigna.duracion].filter(Boolean).join(' · ')}</span>}
         </span>
         <span aria-hidden="true" className="mt-1 text-accent">{abierta ? '▴' : '▾'}</span>
       </button>
       {abierta && (
-        <div className="mt-3 space-y-2.5 text-cuerpo leading-relaxed text-ink/90">
+        <div className="mt-4 space-y-2 text-cuerpo leading-relaxed text-ink/90">
           {consigna.bloques.map((b, i) =>
             b.tipo === 'parrafo' ? (
               <p key={i}>{enLinea(b.texto)}</p>
             ) : b.tipo === 'cita' ? (
-              <blockquote key={i} className="rounded-xl border-l-2 border-accent bg-surface/70 px-3 py-2 text-cuerpo">
+              <blockquote key={i} className="rounded-xl border-l-2 border-accent bg-surface/70 px-4 py-2 text-cuerpo">
                 {enLinea(b.texto)}
               </blockquote>
             ) : b.tipo === 'tabla' ? (
@@ -39,7 +39,7 @@ export function TarjetaConsigna({ consigna, origen }: { consigna: Consigna; orig
                     {b.filas.map((f, j) => (
                       <tr key={j} className={j === 0 ? 'font-semibold' : 'border-t border-white/10'}>
                         {f.map((c, k) => (
-                          <td key={k} className="px-1.5 py-1 align-top">
+                          <td key={k} className="px-2 py-1 align-top">
                             {enLinea(c)}
                           </td>
                         ))}
@@ -49,13 +49,13 @@ export function TarjetaConsigna({ consigna, origen }: { consigna: Consigna; orig
                 </table>
               </div>
             ) : b.tipo === 'numerada' ? (
-              <ol key={i} className="list-decimal space-y-1 pl-5">
+              <ol key={i} className="list-decimal space-y-1 pl-6">
                 {b.items.map((x, j) => (
                   <li key={j}>{enLinea(x)}</li>
                 ))}
               </ol>
             ) : (
-              <ul key={i} className="list-disc space-y-1 pl-5">
+              <ul key={i} className="list-disc space-y-1 pl-6">
                 {b.items.map((x, j) => (
                   <li key={j}>{enLinea(x)}</li>
                 ))}
@@ -82,7 +82,7 @@ export function ConsignaEjercicio({ clase, ejercicio, marcador }: { clase: strin
       vivo = false;
     };
   }, [clase, ejercicio, marcador]);
-  if (consigna === 'cargando') return <p className="mt-3 text-nota text-muted" role="status">Cargando la consigna…</p>;
+  if (consigna === 'cargando') return <p className="mt-4 text-nota text-muted" role="status">Cargando la consigna…</p>;
   if (!consigna) return null;
   return <TarjetaConsigna consigna={consigna} origen={`De ${clase}`} />;
 }

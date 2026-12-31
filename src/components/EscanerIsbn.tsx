@@ -90,7 +90,7 @@ export function EscanerIsbn({ alLeer, alCerrar }: { alLeer: (isbn: string) => vo
         <video ref={video} muted playsInline className="h-full w-full object-cover" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-1/2 h-24 -translate-y-1/2 rounded-xl border-2 border-accent" />
       </div>
-      <p role="status" className="mt-3 text-center text-cuerpo text-white/80">
+      <p role="status" className="mt-4 text-center text-cuerpo text-white/80">
         {estado === 'iniciando' ? 'Abriendo la cámara…' : estado === 'leyendo' ? 'Buscando el código…' : mensaje}
       </p>
       <button type="button" onClick={alCerrar} className="mx-auto mt-4 min-h-11 rounded-full border border-white/30 px-6 text-cuerpo text-white">

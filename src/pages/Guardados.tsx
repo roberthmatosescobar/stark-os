@@ -42,14 +42,14 @@ export function Guardados() {
 
       {estado === 'cargando' && <p className="mt-4 text-muted">Cargando…</p>}
       {estado === 'error' && (
-        <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+        <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
           No se pudieron cargar tus guardados.
         </p>
       )}
       {estado === 'sin_sesion' && (
-        <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+        <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
           <p>Tus guardados son privados: entra con tu passkey para verlos.</p>
-          <Link to="/perfil" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
+          <Link to="/perfil" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
             Ir a Perfil
           </Link>
         </div>
@@ -61,13 +61,13 @@ export function Guardados() {
       )}
       {(estado === 'ok' || estado === 'sin_conexion') &&
         (lista.length === 0 ? (
-          <p className="mt-4 rounded-2xl border border-white/10 bg-surface p-5 text-muted">Aún no guardas notas. Toca una tarjeta y, en el reverso, elige «Guardar».</p>
+          <p className="mt-4 rounded-2xl border border-white/10 bg-surface p-6 text-muted">Aún no guardas notas. Toca una tarjeta y, en el reverso, elige «Guardar».</p>
         ) : (
           <>
             <p className="mt-2 text-cuerpo text-muted">
               {lista.length} {lista.length === 1 ? 'nota' : 'notas'}
             </p>
-            <div className="mt-3 space-y-3">
+            <div className="mt-4 space-y-4">
               {lista.map((a) => (
                 <FlipCard key={a.id} articulo={a} />
               ))}

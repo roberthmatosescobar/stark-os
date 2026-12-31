@@ -37,7 +37,7 @@ const horaDeLima = () => Number(new Intl.DateTimeFormat('es-PE', { timeZone: 'Am
 function Tarjeta({ titulo, accion, children }: { titulo: string; accion?: ReactNode; children: ReactNode }) {
   return (
     <section aria-label={titulo} className="mt-4 rounded-2xl border border-white/10 bg-surface p-4">
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex items-baseline justify-between gap-4">
         <h2 className="text-nota font-semibold uppercase tracking-[0.14em] text-muted">{titulo}</h2>
         {accion}
       </div>
@@ -59,7 +59,7 @@ function Pendientes() {
     const atrasado = vencido(p, ahora);
     return (
       <li key={p.id}>
-        <Link to={`/arc?aviso=${encodeURIComponent(p.id)}`} className="flex min-h-11 items-center gap-3 py-1.5">
+        <Link to={`/arc?aviso=${encodeURIComponent(p.id)}`} className="flex min-h-11 items-center gap-4 py-2">
           <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: tema?.color ?? 'var(--color-muted)' }} aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate text-cuerpo">{p.titulo}</span>
           {p.evento && (
@@ -142,7 +142,7 @@ function InglesDeHoy() {
       </p>
       <Link
         to={enCurso ? `/explorar/ingles?leccion=${actual.id}&actividad=${r.cursor!.actividad_id}` : `/explorar/ingles?leccion=${actual.id}`}
-        className="mt-3 flex min-h-12 items-center justify-center rounded-full bg-accent font-semibold text-bg"
+        className="mt-4 flex min-h-12 items-center justify-center rounded-full bg-accent font-semibold text-bg"
       >
         {enCurso ? 'Continuar donde quedaste' : 'Abrir la clase'}
       </Link>
@@ -169,11 +169,11 @@ function ClaseDeHoy({ p, r }: { p: Programa; r: Resumen }) {
         {est.texto}
       </p>
       {importada ? (
-        <Link to={`${p.base}/aula?clase=${actual.id}`} className="mt-3 flex min-h-12 items-center justify-center rounded-full bg-accent font-semibold text-bg">
+        <Link to={`${p.base}/aula?clase=${actual.id}`} className="mt-4 flex min-h-12 items-center justify-center rounded-full bg-accent font-semibold text-bg">
           Abrir la clase
         </Link>
       ) : (
-        <Link to={p.base} className="mt-3 flex min-h-12 items-center justify-center rounded-full border border-accent/50 font-semibold text-accent">
+        <Link to={p.base} className="mt-4 flex min-h-12 items-center justify-center rounded-full border border-accent/50 font-semibold text-accent">
           Ver el programa
         </Link>
       )}
@@ -187,7 +187,7 @@ function RevisionDeHoy() {
   const dia = new Date(Date.now() - 5 * 3_600_000).getUTCDay();
   if (dia !== 0 && dia !== 1) return null;
   return (
-    <Link to="/revision" className="mt-4 flex min-h-12 items-center justify-between rounded-2xl border border-accent/40 bg-surface px-4 py-3">
+    <Link to="/revision" className="mt-4 flex min-h-12 items-center justify-between rounded-2xl border border-accent/40 bg-surface px-4 py-4">
       <span>
         <span className="block text-nota font-semibold uppercase tracking-[0.14em] text-accent">Revisión semanal</span>
         <span className="block text-cuerpo">{dia === 0 ? 'Tu semana en una sola vista' : 'Revisa cómo te fue la semana pasada'}</span>
@@ -291,7 +291,7 @@ function DisponibleDeHoy() {
               ◆ {alertas.map((s) => s.nombre).join(', ')}: {alertas.length === 1 ? 'te estás adelantando' : 'te estás adelantando en estos sobres'}
             </p>
           )}
-          <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
+          <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
             <Link to="/reactor?registrar=1" className="flex min-h-12 items-center justify-center rounded-full bg-accent font-semibold text-bg">
               Registrar
             </Link>
@@ -303,7 +303,7 @@ function DisponibleDeHoy() {
       ) : (
         <>
           <p className="mt-2 text-cuerpo text-muted">Configura tus cuentas para ver cuánto puedes gastar hoy.</p>
-          <Link to="/reactor" className="mt-3 flex min-h-12 items-center justify-center rounded-full border border-accent/50 font-semibold text-accent">
+          <Link to="/reactor" className="mt-4 flex min-h-12 items-center justify-center rounded-full border border-accent/50 font-semibold text-accent">
             Configurar REACTOR
           </Link>
         </>
@@ -328,9 +328,9 @@ function Titulares() {
       <ul className="mt-1 divide-y divide-white/5">
         {portada.map((a) => (
           <li key={a.id}>
-            <Link to="/inteligencia" className="block py-2.5">
+            <Link to="/inteligencia" className="block py-2">
               <span className="block text-cuerpo leading-snug">{a.titulo}</span>
-              <span className="mt-0.5 block text-nota text-muted">{a.medio}</span>
+              <span className="mt-1 block text-nota text-muted">{a.medio}</span>
             </Link>
           </li>
         ))}
@@ -360,16 +360,16 @@ function LoQueCambio() {
     setVisible(false);
   };
   return (
-    <section aria-label="Lo que cambió" className="mt-5 rounded-2xl border border-accent/40 bg-card/70 p-4">
+    <section aria-label="Lo que cambió" className="mt-6 rounded-2xl border border-accent/40 bg-card/70 p-4">
       <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Lo que cambió</p>
-      <p className="mt-1.5 text-cuerpo">La barra de abajo sigue tus tres metas del día:</p>
-      <ul className="mt-1.5 space-y-1 text-cuerpo text-muted">
+      <p className="mt-2 text-cuerpo">La barra de abajo sigue tus tres metas del día:</p>
+      <ul className="mt-2 space-y-1 text-cuerpo text-muted">
         <li><span className="font-semibold text-ink">Aprender:</span> academias, repaso, radar y biblioteca.</li>
         <li><span className="font-semibold text-ink">CAENE:</span> tu trabajo y ARGOS.</li>
         <li><span className="font-semibold text-ink">Mostrar:</span> EXPO y tu banco de ideas.</li>
         <li><span className="font-semibold text-ink">Tu espacio personal</span> (ARC, revisión, REACTOR y perfil): el ícono de arriba a la derecha.</li>
       </ul>
-      <button type="button" onClick={cerrar} className="mt-3 min-h-11 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg">
+      <button type="button" onClick={cerrar} className="mt-4 min-h-11 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg">
         Entendido
       </button>
     </section>

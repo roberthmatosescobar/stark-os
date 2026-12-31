@@ -15,7 +15,7 @@ export interface Ctx2 {
 
 const enlaceSeguro = (u?: string) => !!u && /^https:\/\//i.test(u);
 const Caja = ({ color, titulo, children }: { color: string; titulo: string; children: React.ReactNode }) => (
-  <section className={`mt-4 rounded-2xl border px-4 py-3 ${color}`}>
+  <section className={`mt-4 rounded-2xl border px-4 py-4 ${color}`}>
     <p className="text-nota font-semibold uppercase tracking-wide">{titulo}</p>
     {children}
   </section>
@@ -25,7 +25,7 @@ export function Bloque2({ lang, texto, ctx }: { lang: string; texto: string; ctx
   const b = leerBloque(lang, texto);
   if (typeof b === 'string')
     return (
-      <p role="alert" className="mt-3 rounded-xl border border-red-400/40 bg-red-500/10 p-3 text-cuerpo">
+      <p role="alert" className="mt-4 rounded-xl border border-red-400/40 bg-red-500/10 p-4 text-cuerpo">
         No pude mostrar este bloque: {b}
       </p>
     );
@@ -56,7 +56,7 @@ function BloqueComprueba({ d, ctx }: { d: Comprueba; ctx: Ctx2 }) {
         Responde sin mirar arriba: recordar es lo que fija la memoria. {respondidas.length}/{d.preguntas.length} respondidas
         {respondidas.length ? ` · ${bien} correctas` : ''}.
       </p>
-      <ol className="mt-3 space-y-4">
+      <ol className="mt-4 space-y-4">
         {d.preguntas.map((p, n) => {
           const clave = `cq:${d.id}.${p.id}`;
           const elegida = ctx.progreso[clave] === undefined ? null : Number(ctx.progreso[clave]);
@@ -74,7 +74,7 @@ function BloqueComprueba({ d, ctx }: { d: Comprueba; ctx: Ctx2 }) {
                       type="button"
                       disabled={elegida !== null}
                       onClick={() => ctx.marcar(clave, String(i))}
-                      className={`min-h-11 rounded-xl border border-white/15 px-3 py-2 text-left text-cuerpo ${marca}`}
+                      className={`min-h-11 rounded-xl border border-white/15 px-4 py-2 text-left text-cuerpo ${marca}`}
                     >
                       {o}
                     </button>
@@ -124,7 +124,7 @@ function BloqueTarjetas({ d, ctx }: { d: TarjetaClase[]; ctx: Ctx2 }) {
       <ul className="mt-2 space-y-2">
         {d.map((t) => (
           <li key={t.id}>
-            <button type="button" onClick={() => setAbierta(abierta === t.id ? null : t.id)} className="w-full rounded-xl border border-white/10 px-3 py-2 text-left text-cuerpo">
+            <button type="button" onClick={() => setAbierta(abierta === t.id ? null : t.id)} className="w-full rounded-xl border border-white/10 px-4 py-2 text-left text-cuerpo">
               <span className="font-medium">{t.frente}</span>
               {abierta === t.id ? <span className="mt-1 block whitespace-pre-wrap text-muted">{t.reverso}</span> : <span className="ml-2 text-nota text-muted">toca para ver</span>}
             </button>
@@ -132,11 +132,11 @@ function BloqueTarjetas({ d, ctx }: { d: TarjetaClase[]; ctx: Ctx2 }) {
         ))}
       </ul>
       {activas && faltan.length > 0 ? (
-        <button type="button" onClick={añadir} className="mt-3 min-h-11 w-full rounded-xl bg-accent px-3 font-semibold text-black">
+        <button type="button" onClick={añadir} className="mt-4 min-h-11 w-full rounded-xl bg-accent px-4 font-semibold text-black">
           Añadir {faltan.length === d.length ? 'estas tarjetas' : `las ${faltan.length} que faltan`} a mi repaso diario
         </button>
       ) : activas ? (
-        <p className="mt-3 text-nota text-emerald-300">✓ Ya están en tu repaso diario.</p>
+        <p className="mt-4 text-nota text-emerald-300">✓ Ya están en tu repaso diario.</p>
       ) : null}
       {estado && <p className="mt-2 text-nota text-muted">{estado}</p>}
     </Caja>
@@ -198,19 +198,19 @@ function BloqueEjercicio({ d, ctx }: { d: Ejercicio; ctx: Ctx2 }) {
       <p className="mt-1 text-cuerpo font-semibold">{d.titulo}</p>
       <p className="mt-2 whitespace-pre-wrap text-cuerpo">{d.consigna}</p>
       {d.pasos && (
-        <ol className="mt-2 list-decimal space-y-1 pl-5 text-cuerpo">
+        <ol className="mt-2 list-decimal space-y-1 pl-6 text-cuerpo">
           {d.pasos.map((p, i) => (
             <li key={i}>{p}</li>
           ))}
         </ol>
       )}
       {lab && (
-        <Link to={lab.to} className="mt-3 flex min-h-11 items-center justify-between rounded-xl border border-accent/50 px-3 text-cuerpo text-accent">
+        <Link to={lab.to} className="mt-4 flex min-h-11 items-center justify-between rounded-xl border border-accent/50 px-4 text-cuerpo text-accent">
           <span>{lab.txt}</span>
           <span className="text-nota text-muted">{veces ? `${veces} guardadas` : 'aún sin prácticas'}</span>
         </Link>
       )}
-      <div className="mt-3 flex gap-2">
+      <div className="mt-4 flex gap-2">
         <button type="button" onClick={() => setVerPista(!verPista)} className="min-h-10 flex-1 rounded-xl border border-white/15 text-cuerpo">
           {verPista ? 'Ocultar pista' : 'Ver pista'}
         </button>
@@ -218,13 +218,13 @@ function BloqueEjercicio({ d, ctx }: { d: Ejercicio; ctx: Ctx2 }) {
           {verSolucion ? 'Ocultar modelo' : 'Ver respuesta modelo'}
         </button>
       </div>
-      {verPista && <p className="mt-2 whitespace-pre-wrap rounded-xl bg-white/5 p-3 text-cuerpo">{d.pista}</p>}
-      {verSolucion && <p className="mt-2 whitespace-pre-wrap rounded-xl bg-white/5 p-3 text-cuerpo">{d.solucion}</p>}
+      {verPista && <p className="mt-2 whitespace-pre-wrap rounded-xl bg-white/5 p-4 text-cuerpo">{d.pista}</p>}
+      {verSolucion && <p className="mt-2 whitespace-pre-wrap rounded-xl bg-white/5 p-4 text-cuerpo">{d.solucion}</p>}
       <div className="mt-4">
         <p className="text-cuerpo font-semibold">Evalúate con la rúbrica</p>
         <p className="text-nota text-muted">Elige con honestidad el nivel que alcanzaste en cada criterio.</p>
         {d.rubrica.map((c, i) => (
-          <fieldset key={i} className="mt-3">
+          <fieldset key={i} className="mt-4">
             <legend className="text-cuerpo font-medium">{c.criterio}</legend>
             <div className="mt-1 grid gap-1">
               {c.niveles.map((n, j) => {
@@ -236,7 +236,7 @@ function BloqueEjercicio({ d, ctx }: { d: Ejercicio; ctx: Ctx2 }) {
                     aria-label={`Nivel ${j + 1}: ${n}`}
                     aria-pressed={sel}
                     onClick={() => ctx.marcar(`rub:${d.id}.${i}`, sel ? null : String(j))}
-                    className={`min-h-10 rounded-lg border px-3 py-1.5 text-left text-nota ${sel ? 'border-accent bg-accent/15' : 'border-white/10'}`}
+                    className={`min-h-10 rounded-lg border px-4 py-2 text-left text-nota ${sel ? 'border-accent bg-accent/15' : 'border-white/10'}`}
                   >
                     <span className="mr-2 font-semibold">{j + 1}</span>
                     {n}
@@ -250,7 +250,7 @@ function BloqueEjercicio({ d, ctx }: { d: Ejercicio; ctx: Ctx2 }) {
           {evaluados === d.rubrica.length ? `Tu puntaje: ${puntos} de ${maximo}.` : `Faltan ${d.rubrica.length - evaluados} criterios por evaluar.`}
         </p>
       </div>
-      <label className="mt-3 flex items-center gap-2 text-cuerpo">
+      <label className="mt-4 flex items-center gap-2 text-cuerpo">
         <input type="checkbox" checked={hecho} onChange={() => ctx.marcar(`ej:${d.id}`, hecho ? null : '1')} className="h-5 w-5 accent-[var(--color-accent)]" />
         Ejercicio completado
       </label>
@@ -261,7 +261,7 @@ function BloqueEjercicio({ d, ctx }: { d: Ejercicio; ctx: Ctx2 }) {
 function BloqueErrores({ d }: { d: ErrorClase[] }) {
   return (
     <Caja color="border-red-400/40 bg-red-500/5" titulo="⚠️ Errores típicos">
-      <ul className="mt-2 space-y-3">
+      <ul className="mt-2 space-y-4">
         {d.map((e, i) => (
           <li key={i} className="text-cuerpo">
             <p>

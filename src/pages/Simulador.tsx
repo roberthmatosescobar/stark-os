@@ -8,9 +8,9 @@ import { simuladorApi, type Criterio, type Sesion, type Simulador as Datos } fro
 
 const caja = 'mt-4 rounded-2xl border border-white/10 bg-surface p-4';
 const h2 = 'text-nota font-semibold uppercase tracking-[0.14em] text-muted';
-const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-3 py-2 text-cuerpo';
+const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-4 py-2 text-cuerpo';
 const boton = 'min-h-11 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg disabled:opacity-60';
-const botonSec = 'min-h-10 rounded-full border border-white/15 px-3 text-cuerpo disabled:opacity-60';
+const botonSec = 'min-h-10 rounded-full border border-white/15 px-4 text-cuerpo disabled:opacity-60';
 const ORIGEN = { radar: 'de tu radar', jarvis: 'de JARVIS', propia: 'tuya' } as const;
 const MAX_MS = 120_000;
 const msj = (e: unknown, d: string) => (e instanceof ApiError ? e.message : d);
@@ -45,7 +45,7 @@ export function Simulador() {
         <p className="mt-1 text-muted">Ensaya el turno de preguntas de tu charla con las preguntas más difíciles que te pueden hacer.</p>
       </header>
       {estado === 'sin_sesion' && (
-        <p className="mt-5 text-cuerpo text-muted">
+        <p className="mt-6 text-cuerpo text-muted">
           El simulador es privado.{' '}
           <Link to="/perfil" className="text-accent">
             Entra con tu passkey
@@ -53,9 +53,9 @@ export function Simulador() {
           .
         </p>
       )}
-      {estado === 'error' && <p className="mt-5 text-cuerpo text-muted">No se pudo cargar el simulador.</p>}
+      {estado === 'error' && <p className="mt-6 text-cuerpo text-muted">No se pudo cargar el simulador.</p>}
       {aviso && (
-        <p role="status" className="mt-3 text-cuerpo text-accent">
+        <p role="status" className="mt-4 text-cuerpo text-accent">
           {aviso}
         </p>
       )}
@@ -133,7 +133,7 @@ function Charla({ d, ocupado, hacer, empezar }: { d: Datos; ocupado: boolean; ha
         <p className="mt-1 text-sub font-semibold">{c.titulo}</p>
         <p className="text-nota text-muted">Público: {c.publico}</p>
         <p className="mt-1 text-cuerpo">Mensaje central: {c.mensaje}</p>
-        <button type="button" disabled={ocupado || d.banco.length < 3} onClick={empezar} className={`${boton} mt-3 w-full`}>
+        <button type="button" disabled={ocupado || d.banco.length < 3} onClick={empezar} className={`${boton} mt-4 w-full`}>
           Empezar sesión de 5 preguntas
         </button>
         {d.banco.length < 3 && <p className="mt-2 text-nota text-muted">Necesitas al menos 3 preguntas en el banco.</p>}
@@ -156,14 +156,14 @@ function Charla({ d, ocupado, hacer, empezar }: { d: Datos; ocupado: boolean; ha
             void hacer(simuladorApi.agregar(c.id, texto.trim()), 'Pregunta agregada.').then(() => setTexto(''));
           }}
         >
-          <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={400} aria-label="Nueva pregunta" placeholder="Escribe una pregunta difícil" className="min-h-10 w-0 flex-1 rounded-xl border border-white/15 bg-bg px-3 text-cuerpo" />
+          <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={400} aria-label="Nueva pregunta" placeholder="Escribe una pregunta difícil" className="min-h-10 w-0 flex-1 rounded-xl border border-white/15 bg-bg px-4 text-cuerpo" />
           <button type="submit" disabled={ocupado || texto.trim().length < 10} className={botonSec}>
             Agregar
           </button>
         </form>
-        <ul className="mt-3 divide-y divide-white/5">
+        <ul className="mt-4 divide-y divide-white/5">
           {d.banco.map((p) => (
-            <li key={p.id} className="flex items-start gap-2 py-2.5">
+            <li key={p.id} className="flex items-start gap-2 py-2">
               <span className="flex-1">
                 <span className="text-cuerpo">{p.texto}</span>
                 <span className="block text-nota text-muted">
@@ -301,7 +301,7 @@ function EnSesion({ sesion, d, setSesion, setAviso, terminar }: { sesion: Sesion
           </ul>
           {ultima.comentario && <p className="mt-2 text-cuerpo text-muted">{ultima.comentario}</p>}
           {ultima.mejor && (
-            <div className="mt-2 rounded-xl border border-accent/30 bg-accent/5 p-3 text-cuerpo">
+            <div className="mt-2 rounded-xl border border-accent/30 bg-accent/5 p-4 text-cuerpo">
               <p className="text-nota font-semibold text-accent">Una versión mejor</p>
               <p className="mt-1">{ultima.mejor}</p>
               {ultima.mejor.includes('[dato a completar]') && <p className="mt-1 text-nota text-muted">Completa lo que está entre corchetes con un dato o caso real tuyo.</p>}
@@ -323,14 +323,14 @@ function EnSesion({ sesion, d, setSesion, setAviso, terminar }: { sesion: Sesion
               Enviar respuesta
             </button>
           </div>
-          <button type="button" disabled={ocupado} onClick={() => void terminar(sesion)} className="mt-3 text-nota text-muted underline">
+          <button type="button" disabled={ocupado} onClick={() => void terminar(sesion)} className="mt-4 text-nota text-muted underline">
             Terminar la sesión aquí
           </button>
         </section>
       ) : (
         <section aria-label="Fin de la sesión" className={caja}>
           <p className="text-cuerpo font-semibold">Respondiste las {sesion.preguntas.length} preguntas.</p>
-          <button type="button" onClick={() => void terminar(sesion)} className={`${boton} mt-3 w-full`}>
+          <button type="button" onClick={() => void terminar(sesion)} className={`${boton} mt-4 w-full`}>
             Terminar y ver mi progreso
           </button>
         </section>

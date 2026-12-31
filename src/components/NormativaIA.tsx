@@ -61,7 +61,7 @@ export function NormativaIA() {
         className="relative mt-4 space-y-4 before:absolute before:bottom-3 before:left-[11px] before:top-3 before:w-0.5 before:bg-white/15"
       >
         {fases.map((f) => (
-          <li key={f.id} className="relative flex gap-3">
+          <li key={f.id} className="relative flex gap-4">
             <Punto estado={f.estado} />
             <div className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-surface p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-x-2">
@@ -70,7 +70,7 @@ export function NormativaIA() {
                   {f.periodo} · <span className={f.estado === 'vigente' ? 'text-accent' : ''}>{ETIQUETA[f.estado]}</span>
                 </span>
               </div>
-              <ul className="mt-2 space-y-3">
+              <ul className="mt-2 space-y-4">
                 {f.items.map((it) => (
                   <li key={it.norma}>
                     <p className="text-cuerpo font-semibold">
@@ -96,7 +96,7 @@ export function NormativaIA() {
         ))}
       </ol>
 
-      <section aria-labelledby="plazos-t" className="mt-6 rounded-2xl border border-white/10 bg-surface p-5">
+      <section aria-labelledby="plazos-t" className="mt-6 rounded-2xl border border-white/10 bg-surface p-6">
         <h3 id="plazos-t" className="font-display text-sub font-semibold">
           Plazos de adecuación de las empresas
         </h3>
@@ -106,11 +106,11 @@ export function NormativaIA() {
             <div className="h-2 rounded-full bg-accent" style={{ width: `${avance}%` }} />
           </div>
         </div>
-        <ol className="mt-4 space-y-2.5">
+        <ol className="mt-4 space-y-2">
           {hitos.map((h) => {
             const paso = h.fecha <= hoy;
             return (
-              <li key={h.fecha} className="flex gap-3">
+              <li key={h.fecha} className="flex gap-4">
                 <span className={`mt-1 h-3 w-3 shrink-0 rounded-full ${paso ? 'bg-accent' : 'border-2 border-white/30'}`} aria-hidden="true" />
                 <p className="text-cuerpo leading-snug">
                   <span className="font-semibold">{fecha(h.fecha)}</span> {paso ? '(vencido)' : ''} · {h.sectores}
@@ -119,7 +119,7 @@ export function NormativaIA() {
             );
           })}
         </ol>
-        <p className="mt-3 text-nota text-muted">{datos.plazos.nota}</p>
+        <p className="mt-4 text-nota text-muted">{datos.plazos.nota}</p>
         <a
           href={datos.plazos.fuente.url}
           target="_blank"
@@ -130,7 +130,7 @@ export function NormativaIA() {
         </a>
       </section>
 
-      <section aria-labelledby="para-caene" className="mt-4 rounded-2xl border border-accent/40 p-5">
+      <section aria-labelledby="para-caene" className="mt-4 rounded-2xl border border-accent/40 p-6">
         <h3 id="para-caene" className="font-display text-sub font-semibold">
           Qué significa para CAENE
         </h3>
@@ -151,11 +151,11 @@ export function NormativaIA() {
         ) : (
           <ul className="mt-2 space-y-2">
             {novedades.map((n) => (
-              <li key={n.url} className="rounded-xl border border-white/10 bg-surface p-3">
+              <li key={n.url} className="rounded-xl border border-white/10 bg-surface p-4">
                 <a href={n.url} target="_blank" rel="noopener noreferrer" className="font-medium leading-snug hover:underline">
                   {n.titulo}
                 </a>
-                <p className="mt-0.5 text-nota text-muted">
+                <p className="mt-1 text-nota text-muted">
                   {n.medio} · detectada el {fecha(n.detectado)}
                 </p>
               </li>

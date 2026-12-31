@@ -68,7 +68,7 @@ export function BottomNav() {
             to="/jarvis"
             aria-current={jarvisActive ? 'page' : undefined}
             aria-label="JARVIS, Mi asistente IA"
-            className={`jarvis-nav flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-2 ${jarvisActive ? 'is-active' : ''}`}
+            className={`jarvis-nav flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-2 ${jarvisActive ? 'is-active' : ''}`}
           >
             <JarvisNavEmblem size={44} />
             <span className="text-[11.5px] font-semibold text-accent">JARVIS</span>

@@ -63,10 +63,10 @@ export function Repaso() {
         </Link>
         <span className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Repaso diario</span>
       </div>
-      <h1 className="mt-3 font-display text-cifra font-semibold leading-tight">Repaso de hoy</h1>
+      <h1 className="mt-4 font-display text-cifra font-semibold leading-tight">Repaso de hoy</h1>
       <p className="mt-1 text-cuerpo text-muted">Executive, IA e inglés en una sola cola. Responde antes de voltear: recordar es lo que fija.</p>
       {error && (
-        <p role="alert" className="mt-3 text-red-300">
+        <p role="alert" className="mt-4 text-red-300">
           {error}
         </p>
       )}
@@ -82,7 +82,7 @@ export function Repaso() {
       )}
 
       {datos && !actual && (
-        <div className="mt-5 rounded-2xl border border-emerald-400/40 bg-emerald-500/5 p-4">
+        <div className="mt-6 rounded-2xl border border-emerald-400/40 bg-emerald-500/5 p-4">
           <p className="font-semibold">{hechas ? `¡Listo! Repasaste ${hechas} tarjetas.` : 'No tienes tarjetas pendientes hoy.'}</p>
           <p className="mt-1 text-cuerpo text-muted">
             {datos.proxima ? `Próximo repaso de Executive/IA: ${datos.proxima} (${datos.programadas} programadas).` : 'Añade tarjetas desde tus clases 2.0.'}
@@ -94,7 +94,7 @@ export function Repaso() {
       {actual && <p className="mt-2 text-center text-nota text-muted">Quedan {cola.length}</p>}
 
       {datos && datos.por_academia.CHRONOS > 0 && (
-        <Link to="/explorar/chronos?ver=repaso" className="mt-5 flex min-h-12 items-center justify-between rounded-2xl border border-white/15 px-4">
+        <Link to="/explorar/chronos?ver=repaso" className="mt-6 flex min-h-12 items-center justify-between rounded-2xl border border-white/15 px-4">
           <span>📚 {datos.por_academia.CHRONOS} tarjetas de tus libros en Chronos</span>
           <span className="text-accent">→</span>
         </Link>
@@ -118,14 +118,14 @@ function TarjetaAula({ t, listo }: { t: TarjetaAc; listo: (otraVez: boolean) => 
     }
   };
   return (
-    <section className="mt-5 rounded-2xl border border-violet-400/40 bg-card/70 p-5">
+    <section className="mt-6 rounded-2xl border border-violet-400/40 bg-card/70 p-6">
       <p className="text-nota font-semibold uppercase tracking-wide text-muted">
         {NOMBRE[t.clase_id.slice(0, 3)] ?? t.clase_id} · {t.clase_id}
       </p>
       <p className="mt-2 text-sub font-semibold">{t.frente}</p>
       {volteada ? (
         <>
-          <p className="mt-3 whitespace-pre-wrap rounded-xl bg-white/5 p-3 text-cuerpo">{t.reverso}</p>
+          <p className="mt-4 whitespace-pre-wrap rounded-xl bg-white/5 p-4 text-cuerpo">{t.reverso}</p>
           <div className="mt-4 grid grid-cols-3 gap-2">
             <button type="button" disabled={enviando} onClick={() => responder('fallo')} className="min-h-12 rounded-xl border border-red-400/50 text-cuerpo">
               No la sabía
@@ -152,7 +152,7 @@ function TarjetaIngles({ t, listo }: { t: { id: string; leccion_id: string; es: 
   const [r, setR] = useState<{ correcto: boolean; respuestas: string[]; otra_vez_hoy: boolean } | null>(null);
   const enviar = async () => setR(await inglesApi.tarjeta(t.id, respuesta));
   return (
-    <section className="mt-5 rounded-2xl border border-sky-400/40 bg-card/70 p-5">
+    <section className="mt-6 rounded-2xl border border-sky-400/40 bg-card/70 p-6">
       <p className="text-nota font-semibold uppercase tracking-wide text-muted">Inglés · {t.leccion_id}</p>
       <p className="mt-2 text-sub font-semibold">{t.es}</p>
       <input
@@ -161,18 +161,18 @@ function TarjetaIngles({ t, listo }: { t: { id: string; leccion_id: string; es: 
         disabled={!!r}
         placeholder="Escríbelo en inglés"
         aria-label="Tu respuesta en inglés"
-        className="mt-3 min-h-12 w-full rounded-xl border border-white/15 bg-transparent px-3"
+        className="mt-4 min-h-12 w-full rounded-xl border border-white/15 bg-transparent px-4"
         onKeyDown={(e) => e.key === 'Enter' && !r && respuesta.trim() && void enviar()}
       />
       {r ? (
         <>
-          <p className={`mt-3 ${r.correcto ? 'text-emerald-300' : 'text-red-300'}`}>{r.correcto ? '✓ Correcto.' : `✗ Se dice: ${r.respuestas[0]}`}</p>
-          <button type="button" onClick={() => listo(r.otra_vez_hoy)} className="mt-3 min-h-12 w-full rounded-xl bg-accent font-semibold text-black">
+          <p className={`mt-4 ${r.correcto ? 'text-emerald-300' : 'text-red-300'}`}>{r.correcto ? '✓ Correcto.' : `✗ Se dice: ${r.respuestas[0]}`}</p>
+          <button type="button" onClick={() => listo(r.otra_vez_hoy)} className="mt-4 min-h-12 w-full rounded-xl bg-accent font-semibold text-black">
             Siguiente
           </button>
         </>
       ) : (
-        <button type="button" disabled={!respuesta.trim()} onClick={() => void enviar()} className="mt-3 min-h-12 w-full rounded-xl bg-accent font-semibold text-black disabled:opacity-50">
+        <button type="button" disabled={!respuesta.trim()} onClick={() => void enviar()} className="mt-4 min-h-12 w-full rounded-xl bg-accent font-semibold text-black disabled:opacity-50">
           Comprobar
         </button>
       )}
@@ -211,7 +211,7 @@ function EmpezarDeCero({ alTerminar }: { alTerminar: () => void }) {
             Guarda una copia de tu progreso (casillas, apuntes, respuestas, tarjetas, errores y tiempo de clase) en el archivo y deja las academias en cero. Se conservan tus
             Pomodoros, tus grabaciones de voz, tus prácticas del Laboratorio de IA y tu cuaderno de inglés.
           </p>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-4 flex gap-2">
             {(['SEA', 'SAI', 'ENG'] as const).map((a) => (
               <button
                 key={a}
@@ -224,19 +224,19 @@ function EmpezarDeCero({ alTerminar }: { alTerminar: () => void }) {
             ))}
           </div>
           {!vista ? (
-            <button type="button" disabled={!elegidas.length} onClick={() => void revisar()} className="mt-3 min-h-11 w-full rounded-xl border border-white/20 text-cuerpo">
+            <button type="button" disabled={!elegidas.length} onClick={() => void revisar()} className="mt-4 min-h-11 w-full rounded-xl border border-white/20 text-cuerpo">
               Ver qué se archivará
             </button>
           ) : (
             <>
-              <ul className="mt-3 space-y-1 text-nota text-muted">
+              <ul className="mt-4 space-y-1 text-nota text-muted">
                 {Object.entries(vista).map(([k, n]) => (
                   <li key={k}>
                     {k}: {n}
                   </li>
                 ))}
               </ul>
-              <button type="button" onClick={() => void archivar()} className="mt-3 min-h-11 w-full rounded-xl bg-red-500/80 font-semibold text-white">
+              <button type="button" onClick={() => void archivar()} className="mt-4 min-h-11 w-full rounded-xl bg-red-500/80 font-semibold text-white">
                 Archivar y empezar de cero
               </button>
             </>

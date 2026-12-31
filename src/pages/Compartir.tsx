@@ -103,14 +103,14 @@ export function Compartir() {
 
       {estado === 'cargando' && <p className="mt-4 text-muted">{entrada ? 'Guardando el enlace…' : 'Cargando…'}</p>}
       {estado === 'error' && (
-        <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+        <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
           No se pudo cargar tu bandeja.
         </p>
       )}
       {estado === 'sin_sesion' && (
-        <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+        <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
           <p>Tu bandeja es privada: entra con tu passkey y vuelve a compartir el enlace.</p>
-          <Link to="/perfil" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
+          <Link to="/perfil" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
             Ir a Perfil
           </Link>
         </div>
@@ -132,7 +132,7 @@ export function Compartir() {
               autoComplete="off"
               className="min-h-12 min-w-0 flex-1 rounded-2xl border border-white/15 bg-surface px-4 text-sub placeholder:text-muted/80 focus:border-accent focus:outline-none"
             />
-            <button type="submit" disabled={ocupado || !enlace.trim()} className="min-h-12 rounded-2xl bg-accent px-5 font-semibold text-bg disabled:opacity-50">
+            <button type="submit" disabled={ocupado || !enlace.trim()} className="min-h-12 rounded-2xl bg-accent px-6 font-semibold text-bg disabled:opacity-50">
               Guardar
             </button>
           </form>
@@ -145,13 +145,13 @@ export function Compartir() {
           ) : (
             <ul aria-label="Enlaces compartidos" className="mt-2 space-y-4">
               {lista.map((c) => (
-                <li key={c.id} className="rounded-2xl border border-white/10 bg-surface p-5">
+                <li key={c.id} className="rounded-2xl border border-white/10 bg-surface p-6">
                   <p className="text-nota font-semibold uppercase tracking-wide text-accent">{c.medio}</p>
                   <a href={c.url} target="_blank" rel="noopener noreferrer" className="mt-1 block font-display text-sub font-semibold leading-snug hover:underline">
                     {c.titulo ?? c.url}
                   </a>
                   {c.descripcion && <p className="mt-2 text-cuerpo leading-relaxed text-muted">{c.descripcion}</p>}
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  <div className="mt-4 flex flex-wrap gap-2">
                     <button type="button" onClick={() => void analizar(c, 'claude')} className="min-h-11 rounded-full bg-accent px-4 font-semibold text-bg">
                       Analizar en Claude
                     </button>
@@ -165,15 +165,15 @@ export function Compartir() {
                       type="button"
                       onClick={() => void borrar(c)}
                       aria-label={`Quitar ${c.titulo ?? c.url}`}
-                      className="min-h-11 rounded-full px-3 text-muted hover:text-ink"
+                      className="min-h-11 rounded-full px-4 text-muted hover:text-ink"
                     >
                       Quitar
                     </button>
                   </div>
                   {c.relacionadas.length > 0 && (
-                    <details className="mt-3">
+                    <details className="mt-4">
                       <summary className="min-h-11 cursor-pointer py-2 text-cuerpo font-medium text-accent">Notas relacionadas en STARK OS ({c.relacionadas.length})</summary>
-                      <div className="mt-2 space-y-3">
+                      <div className="mt-2 space-y-4">
                         {c.relacionadas.map((a) => (
                           <FlipCard key={a.id} articulo={a} />
                         ))}
@@ -185,12 +185,12 @@ export function Compartir() {
             </ul>
           )}
 
-          <section aria-labelledby="atajo" className="mt-8 rounded-2xl border border-white/10 bg-surface p-5">
+          <section aria-labelledby="atajo" className="mt-8 rounded-2xl border border-white/10 bg-surface p-6">
             <h2 id="atajo" className="font-display text-sub font-semibold">
               Crear el atajo «STARK OS» en tu iPhone
             </h2>
             <p className="mt-1 text-cuerpo text-muted">Se hace una sola vez (2 minutos). Luego aparece en el menú Compartir de cualquier app.</p>
-            <ol className="mt-3 list-decimal space-y-2 pl-5 text-cuerpo leading-snug">
+            <ol className="mt-4 list-decimal space-y-2 pl-6 text-cuerpo leading-snug">
               <li>Abre la app Atajos y toca «+» para crear uno nuevo. Llámalo «STARK OS».</li>
               <li>Toca la «i» (detalles) y activa «Mostrar en hoja para compartir». En tipos, deja solo «URL» y «Texto».</li>
               <li>Agrega la acción «Codificar URL» y elige como entrada «Entrada del atajo».</li>
@@ -200,7 +200,7 @@ export function Compartir() {
               </li>
               <li>Agrega la acción «Abrir URLs» con ese texto. Listo.</li>
             </ol>
-            <p className="mt-3 text-cuerpo text-muted">
+            <p className="mt-4 text-cuerpo text-muted">
               Prueba: en Safari, toca Compartir → STARK OS. Se abre Safari con esta bandeja y el enlace guardado. La primera vez, entra ahí también con tu passkey.
             </p>
           </section>

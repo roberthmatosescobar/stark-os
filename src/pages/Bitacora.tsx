@@ -5,7 +5,7 @@ import { Link } from '../lib/router';
 import { ApiError } from '../lib/api';
 import { FRENTES, capturaApi, nombreFrente, type Bitacora as Datos, type Frente } from '../lib/captura';
 
-const campo = 'min-h-11 w-full rounded-xl border border-white/15 bg-bg px-3 text-cuerpo';
+const campo = 'min-h-11 w-full rounded-xl border border-white/15 bg-bg px-4 text-cuerpo';
 const nombreMes = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const mesDe = (d: Date) => new Date(d.getTime() - 5 * 3600e3).toISOString().slice(0, 7);
 const moverMes = (m: string, n: number) => {
@@ -65,7 +65,7 @@ export function Bitacora() {
         <p className="mt-1 text-muted">Lo que hiciste, con fecha y prueba, ordenado por tus siete frentes.</p>
       </header>
       {estado === 'sin_sesion' ? (
-        <p className="mt-5 text-cuerpo text-muted">
+        <p className="mt-6 text-cuerpo text-muted">
           Tu bitácora es privada.{' '}
           <Link to="/perfil" className="text-accent">
             Entra con tu passkey
@@ -74,7 +74,7 @@ export function Bitacora() {
         </p>
       ) : (
         <>
-          <div className="mt-5 flex items-center justify-between gap-2">
+          <div className="mt-6 flex items-center justify-between gap-2">
             <button type="button" onClick={() => setMes(moverMes(mes, -1))} aria-label="Mes anterior" className="min-h-11 min-w-11 rounded-full border border-white/15">
               ←
             </button>
@@ -88,8 +88,8 @@ export function Bitacora() {
               {aviso}
             </p>
           )}
-          {estado === 'cargando' && <p className="mt-3 text-cuerpo text-muted">Cargando…</p>}
-          {estado === 'ok' && d && d.logros.length === 0 && <p className="mt-3 text-cuerpo text-muted">Sin logros este mes. Usa el cierre del día o agrégalos aquí.</p>}
+          {estado === 'cargando' && <p className="mt-4 text-cuerpo text-muted">Cargando…</p>}
+          {estado === 'ok' && d && d.logros.length === 0 && <p className="mt-4 text-cuerpo text-muted">Sin logros este mes. Usa el cierre del día o agrégalos aquí.</p>}
           {porFrente.map((g) => (
             <section key={g.id} aria-label={g.nombre} className="mt-4 rounded-2xl border border-white/10 bg-surface p-4">
               <h3 className="text-nota font-semibold uppercase tracking-[0.14em] text-muted">
@@ -97,7 +97,7 @@ export function Bitacora() {
               </h3>
               <ul className="mt-2 divide-y divide-white/5">
                 {g.logros.map((l) => (
-                  <li key={l.id} className="flex items-start gap-3 py-2">
+                  <li key={l.id} className="flex items-start gap-4 py-2">
                     <span className="w-12 shrink-0 text-nota text-muted">{l.fecha.slice(8)}/{l.fecha.slice(5, 7)}</span>
                     <div className="min-w-0 flex-1">
                       <p className="text-cuerpo">{l.titulo}</p>
@@ -118,7 +118,7 @@ export function Bitacora() {
               </ul>
             </section>
           ))}
-          {d && d.meses.length > 1 && <p className="mt-3 text-nota text-muted">Meses con logros: {d.meses.map((m) => `${nombreMes(m.mes)} (${m.n})`).join(' · ')}</p>}
+          {d && d.meses.length > 1 && <p className="mt-4 text-nota text-muted">Meses con logros: {d.meses.map((m) => `${nombreMes(m.mes)} (${m.n})`).join(' · ')}</p>}
 
           <form onSubmit={agregar} aria-label="Agregar logro" className="mt-6 rounded-2xl border border-white/10 bg-surface p-4">
             <h3 className="text-nota font-semibold uppercase tracking-[0.14em] text-muted">Agregar un logro de hoy</h3>
@@ -132,7 +132,7 @@ export function Bitacora() {
               ))}
             </select>
             <input value={prueba} onChange={(e) => setPrueba(e.target.value)} maxLength={500} aria-label="Prueba" placeholder="Prueba: enlace o dato (opcional)" className={`${campo} mt-2`} />
-            <button type="submit" className="mt-3 min-h-11 w-full rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg">
+            <button type="submit" className="mt-4 min-h-11 w-full rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg">
               Guardar logro
             </button>
           </form>

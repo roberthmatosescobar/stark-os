@@ -6,7 +6,7 @@ import { avanceDe, BASE_CHRONOS, COLOR_AREA, NOMBRE_AREA, NOMBRE_ESTADO, urlPort
 export function PortadaTipografica({ libro, grande = false }: { libro: Pick<Libro, 'titulo' | 'autor' | 'area'>; grande?: boolean }) {
   const [fondo, tinta] = COLOR_AREA[libro.area ?? 'sin'];
   return (
-    <div className="flex h-full w-full flex-col justify-between p-2.5" style={{ background: fondo, color: tinta }} aria-hidden="true">
+    <div className="flex h-full w-full flex-col justify-between p-2" style={{ background: fondo, color: tinta }} aria-hidden="true">
       <span className="block h-px w-8 opacity-60" style={{ background: tinta }} />
       <p className={`font-display font-semibold leading-tight [overflow-wrap:break-word] hyphens-auto ${grande ? 'text-cuerpo' : 'line-clamp-5 text-nota'}`}>{libro.titulo}</p>
       <p className={`uppercase tracking-[0.08em] opacity-80 ${grande ? 'text-nota' : 'line-clamp-2 text-[9px]'}`}>{libro.autor}</p>
@@ -62,10 +62,10 @@ function LibroEstante({ libro }: { libro: Libro }) {
           >
             <Portada libro={libro} />
             {libro.estado === 'terminado' ? (
-              <span className="absolute right-1 top-1 rounded-full bg-black/70 px-1.5 py-0.5 text-micro font-semibold text-white">✓</span>
+              <span className="absolute right-1 top-1 rounded-full bg-black/70 px-2 py-1 text-micro font-semibold text-white">✓</span>
             ) : (
               pct !== null && pct > 0 && (
-                <span data-testid="pct-portada" className="absolute right-0 top-0 rounded-bl-md bg-black/80 px-1.5 py-0.5 text-micro font-semibold text-white">
+                <span data-testid="pct-portada" className="absolute right-0 top-0 rounded-bl-md bg-black/80 px-2 py-1 text-micro font-semibold text-white">
                   {pct}%
                 </span>
               )
@@ -96,7 +96,7 @@ function LibroEstante({ libro }: { libro: Libro }) {
           </div>
         </div>
       </div>
-      <div className="mt-1.5">
+      <div className="mt-2">
         <BarraLectura libro={libro} fina />
       </div>
       <Link to={ficha} className="mt-1 line-clamp-2 block text-[12.5px] font-medium leading-snug hover:text-accent">
@@ -108,7 +108,7 @@ function LibroEstante({ libro }: { libro: Libro }) {
 
 export function Estante({ libros }: { libros: Libro[] }) {
   return (
-    <ul aria-label="Estante" className="grid grid-cols-3 gap-x-2.5 gap-y-5" data-estante>
+    <ul aria-label="Estante" className="grid grid-cols-3 gap-x-2 gap-y-6" data-estante>
       {libros.map((l) => (
         <LibroEstante key={l.id} libro={l} />
       ))}

@@ -22,7 +22,7 @@ function guardarFiltros(region: Region | null, tema: string | null) {
 }
 
 const chip = (activo: boolean) =>
-  `min-h-11 shrink-0 rounded-full border px-3.5 text-cuerpo font-medium transition-colors ${
+  `min-h-11 shrink-0 rounded-full border px-4 text-cuerpo font-medium transition-colors ${
     activo ? 'border-accent bg-accent text-bg' : 'border-white/15 bg-surface/80 text-ink hover:border-accent/50'
   }`;
 
@@ -77,7 +77,7 @@ export function Radar() {
       <div className="mt-4">
         {estado === 'cargando' && <Cargando />}
         {estado === 'error' && <ErrorCarga mensaje={error} reintentar={reintentar} />}
-        {estado === 'ok' && !datos?.edicion && <p className="rounded-2xl border border-white/10 bg-surface p-5 text-muted">Todavía no hay una edición publicada.</p>}
+        {estado === 'ok' && !datos?.edicion && <p className="rounded-2xl border border-white/10 bg-surface p-6 text-muted">Todavía no hay una edición publicada.</p>}
         {estado === 'ok' && datos?.edicion && (
           <>
             <EstadoEdicion edicion={datos.edicion} />
@@ -86,14 +86,14 @@ export function Radar() {
               {region || tema ? ' con estos filtros' : ''}
             </p>
             {lista.length === 0 ? (
-              <div className="mt-3 rounded-2xl border border-white/10 bg-surface p-5">
+              <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
                 <p>No hay notas con estos filtros en la edición actual.</p>
-                <button type="button" onClick={() => cambiar(null, null)} className="mt-3 min-h-11 rounded-full border border-accent/60 px-4 font-semibold text-accent">
+                <button type="button" onClick={() => cambiar(null, null)} className="mt-4 min-h-11 rounded-full border border-accent/60 px-4 font-semibold text-accent">
                   Quitar filtros
                 </button>
               </div>
             ) : (
-              <div className="mt-3 space-y-3">
+              <div className="mt-4 space-y-4">
                 <h2 className="sr-only">Notas del radar</h2>
                 {lista.map((a) => (
                   <FlipCard key={a.id} articulo={a} />

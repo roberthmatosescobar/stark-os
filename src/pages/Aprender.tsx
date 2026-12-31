@@ -5,13 +5,13 @@ import type { ReactNode } from 'react';
 import { Link } from '../lib/router';
 
 const tarjeta = 'block rounded-2xl border border-white/10 bg-surface p-4 hover:border-accent/50';
-const destacada = 'block rounded-2xl border border-accent/40 bg-card/70 p-5 hover:border-accent';
+const destacada = 'block rounded-2xl border border-accent/40 bg-card/70 p-6 hover:border-accent';
 const sub = `${tarjeta} ml-4 mt-2 border-l-2 border-l-accent/50`;
 
 function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
-    <section aria-label={titulo} className="mt-7">
-      <h2 className="mb-2.5 text-nota font-semibold uppercase tracking-[0.16em] text-muted">{titulo}</h2>
+    <section aria-label={titulo} className="mt-8">
+      <h2 className="mb-2 text-nota font-semibold uppercase tracking-[0.16em] text-muted">{titulo}</h2>
       {children}
     </section>
   );
@@ -32,11 +32,11 @@ export function Aprender() {
           <p className="mt-2 text-cuerpo text-muted">
             Clases diarias en tres bloques, repasos espaciados, tus errores hasta resolverlos y JARVIS corrigiendo lo que escribes y lo que dices.
           </p>
-          <p className="mt-3 text-cuerpo font-semibold text-accent">Ir a la clase →</p>
+          <p className="mt-4 text-cuerpo font-semibold text-accent">Ir a la clase →</p>
         </Link>
         <Link to="/explorar/ingles/laboratorio" className={sub}>
           <h3 className="text-cuerpo font-medium">🎧 Laboratorio de inglés</h3>
-          <p className="mt-0.5 text-cuerpo text-muted">Habla en inglés, escúchate y deja que JARVIS te corrija.</p>
+          <p className="mt-1 text-cuerpo text-muted">Habla en inglés, escúchate y deja que JARVIS te corrija.</p>
         </Link>
       </Grupo>
 
@@ -61,24 +61,24 @@ export function Aprender() {
           <p className="mt-2 text-cuerpo text-muted">
             Aprende cómo funciona la IA, dónde aporta valor y dónde no, y cómo liderar su adopción en CAENE con evidencia, gobernanza y números.
           </p>
-          <p className="mt-3 text-cuerpo font-semibold text-accent">Ir al Aula →</p>
+          <p className="mt-4 text-cuerpo font-semibold text-accent">Ir al Aula →</p>
         </Link>
         <Link to="/explorar/ia/laboratorio" className={sub}>
           <h3 className="text-cuerpo font-medium">🧪 Laboratorio de IA</h3>
-          <p className="mt-0.5 text-cuerpo text-muted">Prompts, respuestas de cada modelo y tu evaluación con rúbrica.</p>
+          <p className="mt-1 text-cuerpo text-muted">Prompts, respuestas de cada modelo y tu evaluación con rúbrica.</p>
         </Link>
 
-        <Link to="/explorar/executive" className={`${tarjeta} mt-5 p-5`}>
+        <Link to="/explorar/executive" className={`${tarjeta} mt-6 p-6`}>
           <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">STARK Executive Academy</p>
           <h3 className="mt-1 font-display text-titulo font-semibold leading-snug">Comunicación, voz y negociación del fundador</h3>
           <p className="mt-2 text-cuerpo text-muted">
             Entrena tu voz, tu presencia y tu forma de argumentar, vender y negociar como cofundador y accionista, con casos reales de CAENE.
           </p>
-          <p className="mt-3 text-cuerpo font-semibold text-accent">Ir al Aula →</p>
+          <p className="mt-4 text-cuerpo font-semibold text-accent">Ir al Aula →</p>
         </Link>
         <Link to="/explorar/executive/laboratorio" className={sub}>
           <h3 className="text-cuerpo font-medium">🎙️ Laboratorio de voz</h3>
-          <p className="mt-0.5 text-cuerpo text-muted">Graba, mide tu velocidad y tus pausas, y compara con tu línea base.</p>
+          <p className="mt-1 text-cuerpo text-muted">Graba, mide tu velocidad y tus pausas, y compara con tu línea base.</p>
         </Link>
       </Grupo>
 
@@ -87,24 +87,24 @@ export function Aprender() {
           <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Radar</p>
           <h3 className="mt-1 font-display text-titulo font-semibold leading-snug">IA, negocios y mercados</h3>
           <p className="mt-2 text-cuerpo text-muted">La edición del día, el radar global, tus búsquedas y lo que guardaste. Es la fuente de «La señal de la semana».</p>
-          <p className="mt-3 text-cuerpo font-semibold text-accent">Abrir el radar →</p>
+          <p className="mt-4 text-cuerpo font-semibold text-accent">Abrir el radar →</p>
         </Link>
-        <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+        <div className="mt-2 grid grid-cols-2 gap-2">
           <Link to="/explorar/casos" className={tarjeta}>
             <h3 className="text-cuerpo font-medium">Casos del mundo</h3>
-            <p className="mt-0.5 text-cuerpo text-muted">Resultados reales con IA, con la cifra de la fuente.</p>
+            <p className="mt-1 text-cuerpo text-muted">Resultados reales con IA, con la cifra de la fuente.</p>
           </Link>
           <Link to="/seguimientos" className={tarjeta}>
             <h3 className="text-cuerpo font-medium">Seguimientos</h3>
-            <p className="mt-0.5 text-cuerpo text-muted">Temas que vigilas.</p>
+            <p className="mt-1 text-cuerpo text-muted">Temas que vigilas.</p>
           </Link>
           <Link to="/guardados" className={tarjeta}>
             <h3 className="text-cuerpo font-medium">Guardados</h3>
-            <p className="mt-0.5 text-cuerpo text-muted">Para leer luego.</p>
+            <p className="mt-1 text-cuerpo text-muted">Para leer luego.</p>
           </Link>
           <Link to="/buscar" className={tarjeta}>
             <h3 className="text-cuerpo font-medium">Buscar</h3>
-            <p className="mt-0.5 text-cuerpo text-muted">En todo el archivo.</p>
+            <p className="mt-1 text-cuerpo text-muted">En todo el archivo.</p>
           </Link>
         </div>
       </Grupo>
@@ -116,11 +116,11 @@ export function Aprender() {
           <p className="mt-2 text-cuerpo text-muted">
             Tus libros en un estante, dónde vas en cada uno, tus notas y citas, lo esencial de cada libro y la Biblioteca semanal con novedades.
           </p>
-          <p className="mt-3 text-cuerpo font-semibold text-accent">Abrir Chronos →</p>
+          <p className="mt-4 text-cuerpo font-semibold text-accent">Abrir Chronos →</p>
         </Link>
-        <Link to="/explorar/catalogo" className={`${tarjeta} mt-2.5`}>
+        <Link to="/explorar/catalogo" className={`${tarjeta} mt-2`}>
           <h3 className="text-cuerpo font-medium">Catálogo verificado de herramientas de IA</h3>
-          <p className="mt-0.5 text-cuerpo text-muted">Qué incluyen tus suscripciones y qué hay gratis, con fecha de verificación.</p>
+          <p className="mt-1 text-cuerpo text-muted">Qué incluyen tus suscripciones y qué hay gratis, con fecha de verificación.</p>
         </Link>
       </Grupo>
     </>

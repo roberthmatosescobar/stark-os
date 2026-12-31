@@ -134,7 +134,7 @@ function Visor({ a, cerrar }: { a: Abierto; cerrar: () => void }) {
         lienzo.width = Math.floor(vista.width);
         lienzo.height = Math.floor(vista.height);
         lienzo.style.width = '100%';
-        lienzo.className = 'mb-3 rounded bg-white shadow';
+        lienzo.className = 'mb-4 rounded bg-white shadow';
         lienzo.setAttribute('aria-label', `Página ${n} de ${doc.numPages}`);
         lienzo.setAttribute('role', 'img');
         hoja.current?.appendChild(lienzo);
@@ -154,7 +154,7 @@ function Visor({ a, cerrar }: { a: Abierto; cerrar: () => void }) {
   return (
     <div role="dialog" aria-modal="true" aria-label={a.nombre} className="fixed inset-0 z-[60] flex flex-col bg-bg">
       <div className="flex items-center gap-2 border-b border-white/10 bg-surface px-2 pb-2 pt-[calc(var(--safe-top,env(safe-area-inset-top))+8px)]">
-        <button type="button" onClick={cerrar} className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 font-medium text-accent" aria-label="Volver">
+        <button type="button" onClick={cerrar} className="inline-flex min-h-11 items-center gap-1 rounded-full px-4 font-medium text-accent" aria-label="Volver">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M15 18l-6-6 6-6" />
           </svg>
@@ -167,13 +167,13 @@ function Visor({ a, cerrar }: { a: Abierto; cerrar: () => void }) {
         <button
           type="button"
           onClick={() => void compartirOGuardar(a.url, a.nombre).catch(() => undefined)}
-          className="inline-flex min-h-11 items-center rounded-full px-3 text-cuerpo text-accent"
+          className="inline-flex min-h-11 items-center rounded-full px-4 text-cuerpo text-accent"
           aria-label={`Compartir o guardar ${a.nombre}`}
         >
           Compartir
         </button>
       </div>
-      <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-3 pb-[calc(env(safe-area-inset-bottom)+16px)]">
+      <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-[calc(env(safe-area-inset-bottom)+16px)]">
         <div ref={hoja} className="mx-auto max-w-[900px]">
           {imagen ? <img src={imagen} alt={a.nombre} className="w-full rounded" /> : null}
         </div>

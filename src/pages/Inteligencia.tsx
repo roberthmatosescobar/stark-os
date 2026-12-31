@@ -43,15 +43,15 @@ export function Inteligencia() {
         <Link to="/aprender" className="text-cuerpo text-accent">
           ← Aprender
         </Link>
-        <p className="mt-3 flex items-center gap-2 text-nota font-semibold uppercase tracking-[0.24em] text-muted">
+        <p className="mt-4 flex items-center gap-2 text-nota font-semibold uppercase tracking-[0.24em] text-muted">
           <span className="h-4 w-1 rounded-full bg-accent" aria-hidden="true" />
           Inteligencia artificial
         </p>
-        <h1 className="mt-3 font-display text-cifra font-semibold leading-[1.05] tracking-tight">Panorama estratégico</h1>
-        <p className="mt-3 max-w-[30ch] text-sub leading-snug text-muted">Lo que importa de la IA para los negocios. Lo demás está en Radar y en CAENE.</p>
+        <h1 className="mt-4 font-display text-cifra font-semibold leading-[1.05] tracking-tight">Panorama estratégico</h1>
+        <p className="mt-4 max-w-[30ch] text-sub leading-snug text-muted">Lo que importa de la IA para los negocios. Lo demás está en Radar y en CAENE.</p>
       </section>
 
-      <nav aria-label="Categorías" className="mt-6 grid grid-cols-4 gap-2.5">
+      <nav aria-label="Categorías" className="mt-6 grid grid-cols-4 gap-2">
         {categorias.map(({ label, Icon, to }) => (
           <Link
             key={label}
@@ -64,9 +64,9 @@ export function Inteligencia() {
         ))}
       </nav>
 
-      <nav aria-label="Herramientas de inteligencia" className="mt-3 grid grid-cols-2 gap-2.5">
+      <nav aria-label="Herramientas de inteligencia" className="mt-4 grid grid-cols-2 gap-2">
         {herramientas.map(({ label, detalle, Icon, to }) => (
-          <Link key={label} to={to} className="flex min-h-[64px] items-center gap-3 rounded-2xl border border-white/10 bg-surface px-3 py-2.5 hover:border-accent/50">
+          <Link key={label} to={to} className="flex min-h-[64px] items-center gap-4 rounded-2xl border border-white/10 bg-surface px-4 py-2 hover:border-accent/50">
             <Icon className="shrink-0 text-accent" width={22} height={22} />
             <span className="min-w-0">
               <span className="block text-cuerpo font-medium leading-tight">{label}</span>
@@ -81,25 +81,25 @@ export function Inteligencia() {
       {estado === 'cargando' && <Cargando />}
       {estado === 'error' && <ErrorCarga mensaje={error} reintentar={reintentar} />}
       {estado === 'ok' && !edicion && (
-        <p className="rounded-2xl border border-white/10 bg-surface p-5 text-muted">Todavía no hay una edición publicada. Aparecerá aquí en cuanto salga la primera.</p>
+        <p className="rounded-2xl border border-white/10 bg-surface p-6 text-muted">Todavía no hay una edición publicada. Aparecerá aquí en cuanto salga la primera.</p>
       )}
       {estado === 'ok' && edicion && (
         <>
           <EstadoEdicion edicion={edicion} />
           <h2 className="sr-only">Portada</h2>
-          <div className="mt-4 space-y-3">
+          <div className="mt-4 space-y-4">
             {datos?.portada?.map((a, i) => <FlipCard key={a.id} articulo={a} grande={i === 0} imagenGrande />)}
           </div>
           <SectionTitle>Más destacadas</SectionTitle>
           {destacadas.personalizado && (
-            <p className="-mt-1 mb-3 text-nota text-muted">
+            <p className="-mt-1 mb-4 text-nota text-muted">
               Ordenadas según lo que más lees.{' '}
               <Link to="/perfil#intereses" className="text-accent underline-offset-2 hover:underline">
                 Ajustar
               </Link>
             </p>
           )}
-          <div className="space-y-3">
+          <div className="space-y-4">
             {destacadas.lista.map((a) => (
               <FlipCard key={a.id} articulo={a} />
             ))}

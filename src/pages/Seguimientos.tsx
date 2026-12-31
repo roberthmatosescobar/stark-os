@@ -88,14 +88,14 @@ export function Seguimientos() {
 
       {estado === 'cargando' && <p className="mt-4 text-muted">Cargando…</p>}
       {estado === 'error' && (
-        <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+        <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
           {mensaje}
         </p>
       )}
       {estado === 'sin_sesion' && (
-        <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+        <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
           <p>Tus seguimientos son privados: entra con tu passkey para verlos.</p>
-          <Link to="/perfil" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
+          <Link to="/perfil" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
             Ir a Perfil
           </Link>
         </div>
@@ -117,7 +117,7 @@ export function Seguimientos() {
               placeholder="Ej.: Ley de IA Perú"
               className="min-h-12 min-w-0 flex-1 rounded-2xl border border-white/15 bg-surface px-4 text-sub placeholder:text-muted/80 focus:border-accent focus:outline-none"
             />
-            <button type="submit" disabled={ocupado || termino.trim().length < 2} className="min-h-12 rounded-2xl bg-accent px-5 font-semibold text-bg disabled:opacity-50">
+            <button type="submit" disabled={ocupado || termino.trim().length < 2} className="min-h-12 rounded-2xl bg-accent px-6 font-semibold text-bg disabled:opacity-50">
               Seguir
             </button>
           </form>
@@ -126,9 +126,9 @@ export function Seguimientos() {
           </p>
 
           {datos.seguimientos.length === 0 ? (
-            <div className="mt-2 rounded-2xl border border-white/10 bg-surface p-5">
+            <div className="mt-2 rounded-2xl border border-white/10 bg-surface p-6">
               <p>Aún no sigues ningún tema. Algunas ideas:</p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-4 flex flex-wrap gap-2">
                 {SUGERENCIAS.map((s) => (
                   <button key={s} type="button" disabled={ocupado} onClick={() => void seguir(s)} className="min-h-11 rounded-full border border-accent/50 px-4 text-cuerpo text-accent">
                     + {s}
@@ -147,7 +147,7 @@ export function Seguimientos() {
                     disabled={ocupado}
                     onClick={() => void dejar(s)}
                     aria-label={`Dejar de seguir ${s.termino}`}
-                    className="ml-1 grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-white/10 hover:text-ink"
+                    className="ml-1 grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-white/10 hover:text-ink"
                   >
                     <span aria-hidden="true">✕</span>
                   </button>
@@ -164,11 +164,11 @@ export function Seguimientos() {
               {datos.coincidencias.length === 0 ? (
                 <p className="mt-2 text-muted">Todavía nada en los últimos 7 días. Te aviso por ntfy cuando aparezca algo en una edición.</p>
               ) : (
-                <div className="mt-3 space-y-3">
+                <div className="mt-4 space-y-4">
                   {datos.coincidencias.map((c) => (
                     <div key={c.articulo.id}>
-                      <p className="mb-1.5 text-nota text-muted">
-                        {c.nueva && <span className="mr-2 rounded-full bg-accent px-2 py-0.5 font-semibold text-bg">Nueva</span>}
+                      <p className="mb-2 text-nota text-muted">
+                        {c.nueva && <span className="mr-2 rounded-full bg-accent px-2 py-1 font-semibold text-bg">Nueva</span>}
                         Por: {c.terminos.join(', ')}
                       </p>
                       <FlipCard articulo={c.articulo} />

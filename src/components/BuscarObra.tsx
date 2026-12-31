@@ -63,7 +63,7 @@ export function BuscarObra({
       setEstado(mensaje(e));
     }
   };
-  const campo = `mt-1 w-full rounded-xl border px-3 py-2.5 text-cuerpo ${oscuro ? 'border-white/15 bg-black text-white' : 'border-black/20 bg-white text-black'}`;
+  const campo = `mt-1 w-full rounded-xl border px-4 py-2 text-cuerpo ${oscuro ? 'border-white/15 bg-black text-white' : 'border-black/20 bg-white text-black'}`;
   return (
     <div className="fixed inset-0 z-[60] flex items-end bg-black/50" onClick={cerrar}>
       <div
@@ -87,7 +87,7 @@ export function BuscarObra({
           Autor (opcional)
           <input className={campo} value={autor} onChange={(e) => setAutor(e.target.value)} />
         </label>
-        <button type="button" className="mt-3 min-h-11 rounded-full border border-current/30 px-4 text-cuerpo" disabled={q.trim().length < 2} onClick={() => void buscar()}>
+        <button type="button" className="mt-4 min-h-11 rounded-full border border-current/30 px-4 text-cuerpo" disabled={q.trim().length < 2} onClick={() => void buscar()}>
           Buscar en Open Library
         </button>
         {estado && (
@@ -96,10 +96,10 @@ export function BuscarObra({
           </p>
         )}
         {res && res.length > 0 && (
-          <ul className="mt-3 space-y-2" aria-label="Resultados de Open Library">
+          <ul className="mt-4 space-y-2" aria-label="Resultados de Open Library">
             {res.map((o) => (
               <li key={o.olid}>
-                <button type="button" className="w-full rounded-xl border border-current/20 p-3 text-left" onClick={() => void guardar(o)}>
+                <button type="button" className="w-full rounded-xl border border-current/20 p-4 text-left" onClick={() => void guardar(o)}>
                   <span className="block font-semibold">{o.titulo}</span>
                   <span className="block text-cuerpo opacity-80">{[o.autor, o.anio, o.editorial].filter(Boolean).join(' · ')}</span>
                 </button>
@@ -109,7 +109,7 @@ export function BuscarObra({
         )}
         <button
           type="button"
-          className="mt-3 min-h-11 rounded-full border border-current/30 px-4 text-cuerpo opacity-80"
+          className="mt-4 min-h-11 rounded-full border border-current/30 px-4 text-cuerpo opacity-80"
           disabled={q.trim().length < 2}
           onClick={() => void guardar(null)}
         >

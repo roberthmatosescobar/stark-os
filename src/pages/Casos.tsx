@@ -58,7 +58,7 @@ const chip = 'min-h-11 shrink-0 rounded-full border px-4 text-cuerpo font-semibo
 function TarjetaCaso({ c }: { c: Caso }) {
   const [aviso, setAviso] = useState('');
   return (
-    <article aria-labelledby={`caso-${c.id}`} className="rounded-2xl border border-white/10 bg-surface p-5">
+    <article aria-labelledby={`caso-${c.id}`} className="rounded-2xl border border-white/10 bg-surface p-6">
       <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
         {SECTORES[c.sector] ?? SECTORES.otros} · {USOS[c.uso] ?? USOS.otros}
       </p>
@@ -69,23 +69,23 @@ function TarjetaCaso({ c }: { c: Caso }) {
       <h3 id={`caso-${c.id}`} className="mt-2 font-display text-sub font-semibold leading-snug">
         {c.titulo}
       </h3>
-      {c.resultado !== c.titulo && <blockquote className="mt-2 border-l-2 border-accent/50 pl-3 text-cuerpo text-ink/90">«{c.resultado}»</blockquote>}
+      {c.resultado !== c.titulo && <blockquote className="mt-2 border-l-2 border-accent/50 pl-4 text-cuerpo text-ink/90">«{c.resultado}»</blockquote>}
       <p className="mt-2 text-cuerpo text-muted">
         {c.medio} · <time dateTime={c.publicado ?? undefined}>{haceCuanto(c.publicado)}</time> · {c.region === 'PE' ? 'Perú' : c.region === 'LATAM' ? 'Latinoamérica' : 'Mundo'}
       </p>
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2">
         <a
           href={c.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-3 text-cuerpo font-semibold text-bg"
+          className="inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg"
         >
           Fuente<span className="sr-only"> en {c.medio} (se abre en otra pestaña)</span>
         </a>
         <button
           type="button"
           onClick={async () => setAviso(await guardarComoIdea('caso', c.id))}
-          className="min-h-11 rounded-full border border-white/20 px-3 text-cuerpo font-semibold hover:border-accent/60"
+          className="min-h-11 rounded-full border border-white/20 px-4 text-cuerpo font-semibold hover:border-accent/60"
         >
           Guardar como idea
         </button>
@@ -129,7 +129,7 @@ export function Casos() {
         </p>
       </header>
 
-      <div role="group" aria-label="Región" className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
+      <div role="group" aria-label="Región" className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {REGIONES.map((r) => (
           <button
             key={r.id}
@@ -143,12 +143,12 @@ export function Casos() {
           </button>
         ))}
       </div>
-      <label className="mt-3 block text-cuerpo text-muted">
+      <label className="mt-4 block text-cuerpo text-muted">
         Sector
         <select
           value={sector}
           onChange={(e) => setSector(e.target.value)}
-          className="mt-1 block min-h-11 w-full rounded-xl border border-white/15 bg-surface px-3 text-cuerpo text-ink"
+          className="mt-1 block min-h-11 w-full rounded-xl border border-white/15 bg-surface px-4 text-cuerpo text-ink"
         >
           <option value="">Todos los sectores</option>
           {Object.entries(SECTORES).map(([id, nombre]) => (
@@ -161,19 +161,19 @@ export function Casos() {
 
       {estado === 'cargando' && <p className="mt-4 text-muted">Cargando…</p>}
       {estado === 'error' && (
-        <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+        <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
           No se pudo cargar el radar de casos.
         </p>
       )}
       {estado === 'ok' && datos && datos.casos.length === 0 && (
-        <p className="mt-4 rounded-2xl border border-white/10 bg-surface p-5 text-cuerpo text-muted">
+        <p className="mt-4 rounded-2xl border border-white/10 bg-surface p-6 text-cuerpo text-muted">
           Aún no hay casos con cifra verificada {region || sector ? 'con este filtro' : ''}. Cada edición revisa las fuentes y suma los que encuentra.
         </p>
       )}
       {estado === 'ok' && datos && datos.casos.length > 0 && (
         <section aria-labelledby="lista-casos">
           <h2 id="lista-casos" className="sr-only">Casos</h2>
-          <ul className="mt-4 space-y-3">
+          <ul className="mt-4 space-y-4">
           {datos.casos.map((c) => (
             <li key={c.id}>
               <TarjetaCaso c={c} />

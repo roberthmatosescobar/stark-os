@@ -7,7 +7,7 @@ import { armarPrompt, traspasar } from '../lib/traspaso';
 import { DESTINOS, ESTADOS, type DestinoIdea, type Idea } from '../lib/ideas';
 
 const boton = 'min-h-11 rounded-full border border-white/20 px-4 text-cuerpo font-semibold hover:border-accent/60 disabled:opacity-45';
-const campo = 'mt-1 block w-full rounded-xl border border-white/15 bg-bg px-3 py-2 text-cuerpo text-ink';
+const campo = 'mt-1 block w-full rounded-xl border border-white/15 bg-bg px-4 py-2 text-cuerpo text-ink';
 
 function promptLinkedIn(i: Idea): string {
   return armarPrompt({
@@ -48,7 +48,7 @@ function TarjetaIdea({ idea, actualizar }: { idea: Idea; actualizar: (ideas: Ide
 
   const terminada = idea.estado === 'publicada' || idea.estado === 'usada';
   return (
-    <article aria-labelledby={`idea-${idea.id}`} className="rounded-2xl border border-white/10 bg-surface p-5">
+    <article aria-labelledby={`idea-${idea.id}`} className="rounded-2xl border border-white/10 bg-surface p-6">
       <div className="flex flex-wrap items-center gap-2 text-nota font-semibold uppercase tracking-[0.12em]">
         <span className="text-accent">{DESTINOS.find((d) => d.id === idea.destino)?.nombre}</span>
         <span aria-hidden="true" className="text-muted">
@@ -77,7 +77,7 @@ function TarjetaIdea({ idea, actualizar }: { idea: Idea; actualizar: (ideas: Ide
         </select>
       </label>
 
-      <label className="mt-3 block text-cuerpo text-muted">
+      <label className="mt-4 block text-cuerpo text-muted">
         Tu comentario: qué piensas, a quién le sirve, qué evidencia lo apoya o lo contradice
         <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={3} maxLength={2000} className={campo} />
       </label>
@@ -88,7 +88,7 @@ function TarjetaIdea({ idea, actualizar }: { idea: Idea; actualizar: (ideas: Ide
       )}
 
       {idea.destino === 'linkedin' && (
-        <section aria-label="Borrador para LinkedIn" className="mt-4 border-t border-white/10 pt-3">
+        <section aria-label="Borrador para LinkedIn" className="mt-4 border-t border-white/10 pt-4">
           {borrador ? (
             <>
               <label className="block text-cuerpo text-muted">
@@ -134,7 +134,7 @@ function TarjetaIdea({ idea, actualizar }: { idea: Idea; actualizar: (ideas: Ide
         </section>
       )}
 
-      <section aria-label="Estado" className="mt-4 border-t border-white/10 pt-3">
+      <section aria-label="Estado" className="mt-4 border-t border-white/10 pt-4">
         <label className="block text-cuerpo text-muted">
           {idea.destino === 'linkedin' ? 'Enlace del post publicado (evidencia para tu scorecard)' : 'Dónde la usaste (enlace opcional)'}
           <input type="url" inputMode="url" value={enlace} onChange={(e) => setEnlace(e.target.value)} placeholder="https://" className={`${campo} min-h-11`} />
@@ -225,14 +225,14 @@ export function Ideas() {
 
       {estado === 'cargando' && <p className="mt-4 text-muted">Cargando…</p>}
       {estado === 'error' && (
-        <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+        <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
           No se pudieron cargar tus ideas.
         </p>
       )}
       {estado === 'sin_sesion' && (
-        <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+        <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
           <p>Tus ideas son privadas: entra con tu passkey para verlas.</p>
-          <Link to="/perfil" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
+          <Link to="/perfil" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
             Ir a Perfil
           </Link>
         </div>
@@ -244,7 +244,7 @@ export function Ideas() {
             {ideas.length} {ideas.length === 1 ? 'idea' : 'ideas'} · {publicadas} {publicadas === 1 ? 'post publicado' : 'posts publicados'}
           </p>
 
-          <form onSubmit={crear} className="mt-3 rounded-2xl border border-white/10 bg-surface p-4">
+          <form onSubmit={crear} className="mt-4 rounded-2xl border border-white/10 bg-surface p-4">
             <label className="block text-cuerpo text-muted">
               Nueva idea desde cero
               <input
@@ -264,7 +264,7 @@ export function Ideas() {
                 id="destino-nueva"
                 value={destino}
                 onChange={(e) => setDestino(e.target.value as DestinoIdea)}
-                className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/15 bg-bg px-3 text-cuerpo"
+                className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/15 bg-bg px-4 text-cuerpo"
               >
                 {DESTINOS.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -299,7 +299,7 @@ export function Ideas() {
           </div>
 
           {visibles.length === 0 ? (
-            <p className="mt-4 rounded-2xl border border-white/10 bg-surface p-5 text-cuerpo text-muted">
+            <p className="mt-4 rounded-2xl border border-white/10 bg-surface p-6 text-cuerpo text-muted">
               Todavía no hay ideas aquí. Toca «Idea» en el reverso de cualquier nota o «Guardar como idea» en un{' '}
               <Link to="/explorar/casos" className="text-accent underline">
                 caso real
@@ -307,7 +307,7 @@ export function Ideas() {
               .
             </p>
           ) : (
-            <ul className="mt-4 space-y-3">
+            <ul className="mt-4 space-y-4">
               {visibles.map((i) => (
                 <li key={i.id}>
                   <TarjetaIdea idea={i} actualizar={setIdeas} />

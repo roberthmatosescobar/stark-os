@@ -73,7 +73,7 @@ function Brujula({ b }: { b: NonNullable<RevisionSemanal["brujula"]> }) {
           ))}
         </ul>
       )}
-      <table className="mt-3 w-full text-cuerpo">
+      <table className="mt-4 w-full text-cuerpo">
         <caption className="sr-only">Minutos y acciones por frente</caption>
         <thead className="sr-only">
           <tr>
@@ -85,10 +85,10 @@ function Brujula({ b }: { b: NonNullable<RevisionSemanal["brujula"]> }) {
         <tbody>
           {b.frentes.map((f) => (
             <tr key={f.id}>
-              <th scope="row" className="w-[42%] py-1.5 pr-2 text-left font-normal">
+              <th scope="row" className="w-[42%] py-2 pr-2 text-left font-normal">
                 {NOMBRE_FRENTE[f.id] ?? f.id}
               </th>
-              <td className="py-1.5">
+              <td className="py-2">
                 <div className="flex items-center gap-2">
                   <div className="h-2.5 flex-1 rounded-full bg-white/5">
                     <div className="h-full rounded-full bg-accent" style={{ width: `${(f.minutos / max) * 100}%`, minWidth: f.minutos ? 4 : 0 }} />
@@ -96,7 +96,7 @@ function Brujula({ b }: { b: NonNullable<RevisionSemanal["brujula"]> }) {
                   <span className="w-16 text-right tabular-nums text-muted">{f.minutos ? horas(f.minutos) : "—"}</span>
                 </div>
               </td>
-              <td className="w-20 py-1.5 text-right tabular-nums text-muted">
+              <td className="w-20 py-2 text-right tabular-nums text-muted">
                 {f.acciones ? `${f.acciones} acc.` : ""}
               </td>
             </tr>
@@ -205,7 +205,7 @@ export function Revision() {
         <p className="mt-2 text-cuerpo text-muted">
           Solo lo que STARK OS registró. Lo que no se midió no aparece.
         </p>
-        <div className="mt-3 flex gap-2">
+        <div className="mt-4 flex gap-2">
           <button
             type="button"
             onClick={() => ir(-7)}
@@ -270,7 +270,7 @@ export function Revision() {
             {equipo.length ? (
               <ul className="mt-2 divide-y divide-white/5 text-cuerpo">
                 {equipo.map(([n, x]) => (
-                  <li key={n} className="flex justify-between py-1.5">
+                  <li key={n} className="flex justify-between py-2">
                     <span>{n}</span>
                     <span className="text-muted">
                       {[
@@ -329,7 +329,7 @@ export function Revision() {
           </Bloque>
 
           <Bloque titulo="Academias · tiempo real">
-            <div className="grid grid-cols-3 gap-x-3">
+            <div className="grid grid-cols-3 gap-x-4">
               <Cifra
                 etiqueta="Executive"
                 valor={horas(r.estudio.executive)}
@@ -355,7 +355,7 @@ export function Revision() {
           </Bloque>
 
           <Bloque titulo="Productividad">
-            <div className="grid grid-cols-3 gap-x-3">
+            <div className="grid grid-cols-3 gap-x-4">
               <Cifra
                 etiqueta="Pendientes hechos"
                 valor={String(r.productividad.arc_completados)}

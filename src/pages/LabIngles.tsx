@@ -18,7 +18,7 @@ import { CADA_DIAS_MUESTRA, MUESTRA_HABLA, MUESTRA_LECTURA } from '../components
 import { SONIDOS } from '../../worker/ingles-voz';
 import type { Actividad } from '../../worker/ingles-leccion';
 
-const caja = 'mt-3 rounded-2xl border border-white/10 bg-card/70 p-4';
+const caja = 'mt-4 rounded-2xl border border-white/10 bg-card/70 p-4';
 const etiqueta = 'text-nota font-semibold uppercase tracking-[0.12em] text-muted';
 const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-cuerpo';
 const LIBRE = 'LIBRE';
@@ -155,7 +155,7 @@ export function LabIngles() {
         {!actual && <p className="mt-1 text-cuerpo text-muted">Elige un ejercicio. El audio se queda en este iPhone; al servidor va solo el texto y tus cifras.</p>}
       </header>
       {estado === 'sin_sesion' && (
-        <p className="mt-3 rounded-2xl border border-white/10 bg-surface p-4 text-cuerpo">
+        <p className="mt-4 rounded-2xl border border-white/10 bg-surface p-4 text-cuerpo">
           Inicia sesión para guardar tus tomas.{' '}
           <Link to="/perfil" className="text-accent underline">
             Entrar con tu passkey
@@ -168,7 +168,7 @@ export function LabIngles() {
           <ul className="mt-2 grid gap-2" aria-label="Ejercicios">
             {EJERCICIOS.map((e) => (
               <li key={e.id}>
-                <button type="button" onClick={() => setEj(e.id)} className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-white/10 bg-card/70 px-4 py-3 text-left">
+                <button type="button" onClick={() => setEj(e.id)} className="flex min-h-16 w-full items-center gap-4 rounded-2xl border border-white/10 bg-card/70 px-4 py-4 text-left">
                   <span aria-hidden="true" className="text-titulo">{e.icono}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-cuerpo font-semibold">{e.titulo}</span>
@@ -187,7 +187,7 @@ export function LabIngles() {
         <details open={!tomas?.length} className="mt-2 rounded-2xl border border-accent/30 bg-accent/5 p-4" data-testid="lab-explicacion">
           <summary className="cursor-pointer text-cuerpo font-semibold">En qué consiste y qué hacer</summary>
           <p className="mt-2 text-cuerpo">{actual.consiste}</p>
-          <ol className="mt-2 list-decimal space-y-1 pl-5 text-cuerpo">
+          <ol className="mt-2 list-decimal space-y-1 pl-6 text-cuerpo">
             {actual.pasos.map((p) => (
               <li key={p}>{p}</li>
             ))}
@@ -213,7 +213,7 @@ function AjusteSubtitulos() {
   const disponible = typeof window !== 'undefined' && subtitulosDisponibles();
   return (
     <section aria-label="Subtítulos en vivo" className={caja}>
-      <label className="flex items-start gap-3">
+      <label className="flex items-start gap-4">
         <input
           type="checkbox"
           checked={on}
@@ -305,7 +305,7 @@ function Conversacion({ nivel, onToma }: { nivel: string; onToma: (t: TomaGuarda
           <ul className="mt-2 space-y-2">
             {escenarios.map((e) => (
               <li key={e.id}>
-                <button type="button" disabled={ocupado} onClick={() => empezar(e)} className="w-full rounded-xl border border-white/10 p-3 text-left disabled:opacity-60">
+                <button type="button" disabled={ocupado} onClick={() => empezar(e)} className="w-full rounded-xl border border-white/10 p-4 text-left disabled:opacity-60">
                   <span className="block text-cuerpo font-semibold">{e.titulo}</span>
                   <span className="block text-nota text-muted">Objetivo: {e.objetivo}</span>
                 </button>
@@ -349,11 +349,11 @@ function Conversacion({ nivel, onToma }: { nivel: string; onToma: (t: TomaGuarda
         {activa.escenario.titulo} · turno {turnos}/{maxTurnos}
       </p>
       <p className="mt-1 text-nota text-muted">Objetivo: {activa.escenario.objetivo}</p>
-      <ol className="mt-3 space-y-2" data-testid="conversacion-mensajes">
+      <ol className="mt-4 space-y-2" data-testid="conversacion-mensajes">
         {activa.mensajes.map((m, i) => (
           <li key={i} className={`flex items-start gap-2 ${m.rol === 'yo' ? 'flex-row-reverse' : ''}`}>
             {m.rol === 'jarvis' && <EscucharMini id={`conv-${activa.id}-${i}`} texto={m.texto} />}
-            <p className={`max-w-[85%] rounded-2xl px-3 py-2 text-cuerpo ${m.rol === 'yo' ? 'bg-accent/15' : 'bg-surface'}`}>
+            <p className={`max-w-[85%] rounded-2xl px-4 py-2 text-cuerpo ${m.rol === 'yo' ? 'bg-accent/15' : 'bg-surface'}`}>
               {m.rol === 'jarvis' ? <PalabrasTocables texto={m.texto} /> : <span lang="en">{m.texto}</span>}
             </p>
           </li>
@@ -363,7 +363,7 @@ function Conversacion({ nivel, onToma }: { nivel: string; onToma: (t: TomaGuarda
       {cierre ? (
         <>
           <Devolucion c={cierre} />
-          <button type="button" onClick={() => (setActiva(null), setCierre(null))} className={`${boton} mt-3 w-full`}>
+          <button type="button" onClick={() => (setActiva(null), setCierre(null))} className={`${boton} mt-4 w-full`}>
             Otra conversación
           </button>
         </>
@@ -373,7 +373,7 @@ function Conversacion({ nivel, onToma }: { nivel: string; onToma: (t: TomaGuarda
             <>
               <GrabadoraIngles leccionId={LIBRE} actividadId="conversacion" tipo="libre" limiteMs={60_000} etiqueta="Grabar mi respuesta" guardarTexto="Enviar a JARVIS" onGuardada={(t) => (onToma(t), t.texto ? void enviar(t.texto) : setAviso('No hubo transcripción: escribe tu respuesta abajo.'))} />
               <form className="mt-2 flex gap-2" onSubmit={(e) => (e.preventDefault(), void enviar(escrito))}>
-                <input value={escrito} onChange={(e) => setEscrito(e.target.value)} maxLength={500} lang="en" placeholder="…o escríbela" aria-label="Respuesta escrita" className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/15 bg-surface px-3 text-cuerpo" />
+                <input value={escrito} onChange={(e) => setEscrito(e.target.value)} maxLength={500} lang="en" placeholder="…o escríbela" aria-label="Respuesta escrita" className="min-h-11 min-w-0 flex-1 rounded-xl border border-white/15 bg-surface px-4 text-cuerpo" />
                 <button type="submit" disabled={ocupado || !escrito.trim()} className={`${boton} disabled:opacity-50`}>
                   Enviar
                 </button>
@@ -382,7 +382,7 @@ function Conversacion({ nivel, onToma }: { nivel: string; onToma: (t: TomaGuarda
           )}
           {ocupado && <p role="status" className="mt-2 text-cuerpo text-muted">JARVIS está pensando…</p>}
           {aviso && <p role="alert" className="mt-2 text-cuerpo text-amber-200">{aviso}</p>}
-          <button type="button" disabled={ocupado || turnos === 0} onClick={terminar} className="mt-3 min-h-12 w-full rounded-full bg-accent font-semibold text-bg disabled:opacity-50">
+          <button type="button" disabled={ocupado || turnos === 0} onClick={terminar} className="mt-4 min-h-12 w-full rounded-full bg-accent font-semibold text-bg disabled:opacity-50">
             Terminar y ver devolución
           </button>
         </>
@@ -393,12 +393,12 @@ function Conversacion({ nivel, onToma }: { nivel: string; onToma: (t: TomaGuarda
 
 function Devolucion({ c }: { c: CierreConversacion }) {
   return (
-    <div className="mt-3 space-y-2 rounded-xl bg-surface/70 p-3 text-cuerpo" data-testid="conversacion-cierre">
+    <div className="mt-4 space-y-2 rounded-xl bg-surface/70 p-4 text-cuerpo" data-testid="conversacion-cierre">
       <p>
         <span className="font-semibold">{c.objetivo_cumplido ? '✓ Cumpliste el objetivo.' : 'Objetivo aún no cumplido.'}</span> {c.bien}
       </p>
       {c.errores.length > 0 && (
-        <ul className="space-y-1.5">
+        <ul className="space-y-2">
           {c.errores.map((e, i) => (
             <li key={i}>
               <span className="text-red-300 line-through" lang="en">{e.dijiste}</span> → <span className="text-emerald-300" lang="en-GB">{e.mejor}</span>
@@ -437,20 +437,20 @@ function Libre({ onToma }: { onToma: (t: TomaGuardada) => void }) {
   const libre = { id: 'libre', consigna: 'Práctica libre', objetivo: '' } as Actividad;
   return (
     <section aria-label="Práctica libre" className={caja}>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {TEMAS.map((t) => (
-          <button key={t.en} type="button" aria-pressed={tema === t.en} onClick={() => setTema(t.en)} className={`min-h-9 rounded-full border px-3 text-nota ${tema === t.en ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+          <button key={t.en} type="button" aria-pressed={tema === t.en} onClick={() => setTema(t.en)} className={`min-h-9 rounded-full border px-4 text-nota ${tema === t.en ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
             {t.es}
           </button>
         ))}
       </div>
-      <label className="mt-3 block">
+      <label className="mt-4 block">
         <span className="text-nota text-muted">Tema (puedes escribir el tuyo)</span>
-        <input value={tema} onChange={(e) => setTema(e.target.value)} maxLength={200} lang="en" className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-surface px-3 text-cuerpo" />
+        <input value={tema} onChange={(e) => setTema(e.target.value)} maxLength={200} lang="en" className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-surface px-4 text-cuerpo" />
       </label>
       <GrabadoraIngles leccionId={LIBRE} actividadId="libre" tipo="libre" limiteMs={120_000} etiqueta="Grabar (hasta 2 min)" onGuardada={(t) => (setUltima(t), onToma(t))} />
       {ultima && (
-        <div className="mt-3 text-cuerpo">
+        <div className="mt-4 text-cuerpo">
           {ultima.texto !== null && <p lang="en">«{ultima.texto}»</p>}
           <p className="text-nota text-muted">
             {Math.round(ultima.duracion_ms / 1000)} s · {ultima.pausas} pausas
@@ -479,23 +479,23 @@ function TomaLarga({ onToma }: { onToma: (t: TomaGuardada) => void }) {
   const a = { id: 'larga', consigna: t.en, objetivo: '' } as Actividad;
   return (
     <section aria-label="Toma larga" className={caja}>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {TEMAS_LARGOS.map((x, k) => (
-          <button key={x.en} type="button" aria-pressed={i === k} onClick={() => (setI(k), setUltima(null))} className={`min-h-9 rounded-full border px-3 text-nota ${i === k ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+          <button key={x.en} type="button" aria-pressed={i === k} onClick={() => (setI(k), setUltima(null))} className={`min-h-9 rounded-full border px-4 text-nota ${i === k ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
             {x.es}
           </button>
         ))}
       </div>
-      <p className="mt-3 text-sub font-medium" lang="en-GB">{t.en}</p>
+      <p className="mt-4 text-sub font-medium" lang="en-GB">{t.en}</p>
       <p className={`${etiqueta} mt-2`}>Estructura sugerida (un bloque por minuto, más o menos)</p>
-      <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-cuerpo" lang="en-GB">
+      <ol className="mt-1 list-decimal space-y-1 pl-6 text-cuerpo" lang="en-GB">
         {t.estructura.map((e) => (
           <li key={e}>{e}</li>
         ))}
       </ol>
       <GrabadoraIngles key={t.en} leccionId={LIBRE} actividadId="larga" tipo="larga" limiteMs={300_000} etiqueta="Grabar (3 a 5 min)" onGuardada={(x) => (setUltima(x), onToma(x))} />
       {ultima && (
-        <div className="mt-3 text-cuerpo">
+        <div className="mt-4 text-cuerpo">
           <p className="text-nota text-muted">
             {Math.floor(ultima.duracion_ms / 60_000)} min {Math.round((ultima.duracion_ms % 60_000) / 1000)} s · {ultima.palabras ?? '—'} palabras
             {ultima.duracion_ms < 180_000 && ' · intenta llegar a 3 minutos la próxima vez'}
@@ -540,7 +540,7 @@ function Muestra({ onToma }: { onToma: (t: TomaGuardada, actividad: 'muestra-lec
         )}
       </section>
       {hechas['muestra-lectura'] && hechas['muestra-habla'] && (
-        <Link to={`${BASE_INGLES}?tab=progreso`} className="mt-3 flex min-h-12 items-center justify-center rounded-full bg-accent font-semibold text-bg">
+        <Link to={`${BASE_INGLES}?tab=progreso`} className="mt-4 flex min-h-12 items-center justify-center rounded-full bg-accent font-semibold text-bg">
           Ver tu evolución
         </Link>
       )}
@@ -555,7 +555,7 @@ function ShadowingLibre({ onToma }: { onToma: (t: TomaGuardada, frase: string) =
   const f = frase.trim();
   return (
     <section aria-label="Shadowing con revisión" className={caja}>
-      <textarea value={frase} onChange={(e) => setFrase(e.target.value)} maxLength={600} rows={3} lang="en" aria-label="Frase en inglés" placeholder="Paste an English sentence…" className="w-full rounded-xl border border-white/15 bg-surface px-3 py-2 text-cuerpo" />
+      <textarea value={frase} onChange={(e) => setFrase(e.target.value)} maxLength={600} rows={3} lang="en" aria-label="Frase en inglés" placeholder="Paste an English sentence…" className="w-full rounded-xl border border-white/15 bg-surface px-4 py-2 text-cuerpo" />
       {f && (
         <>
           <Escuchar id="lab-frase" texto={f} />
@@ -587,16 +587,16 @@ function Sonidos({ onToma }: { onToma: (t: TomaGuardada) => void }) {
 
   return (
     <section aria-label="Sonidos difíciles" className={caja}>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {SONIDOS.map((x) => (
-          <button key={x.id} type="button" aria-pressed={gid === x.id} onClick={() => (cambiar(x.id, 0), setPuntos({ ok: 0, n: 0 }))} className={`min-h-9 rounded-full border px-3 text-nota ${gid === x.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
+          <button key={x.id} type="button" aria-pressed={gid === x.id} onClick={() => (cambiar(x.id, 0), setPuntos({ ok: 0, n: 0 }))} className={`min-h-9 rounded-full border px-4 text-nota ${gid === x.id ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
             {x.titulo}
           </button>
         ))}
       </div>
-      <p className="mt-3 text-cuerpo">{g.explicacion}</p>
+      <p className="mt-4 text-cuerpo">{g.explicacion}</p>
 
-      <div className="mt-3 rounded-xl border border-white/10 p-3">
+      <div className="mt-4 rounded-xl border border-white/10 p-4">
         <p className="text-nota text-muted">
           Par {par + 1} de {g.pares.length}
         </p>
@@ -646,7 +646,7 @@ function Sonidos({ onToma }: { onToma: (t: TomaGuardada) => void }) {
         <GrabadoraIngles key={`${g.id}-${par}`} leccionId={LIBRE} actividadId={`sonidos-${g.id}`} itemId={String(par)} tipo="sonidos" esperado={`${p.a} ${p.b}`} limiteMs={10_000} etiqueta="Grabar el par" onGuardada={(t) => (setUltima(t), onToma(t))} />
         {ultima?.texto != null && <Diferencias esperado={`${p.a} ${p.b}`} dicho={ultima.texto} />}
 
-        <div className="mt-3 flex justify-between">
+        <div className="mt-4 flex justify-between">
           <button type="button" disabled={par === 0} onClick={() => cambiar(gid, par - 1)} className={`${boton} disabled:opacity-40`}>
             ← Anterior
           </button>
@@ -676,7 +676,7 @@ function Lectura({ lecciones, onToma }: { lecciones: Leccion[]; onToma: (t: Toma
     <section aria-label="Lectura en voz alta" className={caja}>
       <label className="block">
         <span className="text-nota text-muted">Texto</span>
-        <select value={elegido} onChange={(e) => (setElegido(e.target.value), setUltima(null))} className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-surface px-3 text-cuerpo">
+        <select value={elegido} onChange={(e) => (setElegido(e.target.value), setUltima(null))} className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-surface px-4 text-cuerpo">
           <option value="">Elige un texto…</option>
           {textos.map((x) => (
             <option key={x.id} value={x.id}>
@@ -687,12 +687,12 @@ function Lectura({ lecciones, onToma }: { lecciones: Leccion[]; onToma: (t: Toma
         </select>
       </label>
       {elegido === 'propio' && (
-        <textarea value={propio} onChange={(e) => setPropio(e.target.value)} maxLength={1200} rows={5} lang="en" aria-label="Texto para leer" placeholder="Paste an English text…" className="mt-2 w-full rounded-xl border border-white/15 bg-surface px-3 py-2 text-cuerpo" />
+        <textarea value={propio} onChange={(e) => setPropio(e.target.value)} maxLength={1200} rows={5} lang="en" aria-label="Texto para leer" placeholder="Paste an English text…" className="mt-2 w-full rounded-xl border border-white/15 bg-surface px-4 py-2 text-cuerpo" />
       )}
       {texto && (
         <>
           {elegido !== 'propio' && (
-            <p className="mt-3 text-sub leading-relaxed">
+            <p className="mt-4 text-sub leading-relaxed">
               <PalabrasTocables texto={texto} />
             </p>
           )}
@@ -749,7 +749,7 @@ function Historial({ tomas, cargando }: { tomas: TomaLab[] | null; cargando: boo
       {!tomas?.length && <p className="text-cuerpo text-muted">{cargando ? 'Cargando…' : 'Aún no hay tomas.'}</p>}
       <ul className="divide-y divide-white/5">
         {tomas?.map((t) => (
-          <li key={t.id} className="py-3">
+          <li key={t.id} className="py-4">
             <p className="text-nota text-muted">
               {fechaHora(t.creado)} · {t.leccion_id === LIBRE ? (NOMBRE_TIPO_TOMA[t.tipo ?? ''] ?? (t.actividad_id === 'conversacion' ? 'Conversación' : 'Práctica libre')) : `${t.leccion_id} · ${t.actividad_id}`} · {Math.round(t.duracion_ms / 1000)} s · {t.pausas} pausas
               {t.reconocido != null && ` · ${t.reconocido}% reconocido`}

@@ -52,7 +52,7 @@ export function Escalera() {
         <p className="mt-2 text-nota text-muted">Nada se guarda ni se envía: al salir de esta pantalla las respuestas se borran.</p>
       </header>
       {estado === 'sin_sesion' && (
-        <p className="mt-5 text-cuerpo text-muted">
+        <p className="mt-6 text-cuerpo text-muted">
           La Escalera es privada.{' '}
           <Link to="/perfil" className="text-accent">
             Entra con tu passkey
@@ -60,14 +60,14 @@ export function Escalera() {
           .
         </p>
       )}
-      {estado === 'sin_contenido' && <p className="mt-5 text-cuerpo text-muted">El contenido de la Escalera todavía no está cargado en tu base privada.</p>}
-      {estado === 'error' && <p className="mt-5 text-cuerpo text-muted">No se pudo cargar la Escalera.</p>}
+      {estado === 'sin_contenido' && <p className="mt-6 text-cuerpo text-muted">El contenido de la Escalera todavía no está cargado en tu base privada.</p>}
+      {estado === 'error' && <p className="mt-6 text-cuerpo text-muted">No se pudo cargar la Escalera.</p>}
       {c && (
         <>
-          <p className="mt-3 inline-block rounded-full border border-white/15 px-3 py-1 text-nota text-muted">Versión {c.version} · por validar con el Índice</p>
+          <p className="mt-4 inline-block rounded-full border border-white/15 px-4 py-1 text-nota text-muted">Versión {c.version} · por validar con el Índice</p>
           <label className="mt-4 block text-cuerpo">
             Empresa que diagnosticas (opcional, no se guarda)
-            <input value={empresa} onChange={(e) => setEmpresa(e.target.value)} maxLength={80} className="mt-1 w-full rounded-xl border border-white/15 bg-bg px-3 py-2 text-cuerpo" />
+            <input value={empresa} onChange={(e) => setEmpresa(e.target.value)} maxLength={80} className="mt-1 w-full rounded-xl border border-white/15 bg-bg px-4 py-2 text-cuerpo" />
           </label>
           {grupos.map((g) => (
             <section key={g.eje} aria-label={g.titulo} className={caja}>
@@ -75,7 +75,7 @@ export function Escalera() {
               {c.preguntas
                 .filter((q) => q.eje === g.eje)
                 .map((q) => (
-                  <fieldset key={q.id} className="mt-3">
+                  <fieldset key={q.id} className="mt-4">
                     <legend className="text-cuerpo">{q.texto}</legend>
                     <div className="mt-2 flex gap-2">
                       {OPCIONES.map((o) => (
@@ -108,16 +108,16 @@ export function Escalera() {
                     Para llegar al peldaño {d.peldano + 1}: {c.peldanos[d.peldano].paso}
                   </p>
                 )}
-                <ul className="mt-3 space-y-1 text-cuerpo">
+                <ul className="mt-4 space-y-1 text-cuerpo">
                   {d.barandas.map((b) => (
                     <li key={b.id}>
                       <span aria-hidden="true">{BARANDA[b.estado].icono}</span> Baranda {b.id} · {c.barandas.find((x) => x.id === b.id)?.nombre}: {BARANDA[b.estado].texto}
                     </li>
                   ))}
                 </ul>
-                {d.alerta && <p className="mt-3 rounded-xl border border-amber-300/40 px-3 py-2 text-cuerpo text-amber-200">⚠ {d.alerta}</p>}
+                {d.alerta && <p className="mt-4 rounded-xl border border-amber-300/40 px-4 py-2 text-cuerpo text-amber-200">⚠ {d.alerta}</p>}
                 <h3 className="mt-4 text-cuerpo font-semibold">Próximos 3 pasos</h3>
-                <ol className="mt-1 list-decimal space-y-1 pl-5 text-cuerpo">
+                <ol className="mt-1 list-decimal space-y-1 pl-6 text-cuerpo">
                   {d.pasos.map((p) => (
                     <li key={p}>{p}</li>
                   ))}

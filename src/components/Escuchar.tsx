@@ -128,7 +128,7 @@ export function Escuchar({ texto, etiqueta = 'Escuchar' }: { texto: string; etiq
     }
   }
 
-  const btn = 'min-h-10 rounded-full border border-white/15 px-3 text-cuerpo font-medium';
+  const btn = 'min-h-10 rounded-full border border-white/15 px-4 text-cuerpo font-medium';
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="Lectura en voz alta">
       {estado === 'quieto' ? (

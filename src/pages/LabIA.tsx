@@ -57,10 +57,10 @@ function Rubrica({ valor, cambiar }: { valor: Partial<Record<Criterio, number>>;
       </legend>
       <div className="mt-2 grid gap-2">
         {CRITERIOS.map((c) => (
-          <div key={c.id} className="rounded-xl border border-white/10 bg-bg/40 p-3">
+          <div key={c.id} className="rounded-xl border border-white/10 bg-bg/40 p-4">
             <p className="text-cuerpo font-semibold">{c.nombre}</p>
             <p className="text-nota text-muted">{c.pregunta}</p>
-            <div className="mt-2 grid grid-cols-3 gap-1.5" role="group" aria-label={c.nombre}>
+            <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label={c.nombre}>
               {NIVELES.map((n, i) => {
                 const v = i + 1;
                 const activo = valor[c.id] === v;
@@ -179,22 +179,22 @@ export function LabIA() {
 
       {estado === 'cargando' && <p className="mt-4 text-muted">Cargando…</p>}
       {estado === 'sin_sesion' && (
-        <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+        <div className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
           <p>El Laboratorio de IA es privado: entra con tu passkey para guardar tus prácticas.</p>
-          <Link to="/perfil" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
+          <Link to="/perfil" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-accent px-4 font-semibold text-bg">
             Ir a Perfil
           </Link>
         </div>
       )}
       {estado === 'error' && (
-        <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
+        <p role="alert" className="mt-4 rounded-2xl border border-white/10 bg-surface p-6">
           {error}
         </p>
       )}
 
       {estado === 'ok' && (
         <>
-          <section aria-label="Nueva práctica" className="mt-3 rounded-2xl border border-white/10 bg-card/70 p-4">
+          <section aria-label="Nueva práctica" className="mt-4 rounded-2xl border border-white/10 bg-card/70 p-4">
             <h2 className="font-display text-sub font-semibold">Nueva práctica</h2>
             {clase && (
               <p className="mt-1 text-nota text-muted">
@@ -203,8 +203,8 @@ export function LabIA() {
             )}
             {clase && /^(SEA|SAI)-\d{3}$/.test(clase) && ejercicioInicial && <ConsignaEjercicio clase={clase} ejercicio={ejercicioInicial} marcador="Practicar" />}
 
-            <p className="mt-3 text-nota font-semibold uppercase tracking-[0.12em] text-muted">Modelo</p>
-            <div className="mt-1.5 grid grid-cols-4 gap-1.5" role="group" aria-label="Modelo">
+            <p className="mt-4 text-nota font-semibold uppercase tracking-[0.12em] text-muted">Modelo</p>
+            <div className="mt-2 grid grid-cols-4 gap-2" role="group" aria-label="Modelo">
               {MODELOS.map((m) => (
                 <button
                   key={m.id}
@@ -219,19 +219,19 @@ export function LabIA() {
             </div>
 
             {!clase && (
-              <label className="mt-3 block">
+              <label className="mt-4 block">
                 <span className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Ejercicio (opcional)</span>
                 <input
                   value={ejercicio}
                   maxLength={120}
                   onChange={(e) => setEjercicio(e.target.value)}
                   placeholder="Práctica libre"
-                  className="mt-1.5 min-h-11 w-full rounded-xl border border-white/10 bg-surface px-3 text-cuerpo focus:border-accent focus:outline-none"
+                  className="mt-2 min-h-11 w-full rounded-xl border border-white/10 bg-surface px-4 text-cuerpo focus:border-accent focus:outline-none"
                 />
               </label>
             )}
 
-            <label className="mt-3 block">
+            <label className="mt-4 block">
               <span className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">1 · Tu prompt</span>
               <textarea
                 value={prompt}
@@ -239,7 +239,7 @@ export function LabIA() {
                 maxLength={40000}
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder="Rol, contexto, tarea, formato y criterios de calidad."
-                className="mt-1.5 w-full resize-y rounded-xl border border-white/10 bg-surface px-3 py-2 text-cuerpo placeholder:text-muted/70 focus:border-accent focus:outline-none"
+                className="mt-2 w-full resize-y rounded-xl border border-white/10 bg-surface px-4 py-2 text-cuerpo placeholder:text-muted/70 focus:border-accent focus:outline-none"
               />
             </label>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -261,7 +261,7 @@ export function LabIA() {
                 maxLength={40000}
                 onChange={(e) => setRespuesta(e.target.value)}
                 placeholder="Pega aquí lo que respondió."
-                className="mt-1.5 w-full resize-y rounded-xl border border-white/10 bg-surface px-3 py-2 text-cuerpo placeholder:text-muted/70 focus:border-accent focus:outline-none"
+                className="mt-2 w-full resize-y rounded-xl border border-white/10 bg-surface px-4 py-2 text-cuerpo placeholder:text-muted/70 focus:border-accent focus:outline-none"
               />
             </label>
 
@@ -274,7 +274,7 @@ export function LabIA() {
                 rows={2}
                 maxLength={4000}
                 onChange={(e) => setNota(e.target.value)}
-                className="mt-1.5 w-full resize-y rounded-xl border border-white/10 bg-surface px-3 py-2 text-cuerpo focus:border-accent focus:outline-none"
+                className="mt-2 w-full resize-y rounded-xl border border-white/10 bg-surface px-4 py-2 text-cuerpo focus:border-accent focus:outline-none"
               />
             </label>
 
@@ -297,12 +297,12 @@ export function LabIA() {
           </section>
 
           {comparacion.length > 0 && (
-            <section aria-label="Comparación por modelo" className="mt-5">
+            <section aria-label="Comparación por modelo" className="mt-6">
               <h2 className="font-display text-sub font-semibold">Comparación en este ejercicio</h2>
               <p className="mt-1 text-nota text-muted">Mejor total de cada modelo, solo con rúbricas completas. Es tu evaluación, no una medición del modelo.</p>
               <ul className="mt-2 grid gap-2">
                 {comparacion.map(([m, t]) => (
-                  <li key={m} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-surface p-3">
+                  <li key={m} className="flex items-center gap-4 rounded-2xl border border-white/10 bg-surface p-4">
                     <span className="w-20 shrink-0 font-semibold">{nombreModelo(m)}</span>
                     <span className="h-2 flex-1 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
                       <span className="block h-full rounded-full bg-accent" style={{ width: `${(t / 18) * 100}%` }} />
@@ -326,7 +326,7 @@ export function LabIA() {
             {!visibles.length && <p className="mt-2 text-cuerpo text-muted">Todavía no hay prácticas aquí.</p>}
             <ul className="mt-2 grid gap-2">
               {visibles.map((p) => (
-                <li key={p.id} className="rounded-2xl border border-white/10 bg-surface p-3">
+                <li key={p.id} className="rounded-2xl border border-white/10 bg-surface p-4">
                   <button type="button" aria-expanded={abierta === p.id} onClick={() => setAbierta(abierta === p.id ? null : p.id)} className="block w-full text-left">
                     <span className="flex items-baseline justify-between gap-2">
                       <span className="font-semibold">{nombreModelo(p.modelo)}</span>
@@ -371,23 +371,23 @@ function Detalle({ p, recargar }: { p: Practica; recargar: () => Promise<void> }
     }
   };
   return (
-    <div className="mt-3 border-t border-white/10 pt-3">
+    <div className="mt-4 border-t border-white/10 pt-4">
       <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Prompt</p>
       <p className="mt-1 whitespace-pre-wrap text-cuerpo">{p.prompt}</p>
       {p.respuesta && (
         <>
-          <p className="mt-3 text-nota font-semibold uppercase tracking-[0.12em] text-muted">Respuesta</p>
+          <p className="mt-4 text-nota font-semibold uppercase tracking-[0.12em] text-muted">Respuesta</p>
           <p className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap text-cuerpo">{p.respuesta}</p>
         </>
       )}
       {p.nota && (
         <>
-          <p className="mt-3 text-nota font-semibold uppercase tracking-[0.12em] text-muted">Qué cambiarías</p>
+          <p className="mt-4 text-nota font-semibold uppercase tracking-[0.12em] text-muted">Qué cambiarías</p>
           <p className="mt-1 whitespace-pre-wrap text-cuerpo">{p.nota}</p>
         </>
       )}
       <Rubrica valor={rubrica} cambiar={(v) => void cambiar(v)} />
-      <button type="button" onClick={() => void borrar()} className="mt-3 min-h-10 rounded-full border border-white/15 px-4 text-cuerpo text-[var(--arc-p3)]">
+      <button type="button" onClick={() => void borrar()} className="mt-4 min-h-10 rounded-full border border-white/15 px-4 text-cuerpo text-[var(--arc-p3)]">
         Borrar práctica
       </button>
       {error && (

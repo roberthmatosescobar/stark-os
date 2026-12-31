@@ -82,7 +82,7 @@ export function Diagnostico() {
       </header>
       <dl className="mt-4 divide-y divide-white/10 rounded-2xl border border-white/10 bg-surface">
         {rows.map(([k, v]) => (
-          <div key={k} className="flex justify-between gap-4 px-5 py-3">
+          <div key={k} className="flex justify-between gap-4 px-6 py-4">
             <dt className="text-muted">{k}</dt>
             <dd className="text-right font-medium" data-testid={`diag-${k}`}>
               {v}
@@ -94,7 +94,7 @@ export function Diagnostico() {
       <p className="mt-1 text-cuerpo" data-testid="diag-private-cache">
         {leaked === 0 ? 'Ninguna entrada privada ni de autenticación en caché.' : `ATENCIÓN: ${leaked} entradas privadas en caché.`}
       </p>
-      <ul className="mt-3 space-y-2 text-cuerpo text-muted">
+      <ul className="mt-4 space-y-2 text-cuerpo text-muted">
         {caches_.map((c) => (
           <li key={c.name}>
             {c.name}: {c.entries} entradas
