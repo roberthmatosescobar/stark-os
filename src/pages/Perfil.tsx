@@ -10,7 +10,7 @@ import { IconChevron, IconLock } from '../components/Icons';
 
 const primary = 'min-h-12 w-full rounded-xl bg-accent px-4 font-semibold text-bg hover:brightness-110 disabled:opacity-50';
 const secondary = 'min-h-11 w-full rounded-xl border border-white/15 px-4 font-medium hover:border-accent/60 disabled:opacity-50';
-const input = 'min-h-12 w-full rounded-xl border border-white/15 bg-bg px-4 text-[16px] placeholder:text-muted/70';
+const input = 'min-h-12 w-full rounded-xl border border-white/15 bg-bg px-4 text-cuerpo placeholder:text-muted/70';
 
 export function Perfil() {
   const [auth, setAuth] = useState<AuthState | null>(null);
@@ -67,12 +67,12 @@ export function Perfil() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <h1 className="font-display text-[32px] font-bold">Perfil</h1>
+        <h1 className="font-display text-cifra font-semibold">Perfil</h1>
         <p className="mt-1 text-muted">Acceso, preferencias y datos privados.</p>
       </header>
 
       <section aria-labelledby="acceso" className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
-        <h2 id="acceso" className="flex items-center gap-2 font-display text-xl font-semibold">
+        <h2 id="acceso" className="flex items-center gap-2 font-display text-sub font-semibold">
           <IconLock className="text-accent" /> Acceso
         </h2>
 
@@ -111,7 +111,7 @@ export function Perfil() {
           <form className="mt-3 space-y-3" onSubmit={onEnroll}>
             <p className="text-muted">Alta inicial: escribe el código de alta que guardaste en GitHub y crea tu passkey con Face ID.</p>
             <label className="block">
-              <span className="mb-1 block text-[14px]">Código de alta</span>
+              <span className="mb-1 block text-cuerpo">Código de alta</span>
               <input name="code" className={input} autoComplete="off" autoCapitalize="off" spellCheck={false} required minLength={12} />
             </label>
             <button className={primary} disabled={busy}>
@@ -125,7 +125,7 @@ export function Perfil() {
             <button className={primary} disabled={busy} onClick={() => run(login, 'Sesión iniciada.')}>
               Entrar con passkey
             </button>
-            <button className="min-h-11 text-[14px] text-muted underline" onClick={() => setShowRecovery((v) => !v)}>
+            <button className="min-h-11 text-cuerpo text-muted underline" onClick={() => setShowRecovery((v) => !v)}>
               Usar un código de recuperación
             </button>
             {showRecovery && (
@@ -144,7 +144,7 @@ export function Perfil() {
         )}
 
         {message && (
-          <p role="status" className="mt-4 rounded-xl bg-bg/70 p-3 text-[15px]">
+          <p role="status" className="mt-4 rounded-xl bg-bg/70 p-3 text-cuerpo">
             {message}
           </p>
         )}
@@ -152,8 +152,8 @@ export function Perfil() {
         {codes && (
           <div className="mt-4 rounded-xl border border-accent/50 p-4" role="alert">
             <p className="font-semibold">Guarda estos códigos de recuperación ahora. No se volverán a mostrar.</p>
-            <p className="mt-1 text-[14px] text-muted">Guárdalos en una nota bloqueada o en papel. No los pegues en ningún chat.</p>
-            <ul className="mt-3 grid grid-cols-1 gap-1 font-mono text-[15px]">
+            <p className="mt-1 text-cuerpo text-muted">Guárdalos en una nota bloqueada o en papel. No los pegues en ningún chat.</p>
+            <ul className="mt-3 grid grid-cols-1 gap-1 font-mono text-cuerpo">
               {codes.map((c) => (
                 <li key={c}>{c}</li>
               ))}

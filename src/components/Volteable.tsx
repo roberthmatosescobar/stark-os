@@ -50,7 +50,7 @@ export function Volteable({
               type="button"
               onClick={() => voltear(true)}
               aria-label={`${etiquetaAbrir}: ${titulo}`}
-              className="min-h-11 rounded-full border border-accent/60 px-4 text-[15px] font-semibold text-accent"
+              className="min-h-11 rounded-full border border-accent/60 px-4 text-cuerpo font-semibold text-accent"
             >
               {etiquetaAbrir}
             </button>
@@ -65,7 +65,7 @@ export function Volteable({
           onClick={tocar(() => voltear(false))}
         >
           {reverso}
-          <button type="button" onClick={() => voltear(false)} className="mt-4 min-h-11 w-full rounded-full border border-white/20 px-4 text-[15px] font-semibold">
+          <button type="button" onClick={() => voltear(false)} className="mt-4 min-h-11 w-full rounded-full border border-white/20 px-4 text-cuerpo font-semibold">
             Volver
           </button>
         </div>

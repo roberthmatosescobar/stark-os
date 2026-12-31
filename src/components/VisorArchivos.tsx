@@ -160,14 +160,14 @@ function Visor({ a, cerrar }: { a: Abierto; cerrar: () => void }) {
           </svg>
           Volver
         </button>
-        <p className="min-w-0 flex-1 truncate text-center text-[14px] text-muted">
+        <p className="min-w-0 flex-1 truncate text-center text-cuerpo text-muted">
           {a.nombre}
           {paginas > 1 ? ` · ${paginas} págs.` : ''}
         </p>
         <button
           type="button"
           onClick={() => void compartirOGuardar(a.url, a.nombre).catch(() => undefined)}
-          className="inline-flex min-h-11 items-center rounded-full px-3 text-[14px] text-accent"
+          className="inline-flex min-h-11 items-center rounded-full px-3 text-cuerpo text-accent"
           aria-label={`Compartir o guardar ${a.nombre}`}
         >
           Compartir
@@ -183,7 +183,7 @@ function Visor({ a, cerrar }: { a: Abierto; cerrar: () => void }) {
           </p>
         ) : null}
         {estado === 'error' ? <p className="mt-8 text-center text-muted">{msg}</p> : null}
-        {paginas > 80 ? <p className="text-center text-[13px] text-muted">Se muestran las primeras 80 páginas. Usa «Compartir» para verlo completo.</p> : null}
+        {paginas > 80 ? <p className="text-center text-nota text-muted">Se muestran las primeras 80 páginas. Usa «Compartir» para verlo completo.</p> : null}
       </div>
     </div>
   );

@@ -50,7 +50,7 @@ export function Header() {
         </div>
         <Link to="/" className="flex flex-col items-center gap-1 py-1" aria-label="STARK OS Tu sistema personal de inteligencia, ir a Hoy">
           <BrandLogo />
-          <span className="whitespace-nowrap text-[12px] text-muted">Tu sistema personal de inteligencia</span>
+          <span className="whitespace-nowrap text-nota text-muted">Tu sistema personal de inteligencia</span>
         </Link>
         <div className="flex justify-end gap-0.5">
           <Link to="/seguimientos" className={btn} aria-label={nuevas ? `Seguimientos: ${nuevas} ${nuevas === 1 ? 'nota nueva' : 'notas nuevas'}` : 'Seguimientos'}>

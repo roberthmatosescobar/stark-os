@@ -6,10 +6,10 @@ import { ApiError } from '../lib/api';
 import { NOMBRE_ESTADO, casosApi, tiempo, type Detalle, type Estado, type ItemCaso, type Plantilla } from '../lib/casos';
 
 const caja = 'mt-4 rounded-2xl border border-white/10 bg-surface p-4';
-const h2 = 'text-[12px] font-semibold uppercase tracking-[0.14em] text-muted';
-const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-3 py-2 text-[15px]';
-const boton = 'min-h-11 rounded-full bg-accent px-4 text-[15px] font-semibold text-bg disabled:opacity-60';
-const botonSec = 'min-h-11 rounded-full border border-white/15 px-4 text-[15px]';
+const h2 = 'text-nota font-semibold uppercase tracking-[0.14em] text-muted';
+const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-3 py-2 text-cuerpo';
+const boton = 'min-h-11 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg disabled:opacity-60';
+const botonSec = 'min-h-11 rounded-full border border-white/15 px-4 text-cuerpo';
 const PASOS: Estado[] = ['diseno', 'linea_base', 'asistida', 'cerrado'];
 
 export function Laboratorio() {
@@ -39,14 +39,14 @@ function ListaCasos({ abrir }: { abrir: (id: number) => void }) {
   return (
     <>
       <header className="pt-6">
-        <Link to="/mostrar" className="text-[14px] text-accent">
+        <Link to="/mostrar" className="text-cuerpo text-accent">
           ← Mostrar
         </Link>
-        <h1 className="mt-2 font-display text-[34px] font-semibold leading-tight">Laboratorio de casos</h1>
+        <h1 className="mt-2 font-display text-cifra font-semibold leading-tight">Laboratorio de casos</h1>
         <p className="mt-1 text-muted">Casos con evidencia: fijas la pregunta y el criterio antes de medir, mides sin y con IA, y registras también lo que no funcionó.</p>
       </header>
       {estado === 'sin_sesion' && (
-        <p className="mt-5 text-[15px] text-muted">
+        <p className="mt-5 text-cuerpo text-muted">
           Tus casos son privados.{' '}
           <Link to="/perfil" className="text-accent">
             Entra con tu passkey
@@ -54,15 +54,15 @@ function ListaCasos({ abrir }: { abrir: (id: number) => void }) {
           .
         </p>
       )}
-      {estado === 'error' && <p className="mt-5 text-[15px] text-muted">No se pudieron cargar los casos.</p>}
+      {estado === 'error' && <p className="mt-5 text-cuerpo text-muted">No se pudieron cargar los casos.</p>}
       {estado === 'ok' && casos && (
         <>
           <ul className="mt-5 space-y-2.5">
             {casos.map((c) => (
               <li key={c.id}>
                 <button type="button" onClick={() => abrir(c.id)} className="w-full rounded-2xl border border-white/10 bg-surface p-4 text-left">
-                  <span className="block font-display text-[19px] font-semibold">{c.nombre}</span>
-                  <span className="mt-1 block text-[14px] text-muted">
+                  <span className="block font-display text-sub font-semibold">{c.nombre}</span>
+                  <span className="mt-1 block text-cuerpo text-muted">
                     {NOMBRE_ESTADO[c.estado]} · {c.n_base} en línea base · {c.n_asistida} con asistencia
                   </span>
                 </button>
@@ -72,7 +72,7 @@ function ListaCasos({ abrir }: { abrir: (id: number) => void }) {
           {casos.length === 0 && plantilla && (
             <section aria-label="Empezar con ARGOS" className={caja}>
               <h2 className={h2}>Tu primer caso</h2>
-              <p className="mt-2 text-[15px]">{plantilla.pregunta}</p>
+              <p className="mt-2 text-cuerpo">{plantilla.pregunta}</p>
               <button type="button" onClick={() => crear(plantilla)} className={`${boton} mt-3 w-full`}>
                 Crear el caso ARGOS con esta plantilla
               </button>
@@ -88,16 +88,16 @@ function ListaCasos({ abrir }: { abrir: (id: number) => void }) {
             }}
           >
             <h2 className={h2}>Nuevo caso</h2>
-            <label className="mt-2 block text-[13px] text-muted">
+            <label className="mt-2 block text-nota text-muted">
               Nombre
               <input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={120} className={campo} />
             </label>
-            <label className="mt-2 block text-[13px] text-muted">
+            <label className="mt-2 block text-nota text-muted">
               Pregunta que quieres responder
               <textarea value={pregunta} onChange={(e) => setPregunta(e.target.value)} maxLength={500} rows={2} className={campo} />
             </label>
             {aviso && (
-              <p role="alert" className="mt-2 text-[14px] text-red-300">
+              <p role="alert" className="mt-2 text-cuerpo text-red-300">
                 {aviso}
               </p>
             )}
@@ -115,12 +115,12 @@ function Campo({ etiqueta, valor, editable, max = 500, filas = 2, guardar }: { e
   const [v, setV] = useState(valor);
   useEffect(() => setV(valor), [valor]);
   return (
-    <label className="mt-3 block text-[13px] text-muted">
+    <label className="mt-3 block text-nota text-muted">
       {etiqueta}
       {editable ? (
         <textarea value={v} onChange={(e) => setV(e.target.value)} onBlur={() => v !== valor && guardar(v)} maxLength={max} rows={filas} className={`${campo} text-ink`} />
       ) : (
-        <p className="mt-1 text-[15px] text-ink">{valor || '—'}</p>
+        <p className="mt-1 text-cuerpo text-ink">{valor || '—'}</p>
       )}
     </label>
   );
@@ -151,7 +151,7 @@ function DetalleCaso({ id, volver }: { id: number; volver: () => void }) {
   if (!d)
     return (
       <header className="pt-6">
-        <button type="button" onClick={volver} className="text-[14px] text-accent">
+        <button type="button" onClick={volver} className="text-cuerpo text-accent">
           ← Casos
         </button>
         <p className="mt-3 text-muted">{aviso || 'Cargando…'}</p>
@@ -184,20 +184,20 @@ function DetalleCaso({ id, volver }: { id: number; volver: () => void }) {
   return (
     <>
       <header className="pt-6">
-        <button type="button" onClick={volver} className="text-[14px] text-accent">
+        <button type="button" onClick={volver} className="text-cuerpo text-accent">
           ← Casos
         </button>
-        <h1 className="mt-2 font-display text-[30px] font-semibold leading-tight">{c.nombre}</h1>
+        <h1 className="mt-2 font-display text-cifra font-semibold leading-tight">{c.nombre}</h1>
         <ol aria-label="Etapas del caso" className="mt-3 flex gap-1.5">
           {PASOS.map((p) => (
-            <li key={p} aria-current={p === c.estado ? 'step' : undefined} className={`flex-1 rounded-full py-1 text-center text-[11px] ${p === c.estado ? 'bg-accent font-semibold text-bg' : PASOS.indexOf(p) < PASOS.indexOf(c.estado) ? 'bg-accent/25 text-ink' : 'bg-white/5 text-muted'}`}>
+            <li key={p} aria-current={p === c.estado ? 'step' : undefined} className={`flex-1 rounded-full py-1 text-center text-micro ${p === c.estado ? 'bg-accent font-semibold text-bg' : PASOS.indexOf(p) < PASOS.indexOf(c.estado) ? 'bg-accent/25 text-ink' : 'bg-white/5 text-muted'}`}>
               {NOMBRE_ESTADO[p].replace('Midiendo ', '')}
             </li>
           ))}
         </ol>
       </header>
       {aviso && (
-        <p role="status" className="mt-3 text-[14px] text-accent">
+        <p role="status" className="mt-3 text-cuerpo text-accent">
           {aviso}
         </p>
       )}
@@ -209,7 +209,7 @@ function DetalleCaso({ id, volver }: { id: number; volver: () => void }) {
         <Campo etiqueta="Tarea que se mide" valor={c.tarea} editable={!c.fijado} guardar={(v) => hacer(casosApi.editar(c.id, { tarea: v }))} />
         <Campo etiqueta="Criterio de éxito" valor={c.criterio} editable={!c.fijado} guardar={(v) => hacer(casosApi.editar(c.id, { criterio: v }))} />
         <Campo etiqueta="Permiso para usar los datos" valor={c.permiso} editable={!c.fijado} max={300} filas={1} guardar={(v) => hacer(casosApi.editar(c.id, { permiso: v }))} />
-        <p className="mt-3 text-[13px] text-muted">Muestra mínima por fase: {c.muestra_min}</p>
+        <p className="mt-3 text-nota text-muted">Muestra mínima por fase: {c.muestra_min}</p>
         {c.estado === 'diseno' && (
           <button type="button" onClick={() => window.confirm('Al empezar, la pregunta y el criterio quedan fijos. ¿Empezar la línea base?') && hacer(casosApi.estado(c.id, 'linea_base'), 'Diseño fijado. Mide sin asistencia.')} className={`${boton} mt-3 w-full`}>
             Fijar y medir la línea base
@@ -220,12 +220,12 @@ function DetalleCaso({ id, volver }: { id: number; volver: () => void }) {
       {midiendo && (
         <section aria-label="Medir" className={caja}>
           <h2 className={h2}>{c.estado === 'linea_base' ? 'Medir sin asistencia (línea base)' : 'Medir con asistencia'}</h2>
-          <label className="mt-2 block text-[13px] text-muted">
+          <label className="mt-2 block text-nota text-muted">
             Qué buscas (en pocas palabras)
             <input value={tarea} onChange={(e) => setTarea(e.target.value)} maxLength={160} className={`${campo} text-ink`} />
           </label>
           <div className="mt-3 text-center">
-            <p className="font-display text-[40px] font-semibold tabular-nums">{tiempo(inicio ? Math.round((ahora - inicio) / 1000) : seg ?? 0)}</p>
+            <p className="font-display text-cifra font-semibold tabular-nums">{tiempo(inicio ? Math.round((ahora - inicio) / 1000) : seg ?? 0)}</p>
             {inicio ? (
               <button type="button" onClick={parar} className={`${boton} w-full`}>
                 Detener
@@ -238,7 +238,7 @@ function DetalleCaso({ id, volver }: { id: number; volver: () => void }) {
           </div>
           {seg !== null && !inicio && (
             <>
-              <label className="mt-3 block text-[13px] text-muted">
+              <label className="mt-3 block text-nota text-muted">
                 Nota (opcional)
                 <input value={nota} onChange={(e) => setNota(e.target.value)} maxLength={300} className={`${campo} text-ink`} />
               </label>
@@ -274,9 +274,9 @@ function DetalleCaso({ id, volver }: { id: number; volver: () => void }) {
 
       <section aria-label="Resultados" className={caja}>
         <h2 className={h2}>Resultados</h2>
-        <table className="mt-2 w-full text-[14px]">
+        <table className="mt-2 w-full text-cuerpo">
           <thead>
-            <tr className="text-left text-[12px] text-muted">
+            <tr className="text-left text-nota text-muted">
               <th className="py-1 font-medium">Fase</th>
               <th className="py-1 text-right font-medium">n</th>
               <th className="py-1 text-right font-medium">Mediana</th>
@@ -298,7 +298,7 @@ function DetalleCaso({ id, volver }: { id: number; volver: () => void }) {
         </table>
         <div className="mt-3 space-y-1.5" aria-hidden="true">
           {(['base', 'asistida'] as const).map((f) => (
-            <div key={f} className="flex items-center gap-2 text-[12px] text-muted">
+            <div key={f} className="flex items-center gap-2 text-nota text-muted">
               <span className="w-24">{f === 'base' ? 'Sin asistencia' : 'Con asistencia'}</span>
               <div className="h-2.5 flex-1 rounded-full bg-white/5">
                 <div className="h-full rounded-full bg-accent" style={{ width: `${((r[f].mediana_s ?? 0) / maxMed) * 100}%` }} />
@@ -306,18 +306,18 @@ function DetalleCaso({ id, volver }: { id: number; volver: () => void }) {
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[14px]">
+        <p className="mt-3 text-cuerpo">
           {r.cambio_tiempo !== null && `Mediana de tiempo: ${r.cambio_tiempo > 0 ? '+' : ''}${r.cambio_tiempo} %. `}
           {r.cambio_acierto !== null && `Acierto: ${r.cambio_acierto > 0 ? '+' : ''}${r.cambio_acierto} puntos.`}
         </p>
-        {!r.suficiente && <p className="mt-1 text-[13px] text-muted">Muestra insuficiente: faltan mediciones para concluir (mínimo {c.muestra_min} por fase).</p>}
+        {!r.suficiente && <p className="mt-1 text-nota text-muted">Muestra insuficiente: faltan mediciones para concluir (mínimo {c.muestra_min} por fase).</p>}
       </section>
 
       <section aria-label="Hallazgos" className={caja}>
         <h2 className={h2}>Hallazgos (también lo que no funcionó)</h2>
         <ul className="mt-2 space-y-1.5">
           {d.hallazgos.map((h) => (
-            <li key={h.id} className="text-[15px]">
+            <li key={h.id} className="text-cuerpo">
               <span className={h.tipo === 'adverso' ? 'text-red-300' : 'text-accent'}>{h.tipo === 'adverso' ? 'Adverso' : 'Aprendizaje'}:</span> {h.texto}
             </li>
           ))}
@@ -332,7 +332,7 @@ function DetalleCaso({ id, volver }: { id: number; volver: () => void }) {
         >
           <div className="flex gap-2" role="radiogroup" aria-label="Tipo de hallazgo">
             {(['adverso', 'aprendizaje'] as const).map((t) => (
-              <button key={t} type="button" role="radio" aria-checked={tipoH === t} onClick={() => setTipoH(t)} className={`min-h-10 rounded-full px-3 text-[14px] ${tipoH === t ? 'bg-accent font-semibold text-bg' : 'border border-white/15 text-muted'}`}>
+              <button key={t} type="button" role="radio" aria-checked={tipoH === t} onClick={() => setTipoH(t)} className={`min-h-10 rounded-full px-3 text-cuerpo ${tipoH === t ? 'bg-accent font-semibold text-bg' : 'border border-white/15 text-muted'}`}>
                 {t === 'adverso' ? 'Adverso' : 'Aprendizaje'}
               </button>
             ))}
@@ -352,7 +352,7 @@ function DetalleCaso({ id, volver }: { id: number; volver: () => void }) {
 
       <section aria-label="Ficha del caso" className={caja}>
         <h2 className={h2}>Ficha del caso</h2>
-        <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-xl bg-bg/60 p-3 text-[13px]">{d.ficha}</pre>
+        <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-xl bg-bg/60 p-3 text-nota">{d.ficha}</pre>
         <button type="button" onClick={() => navigator.clipboard?.writeText(d.ficha).then(() => setAviso('Ficha copiada.'), () => setAviso('Cópiala a mano.'))} className={`${botonSec} mt-2`}>
           Copiar ficha
         </button>
@@ -363,8 +363,8 @@ function DetalleCaso({ id, volver }: { id: number; volver: () => void }) {
           <h2 className={h2}>Mediciones ({d.mediciones.length})</h2>
           <ul className="mt-2 divide-y divide-white/5">
             {d.mediciones.map((m) => (
-              <li key={m.id} className="flex items-center gap-2 py-2 text-[14px]">
-                <span className="w-16 shrink-0 text-[12px] text-muted">{m.fase === 'base' ? 'Base' : 'Asistida'}</span>
+              <li key={m.id} className="flex items-center gap-2 py-2 text-cuerpo">
+                <span className="w-16 shrink-0 text-nota text-muted">{m.fase === 'base' ? 'Base' : 'Asistida'}</span>
                 <span className="min-w-0 flex-1 truncate">{m.tarea}</span>
                 <span className="tabular-nums text-muted">{tiempo(m.segundos)}</span>
                 <span aria-label={m.correcto ? 'Correcto' : 'Incorrecto'}>{m.correcto ? '✓' : '✕'}</span>

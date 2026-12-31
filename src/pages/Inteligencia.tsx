@@ -40,15 +40,15 @@ export function Inteligencia() {
   return (
     <>
       <section className="pt-6">
-        <Link to="/aprender" className="text-[14px] text-accent">
+        <Link to="/aprender" className="text-cuerpo text-accent">
           ← Aprender
         </Link>
-        <p className="mt-3 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.24em] text-muted">
+        <p className="mt-3 flex items-center gap-2 text-nota font-semibold uppercase tracking-[0.24em] text-muted">
           <span className="h-4 w-1 rounded-full bg-accent" aria-hidden="true" />
           Inteligencia artificial
         </p>
-        <h1 className="mt-3 font-display text-[40px] font-bold leading-[1.05] tracking-tight">Panorama estratégico</h1>
-        <p className="mt-3 max-w-[30ch] text-[17px] leading-snug text-muted">Lo que importa de la IA para los negocios. Lo demás está en Radar y en CAENE.</p>
+        <h1 className="mt-3 font-display text-cifra font-semibold leading-[1.05] tracking-tight">Panorama estratégico</h1>
+        <p className="mt-3 max-w-[30ch] text-sub leading-snug text-muted">Lo que importa de la IA para los negocios. Lo demás está en Radar y en CAENE.</p>
       </section>
 
       <nav aria-label="Categorías" className="mt-6 grid grid-cols-4 gap-2.5">
@@ -56,7 +56,7 @@ export function Inteligencia() {
           <Link
             key={label}
             to={to}
-            className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-surface/80 text-[13px] font-medium hover:border-accent/50"
+            className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-surface/80 text-nota font-medium hover:border-accent/50"
           >
             <Icon className="text-accent" width={26} height={26} />
             {label}
@@ -69,14 +69,14 @@ export function Inteligencia() {
           <Link key={label} to={to} className="flex min-h-[64px] items-center gap-3 rounded-2xl border border-white/10 bg-surface px-3 py-2.5 hover:border-accent/50">
             <Icon className="shrink-0 text-accent" width={22} height={22} />
             <span className="min-w-0">
-              <span className="block text-[14px] font-medium leading-tight">{label}</span>
-              <span className="block truncate text-[12px] text-muted">{detalle}</span>
+              <span className="block text-cuerpo font-medium leading-tight">{label}</span>
+              <span className="block truncate text-nota text-muted">{detalle}</span>
             </span>
           </Link>
         ))}
       </nav>
 
-      <SectionTitle action={<Link to="/radar" className="text-[14px] font-medium text-accent">Ver radar</Link>}>Edición del día</SectionTitle>
+      <SectionTitle action={<Link to="/radar" className="text-cuerpo font-medium text-accent">Ver radar</Link>}>Edición del día</SectionTitle>
 
       {estado === 'cargando' && <Cargando />}
       {estado === 'error' && <ErrorCarga mensaje={error} reintentar={reintentar} />}
@@ -92,7 +92,7 @@ export function Inteligencia() {
           </div>
           <SectionTitle>Más destacadas</SectionTitle>
           {destacadas.personalizado && (
-            <p className="-mt-1 mb-3 text-[13px] text-muted">
+            <p className="-mt-1 mb-3 text-nota text-muted">
               Ordenadas según lo que más lees.{' '}
               <Link to="/perfil#intereses" className="text-accent underline-offset-2 hover:underline">
                 Ajustar

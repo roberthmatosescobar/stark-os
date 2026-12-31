@@ -67,13 +67,13 @@ function Brujula({ b }: { b: NonNullable<RevisionSemanal["brujula"]> }) {
       {b.alertas.length > 0 && (
         <ul className="mt-2 space-y-1" aria-label="Alertas">
           {b.alertas.map((a) => (
-            <li key={a} className="text-[14px]" style={{ color: "var(--arc-p3)" }}>
+            <li key={a} className="text-cuerpo" style={{ color: "var(--arc-p3)" }}>
               ⚠ {a}
             </li>
           ))}
         </ul>
       )}
-      <table className="mt-3 w-full text-[14px]">
+      <table className="mt-3 w-full text-cuerpo">
         <caption className="sr-only">Minutos y acciones por frente</caption>
         <thead className="sr-only">
           <tr>
@@ -103,7 +103,7 @@ function Brujula({ b }: { b: NonNullable<RevisionSemanal["brujula"]> }) {
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-[12px] text-muted">
+      <p className="mt-2 text-nota text-muted">
         Tiempo: enfoque con Pomodoro e inglés. Acciones: pendientes completados, logros, piezas publicadas, charlas y mediciones de casos.
         {b.sin_frente_min ? ` ${horas(b.sin_frente_min)} de enfoque sin frente: etiqueta tus pendientes para verlos aquí.` : ""}
       </p>
@@ -135,7 +135,7 @@ function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
       aria-label={titulo}
       className="mt-4 rounded-2xl border border-white/10 bg-surface p-4"
     >
-      <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted">
+      <h2 className="text-nota font-semibold uppercase tracking-[0.14em] text-muted">
         {titulo}
       </h2>
       {children}
@@ -154,9 +154,9 @@ function Cifra({
 }) {
   return (
     <div className="py-2">
-      <p className="text-[13px] text-muted">{etiqueta}</p>
-      <p className="text-[24px] font-bold tabular-nums">{valor}</p>
-      {nota ? <p className="text-[12px] text-muted">{nota}</p> : null}
+      <p className="text-nota text-muted">{etiqueta}</p>
+      <p className="text-titulo font-semibold tabular-nums">{valor}</p>
+      {nota ? <p className="text-nota text-muted">{nota}</p> : null}
     </div>
   );
 }
@@ -194,35 +194,35 @@ export function Revision() {
   return (
     <>
       <header className="pt-6">
-        <p className="text-[13px] text-muted">
+        <p className="text-nota text-muted">
           {r
             ? `Del ${fechaCorta(r.semana.desde)} al ${fechaCorta(r.semana.hasta)}`
             : " "}
         </p>
-        <h1 className="mt-1 font-display text-[40px] font-semibold leading-none">
+        <h1 className="mt-1 font-display text-cifra font-semibold leading-none">
           Revisión semanal
         </h1>
-        <p className="mt-2 text-[15px] text-muted">
+        <p className="mt-2 text-cuerpo text-muted">
           Solo lo que STARK OS registró. Lo que no se midió no aparece.
         </p>
         <div className="mt-3 flex gap-2">
           <button
             type="button"
             onClick={() => ir(-7)}
-            className="min-h-11 rounded-full border border-white/15 px-4 text-[14px]"
+            className="min-h-11 rounded-full border border-white/15 px-4 text-cuerpo"
           >
             ← Semana anterior
           </button>
           <button
             type="button"
             onClick={() => ir(7)}
-            className="min-h-11 rounded-full border border-white/15 px-4 text-[14px]"
+            className="min-h-11 rounded-full border border-white/15 px-4 text-cuerpo"
           >
             Siguiente →
           </button>
         </div>
       </header>
-      {err ? <p className="mt-4 text-[15px]">{err}</p> : null}
+      {err ? <p className="mt-4 text-cuerpo">{err}</p> : null}
       {r ? (
         <>
           {r.brujula && <Brujula b={r.brujula} />}
@@ -261,14 +261,14 @@ export function Revision() {
             </div>
             {r.caene.por_hacer ? (
               <p
-                className="mt-1 text-[14px]"
+                className="mt-1 text-cuerpo"
                 style={{ color: "var(--arc-p3)" }}
               >
                 {r.caene.por_hacer} pago(s) o plazo(s) por hacer
               </p>
             ) : null}
             {equipo.length ? (
-              <ul className="mt-2 divide-y divide-white/5 text-[14px]">
+              <ul className="mt-2 divide-y divide-white/5 text-cuerpo">
                 {equipo.map(([n, x]) => (
                   <li key={n} className="flex justify-between py-1.5">
                     <span>{n}</span>
@@ -289,7 +289,7 @@ export function Revision() {
             ) : null}
             <Link
               to="/argos"
-              className="mt-2 inline-flex min-h-11 items-center text-[14px] font-medium text-accent"
+              className="mt-2 inline-flex min-h-11 items-center text-cuerpo font-medium text-accent"
             >
               Abrir ARGOS →
             </Link>
@@ -311,7 +311,7 @@ export function Revision() {
               />
             </div>
             {r.finanzas.categorias.length ? (
-              <ul className="mt-1 text-[14px]">
+              <ul className="mt-1 text-cuerpo">
                 {r.finanzas.categorias.map((c) => (
                   <li key={c.nombre} className="flex justify-between py-1">
                     <span>{c.nombre}</span>
@@ -322,7 +322,7 @@ export function Revision() {
                 ))}
               </ul>
             ) : (
-              <p className="mt-1 text-[14px] text-muted">
+              <p className="mt-1 text-cuerpo text-muted">
                 Sin gastos registrados esta semana.
               </p>
             )}

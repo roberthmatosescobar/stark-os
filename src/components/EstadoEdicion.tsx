@@ -38,18 +38,18 @@ export function EstadoEdicion({ edicion }: { edicion: MetaEdicion }) {
   const atrasada = edicion.antiguedadMin > ATRASADA_MIN;
   return (
     <div className="space-y-2">
-      <p className="font-display text-[17px] font-semibold text-accent">{nombreEdicion(edicion.slot)}</p>
-      <p className="text-[14px] text-muted">
+      <p className="font-display text-sub font-semibold text-accent">{nombreEdicion(edicion.slot)}</p>
+      <p className="text-cuerpo text-muted">
         {fechaLarga(edicion.generado)} · actualizada <time dateTime={edicion.generado}>{haceCuanto(edicion.generado)}</time> · {edicion.articulos} notas de{' '}
         {edicion.fuentes.ok} fuentes
       </p>
       {atrasada && (
-        <p role="status" className="rounded-xl border border-amber-300/40 bg-amber-300/10 px-3 py-2 text-[14px] text-amber-100">
+        <p role="status" className="rounded-xl border border-amber-300/40 bg-amber-300/10 px-3 py-2 text-cuerpo text-amber-100">
           Estás viendo la última edición disponible, de {haceCuanto(edicion.generado)}. La siguiente aparecerá aquí apenas se publique.
         </p>
       )}
       {caidas > 0 && (
-        <details className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[14px] text-muted">
+        <details className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-cuerpo text-muted">
           <summary className="cursor-pointer">
             {caidas === 1 ? '1 fuente no respondió' : `${caidas} fuentes no respondieron`}; la edición se armó con las demás.
           </summary>
@@ -61,7 +61,7 @@ export function EstadoEdicion({ edicion }: { edicion: MetaEdicion }) {
         </details>
       )}
       {!edicion.traduccion.activa && (
-        <p className="text-[13px] text-muted">Las notas en inglés y portugués se muestran por ahora en su idioma original.</p>
+        <p className="text-nota text-muted">Las notas en inglés y portugués se muestran por ahora en su idioma original.</p>
       )}
     </div>
   );
@@ -71,7 +71,7 @@ export function ErrorCarga({ mensaje, reintentar }: { mensaje: string; reintenta
   return (
     <div role="alert" className="rounded-2xl border border-white/10 bg-surface p-5">
       <p>{mensaje}</p>
-      <p className="mt-1 text-[14px] text-muted">Si estás sin conexión, se muestra la última edición guardada en el teléfono cuando existe.</p>
+      <p className="mt-1 text-cuerpo text-muted">Si estás sin conexión, se muestra la última edición guardada en el teléfono cuando existe.</p>
       <button type="button" onClick={reintentar} className="mt-3 min-h-11 rounded-full border border-accent/60 px-4 font-semibold text-accent">
         Reintentar
       </button>

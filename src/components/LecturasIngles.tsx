@@ -20,20 +20,20 @@ export function ListaLecturas() {
   }, []);
   return (
     <section aria-label="Lecturas graduadas" className={caja} data-testid="ingles-lecturas">
-      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Lecturas graduadas</p>
-      <p className="mt-1 text-[14px] text-muted">Textos a tu nivel para leer mucho y con gusto: si entiendes casi todo, aprendes lo poco que falta sin esfuerzo. Toca cualquier palabra para ver su significado.</p>
-      {aviso && <p role="alert" className="mt-2 text-[14px] text-amber-200">{aviso}</p>}
-      {lista && !lista.length && <p className="mt-2 text-[14px] text-muted">Aún no hay lecturas cargadas.</p>}
+      <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Lecturas graduadas</p>
+      <p className="mt-1 text-cuerpo text-muted">Textos a tu nivel para leer mucho y con gusto: si entiendes casi todo, aprendes lo poco que falta sin esfuerzo. Toca cualquier palabra para ver su significado.</p>
+      {aviso && <p role="alert" className="mt-2 text-cuerpo text-amber-200">{aviso}</p>}
+      {lista && !lista.length && <p className="mt-2 text-cuerpo text-muted">Aún no hay lecturas cargadas.</p>}
       <ul className="mt-1 divide-y divide-white/5">
         {lista?.map((l) => (
           <li key={l.id}>
             <Link to={`${BASE_INGLES}?tab=practica&lectura=${l.id}`} className="flex min-h-14 items-center gap-3 py-2">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent/15 text-[12px] font-semibold text-accent">{l.nivel}</span>
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent/15 text-nota font-semibold text-accent">{l.nivel}</span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[16px]" lang="en-GB">
+                <span className="block text-cuerpo" lang="en-GB">
                   {l.titulo}
                 </span>
-                <span className="block text-[13px] text-muted">
+                <span className="block text-nota text-muted">
                   {l.tema} · {l.palabras} palabras{l.veces ? ` · leída ${l.veces} ${l.veces === 1 ? 'vez' : 'veces'} · mejor ${l.mejor}%` : ''}
                 </span>
               </span>
@@ -64,20 +64,20 @@ export function LecturaVista({ id }: { id: string }) {
   return (
     <article>
       <header className="pt-4">
-        <Link to={`${BASE_INGLES}?tab=practica`} className="text-[14px] text-accent">
+        <Link to={`${BASE_INGLES}?tab=practica`} className="text-cuerpo text-accent">
           ← Práctica
         </Link>
-        <p className="mt-3 text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
+        <p className="mt-3 text-nota font-semibold uppercase tracking-[0.12em] text-accent">
           Lectura graduada · {l.nivel} · {l.tema}
         </p>
-        <h1 className="mt-1 font-display text-[26px] font-bold leading-tight" lang="en-GB">
+        <h1 className="mt-1 font-display text-titulo font-semibold leading-tight" lang="en-GB">
           {l.titulo}
         </h1>
-        <p className="mt-1 text-[13px] text-muted">⏱ {Math.floor(ms / 60_000)} min leyendo · cuenta como input</p>
+        <p className="mt-1 text-nota text-muted">⏱ {Math.floor(ms / 60_000)} min leyendo · cuenta como input</p>
       </header>
       <section aria-label="Texto" className={caja}>
-        <p className="text-[13px] text-muted">1. Léela una vez completa sin detenerte. 2. Escúchala mientras la vuelves a leer. 3. Responde.</p>
-        <div className="mt-2 space-y-3 text-[17px] leading-relaxed">
+        <p className="text-nota text-muted">1. Léela una vez completa sin detenerte. 2. Escúchala mientras la vuelves a leer. 3. Responde.</p>
+        <div className="mt-2 space-y-3 text-sub leading-relaxed">
           {l.texto.split(/\n{2,}/).map((p, i) => (
             <p key={i}>
               <PalabrasTocables texto={p.replace(/\n/g, ' ')} />
@@ -90,10 +90,10 @@ export function LecturaVista({ id }: { id: string }) {
       </section>
       {l.glosario.length > 0 && (
         <details className={caja}>
-          <summary className="cursor-pointer text-[15px] font-semibold">Glosario ({l.glosario.length})</summary>
+          <summary className="cursor-pointer text-cuerpo font-semibold">Glosario ({l.glosario.length})</summary>
           <ul className="mt-2 space-y-1.5">
             {l.glosario.map((g) => (
-              <li key={g.en} className="flex items-center justify-between gap-2 text-[15px]">
+              <li key={g.en} className="flex items-center justify-between gap-2 text-cuerpo">
                 <span>
                   <span lang="en-GB" className="font-medium">
                     {g.en}
@@ -107,13 +107,13 @@ export function LecturaVista({ id }: { id: string }) {
         </details>
       )}
       <section aria-label="Preguntas" className={caja}>
-        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Comprensión</p>
+        <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Comprensión</p>
         <ol className="mt-2 space-y-4">
           {l.preguntas.map((p, k) => {
             const x = resultado(p.id);
             return (
               <li key={p.id}>
-                <p className="text-[16px] font-medium" lang="en-GB">
+                <p className="text-cuerpo font-medium" lang="en-GB">
                   {k + 1}. {p.enunciado}
                 </p>
                 <div className="mt-1.5 grid gap-1.5">
@@ -124,7 +124,7 @@ export function LecturaVista({ id }: { id: string }) {
                       disabled={!!r}
                       aria-pressed={resp[p.id] === i}
                       onClick={() => setResp({ ...resp, [p.id]: i })}
-                      className={`min-h-11 rounded-xl border px-3 text-left text-[15px] ${
+                      className={`min-h-11 rounded-xl border px-3 text-left text-cuerpo ${
                         x && i === x.correcta ? 'border-emerald-400/70 bg-emerald-400/10' : x && i === x.elegida ? 'border-red-400/70 bg-red-400/10' : resp[p.id] === i ? 'border-accent bg-accent/10' : 'border-white/15'
                       }`}
                       lang="en-GB"
@@ -133,7 +133,7 @@ export function LecturaVista({ id }: { id: string }) {
                     </button>
                   ))}
                 </div>
-                {x && <p className="mt-1 text-[14px] text-muted">{x.explicacion}</p>}
+                {x && <p className="mt-1 text-cuerpo text-muted">{x.explicacion}</p>}
               </li>
             );
           })}
@@ -155,13 +155,13 @@ export function LecturaVista({ id }: { id: string }) {
             Comprobar respuestas
           </button>
         ) : (
-          <p role="status" className="mt-4 text-[16px] font-semibold">
+          <p role="status" className="mt-4 text-cuerpo font-semibold">
             {r.aciertos} de {r.total} correctas.{r.aciertos === r.total ? ' Muy bien.' : ' Vuelve al texto y busca dónde estaba cada respuesta.'}
           </p>
         )}
-        {aviso && <p role="alert" className="mt-2 text-[14px] text-amber-200">{aviso}</p>}
+        {aviso && <p role="alert" className="mt-2 text-cuerpo text-amber-200">{aviso}</p>}
       </section>
-      <p className="mt-3 text-[12px] text-muted">{l.fuente}</p>
+      <p className="mt-3 text-nota text-muted">{l.fuente}</p>
     </article>
   );
 }

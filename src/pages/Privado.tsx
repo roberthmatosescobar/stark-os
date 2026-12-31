@@ -17,7 +17,7 @@ export function Privado() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <h1 className="font-display text-[32px] font-bold">Privado</h1>
+        <h1 className="font-display text-cifra font-semibold">Privado</h1>
         <p className="mt-1 text-muted">Recurso protegido de prueba.</p>
       </header>
       <section className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
@@ -25,7 +25,7 @@ export function Privado() {
         {note && (
           <>
             <FixtureBadge />
-            <p className="mt-3 text-[17px]" data-testid="private-note">
+            <p className="mt-3 text-sub" data-testid="private-note">
               {note}
             </p>
           </>

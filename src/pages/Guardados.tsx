@@ -33,9 +33,9 @@ export function Guardados() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <h1 className="font-display text-[32px] font-bold leading-tight">Mis guardados</h1>
+        <h1 className="font-display text-cifra font-semibold leading-tight">Mis guardados</h1>
         <p className="mt-1 text-muted">Las notas que guardaste con «Guardar» en el reverso de una tarjeta. Solo tú las ves.</p>
-        <Link to="/explorar/ideas" className="mt-2 inline-flex min-h-11 items-center text-[15px] font-semibold text-accent">
+        <Link to="/explorar/ideas" className="mt-2 inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
           Ver Mis ideas →
         </Link>
       </header>
@@ -55,7 +55,7 @@ export function Guardados() {
         </div>
       )}
       {estado === 'sin_conexion' && copia && (
-        <p className="mt-2 text-[14px] text-muted">
+        <p className="mt-2 text-cuerpo text-muted">
           Sin conexión: tu copia en este iPhone ({new Date(copia.copiado).toLocaleString('es-PE', { timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'short' })}).
         </p>
       )}
@@ -64,7 +64,7 @@ export function Guardados() {
           <p className="mt-4 rounded-2xl border border-white/10 bg-surface p-5 text-muted">Aún no guardas notas. Toca una tarjeta y, en el reverso, elige «Guardar».</p>
         ) : (
           <>
-            <p className="mt-2 text-[14px] text-muted">
+            <p className="mt-2 text-cuerpo text-muted">
               {lista.length} {lista.length === 1 ? 'nota' : 'notas'}
             </p>
             <div className="mt-3 space-y-3">

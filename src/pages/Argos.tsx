@@ -44,7 +44,7 @@ const IconoVolver = (p: SVGProps<SVGSVGElement>) => (
 
 const tarjeta = 'rounded-2xl border border-white/10 bg-surface p-4';
 const chip = (activo: boolean) =>
-  `min-h-11 shrink-0 rounded-full border px-4 text-[14px] font-medium ${activo ? 'border-accent bg-accent text-bg' : 'border-white/15 text-muted'}`;
+  `min-h-11 shrink-0 rounded-full border px-4 text-cuerpo font-medium ${activo ? 'border-accent bg-accent text-bg' : 'border-white/15 text-muted'}`;
 
 const ETIQUETA_DOC: Record<string, string> = {
   firmado: 'Firmado',
@@ -72,7 +72,7 @@ const EMISOR_CORTO: Record<string, string> = { HIST: 'Centro de Altos Estudios (
 
 function Estado({ children, fuerte = false }: { children: ReactNode; fuerte?: boolean }) {
   return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[12px] font-medium ${fuerte ? 'border-accent text-accent' : 'border-white/15 text-muted'}`}>{children}</span>
+    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-nota font-medium ${fuerte ? 'border-accent text-accent' : 'border-white/15 text-muted'}`}>{children}</span>
   );
 }
 
@@ -80,10 +80,10 @@ function Marco({ children, volver }: { children: ReactNode; volver?: { a: string
   return (
     <>
       <header className="pb-2 pt-6">
-        <Link to={volver?.a ?? '/caene'} className="inline-flex min-h-11 items-center gap-1 text-[14px] text-muted">
+        <Link to={volver?.a ?? '/caene'} className="inline-flex min-h-11 items-center gap-1 text-cuerpo text-muted">
           <IconoVolver /> {volver?.texto ?? 'CAENE'}
         </Link>
-        <h1 className="font-display text-[32px] font-bold leading-tight">ARGOS</h1>
+        <h1 className="font-display text-cifra font-semibold leading-tight">ARGOS</h1>
         <p className="mt-1 text-muted">Memoria comercial, contractual y documental de CAENE.</p>
       </header>
       {children}
@@ -103,10 +103,10 @@ const guardado = <T,>(ruta: string) => memo.get(ruta) as T | undefined;
 function BotonesArchivo({ sha, nombre }: { sha: string; nombre: string }) {
   return (
     <span className="flex gap-2">
-      <a href={`/api/private/argos/archivo/${sha}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/15 px-3 text-[13px]" aria-label={`Ver ${nombre}`}>
+      <a href={`/api/private/argos/archivo/${sha}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/15 px-3 text-nota" aria-label={`Ver ${nombre}`}>
         <IconoVer /> Ver
       </a>
-      <a href={`/api/private/argos/archivo/${sha}?descargar=1`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/15 px-3 text-[13px]" aria-label={`Descargar ${nombre}`}>
+      <a href={`/api/private/argos/archivo/${sha}?descargar=1`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/15 px-3 text-nota" aria-label={`Descargar ${nombre}`}>
         <IconoBajar /> Descargar
       </a>
     </span>
@@ -125,7 +125,7 @@ function Barras({ datos, resaltar }: { datos: { etiqueta: string; valor: number;
   return (
     <div>
       {tabla ? (
-        <table className="w-full text-[14px]">
+        <table className="w-full text-cuerpo">
           <thead>
             <tr className="text-left text-muted">
               <th className="py-1 font-medium">Año</th>
@@ -164,7 +164,7 @@ function Barras({ datos, resaltar }: { datos: { etiqueta: string; valor: number;
           })}
         </svg>
       )}
-      <button type="button" onClick={() => setTabla((t) => !t)} className="mt-1 min-h-11 text-[13px] text-accent">
+      <button type="button" onClick={() => setTabla((t) => !t)} className="mt-1 min-h-11 text-nota text-accent">
         {tabla ? 'Ver gráfico' : 'Ver como tabla'}
       </button>
     </div>
@@ -224,10 +224,10 @@ function PorConfirmar({ alCambiar }: { alCambiar: () => void }) {
       <h2 id="t-porconf" className="font-semibold">
         Por confirmar ({lista.length})
       </h2>
-      <p className="text-[13px] text-muted">Compromisos que Gemini leyó en correos de empresas. No cuentan ni se ven en la web hasta que los confirmas.</p>
+      <p className="text-nota text-muted">Compromisos que Gemini leyó en correos de empresas. No cuentan ni se ven en la web hasta que los confirmas.</p>
       <ul className="mt-2 divide-y divide-white/10">
         {lista.map((p) => (
-          <li key={p.id} className="py-2 text-[14px]">
+          <li key={p.id} className="py-2 text-cuerpo">
             <p>
               {p.grupo.startsWith('dom:') ? (
                 <span className="font-medium">{p.organizacion}</span>
@@ -238,11 +238,11 @@ function PorConfirmar({ alCambiar }: { alCambiar: () => void }) {
               )}
               : {p.descripcion}
             </p>
-            <p className="text-[13px] text-muted">
+            <p className="text-nota text-muted">
               {p.parte === 'caene' ? `Le toca a CAENE${p.responsable ? ` (${p.responsable})` : ''}` : 'Le toca a la empresa'} · del correo «
               {p.asunto ?? 'sin asunto'}» del {fechaCorta(p.recibido?.slice(0, 10))}
             </p>
-            {p.evidencia ? <p className="mt-1 text-[13px] italic text-muted">{p.evidencia}</p> : null}
+            {p.evidencia ? <p className="mt-1 text-nota italic text-muted">{p.evidencia}</p> : null}
             {p.grupo.startsWith('dom:') ? (
               <ElegirOrganizacion
                 dominio={p.organizacion}
@@ -251,12 +251,12 @@ function PorConfirmar({ alCambiar }: { alCambiar: () => void }) {
               />
             ) : null}
             <div className="mt-2 flex flex-wrap items-end gap-2">
-              <label className="text-[12px] text-muted">
+              <label className="text-nota text-muted">
                 Plazo
                 <input
                   type="date"
                   aria-label={`Plazo de ${p.descripcion}`}
-                  className="mt-1 block min-h-11 rounded-lg border border-white/15 bg-black/20 px-3 text-[15px]"
+                  className="mt-1 block min-h-11 rounded-lg border border-white/15 bg-black/20 px-3 text-cuerpo"
                   value={p.id in fechas ? fechas[p.id] : (p.fecha ?? '')}
                   onChange={(x) => setFechas((f) => ({ ...f, [p.id]: x.target.value }))}
                 />
@@ -276,7 +276,7 @@ function PorConfirmar({ alCambiar }: { alCambiar: () => void }) {
           </li>
         ))}
       </ul>
-      {msg ? <p className="mt-1 text-[13px] text-red-300">{msg}</p> : null}
+      {msg ? <p className="mt-1 text-nota text-red-300">{msg}</p> : null}
     </section>
   );
 }
@@ -303,13 +303,13 @@ function ElegirOrganizacion({
     }, 300);
     return () => clearTimeout(t);
   }, [q]);
-  if (elegida) return <p className="mt-1 text-[13px]">Organización: {elegida.nombre} (ARGOS enlazará {dominio} con ella)</p>;
+  if (elegida) return <p className="mt-1 text-nota">Organización: {elegida.nombre} (ARGOS enlazará {dominio} con ella)</p>;
   return (
     <div className="mt-2">
-      <label className="block text-[12px] text-muted">
+      <label className="block text-nota text-muted">
         {dominio} aún no está enlazado. ¿A qué organización de ARGOS pertenece?
         <input
-          className="mt-1 block min-h-11 w-full rounded-lg border border-white/15 bg-black/20 px-3 text-[15px]"
+          className="mt-1 block min-h-11 w-full rounded-lg border border-white/15 bg-black/20 px-3 text-cuerpo"
           value={q}
           onChange={(x) => setQ(x.target.value)}
           placeholder="Escribe el nombre o el RUC"
@@ -347,7 +347,7 @@ function Seguimiento() {
       <h2 id="t-seg" className="font-semibold">
         Seguimiento por responsable
       </h2>
-      <p className="text-[13px] text-muted">
+      <p className="text-nota text-muted">
         Correo: {s.corrida ? `última lectura ${fechaCorta(s.corrida.inicio.slice(0, 10))}, ${LECTURA[s.corrida.estado] ?? s.corrida.estado}` : 'ARGOS Mail aún no ha leído los buzones'}.
       </p>
       {nombres.length ? (
@@ -361,18 +361,18 @@ function Seguimiento() {
               <details key={n} className="py-1">
                 <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2">
                   <span className="font-medium">{n}</span>
-                  <span className="text-[13px] text-muted">
+                  <span className="text-nota text-muted">
                     {[x.criticos ? `${x.criticos} críticos` : '', x.atrasados ? `${x.atrasados} atrasados` : '', x.por_vencer ? `${x.por_vencer} por vencer` : '', x.sin_respuesta ? `${x.sin_respuesta} sin respuesta` : '']
                       .filter(Boolean)
                       .join(' · ') || 'Al día'}
                   </span>
                 </summary>
                 {b ? (
-                  <p className="text-[13px] text-muted">
+                  <p className="text-nota text-muted">
                     Buzón leído: {b.recibidos_30d} recibidos y {b.enviados_30d} enviados en 30 días · último correo {fechaCorta(b.ultimo.slice(0, 10))}
                   </p>
                 ) : null}
-                <ul className="pb-2 text-[14px]">
+                <ul className="pb-2 text-cuerpo">
                   {comp.map((c) => (
                     <li key={c.id} className="py-1">
                       <Link to={`/argos?org=${c.grupo}`} className="block">
@@ -400,12 +400,12 @@ function Seguimiento() {
           })}
         </div>
       ) : (
-        <p className="mt-2 text-[14px]">Todo al día: sin compromisos por vencer ni correos de empresas sin respuesta.</p>
+        <p className="mt-2 text-cuerpo">Todo al día: sin compromisos por vencer ni correos de empresas sin respuesta.</p>
       )}
       {s.atendidos?.length ? (
         <details className="mt-2 border-t border-white/10 pt-1">
-          <summary className="flex min-h-11 cursor-pointer items-center text-[14px] text-muted">Atendidos fuera del correo ({s.atendidos.length})</summary>
-          <ul className="pb-2 text-[13px]">
+          <summary className="flex min-h-11 cursor-pointer items-center text-cuerpo text-muted">Atendidos fuera del correo ({s.atendidos.length})</summary>
+          <ul className="pb-2 text-nota">
             {s.atendidos.map((a) => (
               <li key={a.hilo} className="flex items-start justify-between gap-2 py-1">
                 <span>
@@ -446,16 +446,16 @@ function MarcarAtendido({ p, alCambiar }: { p: SeguimientoArgos['sin_respuesta']
   };
   if (!abierto)
     return (
-      <button type="button" onClick={() => setAbierto(true)} className="flex min-h-11 items-center text-[13px] text-accent" aria-label={`Atendido fuera del correo: ${p.asunto ?? ''}`}>
+      <button type="button" onClick={() => setAbierto(true)} className="flex min-h-11 items-center text-nota text-accent" aria-label={`Atendido fuera del correo: ${p.asunto ?? ''}`}>
         Atendido fuera del correo
       </button>
     );
   return (
     <div className="mt-1 space-y-2">
-      <label className="block text-[12px] text-muted">
+      <label className="block text-nota text-muted">
         ¿Cómo se atendió?
         <input
-          className="mt-1 block min-h-11 w-full rounded-lg border border-white/15 bg-black/20 px-3 text-[15px]"
+          className="mt-1 block min-h-11 w-full rounded-lg border border-white/15 bg-black/20 px-3 text-cuerpo"
           value={nota}
           onChange={(x) => setNota(x.target.value)}
           maxLength={200}
@@ -470,7 +470,7 @@ function MarcarAtendido({ p, alCambiar }: { p: SeguimientoArgos['sin_respuesta']
           Cancelar
         </button>
       </div>
-      {msg ? <p className="text-[13px] text-red-300">{msg}</p> : null}
+      {msg ? <p className="text-nota text-red-300">{msg}</p> : null}
     </div>
   );
 }
@@ -479,7 +479,7 @@ function MarcarAtendido({ p, alCambiar }: { p: SeguimientoArgos['sin_respuesta']
 function Vigencia({ f }: { f: NonNullable<ResumenArgos['frescura']> }) {
   const viejo = f.dias_sin_correo != null && f.dias_sin_correo >= 2;
   return (
-    <div className="mt-3 border-t border-white/10 pt-2 text-[13px]" aria-label="Vigencia de los datos">
+    <div className="mt-3 border-t border-white/10 pt-2 text-nota" aria-label="Vigencia de los datos">
       <p className="text-muted">
         Última factura: {f.ultima ? `${f.ultima.id} del ${fechaCorta(f.ultima.fecha)}` : 'ninguna'} · Correo leído{' '}
         {f.correo ? `el ${fechaCorta(f.correo.fecha.slice(0, 10))}` : 'nunca'}
@@ -519,10 +519,10 @@ function Compartir({ sha, nombre }: { sha: string; nombre: string }) {
   };
   return (
     <>
-      <button type="button" onClick={() => void compartir()} className="inline-flex min-h-11 items-center rounded-full border border-white/15 px-3 text-[13px]" aria-label={`Compartir ${nombre}`}>
+      <button type="button" onClick={() => void compartir()} className="inline-flex min-h-11 items-center rounded-full border border-white/15 px-3 text-nota" aria-label={`Compartir ${nombre}`}>
         Compartir
       </button>
-      {msg ? <span className="text-[12px] text-muted">{msg}</span> : null}
+      {msg ? <span className="text-nota text-muted">{msg}</span> : null}
     </>
   );
 }
@@ -556,7 +556,7 @@ function Preguntar() {
         }}
       >
         <input
-          className="min-h-11 min-w-0 flex-1 rounded-lg border border-white/15 bg-black/20 px-3 text-[16px]"
+          className="min-h-11 min-w-0 flex-1 rounded-lg border border-white/15 bg-black/20 px-3 text-cuerpo"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           maxLength={500}
@@ -568,16 +568,16 @@ function Preguntar() {
           {espera ? 'Pensando…' : 'Preguntar'}
         </button>
       </form>
-      <p id="preg-msg" className="mt-1 text-[13px] text-red-300" aria-live="polite">
+      <p id="preg-msg" className="mt-1 text-nota text-red-300" aria-live="polite">
         {msg}
       </p>
       {r ? (
         <div className="mt-2" aria-live="polite">
-          <p className="whitespace-pre-line text-[15px]">{r.texto}</p>
+          <p className="whitespace-pre-line text-cuerpo">{r.texto}</p>
           {r.facturas.length ? (
             <ul className="mt-2 space-y-2">
               {r.facturas.map((f) => (
-                <li key={f.id} className="text-[14px]">
+                <li key={f.id} className="text-cuerpo">
                   <span className="block">
                     {f.id} · {fechaCorta(f.fecha)} · {f.dolares ? `${dinero(f.dolares, 'USD')} (${dinero(f.soles)})` : dinero(f.soles)}
                   </span>
@@ -587,7 +587,7 @@ function Preguntar() {
                       <Compartir sha={f.sha} nombre={f.id} />
                     </span>
                   ) : (
-                    <span className="text-[12px] text-muted">Sin PDF en ARGOS</span>
+                    <span className="text-nota text-muted">Sin PDF en ARGOS</span>
                   )}
                 </li>
               ))}
@@ -596,9 +596,9 @@ function Preguntar() {
           {r.documentos?.length ? (
             <ul className="mt-3 space-y-2" aria-label="Documentos">
               {r.documentos.map((d) => (
-                <li key={d.sha} className="text-[14px]">
+                <li key={d.sha} className="text-cuerpo">
                   <span className="block break-words font-medium">{d.nombre}</span>
-                  <span className="block text-[12px] text-muted">
+                  <span className="block text-nota text-muted">
                     {fechaCorta(d.fecha.slice(0, 10))} · {d.de} · «{d.asunto ?? 'sin asunto'}»
                   </span>
                   <span className="mt-1 flex flex-wrap items-center gap-2">
@@ -612,15 +612,15 @@ function Preguntar() {
           {r.correos?.length ? (
             <ul className="mt-3 divide-y divide-white/10" aria-label="Correos">
               {r.correos.map((c) => (
-                <li key={c.rid} className="py-2 text-[14px]">
+                <li key={c.rid} className="py-2 text-cuerpo">
                   <span className="block font-medium">{c.asunto ?? '(sin asunto)'}</span>
-                  <span className="block text-[12px] text-muted">
+                  <span className="block text-nota text-muted">
                     {fechaCorta(c.fecha.slice(0, 10))} · {c.de}
                     {c.responsables.length ? ` · buzón de ${c.responsables.join(', ')}` : ''}
                   </span>
                   {c.adjuntos.filter((j) => j.sha).map((j) => (
                     <span key={j.sha} className="mt-1 flex flex-wrap items-center gap-2">
-                      <span className="w-full break-words text-[12px]">📎 {j.nombre}</span>
+                      <span className="w-full break-words text-nota">📎 {j.nombre}</span>
                       <BotonesArchivo sha={j.sha!} nombre={j.nombre} />
                     </span>
                   ))}
@@ -651,11 +651,11 @@ function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista
     <div className="mt-4 space-y-4">
       <Preguntar />
       <section className={tarjeta} aria-labelledby="t-total">
-        <p id="t-total" className="text-[13px] uppercase tracking-wide text-muted">
+        <p id="t-total" className="text-nota uppercase tracking-wide text-muted">
           Facturado sin IGV · {anios[0]?.anio}–{ultimo?.anio}
         </p>
-        <p className="mt-1 font-display text-[34px] font-semibold tabular-nums leading-tight">{dinero(r.total ?? 0)}</p>
-        <p className="mt-1 text-[13px] text-muted">
+        <p className="mt-1 font-display text-cifra font-semibold tabular-nums leading-tight">{dinero(r.total ?? 0)}</p>
+        <p className="mt-1 text-nota text-muted">
           Neto de notas de crédito, al {fechaCorta(r.corte)}. Dólares a S/ {r.tc} (tipo de cambio del informe). Es facturación, no cobranza.
         </p>
         <p className="mt-2">
@@ -671,16 +671,16 @@ function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista
           </h2>
           <div className="mt-2 grid grid-cols-2 gap-3">
             <div>
-              <p className="text-[13px] text-muted">{actual.anio}</p>
-              <p className="text-[20px] font-semibold tabular-nums">{dinero(actual.soles, 'PEN', false)}</p>
+              <p className="text-nota text-muted">{actual.anio}</p>
+              <p className="text-sub font-semibold tabular-nums">{dinero(actual.soles, 'PEN', false)}</p>
             </div>
             <div>
-              <p className="text-[13px] text-muted">{previo.anio}</p>
-              <p className="text-[20px] font-semibold tabular-nums">{dinero(previo.soles, 'PEN', false)}</p>
+              <p className="text-nota text-muted">{previo.anio}</p>
+              <p className="text-sub font-semibold tabular-nums">{dinero(previo.soles, 'PEN', false)}</p>
             </div>
           </div>
           {variacion !== null ? (
-            <p className="mt-2 text-[14px]">
+            <p className="mt-2 text-cuerpo">
               {variacion >= 0 ? 'Arriba' : 'Abajo'} {Math.abs(variacion).toLocaleString('es-PE')} % frente a {previo.anio} en el mismo tramo del año.
             </p>
           ) : null}
@@ -691,7 +691,7 @@ function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista
         <h2 id="t-anios" className="font-semibold">
           Evolución anual
         </h2>
-        <p className="text-[13px] text-muted">{ultimo ? `${ultimo.anio} va al ${fechaCorta(r.corte)}.` : ''}</p>
+        <p className="text-nota text-muted">{ultimo ? `${ultimo.anio} va al ${fechaCorta(r.corte)}.` : ''}</p>
         <div className="mt-2">
           <Barras datos={anios.map((a) => ({ etiqueta: String(a.anio), valor: a.soles, nota: `${a.facturas} facturas · ${a.notas} NC` }))} resaltar={String(ultimo?.anio)} />
         </div>
@@ -709,13 +709,13 @@ function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="font-medium">{e.razon}</p>
-                    <p className="text-[13px] text-muted">
+                    <p className="text-nota text-muted">
                       RUC {e.ruc} · {e.activa ? 'activa' : 'dada de baja, solo histórico'}
                     </p>
                   </div>
                   <p className="shrink-0 text-right font-semibold tabular-nums">{dinero(suma, 'PEN', false)}</p>
                 </div>
-                <p className="mt-1 text-[13px] text-muted">
+                <p className="mt-1 text-nota text-muted">
                   {e.facturas} facturas y {e.notas} NC · {fechaCorta(e.desde)} a {fechaCorta(e.hasta)}
                 </p>
               </div>
@@ -729,7 +729,7 @@ function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista
           <h2 id="t-cartera" className="font-semibold">
             Cartera {r.cartera.anio}: {r.cartera.total} organizaciones sobre S/ 3,000
           </h2>
-          <p className="text-[13px] text-muted">Organizaciones con más de S/ 3,000 sin IGV en el año. «Fuera del umbral» no significa que se perdieron.</p>
+          <p className="text-nota text-muted">Organizaciones con más de S/ 3,000 sin IGV en el año. «Fuera del umbral» no significa que se perdieron.</p>
           <div className="mt-2 divide-y divide-white/10">
             {['primera vez en registros', 'continúa', 'regresa', 'fuera del umbral'].map((k) => (
               <div key={k}>
@@ -741,7 +741,7 @@ function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista
                   <ul className="pb-2">
                     {(grupos[k] ?? []).map((g) => (
                       <li key={g.grupo}>
-                        <Link to={`/argos?org=${g.grupo}`} className="block min-h-11 py-2 text-[14px] text-accent">
+                        <Link to={`/argos?org=${g.grupo}`} className="block min-h-11 py-2 text-cuerpo text-accent">
                           {g.nombre}
                         </Link>
                       </li>
@@ -756,14 +756,14 @@ function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista
 
       <section className="grid grid-cols-2 gap-2" aria-label="Indicadores">
         <div className={tarjeta}>
-          <p className="text-[13px] text-muted">5 principales en {ultimo?.anio}</p>
-          <p className="text-[22px] font-semibold tabular-nums">{(r.concentracion_top5 ?? 0).toLocaleString('es-PE')} %</p>
-          <p className="text-[12px] text-muted">de lo facturado</p>
+          <p className="text-nota text-muted">5 principales en {ultimo?.anio}</p>
+          <p className="text-titulo font-semibold tabular-nums">{(r.concentracion_top5 ?? 0).toLocaleString('es-PE')} %</p>
+          <p className="text-nota text-muted">de lo facturado</p>
         </div>
         <div className={tarjeta}>
-          <p className="text-[13px] text-muted">Ticket promedio {ultimo?.anio}</p>
-          <p className="text-[22px] font-semibold tabular-nums">{dinero(r.ticket_promedio ?? 0, 'PEN', false)}</p>
-          <p className="text-[12px] text-muted">por factura, sin IGV</p>
+          <p className="text-nota text-muted">Ticket promedio {ultimo?.anio}</p>
+          <p className="text-titulo font-semibold tabular-nums">{dinero(r.ticket_promedio ?? 0, 'PEN', false)}</p>
+          <p className="text-nota text-muted">por factura, sin IGV</p>
         </div>
       </section>
 
@@ -782,7 +782,7 @@ function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista
               </li>
             ))}
           </ol>
-          <button type="button" onClick={() => cambiarVista('organizaciones')} className="mt-1 min-h-11 text-[14px] text-accent">
+          <button type="button" onClick={() => cambiarVista('organizaciones')} className="mt-1 min-h-11 text-cuerpo text-accent">
             Ver las {r.organizaciones} organizaciones
           </button>
         </section>
@@ -799,8 +799,8 @@ function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista
             {r.proximos.map((o) => (
               <li key={o.id}>
                 <Link to={`/argos?org=${o.grupo}`} className="block min-h-11 py-2">
-                  <p className="text-[14px]">{o.descripcion}</p>
-                  <p className="text-[13px] text-muted">
+                  <p className="text-cuerpo">{o.descripcion}</p>
+                  <p className="text-nota text-muted">
                     {o.nombre} · {o.fecha ? fechaCorta(o.fecha) : 'sin fecha'}
                     {o.monto != null ? ` · ${dinero(o.monto, o.moneda ?? 'PEN')}` : ''} · {o.vencido ? 'Vencido' : ETIQUETA_OBL[o.estado] ?? o.estado}
                   </p>
@@ -809,7 +809,7 @@ function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista
             ))}
           </ul>
         ) : (
-          <p className="mt-1 text-[14px] text-muted">Aún no hay compromisos cargados. Llegarán con los expedientes y ARGOS Mail.</p>
+          <p className="mt-1 text-cuerpo text-muted">Aún no hay compromisos cargados. Llegarán con los expedientes y ARGOS Mail.</p>
         )}
       </section>
 
@@ -820,8 +820,8 @@ function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista
           [r.sin_pdf ?? 0, 'comprobantes sin PDF'],
         ].map(([n, t]) => (
           <div key={String(t)} className={tarjeta}>
-            <p className="text-[22px] font-semibold tabular-nums">{n}</p>
-            <p className="text-[12px] leading-snug text-muted">{t}</p>
+            <p className="text-titulo font-semibold tabular-nums">{n}</p>
+            <p className="text-nota leading-snug text-muted">{t}</p>
           </div>
         ))}
       </section>
@@ -858,7 +858,7 @@ function Organizaciones({ anio }: { anio: number | undefined }) {
           className="min-h-11 w-full rounded-xl border border-white/15 bg-surface px-4"
         />
       </label>
-      <label className="mt-3 flex min-h-11 items-center gap-2 text-[14px]">
+      <label className="mt-3 flex min-h-11 items-center gap-2 text-cuerpo">
         <input type="checkbox" checked={cartera} onChange={(e) => setCartera(e.target.checked)} className="h-5 w-5 accent-[var(--color-accent)]" />
         Solo cartera {anio}
       </label>
@@ -868,7 +868,7 @@ function Organizaciones({ anio }: { anio: number | undefined }) {
         </p>
       ) : (
         <>
-          <p className="mt-2 text-[13px] text-muted">{datos.organizaciones.length} organizaciones · orden por facturación histórica</p>
+          <p className="mt-2 text-nota text-muted">{datos.organizaciones.length} organizaciones · orden por facturación histórica</p>
           <ul className="mt-2 space-y-2">
             {datos.organizaciones.slice(0, limite).map((o) => (
               <li key={o.grupo}>
@@ -877,7 +877,7 @@ function Organizaciones({ anio }: { anio: number | undefined }) {
                     <p className="font-medium leading-snug">{o.nombre}</p>
                     <p className="shrink-0 tabular-nums">{dinero(o.total, 'PEN', false)}</p>
                   </div>
-                  <p className="mt-1 text-[13px] text-muted">
+                  <p className="mt-1 text-nota text-muted">
                     RUC {o.rucs.join(' · ')} · {o.facturas} facturas · última {fechaCorta(o.ultima)}
                   </p>
                   {o.estado ? (
@@ -932,17 +932,17 @@ function LectorDocumentos({ porLeer, alTerminar }: { porLeer: number; alTerminar
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  if (err) return <p className={`${tarjeta} mt-3 text-[14px] text-muted`}>{err}</p>;
+  if (err) return <p className={`${tarjeta} mt-3 text-cuerpo text-muted`}>{err}</p>;
   if (!av) return null;
   return (
     <div role="status" className={`${tarjeta} mt-3`}>
-      <p className="text-[14px]">
+      <p className="text-cuerpo">
         Leyendo documentos en tu equipo: {av.h} de {av.t}
       </p>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
         <div className="h-full bg-accent" style={{ width: `${Math.min(100, (av.h / Math.max(av.t, 1)) * 100)}%` }} />
       </div>
-      <p className="mt-2 text-[12px] text-muted">Facturas, constancias de detracción y avisos de pago. Solo se envía el texto; puedes seguir usando la app.</p>
+      <p className="mt-2 text-nota text-muted">Facturas, constancias de detracción y avisos de pago. Solo se envía el texto; puedes seguir usando la app.</p>
     </div>
   );
 }
@@ -990,7 +990,7 @@ function Cobranza() {
         <h2 id="t-cob" className="font-semibold">
           Cobranza {c.anio ?? '(todos los años)'}
         </h2>
-        <p className="mt-1 text-[13px] text-muted">
+        <p className="mt-1 text-nota text-muted">
           Solo cuenta como cobrado lo que tiene evidencia: constancia de detracción, aviso de pago del cliente o un cobro que registres tú. «Sin evidencia» no quiere decir que no se pagó.
         </p>
         <dl className="mt-3 grid grid-cols-2 gap-3">
@@ -1005,12 +1005,12 @@ function Cobranza() {
             ] as const
           ).map(([k, v]) => (
             <div key={k}>
-              <dt className="text-[12px] text-muted">{k}</dt>
-              <dd className="font-display text-[20px] font-semibold tabular-nums">{S(v)}</dd>
+              <dt className="text-nota text-muted">{k}</dt>
+              <dd className="font-display text-sub font-semibold tabular-nums">{S(v)}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-2 text-[12px] text-muted">Montos con IGV, en soles (dólares al TC del informe). Documentos leídos: {Object.values(c.documentos.leidos).reduce((a, b) => a + b, 0)}.</p>
+        <p className="mt-2 text-nota text-muted">Montos con IGV, en soles (dólares al TC del informe). Documentos leídos: {Object.values(c.documentos.leidos).reduce((a, b) => a + b, 0)}.</p>
       </section>
 
       {c.por_confirmar.length ? (
@@ -1018,14 +1018,14 @@ function Cobranza() {
           <h2 id="t-pc" className="font-semibold">
             Por confirmar ({c.por_confirmar.length})
           </h2>
-          <p className="mt-1 text-[13px] text-muted">Avisos que citan una factura pero sin un monto que calce. Tú decides.</p>
+          <p className="mt-1 text-nota text-muted">Avisos que citan una factura pero sin un monto que calce. Tú decides.</p>
           <ul className="mt-1 divide-y divide-white/10">
             {c.por_confirmar.map((e) => (
               <li key={e.id} className="py-3">
                 <Link to={`/argos?org=${encodeURIComponent(e.grupo)}`} className="font-medium text-accent">
                   {e.nombre}
                 </Link>
-                <p className="text-[13px] text-muted">
+                <p className="text-nota text-muted">
                   {e.comprobante_id} · {dinero(e.total, e.moneda_factura)} · {e.fuente}
                 </p>
                 <DecidirEvidencia e={e} moneda={e.moneda_factura} alCambiar={() => setVez((v) => v + 1)} />
@@ -1046,23 +1046,23 @@ function Cobranza() {
                 <Link to={`/argos?org=${encodeURIComponent(o.grupo)}`} className="flex min-h-11 items-center justify-between gap-3">
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{o.nombre}</span>
-                    <span className="block text-[12px] text-muted">
+                    <span className="block text-nota text-muted">
                       {o.facturas} {o.facturas === 1 ? 'factura' : 'facturas'} sin cobro completo
                       {o.dias_max ? ` · la más antigua vencida hace ${o.dias_max} días` : ''}
                     </span>
                   </span>
                   <span className="shrink-0 text-right tabular-nums">
-                    {o.vencido ? <span className="block text-[15px] font-semibold">{S(o.vencido)} vencido</span> : null}
-                    {o.por_vencer ? <span className="block text-[12px] text-muted">{S(o.por_vencer)} por vencer</span> : null}
-                    {o.por_confirmar ? <span className="block text-[12px] text-muted">{S(o.por_confirmar)} por confirmar</span> : null}
-                    {o.sin_fecha ? <span className="block text-[12px] text-muted">{S(o.sin_fecha)} sin fecha</span> : null}
+                    {o.vencido ? <span className="block text-cuerpo font-semibold">{S(o.vencido)} vencido</span> : null}
+                    {o.por_vencer ? <span className="block text-nota text-muted">{S(o.por_vencer)} por vencer</span> : null}
+                    {o.por_confirmar ? <span className="block text-nota text-muted">{S(o.por_confirmar)} por confirmar</span> : null}
+                    {o.sin_fecha ? <span className="block text-nota text-muted">{S(o.sin_fecha)} sin fecha</span> : null}
                   </span>
                 </Link>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-1 text-[14px] text-muted">Todas las facturas de este periodo tienen evidencia de cobro.</p>
+          <p className="mt-1 text-cuerpo text-muted">Todas las facturas de este periodo tienen evidencia de cobro.</p>
         )}
       </section>
     </div>
@@ -1083,9 +1083,9 @@ function DecidirEvidencia({ e, moneda, alCambiar }: { e: { id: string; monto: nu
   };
   return (
     <div className="mt-2 flex flex-wrap items-end gap-2">
-      <label className="text-[12px] text-muted">
+      <label className="text-nota text-muted">
         Monto cobrado ({moneda === 'USD' ? 'US$' : 'S/'})
-        <input value={monto} onChange={(x) => setMonto(x.target.value)} inputMode="decimal" className="mt-1 block min-h-11 w-32 rounded-lg border border-white/15 bg-black/20 px-3 text-[15px]" />
+        <input value={monto} onChange={(x) => setMonto(x.target.value)} inputMode="decimal" className="mt-1 block min-h-11 w-32 rounded-lg border border-white/15 bg-black/20 px-3 text-cuerpo" />
       </label>
       <button type="button" onClick={() => void enviar('confirmar')} className="min-h-11 rounded-lg bg-accent px-4 font-medium text-bg">
         Confirmar
@@ -1093,7 +1093,7 @@ function DecidirEvidencia({ e, moneda, alCambiar }: { e: { id: string; monto: nu
       <button type="button" onClick={() => void enviar('descartar')} className="min-h-11 rounded-lg border border-white/15 px-4">
         Descartar
       </button>
-      {msg ? <p className="w-full text-[13px] text-red-300">{msg}</p> : null}
+      {msg ? <p className="w-full text-nota text-red-300">{msg}</p> : null}
     </div>
   );
 }
@@ -1115,27 +1115,27 @@ function CobroDeFactura({ id, moneda, cobro, alCambiar }: { id: string; moneda: 
       setMsg(x instanceof ApiError ? x.message : 'No se pudo guardar.');
     }
   };
-  const campo = 'mt-1 block min-h-11 w-full rounded-lg border border-white/15 bg-black/20 px-3 text-[15px]';
+  const campo = 'mt-1 block min-h-11 w-full rounded-lg border border-white/15 bg-black/20 px-3 text-cuerpo';
   return (
     <div className="mt-2 border-t border-white/10 pt-2">
-      <p className="flex flex-wrap items-center gap-2 text-[13px]">
+      <p className="flex flex-wrap items-center gap-2 text-nota">
         <Estado fuerte={bien}>{ESTADO_COBRO[cobro.estado]}</Estado>
         {cobro.estado === 'vencida' && cobro.dias ? <span className="text-muted">hace {cobro.dias} días</span> : null}
         {cobro.vence && cobro.estado !== 'cobrada' && cobro.estado !== 'vencida' ? <span className="text-muted">vence {fechaCorta(cobro.vence)}</span> : null}
         {cobro.falta > 0 && cobro.estado !== 'anulada' ? <span className="text-muted">falta {dinero(cobro.falta, moneda)}</span> : null}
       </p>
-      {cobro.detraccion != null ? <p className="mt-1 text-[12px] text-muted">Detracción según la factura: {dinero(cobro.detraccion)}</p> : null}
+      {cobro.detraccion != null ? <p className="mt-1 text-nota text-muted">Detracción según la factura: {dinero(cobro.detraccion)}</p> : null}
       {cobro.evidencias.length ? (
         <ul className="mt-1 space-y-1">
           {cobro.evidencias.map((e) => (
-            <li key={e.id} className={`text-[13px] ${e.estado === 'descartado' ? 'text-muted line-through' : ''}`}>
+            <li key={e.id} className={`text-nota ${e.estado === 'descartado' ? 'text-muted line-through' : ''}`}>
               {TIPO_EVIDENCIA[e.tipo] ?? e.tipo}
               {e.monto != null ? `: ${dinero(e.monto, e.moneda ?? 'PEN')}` : ''}
               {e.fecha ? ` · ${fechaCorta(e.fecha)}` : ''}
               {e.referencia ? ` · n.° ${e.referencia}` : ''}
-              <span className="block text-[12px] text-muted">{e.fuente}</span>
+              <span className="block text-nota text-muted">{e.fuente}</span>
               {e.archivo_sha ? (
-                <a href={`/api/private/argos/archivo/${e.archivo_sha}`} className="inline-flex min-h-11 items-center text-[13px] text-accent" aria-label={`Ver evidencia de ${id}`}>
+                <a href={`/api/private/argos/archivo/${e.archivo_sha}`} className="inline-flex min-h-11 items-center text-nota text-accent" aria-label={`Ver evidencia de ${id}`}>
                   Ver evidencia
                 </a>
               ) : null}
@@ -1148,16 +1148,16 @@ function CobroDeFactura({ id, moneda, cobro, alCambiar }: { id: string; moneda: 
         registrar ? (
           <div className="mt-2 space-y-2">
             <div className="flex gap-2">
-              <label className="flex-1 text-[12px] text-muted">
+              <label className="flex-1 text-nota text-muted">
                 Monto ({moneda === 'USD' ? 'US$' : 'S/'})
                 <input className={campo} value={monto} onChange={(x) => setMonto(x.target.value)} inputMode="decimal" />
               </label>
-              <label className="flex-1 text-[12px] text-muted">
+              <label className="flex-1 text-nota text-muted">
                 Fecha
                 <input className={campo} type="date" value={fecha} onChange={(x) => setFecha(x.target.value)} />
               </label>
             </div>
-            <label className="block text-[12px] text-muted">
+            <label className="block text-nota text-muted">
               ¿De dónde sale?
               <input className={campo} value={nota} onChange={(x) => setNota(x.target.value)} maxLength={200} placeholder="Estado de cuenta BCP, abono del 05/11" />
             </label>
@@ -1169,10 +1169,10 @@ function CobroDeFactura({ id, moneda, cobro, alCambiar }: { id: string; moneda: 
                 Cancelar
               </button>
             </div>
-            {msg ? <p className="text-[13px] text-red-300">{msg}</p> : null}
+            {msg ? <p className="text-nota text-red-300">{msg}</p> : null}
           </div>
         ) : (
-          <button type="button" onClick={() => setRegistrar(true)} className="mt-1 inline-flex min-h-11 items-center text-[14px] text-accent" aria-label={`Registrar cobro de ${id}`}>
+          <button type="button" onClick={() => setRegistrar(true)} className="mt-1 inline-flex min-h-11 items-center text-cuerpo text-accent" aria-label={`Registrar cobro de ${id}`}>
             Registrar cobro
           </button>
         )
@@ -1198,17 +1198,17 @@ function FilaContacto({ c: inicial }: { c: Contacto }) {
       setMsg(e instanceof ApiError ? e.message : 'No se pudo guardar.');
     }
   };
-  const campo = 'mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-black/20 px-3 text-[15px]';
+  const campo = 'mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-black/20 px-3 text-cuerpo';
   return (
     <li className="py-2">
       <p className="font-medium">{c.nombre}</p>
       {editando ? (
         <div className="mt-1 space-y-2">
-          <label className="block text-[13px] text-muted">
+          <label className="block text-nota text-muted">
             Cargo
             <input className={campo} value={cargo} onChange={(e) => setCargo(e.target.value)} maxLength={120} />
           </label>
-          <label className="block text-[13px] text-muted">
+          <label className="block text-nota text-muted">
             Teléfono
             <input className={campo} value={tel} onChange={(e) => setTel(e.target.value)} maxLength={40} inputMode="tel" />
           </label>
@@ -1220,25 +1220,25 @@ function FilaContacto({ c: inicial }: { c: Contacto }) {
               Cancelar
             </button>
           </div>
-          {msg ? <p className="text-[13px] text-red-300">{msg}</p> : null}
+          {msg ? <p className="text-nota text-red-300">{msg}</p> : null}
         </div>
       ) : (
         <>
-          <p className="text-[13px] text-muted">
+          <p className="text-nota text-muted">
             {[c.cargo, c.telefono].filter(Boolean).join(' · ') || 'Cargo por confirmar'}
             <button type="button" onClick={() => setEditando(true)} className="ml-2 inline-flex min-h-11 items-center text-accent" aria-label={`Editar cargo de ${c.nombre}`}>
               Editar
             </button>
           </p>
-          {c.cargo && c.cargo_fuente ? <p className="text-[12px] text-muted">Cargo: {c.cargo_fuente}</p> : null}
+          {c.cargo && c.cargo_fuente ? <p className="text-nota text-muted">Cargo: {c.cargo_fuente}</p> : null}
         </>
       )}
       {c.correo ? (
-        <a href={`mailto:${c.correo}`} className="inline-flex min-h-11 items-center text-[14px] text-accent">
+        <a href={`mailto:${c.correo}`} className="inline-flex min-h-11 items-center text-cuerpo text-accent">
           {c.correo}
         </a>
       ) : null}
-      <p className="text-[12px] text-muted">Fuente: {c.fuente}</p>
+      <p className="text-nota text-muted">Fuente: {c.fuente}</p>
     </li>
   );
 }
@@ -1267,22 +1267,22 @@ function Ficha({ grupo }: { grupo: string }) {
   return (
     <div className="mt-2 space-y-4">
       <section className={tarjeta} aria-labelledby="t-org">
-        <h2 id="t-org" className="font-display text-[24px] font-semibold leading-tight">
+        <h2 id="t-org" className="font-display text-titulo font-semibold leading-tight">
           {f.org?.nombre_comercial || f.nombre}
         </h2>
-        {f.org?.nombre_comercial ? <p className="text-[14px] text-muted">{f.nombre}</p> : null}
-        <p className="mt-1 text-[13px] text-muted">
+        {f.org?.nombre_comercial ? <p className="text-cuerpo text-muted">{f.nombre}</p> : null}
+        <p className="mt-1 text-nota text-muted">
           RUC {f.rucs.join(' · ') || '—'}
           {f.org?.categoria ? ` · ${f.org.categoria}` : ''}
           {f.org?.sector ? ` · ${f.org.sector}` : ''}
         </p>
-        <p className="mt-3 text-[13px] uppercase tracking-wide text-muted">Facturado sin IGV, histórico</p>
-        <p className="font-display text-[28px] font-semibold tabular-nums">{dinero(f.total)}</p>
-        <p className="text-[13px] text-muted">
+        <p className="mt-3 text-nota uppercase tracking-wide text-muted">Facturado sin IGV, histórico</p>
+        <p className="font-display text-titulo font-semibold tabular-nums">{dinero(f.total)}</p>
+        <p className="text-nota text-muted">
           {f.usd ? `Incluye ${dinero(f.usd, 'USD')} convertidos al tipo del informe. ` : ''}Primera factura {fechaCorta(f.primera)} · última {fechaCorta(f.ultima)}. Sin evidencia de cobro en
           ARGOS todavía.
         </p>
-        {f.org?.notas ? <p className="mt-2 whitespace-pre-line text-[14px]">{f.org.notas}</p> : null}
+        {f.org?.notas ? <p className="mt-2 whitespace-pre-line text-cuerpo">{f.org.notas}</p> : null}
       </section>
 
       {f.anios.length > 1 ? (
@@ -1304,10 +1304,10 @@ function Ficha({ grupo }: { grupo: string }) {
               <li key={d.id} className={tarjeta}>
                 <div className="flex flex-wrap items-center gap-2">
                   <Estado fuerte={d.estado === 'firmado'}>{ETIQUETA_DOC[d.estado] ?? d.estado}</Estado>
-                  {(TIPO_DOC[d.tipo] ?? d.tipo) !== ETIQUETA_DOC[d.estado] ? <span className="text-[13px] text-muted">{TIPO_DOC[d.tipo] ?? d.tipo}</span> : null}
+                  {(TIPO_DOC[d.tipo] ?? d.tipo) !== ETIQUETA_DOC[d.estado] ? <span className="text-nota text-muted">{TIPO_DOC[d.tipo] ?? d.tipo}</span> : null}
                 </div>
                 <p className="mt-1 font-medium">{d.titulo}</p>
-                <p className="text-[13px] text-muted">
+                <p className="text-nota text-muted">
                   {[
                     d.fecha ? fechaCorta(d.fecha) : null,
                     d.numero ? `N.° ${d.numero}` : null,
@@ -1319,8 +1319,8 @@ function Ficha({ grupo }: { grupo: string }) {
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
-                {d.notas ? <p className="mt-1 text-[14px]">{d.notas}</p> : null}
-                <p className="mt-1 text-[12px] text-muted">Fuente: {d.fuente}</p>
+                {d.notas ? <p className="mt-1 text-cuerpo">{d.notas}</p> : null}
+                <p className="mt-1 text-nota text-muted">Fuente: {d.fuente}</p>
                 {d.archivo_sha ? (
                   <div className="mt-2">
                     <BotonesArchivo sha={d.archivo_sha} nombre={d.titulo} />
@@ -1330,7 +1330,7 @@ function Ficha({ grupo }: { grupo: string }) {
             ))}
           </ul>
         ) : (
-          <p className={`${tarjeta} text-[14px] text-muted`}>Sin contratos, OC ni convenios cargados aún. ARGOS Mail los buscará en el correo.</p>
+          <p className={`${tarjeta} text-cuerpo text-muted`}>Sin contratos, OC ni convenios cargados aún. ARGOS Mail los buscará en el correo.</p>
         )}
       </section>
 
@@ -1342,13 +1342,13 @@ function Ficha({ grupo }: { grupo: string }) {
           <ul className="mt-1 divide-y divide-white/10">
             {f.obligaciones.map((o) => (
               <li key={o.id} className="py-2">
-                <p className="text-[14px]">{o.descripcion}</p>
-                <p className="text-[13px] text-muted">
+                <p className="text-cuerpo">{o.descripcion}</p>
+                <p className="text-nota text-muted">
                   {o.fecha ? fechaCorta(o.fecha) : 'Sin fecha'}
                   {o.monto != null ? ` · ${dinero(o.monto, o.moneda ?? 'PEN')}` : ''} · {o.parte === 'caene' ? 'le toca a CAENE' : 'le toca a la contraparte'} ·{' '}
                   {ETIQUETA_OBL[o.estado] ?? o.estado}
                 </p>
-                {o.evidencia ? <p className="text-[12px] text-muted">Evidencia: {o.evidencia}</p> : null}
+                {o.evidencia ? <p className="text-nota text-muted">Evidencia: {o.evidencia}</p> : null}
               </li>
             ))}
           </ul>
@@ -1376,17 +1376,17 @@ function Ficha({ grupo }: { grupo: string }) {
           <ul className="mt-1 divide-y divide-white/10">
             {f.correos.map((c) => (
               <li key={c.id} className="py-2">
-                <p className="text-[14px] font-medium">{c.asunto || '(sin asunto)'}</p>
-                <p className="text-[13px] text-muted">
+                <p className="text-cuerpo font-medium">{c.asunto || '(sin asunto)'}</p>
+                <p className="text-nota text-muted">
                   {fechaCorta(c.fecha.slice(0, 10))} · {c.direccion === 'saliente' ? `enviado por ${c.responsable ?? c.buzon}` : `de ${c.de_nombre || c.de_correo} a ${c.responsable ?? c.buzon}`}
                   {c.etiquetas.length ? ` · ${c.etiquetas.join(', ').toUpperCase()}` : ''}
                 </p>
-                {c.extracto ? <p className="mt-1 line-clamp-2 text-[13px]">{c.extracto}</p> : null}
+                {c.extracto ? <p className="mt-1 line-clamp-2 text-nota">{c.extracto}</p> : null}
                 {c.adjuntos
                   .filter((a) => a.disponible)
                   .map((a) => (
                     <div key={a.sha} className="mt-2">
-                      <p className="text-[12px] text-muted">{a.nombre}</p>
+                      <p className="text-nota text-muted">{a.nombre}</p>
                       <BotonesArchivo sha={a.sha} nombre={a.nombre} />
                     </div>
                   ))}
@@ -1406,17 +1406,17 @@ function Ficha({ grupo }: { grupo: string }) {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="font-medium">{c.id}</p>
-                  <p className="text-[13px] text-muted">
+                  <p className="text-nota text-muted">
                     {fechaCorta(c.fecha)} · {EMISOR_CORTO[c.emisor] ?? c.emisor}
                   </p>
                 </div>
                 <div className="text-right">
                   <p className="tabular-nums">{dinero(c.base, c.moneda)}</p>
-                  <p className="text-[12px] text-muted">con IGV {dinero(c.total, c.moneda)}</p>
+                  <p className="text-nota text-muted">con IGV {dinero(c.total, c.moneda)}</p>
                 </div>
               </div>
               {c.notas.map((n) => (
-                <p key={n.id} className="mt-1 text-[13px] text-muted">
+                <p key={n.id} className="mt-1 text-nota text-muted">
                   Nota de crédito {n.id} ({fechaCorta(n.fecha)}): −{dinero(n.base, c.moneda)}
                 </p>
               ))}
@@ -1425,7 +1425,7 @@ function Ficha({ grupo }: { grupo: string }) {
                   <BotonesArchivo sha={c.pdf} nombre={c.id} />
                 </div>
               ) : (
-                <p className="mt-1 text-[12px] text-muted">PDF no cargado.</p>
+                <p className="mt-1 text-nota text-muted">PDF no cargado.</p>
               )}
               {c.cobro ? <CobroDeFactura id={c.id} moneda={c.moneda} cobro={c.cobro} alCambiar={() => setVez((v) => v + 1)} /> : null}
             </li>
@@ -1477,7 +1477,7 @@ function Importar({ alTerminar }: { alTerminar: () => void }) {
     <div className="mt-4 space-y-4">
       <section className={tarjeta}>
         <h2 className="font-semibold">Importar el paquete de ARGOS</h2>
-        <p className="mt-1 text-[14px] text-muted">
+        <p className="mt-1 text-cuerpo text-muted">
           Elige el ZIP del paquete. Se lee aquí mismo; solo llegan a tu base privada los comprobantes, sus PDF y los expedientes. Puedes repetirlo cuando quieras: lo ya
           cargado no se duplica y lo que no cuadre queda en revisión, sin sobrescribir nada.
         </p>
@@ -1485,15 +1485,15 @@ function Importar({ alTerminar }: { alTerminar: () => void }) {
           Elegir ZIP
           <input type="file" accept=".zip,application/zip" className="sr-only" onChange={(e) => void elegir(e.target.files?.[0])} />
         </label>
-        {nombre ? <p className="mt-2 text-[13px] text-muted">{nombre}</p> : null}
+        {nombre ? <p className="mt-2 text-nota text-muted">{nombre}</p> : null}
       </section>
       {avance ? (
-        <p role="status" className={`${tarjeta} text-[14px]`}>
+        <p role="status" className={`${tarjeta} text-cuerpo`}>
           {avance}
         </p>
       ) : null}
       {err ? (
-        <p role="alert" className={`${tarjeta} text-[14px]`}>
+        <p role="alert" className={`${tarjeta} text-cuerpo`}>
           {err}
         </p>
       ) : null}
@@ -1502,7 +1502,7 @@ function Importar({ alTerminar }: { alTerminar: () => void }) {
           <h2 id="t-sim" className="font-semibold">
             Simulación (aún no se guardó nada)
           </h2>
-          <ul className="mt-2 space-y-1 text-[14px]">
+          <ul className="mt-2 space-y-1 text-cuerpo">
             <li>{sim.filas} comprobantes en el paquete</li>
             <li>{sim.nuevos} nuevos</li>
             <li>{sim.repetidos} ya estaban (no se duplican)</li>
@@ -1510,7 +1510,7 @@ function Importar({ alTerminar }: { alTerminar: () => void }) {
             <li>{sim.expedientes} expedientes</li>
           </ul>
           {sim.rechazos.length ? (
-            <ul className="mt-2 text-[13px] text-muted">
+            <ul className="mt-2 text-nota text-muted">
               {sim.rechazos.slice(0, 10).map((r) => (
                 <li key={r.documento + r.motivo}>
                   {r.documento}: {r.motivo}
@@ -1526,7 +1526,7 @@ function Importar({ alTerminar }: { alTerminar: () => void }) {
       {final ? (
         <section className={tarjeta} role="status">
           <h2 className="font-semibold">Listo</h2>
-          <p className="mt-1 text-[14px]">
+          <p className="mt-1 text-cuerpo">
             {final.nuevos} comprobantes nuevos, {final.repetidos} que ya estaban, {final.conflictos} por revisar, {final.archivos} documentos guardados y {final.expedientes}{' '}
             expedientes.
           </p>

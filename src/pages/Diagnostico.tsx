@@ -77,7 +77,7 @@ export function Diagnostico() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <h1 className="font-display text-[32px] font-bold">Diagnóstico</h1>
+        <h1 className="font-display text-cifra font-semibold">Diagnóstico</h1>
         <p className="mt-1 text-muted">Datos técnicos para las pruebas. No muestra secretos.</p>
       </header>
       <dl className="mt-4 divide-y divide-white/10 rounded-2xl border border-white/10 bg-surface">
@@ -90,11 +90,11 @@ export function Diagnostico() {
           </div>
         ))}
       </dl>
-      <h2 className="mt-6 font-display text-xl font-semibold">Cachés locales</h2>
-      <p className="mt-1 text-[15px]" data-testid="diag-private-cache">
+      <h2 className="mt-6 font-display text-sub font-semibold">Cachés locales</h2>
+      <p className="mt-1 text-cuerpo" data-testid="diag-private-cache">
         {leaked === 0 ? 'Ninguna entrada privada ni de autenticación en caché.' : `ATENCIÓN: ${leaked} entradas privadas en caché.`}
       </p>
-      <ul className="mt-3 space-y-2 text-[14px] text-muted">
+      <ul className="mt-3 space-y-2 text-cuerpo text-muted">
         {caches_.map((c) => (
           <li key={c.name}>
             {c.name}: {c.entries} entradas

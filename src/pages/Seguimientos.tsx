@@ -82,7 +82,7 @@ export function Seguimientos() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <h1 className="font-display text-[32px] font-bold leading-tight">Seguimientos</h1>
+        <h1 className="font-display text-cifra font-semibold leading-tight">Seguimientos</h1>
         <p className="mt-1 text-muted">Temas que sigues y las notas que los mencionan. Solo tú los ves.</p>
       </header>
 
@@ -115,13 +115,13 @@ export function Seguimientos() {
               autoComplete="off"
               enterKeyHint="done"
               placeholder="Ej.: Ley de IA Perú"
-              className="min-h-12 min-w-0 flex-1 rounded-2xl border border-white/15 bg-surface px-4 text-[17px] placeholder:text-muted/80 focus:border-accent focus:outline-none"
+              className="min-h-12 min-w-0 flex-1 rounded-2xl border border-white/15 bg-surface px-4 text-sub placeholder:text-muted/80 focus:border-accent focus:outline-none"
             />
             <button type="submit" disabled={ocupado || termino.trim().length < 2} className="min-h-12 rounded-2xl bg-accent px-5 font-semibold text-bg disabled:opacity-50">
               Seguir
             </button>
           </form>
-          <p role="status" aria-live="polite" className="mt-2 min-h-5 text-[14px] text-muted">
+          <p role="status" aria-live="polite" className="mt-2 min-h-5 text-cuerpo text-muted">
             {mensaje}
           </p>
 
@@ -130,7 +130,7 @@ export function Seguimientos() {
               <p>Aún no sigues ningún tema. Algunas ideas:</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {SUGERENCIAS.map((s) => (
-                  <button key={s} type="button" disabled={ocupado} onClick={() => void seguir(s)} className="min-h-11 rounded-full border border-accent/50 px-4 text-[15px] text-accent">
+                  <button key={s} type="button" disabled={ocupado} onClick={() => void seguir(s)} className="min-h-11 rounded-full border border-accent/50 px-4 text-cuerpo text-accent">
                     + {s}
                   </button>
                 ))}
@@ -139,7 +139,7 @@ export function Seguimientos() {
           ) : (
             <ul aria-label="Temas que sigues" className="mt-2 flex flex-wrap gap-2">
               {datos.seguimientos.map((s) => (
-                <li key={s.id} className="flex min-h-11 items-center gap-1 rounded-full border border-white/15 bg-surface/80 pl-4 pr-1 text-[15px]">
+                <li key={s.id} className="flex min-h-11 items-center gap-1 rounded-full border border-white/15 bg-surface/80 pl-4 pr-1 text-cuerpo">
                   <span>{s.termino}</span>
                   <span className="text-muted">· {s.total}</span>
                   <button
@@ -158,7 +158,7 @@ export function Seguimientos() {
 
           {datos.seguimientos.length > 0 && (
             <section aria-labelledby="coincidencias" className="mt-6">
-              <h2 id="coincidencias" className="font-display text-[22px] font-semibold">
+              <h2 id="coincidencias" className="font-display text-titulo font-semibold">
                 Notas de tus temas
               </h2>
               {datos.coincidencias.length === 0 ? (
@@ -167,7 +167,7 @@ export function Seguimientos() {
                 <div className="mt-3 space-y-3">
                   {datos.coincidencias.map((c) => (
                     <div key={c.articulo.id}>
-                      <p className="mb-1.5 text-[13px] text-muted">
+                      <p className="mb-1.5 text-nota text-muted">
                         {c.nueva && <span className="mr-2 rounded-full bg-accent px-2 py-0.5 font-semibold text-bg">Nueva</span>}
                         Por: {c.terminos.join(', ')}
                       </p>

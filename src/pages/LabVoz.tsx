@@ -106,11 +106,11 @@ export function LabVoz() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <Link to={claseUrl ? `/explorar/executive/aula?clase=${claseUrl}` : '/explorar/executive'} className="text-[14px] text-accent">
+        <Link to={claseUrl ? `/explorar/executive/aula?clase=${claseUrl}` : '/explorar/executive'} className="text-cuerpo text-accent">
           {claseUrl ? `← Volver a ${claseUrl}` : '← Executive Academy'}
         </Link>
-        <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">Laboratorio de voz</h1>
-        <p className="mt-1 max-w-[68ch] text-[15px] text-muted">
+        <h1 className="mt-2 font-display text-cifra font-semibold leading-tight">Laboratorio de voz</h1>
+        <p className="mt-1 max-w-[68ch] text-cuerpo text-muted">
           Grábate, mira tus pausas, tu ritmo y tus muletillas, y compáralos con tu línea base. Sin notas: solo tus datos, lado a lado.
         </p>
       </header>
@@ -132,14 +132,14 @@ export function LabVoz() {
 
       {estado === 'ok' && lista && (
         <>
-          <label className="mt-4 block text-[14px] font-semibold" htmlFor="ejercicio">
+          <label className="mt-4 block text-cuerpo font-semibold" htmlFor="ejercicio">
             Ejercicio
           </label>
           <select
             id="ejercicio"
             value={ejercicio}
             onChange={(e) => setEjercicio(e.target.value)}
-            className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-surface px-3 text-[15px]"
+            className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-surface px-3 text-cuerpo"
           >
             {ejercicioUrl && !EJERCICIOS[ejercicioUrl] && (
               <option value={ejercicioUrl}>
@@ -154,7 +154,7 @@ export function LabVoz() {
             ))}
           </select>
           {ejercicio === 'linea_base' && (
-            <p className="mt-2 max-w-[68ch] text-[13px] text-muted">
+            <p className="mt-2 max-w-[68ch] text-nota text-muted">
               Responde siempre la misma pregunta de tu línea base de SEA-001, sin preparación, durante unos 2 minutos. Así la comparación es justa: cambia tu forma de hablar, no la tarea.
             </p>
           )}
@@ -333,7 +333,7 @@ function Grabador({ ejercicio, claseId, base, onGuardado }: { ejercicio: string;
 
   return (
     <section aria-labelledby="grabar" className="mt-4 rounded-2xl border border-white/10 bg-surface p-5">
-      <h2 id="grabar" className="font-display text-[20px] font-semibold">
+      <h2 id="grabar" className="font-display text-sub font-semibold">
         Grabar
       </h2>
       {fase === 'lista' && (
@@ -343,8 +343,8 @@ function Grabador({ ejercicio, claseId, base, onGuardado }: { ejercicio: string;
       )}
       {fase === 'grabando' && (
         <>
-          <p className="mt-3 font-display text-[34px] font-semibold tabular-nums" aria-live="off">
-            {mmss(ms)} <span className="text-[15px] font-normal text-muted">/ 3:00</span>
+          <p className="mt-3 font-display text-cifra font-semibold tabular-nums" aria-live="off">
+            {mmss(ms)} <span className="text-cuerpo font-normal text-muted">/ 3:00</span>
           </p>
           <div className="mt-2 h-3 overflow-hidden rounded-full bg-white/10" role="meter" aria-label="Nivel del micrófono" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(nivel * 100)}>
             <div className="h-full rounded-full bg-accent transition-[width] duration-75" style={{ width: `${Math.round(nivel * 100)}%` }} />
@@ -360,7 +360,7 @@ function Grabador({ ejercicio, claseId, base, onGuardado }: { ejercicio: string;
         </p>
       )}
       {aviso && (
-        <p role="status" className="mt-3 text-[15px]">
+        <p role="status" className="mt-3 text-cuerpo">
           {aviso}
         </p>
       )}
@@ -373,25 +373,25 @@ function Grabador({ ejercicio, claseId, base, onGuardado }: { ejercicio: string;
           <div className="mt-4">
             <h3 className="font-semibold">Transcripción</h3>
             {!trans && !transAviso && (
-              <p role="status" className="mt-1 text-[14px] text-muted">
+              <p role="status" className="mt-1 text-cuerpo text-muted">
                 Transcribiendo con Whisper…
               </p>
             )}
             {transAviso && (
-              <p role="status" className="mt-1 text-[14px]">
+              <p role="status" className="mt-1 text-cuerpo">
                 {transAviso}
               </p>
             )}
             {trans && (
               <>
                 <div data-testid="voz-texto">
-                  {trans.texto ? <TextoResaltado texto={trans.texto} className="mt-1 text-[15px]" /> : <p className="mt-1 text-[15px]">(Whisper no reconoció palabras)</p>}
+                  {trans.texto ? <TextoResaltado texto={trans.texto} className="mt-1 text-cuerpo" /> : <p className="mt-1 text-cuerpo">(Whisper no reconoció palabras)</p>}
                 </div>
                 <Muletillas m={trans.muletillas} />
               </>
             )}
           </div>
-          <label htmlFor="nota" className="mt-4 block text-[14px] font-semibold">
+          <label htmlFor="nota" className="mt-4 block text-cuerpo font-semibold">
             ¿Qué notaste al escucharte?
           </label>
           <textarea
@@ -400,7 +400,7 @@ function Grabador({ ejercicio, claseId, base, onGuardado }: { ejercicio: string;
             onChange={(e) => setNota(e.target.value)}
             rows={3}
             maxLength={2000}
-            className="mt-1 w-full rounded-xl border border-white/15 bg-bg/40 p-3 text-[15px]"
+            className="mt-1 w-full rounded-xl border border-white/15 bg-bg/40 p-3 text-cuerpo"
             placeholder="Por ejemplo: aceleré en la cifra final."
           />
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -432,7 +432,7 @@ function LineaPausas({ m }: { m: Medicion }) {
           />
         ))}
       </div>
-      <figcaption className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted">
+      <figcaption className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-nota text-muted">
         <span>
           <span aria-hidden="true" className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-accent/70" />
           Voz
@@ -466,7 +466,7 @@ function Comparacion({ actual, base, ctx }: { actual: Datos; base: Grabacion | n
   return (
     <div className="mt-4">
       <h3 className="font-semibold">{base ? 'Hoy frente a tu línea base' : 'Tus cifras'}</h3>
-      <p className="text-[12px] text-muted">
+      <p className="text-nota text-muted">
         {base && `Línea base del ${fecha(base.creado)} · `}Toca una cifra para ver qué significa y con qué compararla.
       </p>
       <ul className="mt-2 grid grid-cols-2 gap-2" data-testid="voz-cifras">
@@ -484,18 +484,18 @@ function Comparacion({ actual, base, ctx }: { actual: Datos; base: Grabacion | n
                 onClick={() => setAbierta(activa ? null : ind.etiqueta)}
                 className={`h-full w-full rounded-xl p-3 text-left transition-colors ${activa ? 'bg-accent/15 ring-1 ring-accent' : 'bg-bg/50 hover:bg-bg/70'}`}
               >
-                <span className="flex items-start justify-between gap-1 text-[12px] text-muted">
+                <span className="flex items-start justify-between gap-1 text-nota text-muted">
                   <span>
                     {ind.etiqueta}
-                    {ind.ayuda && <span className="block text-[11px]">{ind.ayuda}</span>}
+                    {ind.ayuda && <span className="block text-micro">{ind.ayuda}</span>}
                   </span>
                   <span aria-hidden="true" className="text-accent">
                     ⓘ
                   </span>
                 </span>
-                <span className="block font-display text-[19px] font-semibold tabular-nums">{hoy === null ? '—' : ind.formato(hoy)}</span>
+                <span className="block font-display text-sub font-semibold tabular-nums">{hoy === null ? '—' : ind.formato(hoy)}</span>
                 {base && (
-                  <span className="block text-[12px] text-muted tabular-nums">
+                  <span className="block text-nota text-muted tabular-nums">
                     Base: {ref === null ? '—' : ind.formato(ref)}
                     {dif !== null && dif !== 0 && <span className="ml-1">({dif > 0 ? 'más' : 'menos'})</span>}
                     {dif === 0 && <span className="ml-1">(igual)</span>}
@@ -528,40 +528,40 @@ function FichaDetalle({ f, etiqueta, datos, ctx, onCerrar }: { f: NonNullable<Re
   return (
     <section ref={caja} id="voz-ficha" aria-label={`Ficha: ${f.titulo}`} className="mt-3 rounded-2xl border border-accent/40 bg-bg/60 p-4" data-testid="voz-ficha">
       <div className="flex items-start justify-between gap-3">
-        <h4 className="font-display text-[18px] font-semibold">{f.titulo}</h4>
-        <button type="button" onClick={onCerrar} className="min-h-9 rounded-full px-3 text-[14px] text-muted" aria-label="Cerrar ficha">
+        <h4 className="font-display text-sub font-semibold">{f.titulo}</h4>
+        <button type="button" onClick={onCerrar} className="min-h-9 rounded-full px-3 text-cuerpo text-muted" aria-label="Cerrar ficha">
           ✕
         </button>
       </div>
-      <p className="mt-1 max-w-[68ch] text-[14px] text-muted">{f.queEs}</p>
+      <p className="mt-1 max-w-[68ch] text-cuerpo text-muted">{f.queEs}</p>
 
-      <h5 className="mt-3 text-[12px] font-semibold uppercase tracking-wide text-muted">Tu dato</h5>
-      <ul className="mt-1 space-y-0.5 text-[15px]">
+      <h5 className="mt-3 text-nota font-semibold uppercase tracking-wide text-muted">Tu dato</h5>
+      <ul className="mt-1 space-y-0.5 text-cuerpo">
         {f.tuDato.map((t) => (
           <li key={t}>{t}</li>
         ))}
       </ul>
-      {f.lectura && <p className="mt-2 rounded-xl bg-accent/10 p-3 text-[14px]">{f.lectura}</p>}
+      {f.lectura && <p className="mt-2 rounded-xl bg-accent/10 p-3 text-cuerpo">{f.lectura}</p>}
 
       {etiqueta === 'Muletillas' && datos.muletillas && Object.keys(datos.muletillas).length > 0 && (
         <>
-          <h5 className="mt-3 text-[12px] font-semibold uppercase tracking-wide text-muted">Cuáles fueron</h5>
+          <h5 className="mt-3 text-nota font-semibold uppercase tracking-wide text-muted">Cuáles fueron</h5>
           <Muletillas m={datos.muletillas} />
-          {ctx.texto && <TextoResaltado texto={ctx.texto} className="mt-2 text-[14px]" />}
+          {ctx.texto && <TextoResaltado texto={ctx.texto} className="mt-2 text-cuerpo" />}
         </>
       )}
 
       {esPausa && largas.length > 0 && (
         <>
-          <h5 className="mt-3 text-[12px] font-semibold uppercase tracking-wide text-muted">Pausas de 1 s o más</h5>
+          <h5 className="mt-3 text-nota font-semibold uppercase tracking-wide text-muted">Pausas de 1 s o más</h5>
           <ul className="mt-1 grid gap-1.5">
             {largas.map((p) => (
-              <li key={p.inicio} className="flex items-center justify-between gap-2 rounded-xl bg-bg/50 px-3 py-2 text-[14px]">
+              <li key={p.inicio} className="flex items-center justify-between gap-2 rounded-xl bg-bg/50 px-3 py-2 text-cuerpo">
                 <span className="tabular-nums">
                   En el {mmss(p.inicio)} · {seg(p.fin - p.inicio)}
                 </span>
                 {ctx.audio.current && (
-                  <button type="button" onClick={() => escuchar(p.inicio)} className="min-h-9 rounded-full border border-accent/60 px-3 text-[13px] font-semibold text-accent">
+                  <button type="button" onClick={() => escuchar(p.inicio)} className="min-h-9 rounded-full border border-accent/60 px-3 text-nota font-semibold text-accent">
                     ▶ Escuchar
                   </button>
                 )}
@@ -571,31 +571,31 @@ function FichaDetalle({ f, etiqueta, datos, ctx, onCerrar }: { f: NonNullable<Re
         </>
       )}
 
-      <h5 className="mt-3 text-[12px] font-semibold uppercase tracking-wide text-muted">Con qué compararlo</h5>
+      <h5 className="mt-3 text-nota font-semibold uppercase tracking-wide text-muted">Con qué compararlo</h5>
       {f.referencias.length > 0 ? (
         <ul className="mt-1 grid gap-1.5">
           {f.referencias.map((r) => (
             <li key={r.contexto} className="rounded-xl bg-bg/50 px-3 py-2">
-              <span className="flex items-baseline justify-between gap-3 text-[14px]">
+              <span className="flex items-baseline justify-between gap-3 text-cuerpo">
                 <span>{r.contexto}</span>
                 <strong className="shrink-0 tabular-nums">{r.valor}</strong>
               </span>
-              <a href={r.url} target="_blank" rel="noopener noreferrer" className="mt-0.5 block text-[12px] text-accent underline decoration-accent/50 underline-offset-2">
+              <a href={r.url} target="_blank" rel="noopener noreferrer" className="mt-0.5 block text-nota text-accent underline decoration-accent/50 underline-offset-2">
                 {r.fuente}
               </a>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mt-1 text-[14px]">{f.sinReferencia}</p>
+        <p className="mt-1 text-cuerpo">{f.sinReferencia}</p>
       )}
-      {f.cuidado && <p className="mt-2 text-[13px] text-muted">⚠️ {f.cuidado}</p>}
-      {f.referencias.length > 0 && <p className="mt-2 text-[13px] text-muted">Tu comparación principal es tu propia línea base: mismo ejercicio, mismo teléfono.</p>}
+      {f.cuidado && <p className="mt-2 text-nota text-muted">⚠️ {f.cuidado}</p>}
+      {f.referencias.length > 0 && <p className="mt-2 text-nota text-muted">Tu comparación principal es tu propia línea base: mismo ejercicio, mismo teléfono.</p>}
 
       {f.practica.length > 0 && (
         <>
-          <h5 className="mt-3 text-[12px] font-semibold uppercase tracking-wide text-muted">Qué practicar</h5>
-          <ul className="mt-1 list-disc space-y-1 pl-5 text-[14px]">
+          <h5 className="mt-3 text-nota font-semibold uppercase tracking-wide text-muted">Qué practicar</h5>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-cuerpo">
             {f.practica.map((t) => (
               <li key={t}>{t}</li>
             ))}
@@ -629,11 +629,11 @@ function Muletillas({ m }: { m: Record<string, number> }) {
   return (
     <div className="mt-2">
       {entradas.length === 0 ? (
-        <p className="text-[14px] text-muted">Whisper no escribió muletillas reconocibles. Ojo: suele omitir los «eh» y «mmm».</p>
+        <p className="text-cuerpo text-muted">Whisper no escribió muletillas reconocibles. Ojo: suele omitir los «eh» y «mmm».</p>
       ) : (
         <ul className="flex flex-wrap gap-1.5" aria-label="Muletillas encontradas">
           {entradas.map(([k, n]) => (
-            <li key={k} className="rounded-full border border-white/15 px-2.5 py-1 text-[13px]">
+            <li key={k} className="rounded-full border border-white/15 px-2.5 py-1 text-nota">
               «{k}» × {n}
             </li>
           ))}
@@ -672,14 +672,14 @@ function RevisionGemini({ blob }: { blob: Blob }) {
   return (
     <details className="mt-4 rounded-xl border border-white/10 p-3">
       <summary className="cursor-pointer font-semibold">Revisión fina con Gemini (opcional)</summary>
-      <p className="mt-2 max-w-[68ch] text-[14px] text-muted">
+      <p className="mt-2 max-w-[68ch] text-cuerpo text-muted">
         Para contar también los «eh» y «mmm»: envía el audio a la app de Gemini con un pedido de transcripción literal. El audio pasa a tu cuenta de Google, según tu configuración de actividad de Gemini.
       </p>
       <button type="button" onClick={() => void compartir()} className="mt-2 min-h-11 rounded-full border border-accent/60 px-4 font-semibold text-accent">
         Enviar a Gemini
       </button>
       {msg && (
-        <p role="status" className="mt-2 text-[14px]">
+        <p role="status" className="mt-2 text-cuerpo">
           {msg}
         </p>
       )}
@@ -691,11 +691,11 @@ function RevisionGemini({ blob }: { blob: Blob }) {
 function Historial({ lista, onCambio }: { lista: Grabacion[]; onCambio: () => void }) {
   return (
     <section aria-labelledby="historial" className="mt-6">
-      <h2 id="historial" className="font-display text-[20px] font-semibold">
+      <h2 id="historial" className="font-display text-sub font-semibold">
         Historial
       </h2>
       {lista.length === 0 ? (
-        <p className="mt-2 text-[15px] text-muted">Aún no hay grabaciones. Empieza por tu línea base.</p>
+        <p className="mt-2 text-cuerpo text-muted">Aún no hay grabaciones. Empieza por tu línea base.</p>
       ) : (
         <ul className="mt-2 grid gap-2">
           {lista.map((g) => (
@@ -742,9 +742,9 @@ function FilaHistorial({ g, base, onCambio }: { g: Grabacion; base: Grabacion | 
         <span>
           <span className="block font-semibold">
             {nombreEjercicio(g.ejercicio)}
-            {g.es_base && <span className="ml-2 rounded-full bg-accent/20 px-2 py-0.5 text-[11px] font-semibold text-accent">Línea base</span>}
+            {g.es_base && <span className="ml-2 rounded-full bg-accent/20 px-2 py-0.5 text-micro font-semibold text-accent">Línea base</span>}
           </span>
-          <span className="block text-[13px] text-muted">
+          <span className="block text-nota text-muted">
             {fecha(g.creado)} · {seg(g.duracion_ms)} · {g.pausas} {g.pausas === 1 ? 'pausa' : 'pausas'}{v ? ` · ${v.total} pal/min` : ''}
           </span>
         </span>
@@ -757,20 +757,20 @@ function FilaHistorial({ g, base, onCambio }: { g: Grabacion; base: Grabacion | 
           {url ? (
             <audio ref={reproductor} controls src={url} className="w-full" />
           ) : (
-            <p className="text-[13px] text-muted">El audio no está en este teléfono: se guarda solo donde grabaste, y los de más de 30 días pueden haberse liberado. Las cifras y el texto siguen aquí.</p>
+            <p className="text-nota text-muted">El audio no está en este teléfono: se guarda solo donde grabaste, y los de más de 30 días pueden haberse liberado. Las cifras y el texto siguen aquí.</p>
           )}
           <Comparacion actual={g} base={base} ctx={{ ejercicio: g.ejercicio, tramos: g.tramos, texto: g.texto, audio: reproductor }} />
-          {g.texto && <TextoResaltado texto={g.texto} className="mt-3 text-[14px]" />}
+          {g.texto && <TextoResaltado texto={g.texto} className="mt-3 text-cuerpo" />}
           {g.muletillas && <Muletillas m={g.muletillas} />}
-          {g.nota && <p className="mt-3 rounded-xl bg-bg/50 p-3 text-[14px]">📝 {g.nota}</p>}
+          {g.nota && <p className="mt-3 rounded-xl bg-bg/50 p-3 text-cuerpo">📝 {g.nota}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             {!g.es_base && (
-              <button type="button" onClick={() => void accion(() => api.request(`/api/private/voz/${g.id}`, 'PATCH', { es_base: true }))} className="min-h-11 rounded-full border border-accent/60 px-4 text-[14px] font-semibold text-accent">
+              <button type="button" onClick={() => void accion(() => api.request(`/api/private/voz/${g.id}`, 'PATCH', { es_base: true }))} className="min-h-11 rounded-full border border-accent/60 px-4 text-cuerpo font-semibold text-accent">
                 Usar como línea base
               </button>
             )}
             {blob && (
-              <button type="button" onClick={() => void exportarAudio(blob, g.creado)} className="min-h-11 rounded-full border border-white/20 px-4 text-[14px]">
+              <button type="button" onClick={() => void exportarAudio(blob, g.creado)} className="min-h-11 rounded-full border border-white/20 px-4 text-cuerpo">
                 Guardar audio en Archivos
               </button>
             )}
@@ -783,13 +783,13 @@ function FilaHistorial({ g, base, onCambio }: { g: Grabacion; base: Grabacion | 
                     await audiosLocales.borrar(g.id);
                   });
               }}
-              className="min-h-11 rounded-full border border-white/20 px-4 text-[14px]"
+              className="min-h-11 rounded-full border border-white/20 px-4 text-cuerpo"
             >
               Eliminar
             </button>
           </div>
           {aviso && (
-            <p role="alert" className="mt-2 text-[14px]">
+            <p role="alert" className="mt-2 text-cuerpo">
               {aviso}
             </p>
           )}
@@ -859,31 +859,31 @@ function Almacenamiento({ lista, onCambio }: { lista: Grabacion[]; onCambio: () 
       <h2 id="almacenamiento" className="font-semibold">
         Audios en este teléfono
       </h2>
-      <p className="mt-1 text-[15px]" data-testid="voz-uso">
+      <p className="mt-1 text-cuerpo" data-testid="voz-uso">
         {audios.length} {audios.length === 1 ? 'audio' : 'audios'} · {mb(total)}
         {disponible !== null && <span className="text-muted"> · espacio disponible para la app: {mb(disponible)}</span>}
       </p>
-      <p className="mt-1 max-w-[68ch] text-[13px] text-muted">
+      <p className="mt-1 max-w-[68ch] text-nota text-muted">
         El audio vive solo en este iPhone; las cifras, el texto y tus notas están en tu cuenta. Si borras el ícono de STARK OS o cambias de teléfono, los audios se pierden: guarda en Archivos los que quieras conservar.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {persistente === false && (
-          <button type="button" onClick={() => void pedirPersistencia()} className="min-h-11 rounded-full border border-accent/60 px-4 text-[14px] font-semibold text-accent">
+          <button type="button" onClick={() => void pedirPersistencia()} className="min-h-11 rounded-full border border-accent/60 px-4 text-cuerpo font-semibold text-accent">
             Proteger mis audios
           </button>
         )}
-        {persistente && <span className="inline-flex min-h-11 items-center text-[14px] text-muted">🔒 Protegidos: iOS no los borra por falta de espacio.</span>}
+        {persistente && <span className="inline-flex min-h-11 items-center text-cuerpo text-muted">🔒 Protegidos: iOS no los borra por falta de espacio.</span>}
         <button
           type="button"
           disabled={liberables.length === 0}
           onClick={() => void liberar()}
-          className="min-h-11 rounded-full border border-white/20 px-4 text-[14px] disabled:opacity-50"
+          className="min-h-11 rounded-full border border-white/20 px-4 text-cuerpo disabled:opacity-50"
         >
           Liberar audios de más de {DIAS_CONSERVAR} días{liberables.length ? ` (${liberables.length})` : ''}
         </button>
       </div>
       {aviso && (
-        <p role="status" className="mt-2 text-[14px]">
+        <p role="status" className="mt-2 text-cuerpo">
           {aviso}
         </p>
       )}
@@ -895,7 +895,7 @@ function ComoSeMide() {
   return (
     <details className="mt-6 rounded-2xl border border-white/10 bg-surface p-4">
       <summary className="cursor-pointer font-semibold">Cómo se mide</summary>
-      <ul className="mt-2 max-w-[68ch] list-disc space-y-1.5 pl-5 text-[14px] text-muted">
+      <ul className="mt-2 max-w-[68ch] list-disc space-y-1.5 pl-5 text-cuerpo text-muted">
         <li>Las pausas, el tiempo hablando y el volumen se miden en tu iPhone, en ventanas de 20 ms, comparando cada ventana con el ruido de fondo de la propia grabación.</li>
         <li>Pausa: silencio de 0,25 s o más entre dos tramos con voz. Pausa larga: 1 s o más. No cuentan el silencio del inicio ni el del final.</li>
         <li>El volumen está en dBFS del micrófono del teléfono: compara solo grabaciones hechas con el mismo teléfono y a una distancia parecida.</li>

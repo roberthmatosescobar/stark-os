@@ -38,7 +38,7 @@ function Tarjeta({ titulo, accion, children }: { titulo: string; accion?: ReactN
   return (
     <section aria-label={titulo} className="mt-4 rounded-2xl border border-white/10 bg-surface p-4">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted">{titulo}</h2>
+        <h2 className="text-nota font-semibold uppercase tracking-[0.14em] text-muted">{titulo}</h2>
         {accion}
       </div>
       {children}
@@ -61,9 +61,9 @@ function Pendientes() {
       <li key={p.id}>
         <Link to={`/arc?aviso=${encodeURIComponent(p.id)}`} className="flex min-h-11 items-center gap-3 py-1.5">
           <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: tema?.color ?? 'var(--color-muted)' }} aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate text-[15px]">{p.titulo}</span>
+          <span className="min-w-0 flex-1 truncate text-cuerpo">{p.titulo}</span>
           {p.evento && (
-            <span className="shrink-0 text-[13px]" style={{ color: atrasado ? 'var(--arc-p3)' : 'var(--color-muted)' }}>
+            <span className="shrink-0 text-nota" style={{ color: atrasado ? 'var(--arc-p3)' : 'var(--color-muted)' }}>
               {atrasado ? 'Vencido' : cuando(p.evento, ahora).replace(/^Hoy /, '')}
             </span>
           )}
@@ -75,14 +75,14 @@ function Pendientes() {
     <Tarjeta
       titulo="Pendientes de hoy"
       accion={
-        <Link to="/arc" className="text-[14px] font-medium text-accent">
+        <Link to="/arc" className="text-cuerpo font-medium text-accent">
           Abrir ARC
         </Link>
       }
     >
-      {estado === 'cargando' && <p className="mt-2 text-[15px] text-muted">Cargando…</p>}
+      {estado === 'cargando' && <p className="mt-2 text-cuerpo text-muted">Cargando…</p>}
       {estado === 'sin_sesion' && (
-        <p className="mt-2 text-[15px] text-muted">
+        <p className="mt-2 text-cuerpo text-muted">
           Tus pendientes son privados.{' '}
           <Link to="/perfil" className="text-accent underline-offset-2 hover:underline">
             Entra con tu passkey
@@ -90,20 +90,20 @@ function Pendientes() {
           .
         </p>
       )}
-      {estado === 'error' && <p className="mt-2 text-[15px] text-muted">No se pudieron cargar tus pendientes.</p>}
+      {estado === 'error' && <p className="mt-2 text-cuerpo text-muted">No se pudieron cargar tus pendientes.</p>}
       {estado === 'ok' &&
         (lista.length ? (
           <>
             {vencidos.length > 0 && (
-              <p className="mt-1 text-[13px]" style={{ color: 'var(--arc-p3)' }}>
+              <p className="mt-1 text-nota" style={{ color: 'var(--arc-p3)' }}>
                 {vencidos.length === 1 ? '1 vencido' : `${vencidos.length} vencidos`} por resolver
               </p>
             )}
             <ul className="mt-1 divide-y divide-white/5">{lista.slice(0, 6).map(fila)}</ul>
-            {lista.length > 6 && <p className="mt-1 text-[13px] text-muted">Y {lista.length - 6} más en ARC.</p>}
+            {lista.length > 6 && <p className="mt-1 text-nota text-muted">Y {lista.length - 6} más en ARC.</p>}
           </>
         ) : (
-          <p className="mt-2 text-[15px] text-muted">Nada pendiente para hoy.</p>
+          <p className="mt-2 text-cuerpo text-muted">Nada pendiente para hoy.</p>
         ))}
     </Tarjeta>
   );
@@ -133,11 +133,11 @@ function InglesDeHoy() {
   const pendientes = r.repasos_hoy + r.errores.hoy;
   return (
     <Tarjeta titulo="English Academy">
-      <p className="mt-2 text-[13px] text-muted">
+      <p className="mt-2 text-nota text-muted">
         {actual.id} · hoy {Math.round(hoyMs / 60_000)} de {plan} min
       </p>
-      <p className="font-display text-[21px] font-semibold leading-snug">{actual.titulo}</p>
-      <p className="mt-1 text-[14px] text-muted">
+      <p className="font-display text-titulo font-semibold leading-snug">{actual.titulo}</p>
+      <p className="mt-1 text-cuerpo text-muted">
         {actual.hechas} de {actual.actividades} actividades{pendientes > 0 && ` · ${pendientes} repasos pendientes`}
       </p>
       <Link
@@ -160,12 +160,12 @@ function ClaseDeHoy({ p, r }: { p: Programa; r: Resumen }) {
   const minutos = r.hoy_por_programa?.[p.id] ?? 0;
   return (
     <Tarjeta titulo={p.id === 'SAI' ? 'STARK Academy · IA' : 'Executive Academy'}>
-      <p className="mt-2 text-[13px] text-muted">
+      <p className="mt-2 text-nota text-muted">
         {actual.id}
         {minutos > 0 && ` · hoy llevas ${minutos} min`}
       </p>
-      <p className="font-display text-[21px] font-semibold leading-snug">{importada?.titulo ?? actual.titulo}</p>
-      <p className="mt-1 text-[14px]" style={{ color: est.color }}>
+      <p className="font-display text-titulo font-semibold leading-snug">{importada?.titulo ?? actual.titulo}</p>
+      <p className="mt-1 text-cuerpo" style={{ color: est.color }}>
         {est.texto}
       </p>
       {importada ? (
@@ -189,8 +189,8 @@ function RevisionDeHoy() {
   return (
     <Link to="/revision" className="mt-4 flex min-h-12 items-center justify-between rounded-2xl border border-accent/40 bg-surface px-4 py-3">
       <span>
-        <span className="block text-[12px] font-semibold uppercase tracking-[0.14em] text-accent">Revisión semanal</span>
-        <span className="block text-[15px]">{dia === 0 ? 'Tu semana en una sola vista' : 'Revisa cómo te fue la semana pasada'}</span>
+        <span className="block text-nota font-semibold uppercase tracking-[0.14em] text-accent">Revisión semanal</span>
+        <span className="block text-cuerpo">{dia === 0 ? 'Tu semana en una sola vista' : 'Revisa cómo te fue la semana pasada'}</span>
       </span>
       <span className="text-accent">→</span>
     </Link>
@@ -217,44 +217,44 @@ function CaeneDeHoy() {
     <Tarjeta
       titulo="CAENE · Seguimiento"
       accion={
-        <Link to="/argos" className="text-[14px] font-medium text-accent">
+        <Link to="/argos" className="text-cuerpo font-medium text-accent">
           Ver todo
         </Link>
       }
     >
-      {nada ? <p className="mt-2 text-[15px] text-muted">Nada urgente de tu lado hoy.</p> : null}
+      {nada ? <p className="mt-2 text-cuerpo text-muted">Nada urgente de tu lado hoy.</p> : null}
       <ul className="mt-1 divide-y divide-white/5">
         {porHacer.map((p) => (
           <li key={p.hilo}>
             <Link to={destino(p.grupo)} className="block py-2">
-              <span className="block text-[12px] font-semibold uppercase tracking-wide" style={{ color: 'var(--arc-p3)' }}>
+              <span className="block text-nota font-semibold uppercase tracking-wide" style={{ color: 'var(--arc-p3)' }}>
                 Por hacer · pago o plazo
               </span>
-              <span className="block text-[15px] leading-snug">{p.asunto}</span>
+              <span className="block text-cuerpo leading-snug">{p.asunto}</span>
             </Link>
           </li>
         ))}
         {compromisos.slice(0, 3).map((c) => (
           <li key={c.id}>
             <Link to={destino(c.grupo)} className="block py-2">
-              <span className="block text-[12px] text-muted">{c.nivel === 'hoy' ? 'Vence hoy' : 'Compromiso vencido'} · {c.nombre}</span>
-              <span className="block text-[15px] leading-snug">{c.descripcion}</span>
+              <span className="block text-nota text-muted">{c.nivel === 'hoy' ? 'Vence hoy' : 'Compromiso vencido'} · {c.nombre}</span>
+              <span className="block text-cuerpo leading-snug">{c.descripcion}</span>
             </Link>
           </li>
         ))}
         {tuyos.slice(0, 3).map((p) => (
           <li key={p.hilo}>
             <Link to={destino(p.grupo)} className="block py-2">
-              <span className="block text-[12px] text-muted">
+              <span className="block text-nota text-muted">
                 Te toca responder · {p.dias_habiles} {p.dias_habiles === 1 ? 'día hábil' : 'días hábiles'} · {p.nombre ?? p.de}
               </span>
-              <span className="block text-[15px] leading-snug">{p.asunto}</span>
+              <span className="block text-cuerpo leading-snug">{p.asunto}</span>
             </Link>
           </li>
         ))}
       </ul>
-      {tuyos.length > 3 ? <p className="mt-1 text-[13px] text-muted">Y {tuyos.length - 3} más tuyos en ARGOS.</p> : null}
-      {equipo.length ? <p className="mt-2 text-[13px] text-muted">Equipo: {equipo.map(([n, k]) => `${n} ${k}`).join(' · ')}</p> : null}
+      {tuyos.length > 3 ? <p className="mt-1 text-nota text-muted">Y {tuyos.length - 3} más tuyos en ARGOS.</p> : null}
+      {equipo.length ? <p className="mt-2 text-nota text-muted">Equipo: {equipo.map(([n, k]) => `${n} ${k}`).join(' · ')}</p> : null}
     </Tarjeta>
   );
 }
@@ -270,7 +270,7 @@ function DisponibleDeHoy() {
       titulo="REACTOR · Finanzas"
       accion={
         e.configurado ? (
-          <button type="button" onClick={alternar} aria-pressed={oculto} className="min-h-10 text-[14px] font-medium text-accent">
+          <button type="button" onClick={alternar} aria-pressed={oculto} className="min-h-10 text-cuerpo font-medium text-accent">
             {oculto ? 'Mostrar' : 'Ocultar'}
           </button>
         ) : undefined
@@ -278,16 +278,16 @@ function DisponibleDeHoy() {
     >
       {e.configurado ? (
         <>
-          <p className="mt-2 text-[13px] text-muted">{r.disponible < 0 ? 'Te falta para cubrir tus pagos' : `Disponible hasta el ${diaMes(r.corte)}`}</p>
-          <p className="text-[30px] font-extrabold tabular-nums" style={r.disponible < 0 && !oculto ? { color: 'var(--arc-p3)' } : undefined}>
+          <p className="mt-2 text-nota text-muted">{r.disponible < 0 ? 'Te falta para cubrir tus pagos' : `Disponible hasta el ${diaMes(r.corte)}`}</p>
+          <p className="text-cifra font-semibold tabular-nums" style={r.disponible < 0 && !oculto ? { color: 'var(--arc-p3)' } : undefined}>
             {soles(Math.abs(r.disponible), oculto)}
           </p>
-          <p className="text-[14px] text-muted">
+          <p className="text-cuerpo text-muted">
             {soles(r.por_dia, oculto)} por día · {r.dias} {r.dias === 1 ? 'día' : 'días'}
           </p>
-          {r.por_cobrar > 0 && <p className="text-[13px] text-muted">Por cobrar: {soles(r.por_cobrar, oculto)} (aún no suma)</p>}
+          {r.por_cobrar > 0 && <p className="text-nota text-muted">Por cobrar: {soles(r.por_cobrar, oculto)} (aún no suma)</p>}
           {alertas.length > 0 && (
-            <p className="mt-1 text-[13px]" style={{ color: 'var(--arc-p3)' }}>
+            <p className="mt-1 text-nota" style={{ color: 'var(--arc-p3)' }}>
               ◆ {alertas.map((s) => s.nombre).join(', ')}: {alertas.length === 1 ? 'te estás adelantando' : 'te estás adelantando en estos sobres'}
             </p>
           )}
@@ -302,7 +302,7 @@ function DisponibleDeHoy() {
         </>
       ) : (
         <>
-          <p className="mt-2 text-[15px] text-muted">Configura tus cuentas para ver cuánto puedes gastar hoy.</p>
+          <p className="mt-2 text-cuerpo text-muted">Configura tus cuentas para ver cuánto puedes gastar hoy.</p>
           <Link to="/reactor" className="mt-3 flex min-h-12 items-center justify-center rounded-full border border-accent/50 font-semibold text-accent">
             Configurar REACTOR
           </Link>
@@ -320,7 +320,7 @@ function Titulares() {
     <Tarjeta
       titulo="Inteligencia"
       accion={
-        <Link to="/inteligencia" className="text-[14px] font-medium text-accent">
+        <Link to="/inteligencia" className="text-cuerpo font-medium text-accent">
           Ver la edición
         </Link>
       }
@@ -329,8 +329,8 @@ function Titulares() {
         {portada.map((a) => (
           <li key={a.id}>
             <Link to="/inteligencia" className="block py-2.5">
-              <span className="block text-[15px] leading-snug">{a.titulo}</span>
-              <span className="mt-0.5 block text-[12px] text-muted">{a.medio}</span>
+              <span className="block text-cuerpo leading-snug">{a.titulo}</span>
+              <span className="mt-0.5 block text-nota text-muted">{a.medio}</span>
             </Link>
           </li>
         ))}
@@ -361,15 +361,15 @@ function LoQueCambio() {
   };
   return (
     <section aria-label="Lo que cambió" className="mt-5 rounded-2xl border border-accent/40 bg-card/70 p-4">
-      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Lo que cambió</p>
-      <p className="mt-1.5 text-[15px]">La barra de abajo sigue tus tres metas del día:</p>
-      <ul className="mt-1.5 space-y-1 text-[15px] text-muted">
+      <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Lo que cambió</p>
+      <p className="mt-1.5 text-cuerpo">La barra de abajo sigue tus tres metas del día:</p>
+      <ul className="mt-1.5 space-y-1 text-cuerpo text-muted">
         <li><span className="font-semibold text-ink">Aprender:</span> academias, repaso, radar y biblioteca.</li>
         <li><span className="font-semibold text-ink">CAENE:</span> tu trabajo y ARGOS.</li>
         <li><span className="font-semibold text-ink">Mostrar:</span> EXPO y tu banco de ideas.</li>
         <li><span className="font-semibold text-ink">Tu espacio personal</span> (ARC, revisión, REACTOR y perfil): el ícono de arriba a la derecha.</li>
       </ul>
-      <button type="button" onClick={cerrar} className="mt-3 min-h-11 rounded-full bg-accent px-4 text-[15px] font-semibold text-bg">
+      <button type="button" onClick={cerrar} className="mt-3 min-h-11 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg">
         Entendido
       </button>
     </section>
@@ -387,9 +387,9 @@ export function Hoy() {
   return (
     <>
       <header className="pt-6">
-        <p className="text-[13px] text-muted">{fecha}</p>
-        <h1 className="mt-1 font-display text-[44px] font-semibold leading-none">Hoy</h1>
-        <p className="mt-2 text-[16px] text-muted">{saludo(horaDeLima())}. Esto es lo que te toca.</p>
+        <p className="text-nota text-muted">{fecha}</p>
+        <h1 className="mt-1 font-display text-cifra font-semibold leading-none">Hoy</h1>
+        <p className="mt-2 text-cuerpo text-muted">{saludo(horaDeLima())}. Esto es lo que te toca.</p>
       </header>
       <LoQueCambio />
       <RitmoDeHoy />

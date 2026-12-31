@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ApiError } from '../lib/api';
 import { DESTINO, FRENTES, TIPOS, capturaApi, type Bandeja, type Entrada, type Frente, type Tipo } from '../lib/captura';
 
-const campo = 'min-h-11 w-full rounded-xl border border-white/15 bg-bg px-3 text-[15px]';
+const campo = 'min-h-11 w-full rounded-xl border border-white/15 bg-bg px-3 text-cuerpo';
 const ORIGEN: Record<string, string> = { app: 'Captura', siri: 'Siri', telegram: 'Bot de EXPO', cierre: 'Cierre del día' };
 
 export function Propuesta({ entrada, alCambiar }: { entrada: Entrada; alCambiar: (b: Bandeja, aviso: string) => void }) {
@@ -29,23 +29,23 @@ export function Propuesta({ entrada, alCambiar }: { entrada: Entrada; alCambiar:
   };
   return (
     <article aria-label={`Propuesta: ${entrada.titulo}`} className="rounded-2xl border border-white/10 bg-surface p-4">
-      <p className="text-[12px] text-muted">
+      <p className="text-nota text-muted">
         {ORIGEN[entrada.origen] ?? 'Captura'} · {new Date(entrada.creado).toLocaleString('es-PE', { timeZone: 'America/Lima', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
       </p>
-      {entrada.texto !== entrada.titulo && <p className="mt-1 line-clamp-3 text-[13px] text-muted">«{entrada.texto}»</p>}
+      {entrada.texto !== entrada.titulo && <p className="mt-1 line-clamp-3 text-nota text-muted">«{entrada.texto}»</p>}
       <div role="radiogroup" aria-label="Destino" className="mt-2 flex flex-wrap gap-1.5">
         {TIPOS.map((t) => (
-          <button key={t.id} type="button" role="radio" aria-checked={tipo === t.id} onClick={() => setTipo(t.id)} className={`min-h-10 rounded-full px-3 text-[14px] ${tipo === t.id ? 'bg-accent font-semibold text-bg' : 'border border-white/15 text-muted'}`}>
+          <button key={t.id} type="button" role="radio" aria-checked={tipo === t.id} onClick={() => setTipo(t.id)} className={`min-h-10 rounded-full px-3 text-cuerpo ${tipo === t.id ? 'bg-accent font-semibold text-bg' : 'border border-white/15 text-muted'}`}>
             {t.nombre}
           </button>
         ))}
       </div>
-      <label className="mt-2 block text-[13px] text-muted">
+      <label className="mt-2 block text-nota text-muted">
         Título
         <input value={titulo} maxLength={160} onChange={(e) => setTitulo(e.target.value)} className={`${campo} mt-1 text-ink`} />
       </label>
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <label className="block text-[13px] text-muted">
+        <label className="block text-nota text-muted">
           Frente
           <select value={frente} onChange={(e) => setFrente(e.target.value as Frente | '')} className={`${campo} mt-1 text-ink`}>
             <option value="">Sin frente</option>
@@ -57,28 +57,28 @@ export function Propuesta({ entrada, alCambiar }: { entrada: Entrada; alCambiar:
           </select>
         </label>
         {tipo === 'pendiente' && (
-          <label className="block text-[13px] text-muted">
+          <label className="block text-nota text-muted">
             Cuándo (opcional)
             <input type="datetime-local" value={cuando} onChange={(e) => setCuando(e.target.value)} className={`${campo} mt-1 text-ink`} />
           </label>
         )}
         {tipo === 'logro' && (
-          <label className="block text-[13px] text-muted">
+          <label className="block text-nota text-muted">
             Prueba (enlace o dato, opcional)
             <input value={prueba} maxLength={500} onChange={(e) => setPrueba(e.target.value)} className={`${campo} mt-1 text-ink`} />
           </label>
         )}
       </div>
       {error && (
-        <p role="alert" className="mt-2 text-[14px] text-red-300">
+        <p role="alert" className="mt-2 text-cuerpo text-red-300">
           {error}
         </p>
       )}
       <div className="mt-3 flex gap-2">
-        <button type="button" disabled={ocupado} onClick={confirmar} className="min-h-11 flex-1 rounded-full bg-accent px-4 text-[15px] font-semibold text-bg disabled:opacity-60">
+        <button type="button" disabled={ocupado} onClick={confirmar} className="min-h-11 flex-1 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg disabled:opacity-60">
           Confirmar
         </button>
-        <button type="button" disabled={ocupado} onClick={() => accion(capturaApi.descartar(entrada.id), 'Descartado.')} className="min-h-11 rounded-full border border-white/15 px-4 text-[15px]">
+        <button type="button" disabled={ocupado} onClick={() => accion(capturaApi.descartar(entrada.id), 'Descartado.')} className="min-h-11 rounded-full border border-white/15 px-4 text-cuerpo">
           Descartar
         </button>
       </div>

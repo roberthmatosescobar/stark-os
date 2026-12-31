@@ -27,7 +27,7 @@ interface Recurso {
 const B = biblioteca as { notaPrompts: string; prompts: Prompt[]; recursos: Recurso[] };
 
 const chip = (activo: boolean) =>
-  `min-h-11 shrink-0 rounded-full border px-3.5 text-[15px] font-medium ${activo ? 'border-accent bg-accent text-bg' : 'border-white/15 bg-surface/80 hover:border-accent/50'}`;
+  `min-h-11 shrink-0 rounded-full border px-3.5 text-cuerpo font-medium ${activo ? 'border-accent bg-accent text-bg' : 'border-white/15 bg-surface/80 hover:border-accent/50'}`;
 
 function TarjetaPrompt({ p }: { p: Prompt }) {
   const [abierto, setAbierto] = useState(false);
@@ -43,12 +43,12 @@ function TarjetaPrompt({ p }: { p: Prompt }) {
   }
   return (
     <li className="rounded-2xl border border-white/10 bg-surface p-5">
-      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
+      <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
         {p.categoria} · {p.para}
       </p>
-      <h3 className="mt-1 font-display text-[18px] font-semibold leading-snug">{p.titulo}</h3>
-      <p className="mt-1 text-[15px] text-muted">{p.uso}</p>
-      {abierto && <pre className="mt-3 whitespace-pre-wrap rounded-xl border border-white/10 bg-bg p-3 font-sans text-[15px] leading-relaxed">{p.texto}</pre>}
+      <h3 className="mt-1 font-display text-sub font-semibold leading-snug">{p.titulo}</h3>
+      <p className="mt-1 text-cuerpo text-muted">{p.uso}</p>
+      {abierto && <pre className="mt-3 whitespace-pre-wrap rounded-xl border border-white/10 bg-bg p-3 font-sans text-cuerpo leading-relaxed">{p.texto}</pre>}
       <div className="mt-3 flex gap-2">
         <button type="button" onClick={() => void copiar()} className="min-h-11 flex-1 rounded-full bg-accent px-4 font-semibold text-bg">
           Copiar prompt
@@ -57,7 +57,7 @@ function TarjetaPrompt({ p }: { p: Prompt }) {
           {abierto ? 'Ocultar' : 'Ver texto'}
         </button>
       </div>
-      <p role="status" aria-live="polite" className="mt-2 min-h-5 text-[14px] text-accent">
+      <p role="status" aria-live="polite" className="mt-2 min-h-5 text-cuerpo text-accent">
         {aviso}
       </p>
     </li>
@@ -66,7 +66,7 @@ function TarjetaPrompt({ p }: { p: Prompt }) {
 
 function Portada({ src, alt }: { src: string | null; alt: string }) {
   const [rota, setRota] = useState(false);
-  if (!src || rota) return <div className="grid h-[150px] w-[100px] shrink-0 place-items-center rounded-lg bg-white/5 text-[12px] text-muted">Sin portada</div>;
+  if (!src || rota) return <div className="grid h-[150px] w-[100px] shrink-0 place-items-center rounded-lg bg-white/5 text-nota text-muted">Sin portada</div>;
   return <img src={src} alt={alt} loading="lazy" decoding="async" onError={() => setRota(true)} className="h-[150px] w-[100px] shrink-0 rounded-lg object-cover shadow-lg" />;
 }
 
@@ -80,7 +80,7 @@ function TarjetaLibro({ l, especial = false }: { l: Libro; especial?: boolean })
         <div className="flex gap-4">
           <Portada src={l.portada} alt={`Portada de ${l.titulo}`} />
           <div className="min-w-0">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
+            <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
               {especial
                 ? 'Recomendación especial'
                 : l.temas
@@ -88,9 +88,9 @@ function TarjetaLibro({ l, especial = false }: { l: Libro; especial?: boolean })
                     .slice(0, 2)
                     .join(' · ')}
             </p>
-            <h3 className="mt-1 font-display text-[18px] font-semibold leading-snug">{titulo}</h3>
-            {l.tituloEs && l.tituloEs !== l.titulo && <p className="mt-0.5 text-[13px] text-muted">Título original: {l.titulo}</p>}
-            <p className="mt-1 text-[14px] text-muted">
+            <h3 className="mt-1 font-display text-sub font-semibold leading-snug">{titulo}</h3>
+            {l.tituloEs && l.tituloEs !== l.titulo && <p className="mt-0.5 text-nota text-muted">Título original: {l.titulo}</p>}
+            <p className="mt-1 text-cuerpo text-muted">
               {l.autor} · {l.anio}
             </p>
           </div>
@@ -98,17 +98,17 @@ function TarjetaLibro({ l, especial = false }: { l: Libro; especial?: boolean })
       }
       reverso={
         <>
-          <h3 className="font-display text-[18px] font-semibold leading-snug">{titulo}</h3>
-          <h4 className="mt-3 text-[13px] font-semibold uppercase tracking-wide text-accent">De qué trata</h4>
-          <p className="mt-1 text-[15px] leading-relaxed">{l.resumen}</p>
-          <h4 className="mt-3 text-[13px] font-semibold uppercase tracking-wide text-accent">Por qué te importa</h4>
-          <p className="mt-1 text-[15px] leading-relaxed">{l.importancia}</p>
-          {especial && l.notaEspecial && <p className="mt-3 rounded-xl border border-accent/40 p-3 text-[14px]">{l.notaEspecial}</p>}
+          <h3 className="font-display text-sub font-semibold leading-snug">{titulo}</h3>
+          <h4 className="mt-3 text-nota font-semibold uppercase tracking-wide text-accent">De qué trata</h4>
+          <p className="mt-1 text-cuerpo leading-relaxed">{l.resumen}</p>
+          <h4 className="mt-3 text-nota font-semibold uppercase tracking-wide text-accent">Por qué te importa</h4>
+          <p className="mt-1 text-cuerpo leading-relaxed">{l.importancia}</p>
+          {especial && l.notaEspecial && <p className="mt-3 rounded-xl border border-accent/40 p-3 text-cuerpo">{l.notaEspecial}</p>}
           <a
             href={l.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-4 flex min-h-11 items-center justify-center rounded-full bg-accent px-4 text-[15px] font-semibold text-bg"
+            className="mt-4 flex min-h-11 items-center justify-center rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg"
           >
             Ver ficha en Open Library
           </a>
@@ -126,26 +126,26 @@ function TarjetaNovedad({ n }: { n: Novedad }) {
         <div className="flex gap-4">
           <Portada src={n.portada} alt={`Portada de ${n.titulo}`} />
           <div className="min-w-0">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Novedad · {n.publicado}</p>
-            <h3 className="mt-1 font-display text-[17px] font-semibold leading-snug">{n.titulo}</h3>
-            <p className="mt-1 text-[14px] text-muted">
+            <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Novedad · {n.publicado}</p>
+            <h3 className="mt-1 font-display text-sub font-semibold leading-snug">{n.titulo}</h3>
+            <p className="mt-1 text-cuerpo text-muted">
               {n.autor}
               {n.editorial ? ` · ${n.editorial}` : ''}
             </p>
-            {n.idioma !== 'es' && <p className="mt-1 text-[12px] text-muted">Título original (libro en inglés)</p>}
+            {n.idioma !== 'es' && <p className="mt-1 text-nota text-muted">Título original (libro en inglés)</p>}
           </div>
         </div>
       }
       reverso={
         <>
-          <h3 className="font-display text-[17px] font-semibold leading-snug">{n.titulo}</h3>
-          <h4 className="mt-3 text-[13px] font-semibold uppercase tracking-wide text-accent">De qué trata (según la editorial)</h4>
-          <p className="mt-1 text-[15px] leading-relaxed">{n.resumen}</p>
+          <h3 className="font-display text-sub font-semibold leading-snug">{n.titulo}</h3>
+          <h4 className="mt-3 text-nota font-semibold uppercase tracking-wide text-accent">De qué trata (según la editorial)</h4>
+          <p className="mt-1 text-cuerpo leading-relaxed">{n.resumen}</p>
           <a
             href={n.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-4 flex min-h-11 items-center justify-center rounded-full bg-accent px-4 text-[15px] font-semibold text-bg"
+            className="mt-4 flex min-h-11 items-center justify-center rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg"
           >
             Ver ficha en Open Library
           </a>
@@ -160,11 +160,11 @@ function ListaMedios({ grupo, tipo }: { grupo: DatosBiblioteca['podcasts']; tipo
     <div className="mt-4 space-y-6">
       {REGIONES_BIB.map((r) => (
         <section key={r.id} aria-labelledby={`${tipo}-${r.id}`}>
-          <h3 id={`${tipo}-${r.id}`} className="font-display text-[20px] font-semibold">
+          <h3 id={`${tipo}-${r.id}`} className="font-display text-sub font-semibold">
             {r.nombre}
           </h3>
           {(grupo[r.id] ?? []).length === 0 ? (
-            <p className="mt-1 text-[14px] text-muted">
+            <p className="mt-1 text-cuerpo text-muted">
               Esta semana no encontré {tipo === 'podcast' ? 'podcasts' : 'canales'} activos de {r.nombre === 'Perú' ? 'Perú' : r.nombre.toLowerCase()} sobre tus temas.
             </p>
           ) : (
@@ -178,18 +178,18 @@ function ListaMedios({ grupo, tipo }: { grupo: DatosBiblioteca['podcasts']; tipo
                       <div className="h-16 w-16 shrink-0 rounded-xl bg-white/5" />
                     )}
                     <div className="min-w-0">
-                      <a href={m.url} target="_blank" rel="noopener noreferrer" className="font-display text-[17px] font-semibold leading-snug hover:underline">
+                      <a href={m.url} target="_blank" rel="noopener noreferrer" className="font-display text-sub font-semibold leading-snug hover:underline">
                         {m.nombre}
                       </a>
-                      {m.autor && <p className="text-[13px] text-muted">{m.autor}</p>}
+                      {m.autor && <p className="text-nota text-muted">{m.autor}</p>}
                     </div>
                   </div>
                   {m.ultimo && (
                     <a href={m.ultimo.url} target="_blank" rel="noopener noreferrer" className="mt-3 block rounded-xl border border-white/10 p-3 hover:border-accent/50">
-                      <p className="text-[12px] font-semibold uppercase tracking-wide text-accent">
+                      <p className="text-nota font-semibold uppercase tracking-wide text-accent">
                         {tipo === 'podcast' ? 'Último episodio' : 'Video recomendado'} · {fechaCorta(m.ultimo.fecha)}
                       </p>
-                      <p className="mt-1 text-[15px] leading-snug">{m.ultimo.titulo ?? (tipo === 'podcast' ? 'Escuchar el episodio más reciente' : 'Ver el video más reciente')}</p>
+                      <p className="mt-1 text-cuerpo leading-snug">{m.ultimo.titulo ?? (tipo === 'podcast' ? 'Escuchar el episodio más reciente' : 'Ver el video más reciente')}</p>
                     </a>
                   )}
                 </li>
@@ -217,11 +217,11 @@ export function Biblioteca() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <Link to="/explorar/chronos" className="text-[14px] text-accent">
+        <Link to="/explorar/chronos" className="text-cuerpo text-accent">
           ← Chronos
         </Link>
-        <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">Biblioteca</h1>
-        <p className="mt-1 text-[15px] text-muted">Cada lunes: 7 libros elegidos para ti más una recomendación especial, novedades, podcasts y canales.</p>
+        <h1 className="mt-2 font-display text-cifra font-semibold leading-tight">Biblioteca</h1>
+        <p className="mt-1 text-cuerpo text-muted">Cada lunes: 7 libros elegidos para ti más una recomendación especial, novedades, podcasts y canales.</p>
       </header>
       <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Secciones de la biblioteca">
         {(
@@ -240,7 +240,7 @@ export function Biblioteca() {
 
       {pestana === 'prompts' && (
         <>
-          <p className="mt-3 text-[14px] text-muted">{B.notaPrompts}</p>
+          <p className="mt-3 text-cuerpo text-muted">{B.notaPrompts}</p>
           <ul className="mt-3 space-y-3">
             {B.prompts.map((p) => (
               <TarjetaPrompt key={p.id} p={p} />
@@ -261,7 +261,7 @@ export function Biblioteca() {
 
       {estado === 'ok' && datos && pestana === 'libros' && (
         <>
-          <p className="mt-3 text-[14px] text-muted">
+          <p className="mt-3 text-cuerpo text-muted">
             Semana {datos.semana.slice(-2)} · Tema del mes: {NOMBRE_TEMA[datos.tema] ?? datos.tema}. Toca un libro para ver de qué trata y por qué te importa.
           </p>
           <section aria-labelledby="libros-semana" className="mt-3">
@@ -276,7 +276,7 @@ export function Biblioteca() {
           </section>
           {datos.especial && (
             <section aria-labelledby="libro-especial" className="mt-6">
-              <h2 id="libro-especial" className="font-display text-[22px] font-semibold">
+              <h2 id="libro-especial" className="font-display text-titulo font-semibold">
                 El octavo: recomendación especial
               </h2>
               <div className="mt-3">
@@ -286,10 +286,10 @@ export function Biblioteca() {
           )}
           {datos.novedades.length > 0 && (
             <section aria-labelledby="novedades" className="mt-6">
-              <h2 id="novedades" className="font-display text-[22px] font-semibold">
+              <h2 id="novedades" className="font-display text-titulo font-semibold">
                 Novedades editoriales
               </h2>
-              <p className="mt-1 text-[14px] text-muted">
+              <p className="mt-1 text-cuerpo text-muted">
                 Libros recientes sobre IA y negocios de editoriales reconocidas. La descripción es la de la editorial, traducida al español.
               </p>
               <div className="mt-3 space-y-3">

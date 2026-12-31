@@ -19,7 +19,7 @@ export function BotonCaptura() {
     <Link
       to="/capturar"
       aria-label="Capturar al vuelo"
-      className="fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-[28px] font-semibold leading-none text-bg shadow-lg shadow-black/40"
+      className="fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-titulo font-semibold leading-none text-bg shadow-lg shadow-black/40"
       style={{ bottom: 'calc(var(--nav-height) + var(--safe-bottom) + 16px)' }}
     >
       +

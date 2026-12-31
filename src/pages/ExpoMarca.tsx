@@ -40,22 +40,22 @@ export function SemanaResumen({ datos }: { datos: Props['datos'] }) {
     <Seccion titulo={`Tu semana · ${fechaCorta(s.desde).slice(0, 5)} al ${fechaCorta(s.hasta).slice(0, 5)}`}>
       <div className="grid grid-cols-2 gap-2.5">
         <div className={tarjeta}>
-          <p className="text-[13px] text-muted">Publicaste</p>
-          <p className="mt-1 font-display text-[24px] font-semibold">
-            {s.publicadas} <span className="text-[16px] text-muted">de {s.planificadas}</span>
+          <p className="text-nota text-muted">Publicaste</p>
+          <p className="mt-1 font-display text-titulo font-semibold">
+            {s.publicadas} <span className="text-cuerpo text-muted">de {s.planificadas}</span>
           </p>
         </div>
         <div className={tarjeta}>
-          <p className="text-[13px] text-muted">Comentaste</p>
-          <p className="mt-1 font-display text-[24px] font-semibold">
-            {s.comentarios} <span className="text-[16px] text-muted">de {s.meta_comentarios}</span>
+          <p className="text-nota text-muted">Comentaste</p>
+          <p className="mt-1 font-display text-titulo font-semibold">
+            {s.comentarios} <span className="text-cuerpo text-muted">de {s.meta_comentarios}</span>
           </p>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
             <div className="h-full rounded-full bg-accent" style={{ width: `${pctCom}%` }} />
           </div>
         </div>
       </div>
-      <div className={`${tarjeta} mt-2.5 space-y-1.5 text-[15px]`}>
+      <div className={`${tarjeta} mt-2.5 space-y-1.5 text-cuerpo`}>
         {s.meta ? (
           <p>
             Meta: {nf.format(s.meta.objetivo)} contactos al {fechaCorta(s.meta.fecha)}.{' '}
@@ -90,7 +90,7 @@ export function Rutina({ datos, hacer, ocupado }: Props) {
     <Seccion titulo="Rutina de interacción">
       <Ayuda>15 a 30 minutos al día comentando con criterio en publicaciones de tus referentes. Primero los que hace más tiempo no comentas.</Ayuda>
       {referentes.length === 0 && (
-        <p className={`${tarjeta} mb-2.5 text-[15px] text-muted`}>
+        <p className={`${tarjeta} mb-2.5 text-cuerpo text-muted`}>
           Agrega tus referentes (gerentes, líderes de gremios, voces de IA) en la pestaña{' '}
           <Link to="/explorar/expo?vista=red" className="text-accent underline">
             Red
@@ -104,8 +104,8 @@ export function Rutina({ datos, hacer, ocupado }: Props) {
           return (
             <li key={p.id} className={`${tarjeta} flex items-center justify-between gap-2`}>
               <span className="min-w-0">
-                <span className="block truncate text-[16px] font-semibold">{p.nombre}</span>
-                <span className="block truncate text-[13px] text-muted">
+                <span className="block truncate text-cuerpo font-semibold">{p.nombre}</span>
+                <span className="block truncate text-nota text-muted">
                   {p.rol || 'Referente'} · {dias == null ? 'nunca comentaste' : dias === 0 ? 'hoy' : `hace ${dias} días`}
                 </span>
               </span>
@@ -175,16 +175,16 @@ function TarjetaPilar({ pilar, hacer, ocupado }: { pilar: Pilar; hacer: Hacer; o
   return (
     <article className={tarjeta}>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-display text-[18px] font-semibold">{pilar.nombre}</h3>
-        <button type="button" className="text-[13px] text-muted underline" onClick={() => hacer(() => api.del(url), 'Pilar quitado.')}>
+        <h3 className="font-display text-sub font-semibold">{pilar.nombre}</h3>
+        <button type="button" className="text-nota text-muted underline" onClick={() => hacer(() => api.del(url), 'Pilar quitado.')}>
           Quitar
         </button>
       </div>
-      <label className="mt-2 block text-[14px]">
+      <label className="mt-2 block text-cuerpo">
         Tu postura (en una frase)
         <textarea className={`${campo} min-h-16`} value={tesis} onChange={(e) => setTesis(e.target.value)} placeholder="Qué crees tú sobre este tema que otros no dicen" />
       </label>
-      {!pilar.tesis && tesis === '' && <p className="mt-1 text-[13px] text-amber-300">Sin postura, JARVIS no puede conectar tus piezas con tu punto de vista.</p>}
+      {!pilar.tesis && tesis === '' && <p className="mt-1 text-nota text-amber-300">Sin postura, JARVIS no puede conectar tus piezas con tu punto de vista.</p>}
       {tesis !== pilar.tesis && (
         <button type="button" className={`${botonFuerte} mt-2`} disabled={ocupado} onClick={() => hacer(() => api.request(url, 'PATCH', { tesis }), 'Postura guardada.')}>
           Guardar postura
@@ -219,21 +219,21 @@ export function Historias({ datos, hacer, ocupado }: Props) {
             }
           }}
         >
-          <label className="block text-[15px]">
+          <label className="block text-cuerpo">
             Título
             <input className={campo} value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} placeholder="Ej. El piloto que nadie usó" />
           </label>
-          <label className="mt-3 block text-[15px]">
+          <label className="mt-3 block text-cuerpo">
             Qué pasó (con detalles concretos)
             <textarea className={`${campo} min-h-24`} value={f.que_paso} onChange={(e) => setF({ ...f, que_paso: e.target.value })} />
           </label>
-          <label className="mt-3 block text-[15px]">
+          <label className="mt-3 block text-cuerpo">
             Qué aprendiste
             <textarea className={`${campo} min-h-16`} value={f.aprendizaje} onChange={(e) => setF({ ...f, aprendizaje: e.target.value })} />
           </label>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <SelectorPilar pilares={datos.pilares} valor={f.pilar} cambiar={(pilar) => setF({ ...f, pilar })} />
-            <label className="block text-[15px]">
+            <label className="block text-cuerpo">
               Cuándo
               <input type="date" className={campo} value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value })} />
             </label>
@@ -259,15 +259,15 @@ function TarjetaHistoria({ historia, datos, hacer, ocupado }: { historia: Histor
   return (
     <article className={tarjeta}>
       <button type="button" className="block w-full text-left" aria-expanded={abierta} onClick={() => setAbierta((v) => !v)}>
-        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
+        <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
           {historia.usada ? 'Usada' : 'Sin usar'}
           {historia.pilar ? ` · ${datos.pilares.find((p) => p.id === historia.pilar)?.nombre ?? ''}` : ''}
           {historia.fecha ? ` · ${fechaCorta(historia.fecha)}` : ''}
         </p>
-        <h3 className="mt-1 text-[16px] font-semibold leading-snug">{historia.titulo}</h3>
+        <h3 className="mt-1 text-cuerpo font-semibold leading-snug">{historia.titulo}</h3>
       </button>
       {abierta && (
-        <div className="mt-2 text-[15px]">
+        <div className="mt-2 text-cuerpo">
           {historia.que_paso && <p className="whitespace-pre-line">{historia.que_paso}</p>}
           {historia.aprendizaje && <p className="mt-2 text-muted">Aprendizaje: {historia.aprendizaje}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
@@ -289,7 +289,7 @@ function TarjetaHistoria({ historia, datos, hacer, ocupado }: { historia: Histor
             <button type="button" className={boton} disabled={ocupado} onClick={() => hacer(() => api.request(url, 'PATCH', { usada: !historia.usada }))}>
               {historia.usada ? 'Marcar sin usar' : 'Marcar usada'}
             </button>
-            <button type="button" className="text-[13px] text-muted underline" onClick={() => hacer(() => api.del(url), 'Historia borrada.')}>
+            <button type="button" className="text-nota text-muted underline" onClick={() => hacer(() => api.del(url), 'Historia borrada.')}>
               Borrar
             </button>
           </div>
@@ -301,7 +301,7 @@ function TarjetaHistoria({ historia, datos, hacer, ocupado }: { historia: Histor
 
 export function SelectorPilar({ pilares, valor, cambiar }: { pilares: Pilar[]; valor: string; cambiar: (v: string) => void }) {
   return (
-    <label className="block text-[15px]">
+    <label className="block text-cuerpo">
       Pilar
       <select className={campo} value={valor} onChange={(e) => cambiar(e.target.value)}>
         <option value="">Sin pilar</option>
@@ -323,7 +323,7 @@ export function ExtrasPieza({ pieza, datos, hacer }: { pieza: Pieza } & Props) {
     <div className="mt-3 grid gap-2 sm:grid-cols-2">
       <SelectorPilar pilares={datos.pilares} valor={pieza.pilar ?? ''} cambiar={(v) => hacer(() => api.request(url, 'PATCH', { pilar: v || null }), 'Pilar asignado.')} />
       {puedeHistoria && datos.historias.length > 0 && pieza.origen_tipo !== 'charla' && (
-        <label className="block text-[15px]">
+        <label className="block text-cuerpo">
           Historia de tu banco
           <select
             className={campo}
@@ -355,8 +355,8 @@ function RevisionJarvis({ pieza, hacer, ocupado }: { pieza: Pieza; hacer: Hacer;
   return (
     <div className="mt-2">
       {ev && (
-        <div aria-label="Revisión de JARVIS" className="rounded-xl border border-white/10 bg-bg/60 p-3 text-[14px]">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Revisión de JARVIS</p>
+        <div aria-label="Revisión de JARVIS" className="rounded-xl border border-white/10 bg-bg/60 p-3 text-cuerpo">
+          <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Revisión de JARVIS</p>
           <ul className="mt-1.5 space-y-1">
             {ev.criterios.map((c) => (
               <li key={c.nombre}>
@@ -383,7 +383,7 @@ export function RevisionPieza({ pieza, hacer, ocupado }: { pieza: Pieza; hacer: 
     <>
       {pieza.borrador && pieza.estado !== 'publicado' && <RevisionJarvis pieza={pieza} hacer={hacer} ocupado={ocupado} />}
       {pieza.calidad.length > 0 && (
-        <ul className="mt-2 space-y-1 rounded-xl border border-amber-300/25 bg-amber-300/5 p-3 text-[14px]">
+        <ul className="mt-2 space-y-1 rounded-xl border border-amber-300/25 bg-amber-300/5 p-3 text-cuerpo">
           {pieza.calidad.map((c) => (
             <li key={c}>• {c}</li>
           ))}
@@ -414,7 +414,7 @@ export function TrasPublicar({ pieza, datos }: { pieza: Pieza; datos: Props['dat
   const hasta = new Date(Date.parse(pieza.publicado_ts) + 90 * 60e3).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Lima' });
   const mensaje = `Hola, acabo de publicar «${pieza.titulo}». Si te parece útil, me ayudaría mucho tu comentario o que lo compartas con alguien a quien le sirva.${pieza.enlace ? ` ${pieza.enlace}` : ''}`;
   return (
-    <div className="mt-3 rounded-xl border border-accent/30 bg-accent/5 p-3 text-[14px]">
+    <div className="mt-3 rounded-xl border border-accent/30 bg-accent/5 p-3 text-cuerpo">
       {min <= 90 && <p className="font-semibold">Hora dorada: responde cada comentario hasta las {hasta}. La primera hora decide cuánto se difunde.</p>}
       {aliados.length > 0 && (
         <>
@@ -473,7 +473,7 @@ export function RedVista({ datos, hacer, ocupado }: Props) {
         </form>
         <div className="mb-2 flex flex-wrap gap-1.5">
           {(['', ...Object.keys(TIPOS_PERSONA)] as (TipoPersona | '')[]).map((k) => (
-            <button key={k || 'todos'} type="button" onClick={() => setFiltro(k)} className={`min-h-9 rounded-full border px-3 text-[13px] font-semibold ${filtro === k ? 'border-accent bg-accent text-bg' : 'border-white/15'}`}>
+            <button key={k || 'todos'} type="button" onClick={() => setFiltro(k)} className={`min-h-9 rounded-full border px-3 text-nota font-semibold ${filtro === k ? 'border-accent bg-accent text-bg' : 'border-white/15'}`}>
               {k ? TIPOS_PERSONA[k] : 'Todos'} ({k ? datos.personas.filter((p) => p.tipo === k).length : datos.personas.length})
             </button>
           ))}
@@ -499,8 +499,8 @@ function TarjetaPersona({ persona, datos, hacer, ocupado }: { persona: Persona }
     <article className={tarjeta}>
       <button type="button" className="flex w-full items-center justify-between gap-2 text-left" aria-expanded={abierta} onClick={() => setAbierta((v) => !v)}>
         <span className="min-w-0">
-          <span className="block truncate text-[16px] font-semibold">{persona.nombre}</span>
-          <span className="block truncate text-[13px] text-muted">
+          <span className="block truncate text-cuerpo font-semibold">{persona.nombre}</span>
+          <span className="block truncate text-nota text-muted">
             {TIPOS_PERSONA[persona.tipo]}
             {persona.rol ? ` · ${persona.rol}` : ''}
             {persona.tipo === 'referente' ? ` · ${dias == null ? 'sin comentarios' : `último hace ${dias} d`}` : ''}
@@ -512,8 +512,8 @@ function TarjetaPersona({ persona, datos, hacer, ocupado }: { persona: Persona }
       </button>
       {abierta && (
         <div className="mt-3">
-          <p className="text-[14px] text-muted">{coms} comentario{coms === 1 ? '' : 's'} en las últimas 8 semanas.</p>
-          <label className="mt-2 block text-[14px]">
+          <p className="text-cuerpo text-muted">{coms} comentario{coms === 1 ? '' : 's'} en las últimas 8 semanas.</p>
+          <label className="mt-2 block text-cuerpo">
             Nota
             <textarea className={`${campo} min-h-16`} value={nota} onChange={(e) => setNota(e.target.value)} />
           </label>
@@ -538,7 +538,7 @@ function TarjetaPersona({ persona, datos, hacer, ocupado }: { persona: Persona }
                 </option>
               ))}
             </select>
-            <button type="button" className="text-[13px] text-muted underline" onClick={() => hacer(() => api.del(url), 'Quitado de tu red.')}>
+            <button type="button" className="text-nota text-muted underline" onClick={() => hacer(() => api.del(url), 'Quitado de tu red.')}>
               Quitar
             </button>
           </div>
@@ -586,11 +586,11 @@ function TarjetaMedio({ medio, hacer, ocupado }: { medio: Medio; hacer: Hacer; o
     <article className={tarjeta}>
       <button type="button" className="flex w-full items-center justify-between gap-2 text-left" aria-expanded={abierta} onClick={() => setAbierta((v) => !v)}>
         <span>
-          <span className="block text-[16px] font-semibold">
+          <span className="block text-cuerpo font-semibold">
             {medio.medio}
             {medio.seccion ? ` · ${medio.seccion}` : ''}
           </span>
-          <span className="block text-[13px] text-muted">{ESTADOS_MEDIO[medio.estado]}</span>
+          <span className="block text-nota text-muted">{ESTADOS_MEDIO[medio.estado]}</span>
         </span>
         <span className="text-muted" aria-hidden>
           {abierta ? '−' : '+'}
@@ -598,15 +598,15 @@ function TarjetaMedio({ medio, hacer, ocupado }: { medio: Medio; hacer: Hacer; o
       </button>
       {abierta && (
         <div className="mt-3 space-y-2">
-          <label className="block text-[14px]">
+          <label className="block text-cuerpo">
             Contacto (editor o periodista)
             <input className={campo} value={f.contacto} onChange={(e) => setF({ ...f, contacto: e.target.value })} />
           </label>
-          <label className="block text-[14px]">
+          <label className="block text-cuerpo">
             Tema
             <input className={campo} value={f.tema} onChange={(e) => setF({ ...f, tema: e.target.value })} />
           </label>
-          <label className="block text-[14px]">
+          <label className="block text-cuerpo">
             Etapa
             <select className={campo} value={medio.estado} onChange={(e) => hacer(() => api.request(url, 'PATCH', { estado: e.target.value as EstadoMedio }), 'Etapa actualizada.')}>
               {(Object.keys(ESTADOS_MEDIO) as EstadoMedio[]).map((k) => (
@@ -636,11 +636,11 @@ function TarjetaMedio({ medio, hacer, ocupado }: { medio: Medio; hacer: Hacer; o
           </div>
           {(f.propuesta ?? '') !== '' && (
             <>
-              <textarea className={`${campo} min-h-48 text-[15px] leading-relaxed`} aria-label="Propuesta" value={f.propuesta ?? ''} onChange={(e) => setF({ ...f, propuesta: e.target.value })} />
+              <textarea className={`${campo} min-h-48 text-cuerpo leading-relaxed`} aria-label="Propuesta" value={f.propuesta ?? ''} onChange={(e) => setF({ ...f, propuesta: e.target.value })} />
               <Copiar texto={f.propuesta ?? ''} />
             </>
           )}
-          <button type="button" className="text-[13px] text-muted underline" onClick={() => hacer(() => api.del(url), 'Medio quitado.')}>
+          <button type="button" className="text-nota text-muted underline" onClick={() => hacer(() => api.del(url), 'Medio quitado.')}>
             Quitar
           </button>
         </div>
@@ -667,7 +667,7 @@ export function Escalera({ datos }: { datos: Props['datos'] }) {
   const n = pasos.filter((p) => p.hecho).length;
   return (
     <Seccion titulo={`Escalera de speaker · ${n} de ${pasos.length}`}>
-      <ol className={`${tarjeta} space-y-1.5 text-[15px]`}>
+      <ol className={`${tarjeta} space-y-1.5 text-cuerpo`}>
         {pasos.map((p, i) => (
           <li key={i} className={p.hecho ? 'text-ink' : 'text-muted'}>
             <span className={p.hecho ? 'text-emerald-300' : ''}>{p.hecho ? '✓' : `${i + 1}.`}</span> {p.texto}
@@ -684,8 +684,8 @@ export function VersionesCharla({ charla, hacer, ocupado }: { charla: Charla; ha
   const opciones = [15, 30, 45].filter((m) => m !== charla.duracion);
   return (
     <div className="mt-4 border-t border-white/10 pt-3">
-      <h4 className="text-[15px] font-semibold">Versiones</h4>
-      <p className="mt-1 text-[14px] text-muted">Los organizadores piden duraciones distintas: ten lista la misma charla en otros formatos.</p>
+      <h4 className="text-cuerpo font-semibold">Versiones</h4>
+      <p className="mt-1 text-cuerpo text-muted">Los organizadores piden duraciones distintas: ten lista la misma charla en otros formatos.</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {opciones.map((m) => (
           <span key={m} className="flex gap-1.5">
@@ -706,8 +706,8 @@ export function VersionesCharla({ charla, hacer, ocupado }: { charla: Charla; ha
           </span>
         ))}
       </div>
-      {!charla.estructura && <p className="mt-1 text-[13px] text-muted">Primero arma la estructura principal.</p>}
-      {ver && versiones[ver] && <pre className="mt-2 whitespace-pre-wrap rounded-xl border border-white/10 bg-bg p-3 font-sans text-[14px] leading-relaxed">{versiones[ver]}</pre>}
+      {!charla.estructura && <p className="mt-1 text-nota text-muted">Primero arma la estructura principal.</p>}
+      {ver && versiones[ver] && <pre className="mt-2 whitespace-pre-wrap rounded-xl border border-white/10 bg-bg p-3 font-sans text-cuerpo leading-relaxed">{versiones[ver]}</pre>}
     </div>
   );
 }
@@ -719,7 +719,7 @@ export function DictadosCharla({ charla, datos, hacer, ocupado }: { charla: Char
   return (
     <div className="mt-4 border-t border-white/10 pt-3">
       <div className="flex items-center justify-between">
-        <h4 className="text-[15px] font-semibold">Dónde la diste ({dictados.length})</h4>
+        <h4 className="text-cuerpo font-semibold">Dónde la diste ({dictados.length})</h4>
         <button type="button" className={enlace} onClick={() => setAbierto((v) => !v)}>
           {abierto ? 'Cerrar' : '+ La di'}
         </button>
@@ -751,7 +751,7 @@ export function DictadosCharla({ charla, datos, hacer, ocupado }: { charla: Char
           </button>
         </form>
       )}
-      <ul className="mt-2 space-y-2 text-[14px]">
+      <ul className="mt-2 space-y-2 text-cuerpo">
         {dictados.map((d) => (
           <li key={d.id} className="rounded-xl border border-white/10 p-3">
             <p className="font-semibold">
@@ -772,7 +772,7 @@ export function DictadosCharla({ charla, datos, hacer, ocupado }: { charla: Char
                   Grabación
                 </a>
               )}
-              <button type="button" className="text-[13px] text-muted underline" onClick={() => hacer(() => api.del(`/api/private/expo/dictado/${d.id}`))}>
+              <button type="button" className="text-nota text-muted underline" onClick={() => hacer(() => api.del(`/api/private/expo/dictado/${d.id}`))}>
                 Quitar
               </button>
             </div>
@@ -800,7 +800,7 @@ export function Ficha({ datos, hacer, ocupado }: Props) {
         )}
         {texto && <Copiar texto={texto} />}
       </div>
-      {texto && <textarea className={`${campo} mt-2 min-h-64 text-[15px] leading-relaxed`} aria-label="Ficha de speaker" value={texto} onChange={(e) => setTexto(e.target.value)} />}
+      {texto && <textarea className={`${campo} mt-2 min-h-64 text-cuerpo leading-relaxed`} aria-label="Ficha de speaker" value={texto} onChange={(e) => setTexto(e.target.value)} />}
     </Seccion>
   );
 }
@@ -840,8 +840,8 @@ function TarjetaConvocatoria({ c, hoy, hacer, ocupado }: { c: Convocatoria; hoy:
   const dias = c.fecha_limite ? Math.round((Date.parse(c.fecha_limite) - Date.parse(hoy)) / 864e5) : null;
   return (
     <article className={tarjeta}>
-      <p className="text-[16px] font-semibold">{c.nombre}</p>
-      <p className={`text-[13px] ${c.estado === 'abierta' && dias != null && dias <= 7 && dias >= 0 ? 'text-amber-300' : 'text-muted'}`}>
+      <p className="text-cuerpo font-semibold">{c.nombre}</p>
+      <p className={`text-nota ${c.estado === 'abierta' && dias != null && dias <= 7 && dias >= 0 ? 'text-amber-300' : 'text-muted'}`}>
         {c.organizador ? `${c.organizador} · ` : ''}
         {c.fecha_limite ? `cierra el ${fechaCorta(c.fecha_limite)}${dias != null && dias >= 0 && c.estado === 'abierta' ? ` (en ${dias} d)` : ''}` : 'sin fecha límite'}
       </p>
@@ -858,7 +858,7 @@ function TarjetaConvocatoria({ c, hoy, hacer, ocupado }: { c: Convocatoria; hoy:
             Bases
           </a>
         )}
-        <button type="button" className="text-[13px] text-muted underline" onClick={() => hacer(() => api.del(url), 'Convocatoria quitada.')}>
+        <button type="button" className="text-nota text-muted underline" onClick={() => hacer(() => api.del(url), 'Convocatoria quitada.')}>
           Quitar
         </button>
       </div>
@@ -873,10 +873,10 @@ export function IndiceVista({ datos, hacer, ocupado }: Props) {
     return (
       <Seccion titulo="Índice de Adopción de IA Empresarial">
         <div className={tarjeta}>
-          <p className="text-[15px]">
+          <p className="text-cuerpo">
             Tu investigación propia: una encuesta anual a gerentes de tu red sobre cómo usan la IA en sus empresas. Es lo que más diferencia a un referente, porque los datos son tuyos y nadie más los tiene.
           </p>
-          <ol className="mt-2 list-decimal space-y-1 pl-5 text-[14px] text-muted">
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-cuerpo text-muted">
             <li>Tocas «Empezar»: JARVIS propone el cuestionario al instante y tú lo revisas.</li>
             <li>Tocas «Publicar»: te doy un enlace para enviar por WhatsApp o LinkedIn.</li>
             <li>Las respuestas llegan solas y el índice se calcula en vivo; te aviso cada 10 respuestas.</li>
@@ -902,7 +902,7 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
     <>
       <Seccion titulo={e.nombre}>
         <div className={`${tarjeta} flex flex-wrap items-center gap-2`}>
-          <label className="text-[14px]">
+          <label className="text-cuerpo">
             Etapa{' '}
             <select className={`${campo} mt-0 inline-block w-auto`} value={e.estado} onChange={(ev) => hacer(() => api.request(url, 'PATCH', { estado: ev.target.value as EstadoEncuesta }), 'Etapa actualizada.')}>
               {(Object.keys(ESTADOS_ENCUESTA) as EstadoEncuesta[]).map((k) => (
@@ -912,7 +912,7 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
               ))}
             </select>
           </label>
-          <span className="text-[14px] text-muted">
+          <span className="text-cuerpo text-muted">
             {e.preguntas.length} preguntas · {r.respuestas} respuestas
           </span>
         </div>
@@ -930,7 +930,7 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
           {preguntas.map((p, i) => (
             <div key={i} className={tarjeta}>
               <div className="flex items-start gap-2">
-                <span className="mt-2 text-[13px] text-muted">{i + 1}.</span>
+                <span className="mt-2 text-nota text-muted">{i + 1}.</span>
                 <textarea className={`${campo} mt-0 min-h-12`} aria-label={`Pregunta ${i + 1}`} value={p.texto} onChange={(ev) => setPreguntas(preguntas.map((x, j) => (j === i ? { ...x, texto: ev.target.value } : x)))} />
               </div>
               <div className="mt-2 grid grid-cols-[7rem_1fr_auto] gap-2">
@@ -940,7 +940,7 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
                   <option value="texto">Abierta</option>
                 </select>
                 <input className={`${campo} mt-0`} aria-label="Dimensión" value={p.dimension} onChange={(ev) => setPreguntas(preguntas.map((x, j) => (j === i ? { ...x, dimension: ev.target.value } : x)))} />
-                <button type="button" className="text-[13px] text-muted underline" onClick={() => setPreguntas(preguntas.filter((_, j) => j !== i))}>
+                <button type="button" className="text-nota text-muted underline" onClick={() => setPreguntas(preguntas.filter((_, j) => j !== i))}>
                   Quitar
                 </button>
               </div>
@@ -974,7 +974,7 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
       <Seccion titulo="2. Publicar y compartir">
         {e.estado === 'diseno' ? (
           <div className={tarjeta}>
-            <p className="text-[15px]">Cuando el cuestionario te guste, publícalo: tendrás un enlace que cualquiera puede responder desde el celular, sin cuentas ni formularios externos. Es anónima.</p>
+            <p className="text-cuerpo">Cuando el cuestionario te guste, publícalo: tendrás un enlace que cualquiera puede responder desde el celular, sin cuentas ni formularios externos. Es anónima.</p>
             <button
               type="button"
               className={`${botonFuerte} mt-3`}
@@ -983,14 +983,14 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
             >
               Publicar encuesta
             </button>
-            {cambiadas && <p className="mt-1 text-[13px] text-muted">Guarda primero los cambios del cuestionario.</p>}
+            {cambiadas && <p className="mt-1 text-nota text-muted">Guarda primero los cambios del cuestionario.</p>}
           </div>
         ) : (
           <div className={tarjeta}>
             {e.estado === 'recoleccion' ? (
               <>
-                <p className="text-[15px] font-semibold text-emerald-300">Recibiendo respuestas</p>
-                <p className="mt-1 break-all text-[14px] text-muted">{e.enlace}</p>
+                <p className="text-cuerpo font-semibold text-emerald-300">Recibiendo respuestas</p>
+                <p className="mt-1 break-all text-cuerpo text-muted">{e.enlace}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Copiar texto={invitacion} etiqueta="Copiar invitación" />
                   <a className={`${boton} inline-flex items-center`} href={`https://wa.me/?text=${encodeURIComponent(invitacion)}`} target="_blank" rel="noreferrer">
@@ -1003,13 +1003,13 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
                     Ver encuesta
                   </a>
                 </div>
-                <button type="button" className="mt-3 text-[13px] text-muted underline" onClick={() => hacer(() => api.request(url, 'PATCH', { estado: 'analisis' }), 'Recepción cerrada.')}>
+                <button type="button" className="mt-3 text-nota text-muted underline" onClick={() => hacer(() => api.request(url, 'PATCH', { estado: 'analisis' }), 'Recepción cerrada.')}>
                   Cerrar la recepción de respuestas
                 </button>
               </>
             ) : (
               <>
-                <p className="text-[15px]">La recepción está cerrada.</p>
+                <p className="text-cuerpo">La recepción está cerrada.</p>
                 <button type="button" className={`${boton} mt-2`} disabled={ocupado} onClick={() => hacer(() => api.request(url, 'PATCH', { estado: 'recoleccion' }), 'Recepción reabierta.')}>
                   Reabrir
                 </button>
@@ -1024,11 +1024,11 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
           <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, r.respuestas)}%` }} />
         </div>
         <details className="mt-3">
-          <summary className="cursor-pointer text-[14px] text-muted">¿Tienes respuestas de otro formulario (CSV)?</summary>
+          <summary className="cursor-pointer text-cuerpo text-muted">¿Tienes respuestas de otro formulario (CSV)?</summary>
           <input
             type="file"
             accept=".csv,text/csv"
-            className="mt-2 block text-[14px]"
+            className="mt-2 block text-cuerpo"
             onChange={async (ev) => {
               const f = ev.target.files?.[0];
               if (!f) return;
@@ -1038,7 +1038,7 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
           />
           {archivo && (
             <div className={`${tarjeta} mt-2`}>
-              <p className="text-[15px]">
+              <p className="text-cuerpo">
                 {archivo.filas.length} respuestas y {archivo.encabezados.length} columnas.
               </p>
               <button
@@ -1058,18 +1058,18 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
       {r.respuestas > 0 && (
         <Seccion titulo="4. Resultados">
           <div className={tarjeta}>
-            <p className="text-[13px] text-muted">Índice general ({r.respuestas} respuestas)</p>
-            <p className="font-display text-[40px] font-semibold leading-none">
+            <p className="text-nota text-muted">Índice general ({r.respuestas} respuestas)</p>
+            <p className="font-display text-cifra font-semibold leading-none">
               {r.indice ?? '—'}
-              <span className="text-[18px] text-muted"> / 100</span>
+              <span className="text-sub text-muted"> / 100</span>
             </p>
-            {r.respuestas < 30 && <p className="mt-2 text-[13px] text-amber-300">Con menos de 30 respuestas, preséntalo como resultado preliminar, no como representativo.</p>}
+            {r.respuestas < 30 && <p className="mt-2 text-nota text-amber-300">Con menos de 30 respuestas, preséntalo como resultado preliminar, no como representativo.</p>}
           </div>
           {r.dimensiones.length > 0 && (
             <ul className={`${tarjeta} mt-2.5 space-y-2`}>
               {r.dimensiones.map((d) => (
                 <li key={d.dimension}>
-                  <div className="flex justify-between text-[15px]">
+                  <div className="flex justify-between text-cuerpo">
                     <span>{d.dimension}</span>
                     <span className="font-semibold">{d.puntaje}</span>
                   </div>
@@ -1082,7 +1082,7 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
           )}
           <div className="mt-2.5 space-y-2">
             {r.preguntas.map((p, i) => (
-              <article key={i} className={`${tarjeta} text-[14px]`}>
+              <article key={i} className={`${tarjeta} text-cuerpo`}>
                 <p className="font-semibold">
                   {i + 1}. {p.texto}
                 </p>
@@ -1111,7 +1111,7 @@ function Encuestas({ e, hacer, ocupado }: { e: Encuesta; hacer: Hacer; ocupado: 
               </article>
             ))}
           </div>
-          <button type="button" className="mt-2 text-[13px] text-muted underline" onClick={() => hacer(() => api.del(`${url}/respuestas`), 'Respuestas borradas.')}>
+          <button type="button" className="mt-2 text-nota text-muted underline" onClick={() => hacer(() => api.del(`${url}/respuestas`), 'Respuestas borradas.')}>
             Borrar todas las respuestas
           </button>
         </Seccion>
@@ -1135,11 +1135,11 @@ export function PerfilVista({ datos, hacer, ocupado }: Props) {
       <Seccion titulo="Tu perfil de LinkedIn">
         <Ayuda>Tu perfil debe decir lo mismo que tus pilares: LinkedIn usa tu perfil y tus temas para decidir a quién mostrar lo que publicas.</Ayuda>
         <div className={tarjeta}>
-          <label className="block text-[15px]">
+          <label className="block text-cuerpo">
             Titular actual
             <input className={campo} value={titular} onChange={(e) => setTitular(e.target.value)} />
           </label>
-          <label className="mt-3 block text-[15px]">
+          <label className="mt-3 block text-cuerpo">
             Tus datos reales (cargos, logros, lo que haces; JARVIS no inventa nada fuera de esto)
             <textarea className={`${campo} min-h-32`} value={datosP} onChange={(e) => setDatosP(e.target.value)} />
           </label>
@@ -1166,23 +1166,23 @@ export function PerfilVista({ datos, hacer, ocupado }: Props) {
           <div className="mt-2.5 space-y-2.5">
             {p.titulares.map((x, i) => (
               <article key={i} className={tarjeta}>
-                <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Titular {i + 1}</p>
-                <p className="mt-1 text-[15px]">{x}</p>
+                <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Titular {i + 1}</p>
+                <p className="mt-1 text-cuerpo">{x}</p>
                 <div className="mt-2">
                   <Copiar texto={x} />
                 </div>
               </article>
             ))}
             <article className={tarjeta}>
-              <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Acerca de</p>
-              <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed">{p.acerca}</p>
+              <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Acerca de</p>
+              <p className="mt-1 whitespace-pre-line text-cuerpo leading-relaxed">{p.acerca}</p>
               <div className="mt-2">
                 <Copiar texto={p.acerca} />
               </div>
             </article>
             <article className={tarjeta}>
-              <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Para Destacados</p>
-              <ul className="mt-1 space-y-1 text-[15px]">
+              <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Para Destacados</p>
+              <ul className="mt-1 space-y-1 text-cuerpo">
                 {p.destacados.map((d, i) => (
                   <li key={i}>• {d}</li>
                 ))}
@@ -1193,13 +1193,13 @@ export function PerfilVista({ datos, hacer, ocupado }: Props) {
       </Seccion>
       <Seccion titulo="Bot de EXPO">
         {datos.bot ? (
-          <p className={`${tarjeta} text-[15px]`}>
+          <p className={`${tarjeta} text-cuerpo`}>
             <span className="font-semibold text-emerald-300">Conectado.</span> Te escribe los lunes y jueves con tu borrador, la hora dorada, tus resultados (respondes con 7 números), a quién comentar y las respuestas del Índice.
           </p>
         ) : (
-          <div className={`${tarjeta} text-[15px]`}>
+          <div className={`${tarjeta} text-cuerpo`}>
             <p>Mientras no lo conectes, los avisos de EXPO llegan por ntfy. Para tener tu bot propio (2 minutos, desde el iPhone):</p>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-[14px]">
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-cuerpo">
               <li>En Telegram abre @BotFather, escribe /newbot y ponle un nombre (por ejemplo, «EXPO de STARK OS»).</li>
               <li>Copia el token que te da (no me lo envíes a mí).</li>
               <li>En GitHub: stark-os → Settings → Environments → produccion → Add secret, con el nombre EXPO_TELEGRAM_TOKEN y el token como valor.</li>
@@ -1210,7 +1210,7 @@ export function PerfilVista({ datos, hacer, ocupado }: Props) {
       </Seccion>
       <Seccion titulo="Ajustes">
         <div className={`${tarjeta} space-y-3`}>
-          <label className="block text-[15px]">
+          <label className="block text-cuerpo">
             Nombre de tu serie de los lunes
             <span className="mt-1 flex gap-2">
               <input className={`${campo} mt-0`} value={serie} onChange={(e) => setSerie(e.target.value)} placeholder="La señal de la semana" />
@@ -1221,7 +1221,7 @@ export function PerfilVista({ datos, hacer, ocupado }: Props) {
               )}
             </span>
           </label>
-          <label className="block text-[15px]">
+          <label className="block text-cuerpo">
             Firma del Índice (se muestra en la encuesta)
             <span className="mt-1 flex gap-2">
               <input className={`${campo} mt-0`} value={autor} onChange={(e) => setAutor(e.target.value)} placeholder="Un estudio de…" />
@@ -1232,7 +1232,7 @@ export function PerfilVista({ datos, hacer, ocupado }: Props) {
               )}
             </span>
           </label>
-          <label className="block text-[15px]">
+          <label className="block text-cuerpo">
             Nombre de tu newsletter de LinkedIn
             <span className="mt-1 flex gap-2">
               <input className={`${campo} mt-0`} value={news} onChange={(e) => setNews(e.target.value)} placeholder="Ej. el nombre de tu charla insignia" />
@@ -1243,7 +1243,7 @@ export function PerfilVista({ datos, hacer, ocupado }: Props) {
               )}
             </span>
           </label>
-          <label className="block text-[15px]">
+          <label className="block text-cuerpo">
             Comentarios por semana (meta)
             <span className="mt-1 flex gap-2">
               <input className={`${campo} mt-0`} inputMode="numeric" value={meta} onChange={(e) => setMeta(e.target.value.replace(/\D/g, ''))} />
@@ -1269,7 +1269,7 @@ export function Oportunidades({ datos, hacer, ocupado }: Props) {
     <>
       {r.por_pilar.length > 0 && (
         <Seccion titulo="Por pilar">
-          <ul className={`${tarjeta} divide-y divide-white/5 text-[15px]`}>
+          <ul className={`${tarjeta} divide-y divide-white/5 text-cuerpo`}>
             {r.por_pilar.map((x) => (
               <li key={x.pilar} className="flex justify-between gap-2 py-2">
                 <span>
@@ -1313,17 +1313,17 @@ export function Oportunidades({ datos, hacer, ocupado }: Props) {
             Anotar
           </button>
         </form>
-        <ul className="space-y-2 text-[15px]">
+        <ul className="space-y-2 text-cuerpo">
           {datos.oportunidades.map((o) => (
             <li key={o.id} className={`${tarjeta} flex justify-between gap-2`}>
               <span>
-                <span className="block text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
+                <span className="block text-nota font-semibold uppercase tracking-[0.12em] text-accent">
                   {TIPOS_OPORTUNIDAD[o.tipo]} · {fechaCorta(o.fecha)}
                 </span>
                 {o.descripcion}
-                {o.pieza_id && <span className="block text-[13px] text-muted">De: {datos.piezas.find((p) => p.id === o.pieza_id)?.titulo ?? 'una publicación'}</span>}
+                {o.pieza_id && <span className="block text-nota text-muted">De: {datos.piezas.find((p) => p.id === o.pieza_id)?.titulo ?? 'una publicación'}</span>}
               </span>
-              <button type="button" className="self-start text-[13px] text-muted underline" onClick={() => hacer(() => api.del(`/api/private/expo/oportunidad/${o.id}`))}>
+              <button type="button" className="self-start text-nota text-muted underline" onClick={() => hacer(() => api.del(`/api/private/expo/oportunidad/${o.id}`))}>
                 Quitar
               </button>
             </li>

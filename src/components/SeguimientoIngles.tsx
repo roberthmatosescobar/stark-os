@@ -9,8 +9,8 @@ import { inglesApi, type AjustesAvisos, type MuestraVoz, type ResumenSemanal } f
 import { NOMBRE_TIPO, sumarDias, fechaLima, type TipoPractica } from '../../worker/ingles-calculo';
 
 const caja = 'mt-3 rounded-2xl border border-white/10 bg-card/70 p-4';
-const etiqueta = 'text-[12px] font-semibold uppercase tracking-[0.12em] text-muted';
-const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-[15px]';
+const etiqueta = 'text-nota font-semibold uppercase tracking-[0.12em] text-muted';
+const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-cuerpo';
 const fechaCorta = (f: string) => new Date(`${f.slice(0, 10)}T12:00:00Z`).toLocaleDateString('es-PE', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 // ── Muestras de voz ────────────────────────────────────────────────────────────
@@ -24,17 +24,17 @@ export const CADA_DIAS_MUESTRA = 14;
 export function GuiaEtapas({ nivelActual }: { nivelActual: string }) {
   return (
     <section aria-label="Guía de etapas" className="mt-5" data-testid="ingles-etapas">
-      <h2 className="font-display text-[22px] font-semibold">Guía de etapas A1–C2</h2>
-      <p className="mt-1 text-[14px] text-muted">Qué significa cada nivel, qué gramática se espera, en qué enfocarte y con qué practicar gratis.</p>
+      <h2 className="font-display text-titulo font-semibold">Guía de etapas A1–C2</h2>
+      <p className="mt-1 text-cuerpo text-muted">Qué significa cada nivel, qué gramática se espera, en qué enfocarte y con qué practicar gratis.</p>
       {ETAPAS.map((e) => (
         <details key={e.nivel} open={e.nivel === nivelActual} className={caja}>
           <summary className="cursor-pointer">
-            <span className="mr-2 rounded-full bg-accent/15 px-2 py-0.5 text-[13px] font-semibold text-accent">{e.nivel}</span>
-            <span className="text-[16px] font-semibold">{e.nombre}</span>
-            {e.nivel === nivelActual && <span className="ml-2 text-[12px] text-accent">· tu etapa</span>}
+            <span className="mr-2 rounded-full bg-accent/15 px-2 py-0.5 text-nota font-semibold text-accent">{e.nivel}</span>
+            <span className="text-cuerpo font-semibold">{e.nombre}</span>
+            {e.nivel === nivelActual && <span className="ml-2 text-nota text-accent">· tu etapa</span>}
           </summary>
           <p className={`${etiqueta} mt-3`}>Puede…</p>
-          <ul className="mt-1 list-disc space-y-1 pl-5 text-[15px]">
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-cuerpo">
             {e.puede.map((x) => (
               <li key={x}>{x}</li>
             ))}
@@ -43,16 +43,16 @@ export function GuiaEtapas({ nivelActual }: { nivelActual: string }) {
           {e.gramatica ? (
             <div className="mt-1 flex flex-wrap gap-1.5">
               {e.gramatica.map((g) => (
-                <span key={g} className="rounded-full bg-white/10 px-2.5 py-0.5 text-[13px]">
+                <span key={g} className="rounded-full bg-white/10 px-2.5 py-0.5 text-nota">
                   {g}
                 </span>
               ))}
             </div>
           ) : (
-            <p className="mt-1 text-[14px] text-muted">El inventario de referencia llega hasta C1; en C2 se trabaja precisión y matiz sobre todo lo anterior.</p>
+            <p className="mt-1 text-cuerpo text-muted">El inventario de referencia llega hasta C1; en C2 se trabaja precisión y matiz sobre todo lo anterior.</p>
           )}
           <p className={`${etiqueta} mt-3`}>En qué enfocarte (recomendación de JARVIS)</p>
-          <ul className="mt-1 list-disc space-y-1 pl-5 text-[15px]">
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-cuerpo">
             {e.enfoque.map((x) => (
               <li key={x}>{x}</li>
             ))}
@@ -60,17 +60,17 @@ export function GuiaEtapas({ nivelActual }: { nivelActual: string }) {
           <p className={`${etiqueta} mt-3`}>Recursos gratuitos</p>
           <ul className="mt-1 space-y-1.5">
             {e.recursos.map((r) => (
-              <li key={r.titulo} className="text-[15px]">
+              <li key={r.titulo} className="text-cuerpo">
                 <a href={r.url} target="_blank" rel="noreferrer" className="text-accent underline">
                   {r.titulo} ↗
                 </a>
-                <span className="block text-[13px] text-muted">{r.nota}</span>
+                <span className="block text-nota text-muted">{r.nota}</span>
               </li>
             ))}
           </ul>
         </details>
       ))}
-      <p className="mt-2 text-[12px] text-muted">
+      <p className="mt-2 text-nota text-muted">
         Fuentes:{' '}
         {FUENTES_ETAPAS.map((f, i) => (
           <span key={f.url}>
@@ -110,21 +110,21 @@ export function Recordatorios() {
   return (
     <section aria-label="Recordatorios" className={caja}>
       <p className={etiqueta}>Recordatorios por ntfy</p>
-      <p className="mt-1 text-[14px] text-muted">Un aviso al día y solo si hace falta: si a esa hora aún no completaste los minutos de clase, o si te quedan repasos.</p>
+      <p className="mt-1 text-cuerpo text-muted">Un aviso al día y solo si hace falta: si a esa hora aún no completaste los minutos de clase, o si te quedan repasos.</p>
       {a && (
         <>
           <label className="mt-3 flex items-center gap-3">
             <input type="checkbox" checked={a.activo} onChange={(e) => void guardar({ activo: e.target.checked })} className="h-5 w-5" />
-            <span className="text-[15px] font-semibold">Activar recordatorios de inglés</span>
+            <span className="text-cuerpo font-semibold">Activar recordatorios de inglés</span>
           </label>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <label className="text-[13px] text-muted">
+            <label className="text-nota text-muted">
               Clase del día
-              <input type="time" value={a.estudio} onChange={(e) => e.target.value && void guardar({ estudio: e.target.value })} aria-label="Hora del recordatorio de clase" className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-surface px-3 text-[16px] text-white" />
+              <input type="time" value={a.estudio} onChange={(e) => e.target.value && void guardar({ estudio: e.target.value })} aria-label="Hora del recordatorio de clase" className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-surface px-3 text-cuerpo text-white" />
             </label>
-            <label className="text-[13px] text-muted">
+            <label className="text-nota text-muted">
               Repasos
-              <input type="time" value={a.repasos} onChange={(e) => e.target.value && void guardar({ repasos: e.target.value })} aria-label="Hora del recordatorio de repasos" className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-surface px-3 text-[16px] text-white" />
+              <input type="time" value={a.repasos} onChange={(e) => e.target.value && void guardar({ repasos: e.target.value })} aria-label="Hora del recordatorio de repasos" className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-surface px-3 text-cuerpo text-white" />
             </label>
           </div>
           <button
@@ -143,10 +143,10 @@ export function Recordatorios() {
           >
             Enviar una prueba
           </button>
-          {!ntfy && <p className="mt-1 text-[13px] text-amber-200">ntfy no está configurado en el servidor.</p>}
+          {!ntfy && <p className="mt-1 text-nota text-amber-200">ntfy no está configurado en el servidor.</p>}
         </>
       )}
-      {aviso && <p role="status" className="mt-2 text-[14px] text-muted">{aviso}</p>}
+      {aviso && <p role="status" className="mt-2 text-cuerpo text-muted">{aviso}</p>}
     </section>
   );
 }
@@ -234,11 +234,11 @@ export function Respaldo() {
   return (
     <section aria-label="Respaldo de grabaciones" className={caja}>
       <p className={etiqueta}>Respaldo de tus grabaciones</p>
-      <p className="mt-1 text-[14px] text-muted">
+      <p className="mt-1 text-cuerpo text-muted">
         El audio de tus tomas vive solo en este iPhone. Crea un respaldo y elige «Guardar en Archivos» → iCloud Drive. Si cambias de iPhone o borras los datos de Safari, lo restauras desde aquí.
       </p>
       {info && (
-        <p className="mt-2 text-[14px]">
+        <p className="mt-2 text-cuerpo">
           {info.n} grabaciones · {(info.bytes / 1_048_576).toFixed(1)} MB
         </p>
       )}
@@ -251,7 +251,7 @@ export function Respaldo() {
         </button>
         <input ref={archivo} type="file" accept=".zip,application/zip" hidden aria-label="Archivo de respaldo" onChange={(e) => e.target.files?.[0] && void restaurar(e.target.files[0])} />
       </div>
-      {aviso && <p role="status" className="mt-2 text-[14px] text-muted">{aviso}</p>}
+      {aviso && <p role="status" className="mt-2 text-cuerpo text-muted">{aviso}</p>}
     </section>
   );
 }
@@ -275,8 +275,8 @@ function MiniGrafico({ titulo, puntos, unidad, mejor }: { titulo: string; puntos
   return (
     <div className="mt-3">
       <div className="flex items-baseline justify-between">
-        <p className="text-[14px] font-semibold">{titulo}</p>
-        <p className="text-[13px] text-muted">
+        <p className="text-cuerpo font-semibold">{titulo}</p>
+        <p className="text-nota text-muted">
           {fechaCorta(puntos[sel].f)}: <span className="font-semibold text-white">{puntos[sel].v}{unidad}</span>
           {cambio !== null && activo === null && (
             <span className={(mejor === 'alto' ? cambio >= 0 : cambio <= 0) ? 'text-emerald-300' : 'text-amber-200'}>
@@ -288,7 +288,7 @@ function MiniGrafico({ titulo, puntos, unidad, mejor }: { titulo: string; puntos
         </p>
       </div>
       {puntos.length === 1 ? (
-        <p className="mt-0.5 text-[12px] text-muted">Punto de partida. La línea aparece desde tu segunda muestra.</p>
+        <p className="mt-0.5 text-nota text-muted">Punto de partida. La línea aparece desde tu segunda muestra.</p>
       ) : (
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 w-full" role="img" aria-label={`${titulo}: ${puntos.map((p) => `${fechaCorta(p.f)} ${p.v}${unidad}`).join(', ')}`}>
         <line x1={pad.l} x2={W - pad.r} y1={H - pad.b} y2={H - pad.b} stroke="currentColor" className="text-white/15" strokeWidth="1" />
@@ -333,14 +333,14 @@ export function PanelVoz() {
   return (
     <section aria-label="Tu voz en el tiempo" className={caja} data-testid="ingles-panel-voz">
       <p className={etiqueta}>Tu voz en el tiempo</p>
-      <p className="mt-1 text-[14px] text-muted">
+      <p className="mt-1 text-cuerpo text-muted">
         Cada {CADA_DIAS_MUESTRA} días grabas lo mismo: un texto fijo leído y un minuto hablando de ti. Así tus cifras se pueden comparar. Sin acento: solo si se te entiende, tu velocidad y tus pausas.
       </p>
       <Link to="/explorar/ingles/laboratorio?ej=muestra" className={`mt-3 flex min-h-11 items-center justify-center rounded-full font-semibold ${toca ? 'bg-accent text-bg' : 'border border-white/15'}`}>
         {toca ? 'Grabar la muestra de hoy' : `Próxima muestra: ${fechaCorta(proxima!)}`}
       </Link>
-      {aviso && <p role="alert" className="mt-2 text-[14px] text-amber-200">{aviso}</p>}
-      {m && !m.length && <p className="mt-2 text-[14px] text-muted">Aún no hay muestras. La primera es tu punto de partida.</p>}
+      {aviso && <p role="alert" className="mt-2 text-cuerpo text-amber-200">{aviso}</p>}
+      {m && !m.length && <p className="mt-2 text-cuerpo text-muted">Aún no hay muestras. La primera es tu punto de partida.</p>}
       {lectura.length > 0 && (
         <>
           <p className={`${etiqueta} mt-4`}>Texto leído</p>
@@ -359,8 +359,8 @@ export function PanelVoz() {
       )}
       {!!m?.length && (
         <details className="mt-3">
-          <summary className="cursor-pointer text-[14px] text-accent">Ver tabla</summary>
-          <table className="mt-2 w-full text-left text-[13px]">
+          <summary className="cursor-pointer text-cuerpo text-accent">Ver tabla</summary>
+          <table className="mt-2 w-full text-left text-nota">
             <thead className="text-muted">
               <tr>
                 <th className="py-1 font-normal">Fecha</th>
@@ -384,7 +384,7 @@ export function PanelVoz() {
               ))}
             </tbody>
           </table>
-          <p className="mt-1 text-[12px] text-muted">«—»: no se midió (por ejemplo, si el transcriptor no entregó tiempos por palabra).</p>
+          <p className="mt-1 text-nota text-muted">«—»: no se midió (por ejemplo, si el transcriptor no entregó tiempos por palabra).</p>
         </details>
       )}
     </section>
@@ -401,7 +401,7 @@ export function ResumenesSemanales() {
   return (
     <section aria-label="Resumen semanal" className={caja} data-testid="ingles-semanal">
       <p className={etiqueta}>Resumen semanal de JARVIS</p>
-      <p className="mt-1 text-[14px] text-muted">Se prepara solo el domingo por la noche y te avisa por ntfy. JARVIS comenta tus cifras medidas; no agrega otras.</p>
+      <p className="mt-1 text-cuerpo text-muted">Se prepara solo el domingo por la noche y te avisa por ntfy. JARVIS comenta tus cifras medidas; no agrega otras.</p>
       <button
         type="button"
         disabled={ocupado}
@@ -422,15 +422,15 @@ export function ResumenesSemanales() {
       >
         {ocupado ? 'JARVIS está revisando…' : 'Resumir esta semana hasta hoy'}
       </button>
-      {aviso && <p role="status" className="mt-2 text-[14px] text-amber-200">{aviso}</p>}
+      {aviso && <p role="status" className="mt-2 text-cuerpo text-amber-200">{aviso}</p>}
       {lista?.map((r, i) => (
         <details key={r.semana} open={i === 0} className="mt-3 rounded-xl bg-surface/70 p-3">
-          <summary className="cursor-pointer text-[15px] font-semibold">
+          <summary className="cursor-pointer text-cuerpo font-semibold">
             Semana del {fechaCorta(r.semana)} al {fechaCorta(r.datos.hasta)}
           </summary>
-          {r.texto && <p className="mt-2 text-[15px]">{r.texto}</p>}
-          {r.foco && <p className="mt-1 text-[15px] text-accent">Foco: {r.foco}</p>}
-          <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[13px]">
+          {r.texto && <p className="mt-2 text-cuerpo">{r.texto}</p>}
+          {r.foco && <p className="mt-1 text-cuerpo text-accent">Foco: {r.foco}</p>}
+          <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-nota">
             <li>Clase: {r.datos.estudio_min} de {r.datos.plan_min} min</li>
             <li>Días con estudio: {r.datos.dias_con_estudio}</li>
             <li>Inmersión: {r.datos.inmersion_min} min</li>
@@ -443,7 +443,7 @@ export function ResumenesSemanales() {
             <li>Conversaciones: {r.datos.conversaciones}</li>
           </ul>
           {Object.keys(r.datos.por_tipo_min).length > 0 && (
-            <p className="mt-1 text-[13px] text-muted">
+            <p className="mt-1 text-nota text-muted">
               {Object.entries(r.datos.por_tipo_min)
                 .map(([t, v]) => `${NOMBRE_TIPO[t as TipoPractica] ?? t}: ${v} min`)
                 .join(' · ')}
@@ -451,7 +451,7 @@ export function ResumenesSemanales() {
           )}
         </details>
       ))}
-      {lista && !lista.length && <p className="mt-2 text-[14px] text-muted">Aún no hay resúmenes.</p>}
+      {lista && !lista.length && <p className="mt-2 text-cuerpo text-muted">Aún no hay resúmenes.</p>}
     </section>
   );
 }

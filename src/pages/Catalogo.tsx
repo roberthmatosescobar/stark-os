@@ -33,7 +33,7 @@ const fecha = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short',
 const f = (d: string) => fecha.format(new Date(`${d}T12:00:00-05:00`));
 
 const chip = (activo: boolean) =>
-  `min-h-11 shrink-0 rounded-full border px-3.5 text-[15px] font-medium ${activo ? 'border-accent bg-accent text-bg' : 'border-white/15 bg-surface/80 hover:border-accent/50'}`;
+  `min-h-11 shrink-0 rounded-full border px-3.5 text-cuerpo font-medium ${activo ? 'border-accent bg-accent text-bg' : 'border-white/15 bg-surface/80 hover:border-accent/50'}`;
 
 export function Catalogo() {
   const [filtro, setFiltro] = useState('todo');
@@ -41,12 +41,12 @@ export function Catalogo() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <Link to="/aprender" className="text-[14px] text-accent">
+        <Link to="/aprender" className="text-cuerpo text-accent">
           ← Aprender
         </Link>
-        <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">Catálogo verificado</h1>
-        <p className="mt-1 text-[15px] text-muted">{CATALOGO.nota}</p>
-        <p className="mt-1 text-[13px] text-muted">Contenido revisado en las fuentes oficiales el {f(CATALOGO.verificadoContenido)}.</p>
+        <h1 className="mt-2 font-display text-cifra font-semibold leading-tight">Catálogo verificado</h1>
+        <p className="mt-1 text-cuerpo text-muted">{CATALOGO.nota}</p>
+        <p className="mt-1 text-nota text-muted">Contenido revisado en las fuentes oficiales el {f(CATALOGO.verificadoContenido)}.</p>
       </header>
       <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filtrar el catálogo">
         {FILTROS.map((x) => (
@@ -60,13 +60,13 @@ export function Catalogo() {
           <li key={i.id} className={`rounded-2xl border p-5 ${i.tuPlan ? 'border-accent/50 bg-card/70' : 'border-white/10 bg-surface'}`}>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">{i.empresa}</p>
-                <h2 className="font-display text-[19px] font-semibold leading-snug">{i.nombre}</h2>
+                <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">{i.empresa}</p>
+                <h2 className="font-display text-sub font-semibold leading-snug">{i.nombre}</h2>
               </div>
-              {i.tuPlan && <span className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-[12px] font-semibold text-bg">Ya lo tienes</span>}
+              {i.tuPlan && <span className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-nota font-semibold text-bg">Ya lo tienes</span>}
             </div>
-            <p className="mt-2 text-[16px] font-semibold text-accent">{i.precio}</p>
-            <ul className="mt-2 space-y-1 text-[15px]">
+            <p className="mt-2 text-cuerpo font-semibold text-accent">{i.precio}</p>
+            <ul className="mt-2 space-y-1 text-cuerpo">
               {i.incluye.map((x) => (
                 <li key={x} className="flex gap-2">
                   <span aria-hidden="true" className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
@@ -74,8 +74,8 @@ export function Catalogo() {
                 </li>
               ))}
             </ul>
-            {i.nota && <p className="mt-2 text-[14px] text-muted">{i.nota}</p>}
-            <p className="mt-3 text-[13px] text-muted">
+            {i.nota && <p className="mt-2 text-cuerpo text-muted">{i.nota}</p>}
+            <p className="mt-3 text-nota text-muted">
               Fuente oficial:{' '}
               {i.fuentes.map((fu, k) => (
                 <span key={fu.url}>

@@ -13,12 +13,12 @@ import { GuardarFrase } from './CuadernoIngles';
 
 const NOMBRE_BLOQUE: Record<string, string> = { academico: 'Bloque académico', escucha: 'Bloque de escucha', comunicacion: 'Bloque de comunicación' };
 const caja = 'mt-3 rounded-2xl border border-white/10 bg-card/70 p-4';
-const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-[15px]';
-const principal = 'min-h-12 w-full rounded-full bg-accent text-[16px] font-semibold text-bg disabled:opacity-50';
+const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-cuerpo';
+const principal = 'min-h-12 w-full rounded-full bg-accent text-cuerpo font-semibold text-bg disabled:opacity-50';
 
 function Parrafos({ texto }: { texto: string }) {
   return (
-    <div className="space-y-2 text-[16px] leading-relaxed">
+    <div className="space-y-2 text-cuerpo leading-relaxed">
       {texto.split(/\n{2,}/).map((p, i) => (
         <p key={i}>{enLinea(p.replace(/\n/g, ' '))}</p>
       ))}
@@ -40,7 +40,7 @@ export function Escuchar({ id, texto, etiqueta = 'Escuchar' }: { id: string; tex
           {rotulo(lento, '▶ Lento')}
         </button>
       </div>
-      {(n.aviso || lento.aviso) && <p role="alert" className="mt-1 text-[13px] text-amber-200">{n.aviso || lento.aviso}</p>}
+      {(n.aviso || lento.aviso) && <p role="alert" className="mt-1 text-nota text-amber-200">{n.aviso || lento.aviso}</p>}
     </div>
   );
 }
@@ -48,7 +48,7 @@ export function Escuchar({ id, texto, etiqueta = 'Escuchar' }: { id: string; tex
 /** Lectura en inglés con palabras tocables (diccionario); los nombres en negrita de los diálogos se respetan. */
 function ParrafosTocables({ texto }: { texto: string }) {
   return (
-    <div className="space-y-2 text-[16px] leading-relaxed">
+    <div className="space-y-2 text-cuerpo leading-relaxed">
       {texto.split(/\n{2,}/).map((p, i) => (
         <p key={i}>
           {p
@@ -65,12 +65,12 @@ function Ejemplo({ titulo, e, id }: { titulo: string; e: Actividad['ejemplo']; i
   if (!e.en) return null;
   return (
     <div className="mt-3 rounded-xl border-l-2 border-accent bg-surface/70 px-3 py-2.5">
-      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">{titulo}</p>
-      <p className="mt-1 text-[17px] font-medium" lang="en">
+      <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">{titulo}</p>
+      <p className="mt-1 text-sub font-medium" lang="en">
         <PalabrasTocables texto={e.en} />
       </p>
-      {e.es && <p className="text-[14px] text-muted">{e.es}</p>}
-      {e.nota && <p className="mt-1 text-[14px]">{e.nota}</p>}
+      {e.es && <p className="text-cuerpo text-muted">{e.es}</p>}
+      {e.nota && <p className="mt-1 text-cuerpo">{e.nota}</p>}
       <div className="mt-2">
         <Escuchar id={id} texto={e.en} />
       </div>
@@ -89,15 +89,15 @@ export function Instruccion({ ins, nivel }: { ins?: { en: string; es: string }; 
   const a2 = nivel === 'A2';
   return (
     <div className="mt-2 rounded-xl bg-surface/80 px-3 py-2" data-testid="ingles-instruccion">
-      <p className="text-[16px] font-semibold" lang="en">
+      <p className="text-cuerpo font-semibold" lang="en">
         {ins.en}
       </p>
-      {a1 && <p className="text-[14px] text-muted">{ins.es}</p>}
+      {a1 && <p className="text-cuerpo text-muted">{ins.es}</p>}
       {a2 &&
         (ver ? (
-          <p className="text-[14px] text-muted">{ins.es}</p>
+          <p className="text-cuerpo text-muted">{ins.es}</p>
         ) : (
-          <button type="button" onClick={() => setVer(true)} className="text-[13px] text-accent">
+          <button type="button" onClick={() => setVer(true)} className="text-nota text-accent">
             Ver en español
           </button>
         ))}
@@ -129,21 +129,21 @@ export function Jarvis({ leccionId, a, itemId, texto, oral, tomaId, inicial, tem
         <button type="button" onClick={pedir} disabled={estado === 'pidiendo' || texto.trim().split(/\s+/).length < 2} className={`${boton} w-full border-accent/50 text-accent disabled:opacity-50`}>
           {estado === 'pidiendo' ? 'JARVIS está revisando…' : 'Revisar con JARVIS'}
         </button>
-        {aviso && <p className="mt-1 text-[14px] text-amber-200">{aviso}</p>}
+        {aviso && <p className="mt-1 text-cuerpo text-amber-200">{aviso}</p>}
       </div>
     );
   return (
     <div className="mt-3 rounded-xl border border-accent/40 bg-accent/10 p-3" data-testid="ingles-jarvis">
-      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">JARVIS</p>
-      {c.bien && <p className="mt-1 text-[15px]">✓ {c.bien}</p>}
+      <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">JARVIS</p>
+      {c.bien && <p className="mt-1 text-cuerpo">✓ {c.bien}</p>}
       {c.marcas.length === 0 ? (
-        <p className="mt-1 text-[15px]">No encontró errores.</p>
+        <p className="mt-1 text-cuerpo">No encontró errores.</p>
       ) : (
         <>
-          <p className="mt-2 text-[14px] text-muted">Revisa estas partes e intenta corregirlas tú antes de ver la solución:</p>
+          <p className="mt-2 text-cuerpo text-muted">Revisa estas partes e intenta corregirlas tú antes de ver la solución:</p>
           <ul className="mt-1 space-y-1.5">
             {c.marcas.map((m, i) => (
-              <li key={i} className="text-[15px]">
+              <li key={i} className="text-cuerpo">
                 <span className="rounded bg-amber-400/15 px-1" lang="en">{m.fragmento}</span> — {m.pista}
               </li>
             ))}
@@ -152,12 +152,12 @@ export function Jarvis({ leccionId, a, itemId, texto, oral, tomaId, inicial, tem
       )}
       {ver ? (
         <div className="mt-2">
-          <p className="text-[16px] font-medium" lang="en">{c.corregido}</p>
+          <p className="text-cuerpo font-medium" lang="en">{c.corregido}</p>
           <div className="mt-1">
             <GuardarFrase en={c.corregido} origen="correccion" nota={c.explicacion || undefined} />
           </div>
-          {c.explicacion && <p className="mt-1 text-[14px]">{c.explicacion}</p>}
-          {c.siguiente && <p className="mt-1 text-[14px] text-muted">Próximo intento: {c.siguiente}</p>}
+          {c.explicacion && <p className="mt-1 text-cuerpo">{c.explicacion}</p>}
+          {c.siguiente && <p className="mt-1 text-cuerpo text-muted">Próximo intento: {c.siguiente}</p>}
         </div>
       ) : (
         c.marcas.length > 0 && (
@@ -166,7 +166,7 @@ export function Jarvis({ leccionId, a, itemId, texto, oral, tomaId, inicial, tem
           </button>
         )
       )}
-      {oral && <p className="mt-2 text-[12px] text-muted">Revisa tu texto transcrito, no tu acento. Si una palabra parece mal oída, puede ser error de la transcripción.</p>}
+      {oral && <p className="mt-2 text-nota text-muted">Revisa tu texto transcrito, no tu acento. Si una palabra parece mal oída, puede ser error de la transcripción.</p>}
     </div>
   );
 }
@@ -213,7 +213,7 @@ function Guiada({ leccionId, nivel, a, inicio, resueltos, onAvance }: { leccionI
     return (
       <div className={caja}>
         <p className="font-semibold">Práctica guiada completa</p>
-        <p className="mt-1 text-[14px] text-muted">
+        <p className="mt-1 text-cuerpo text-muted">
           {items.length} ítems. Los que fallaste quedaron en Práctica → Mis errores.{primeros > 0 && ` Sin ayuda acertaste ${primeros}.`}
         </p>
         <button type="button" onClick={() => { setI(0); onAvance(0, true); }} className={`${boton} mt-2`}>
@@ -224,7 +224,7 @@ function Guiada({ leccionId, nivel, a, inicio, resueltos, onAvance }: { leccionI
   }
   return (
     <section aria-label="Práctica guiada" className={caja}>
-      <div className="flex items-center justify-between text-[13px] text-muted">
+      <div className="flex items-center justify-between text-nota text-muted">
         <span className="font-semibold uppercase tracking-[0.12em]">Práctica guiada</span>
         <span>
           {i + 1} de {items.length}
@@ -235,11 +235,11 @@ function Guiada({ leccionId, nivel, a, inicio, resueltos, onAvance }: { leccionI
       </div>
       <Instruccion ins={a.instruccion} nivel={nivel} />
       <IlustracionIngles id={it.ilustracion} className="mt-2" />
-      {it.enunciado && <p className="mt-3 text-[17px] font-medium">{it.enunciado}</p>}
+      {it.enunciado && <p className="mt-3 text-sub font-medium">{it.enunciado}</p>}
       {it.audio && a.tipo !== 'oral' && (
         <div className="mt-2">
           <Escuchar id={`${a.id}-${it.id}`} texto={it.audio} />
-          {r && <p className="mt-2 text-[14px] text-muted" lang="en">Transcripción: «{it.audio}»</p>}
+          {r && <p className="mt-2 text-cuerpo text-muted" lang="en">Transcripción: «{it.audio}»</p>}
         </div>
       )}
       {eleccion ? (
@@ -256,7 +256,7 @@ function Guiada({ leccionId, nivel, a, inicio, resueltos, onAvance }: { leccionI
                   setResp(String(k));
                   void responder(String(k));
                 }}
-                className={`min-h-12 rounded-xl border px-3 text-left text-[16px] ${correcta ? 'border-emerald-400/70 bg-emerald-400/10' : elegido ? 'border-red-400/70 bg-red-400/10' : 'border-white/15'}`}
+                className={`min-h-12 rounded-xl border px-3 text-left text-cuerpo ${correcta ? 'border-emerald-400/70 bg-emerald-400/10' : elegido ? 'border-red-400/70 bg-red-400/10' : 'border-white/15'}`}
                 lang="en"
               >
                 {o}
@@ -282,7 +282,7 @@ function Guiada({ leccionId, nivel, a, inicio, resueltos, onAvance }: { leccionI
             spellCheck={false}
             aria-label="Tu respuesta en inglés"
             placeholder="Escribe en inglés…"
-            className="min-h-12 w-full rounded-xl border border-white/15 bg-surface px-3 text-[17px] focus:border-accent focus:outline-none"
+            className="min-h-12 w-full rounded-xl border border-white/15 bg-surface px-3 text-sub focus:border-accent focus:outline-none"
           />
           {!r && (
             <button type="submit" disabled={enviando} className={`${principal} mt-2`}>
@@ -291,7 +291,7 @@ function Guiada({ leccionId, nivel, a, inicio, resueltos, onAvance }: { leccionI
           )}
         </form>
       )}
-      {aviso && <p role="alert" className="mt-2 text-[14px] text-red-300">{aviso}</p>}
+      {aviso && <p role="alert" className="mt-2 text-cuerpo text-red-300">{aviso}</p>}
       {!r && (
         <div className="mt-3 flex flex-wrap gap-2">
           {it.pista && (
@@ -313,21 +313,21 @@ function Guiada({ leccionId, nivel, a, inicio, resueltos, onAvance }: { leccionI
         </div>
       )}
       {pista && !r && (
-        <p className="mt-2 text-[15px] text-amber-100">
+        <p className="mt-2 text-cuerpo text-amber-100">
           {it.pista}
           {eleccion && ayuda && <span className="block text-muted">Respuesta: {it.opciones![it.correcta!]}</span>}
         </p>
       )}
-      {ayuda && !r && <p className="mt-1 text-[12px] text-muted">Este intento quedará como «con ayuda».</p>}
+      {ayuda && !r && <p className="mt-1 text-nota text-muted">Este intento quedará como «con ayuda».</p>}
       {r && (
         <div role="status" className={`mt-3 rounded-xl p-3 ${r.correcto ? 'bg-emerald-400/10' : 'bg-red-400/10'}`}>
           <p className="font-semibold">{r.correcto ? '✓ Correcto' : '✗ No es correcto'}{r.modo === 'asistido' ? ' · con ayuda' : ''}</p>
           {r.solucion && (
-            <p className="mt-1 text-[16px]" lang="en">
+            <p className="mt-1 text-cuerpo" lang="en">
               Respuesta esperada: {r.solucion}
             </p>
           )}
-          {(r.explicacion ?? it.explicacion) && <p className="mt-1 text-[14px]">{r.explicacion ?? it.explicacion}</p>}
+          {(r.explicacion ?? it.explicacion) && <p className="mt-1 text-cuerpo">{r.explicacion ?? it.explicacion}</p>}
           <button type="button" onClick={siguiente} className={`${principal} mt-3`}>
             {i + 1 < items.length ? 'Siguiente' : 'Terminar práctica'}
           </button>
@@ -421,14 +421,14 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
       const t = ultimaDe(it.id);
       return (
         <section key={it.id} aria-label={`Pregunta ${k + 1}`} className={caja}>
-          <p className="text-[13px] text-muted">Pregunta {k + 1} de {a.guiada!.length}</p>
+          <p className="text-nota text-muted">Pregunta {k + 1} de {a.guiada!.length}</p>
           {k === 0 && <Instruccion ins={a.instruccion} nivel={l.nivel} />}
           <div className="mt-2">
             <Escuchar id={`${a.id}-${it.id}`} texto={it.audio!} etiqueta="Escuchar la pregunta" />
           </div>
           <GrabadoraIngles leccionId={l.id} actividadId={a.id} itemId={it.id} limiteMs={30_000} etiqueta={t ? 'Grabar otra vez' : 'Grabar respuesta'} onGuardada={(x) => nuevaToma(x, it.id)} />
           {t && (
-            <div className="mt-2 text-[15px]">
+            <div className="mt-2 text-cuerpo">
               {t.texto !== null && <p lang="en">Dijiste: «{t.texto}»</p>}
               {t.faltan && t.faltan.length > 0 ? (
                 <p className="text-amber-200">Faltó usar: {t.faltan.join(', ')}</p>
@@ -457,9 +457,9 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
           lang="en"
           spellCheck={false}
           aria-label="Tu texto en inglés"
-          className="mt-2 w-full rounded-xl border border-white/15 bg-surface px-3 py-2 text-[17px] focus:border-accent focus:outline-none"
+          className="mt-2 w-full rounded-xl border border-white/15 bg-surface px-3 py-2 text-sub focus:border-accent focus:outline-none"
         />
-        <p className="text-[13px] text-muted">
+        <p className="text-nota text-muted">
           {palabras} palabras (mínimo {a.min_palabras}) · se guarda solo
           {faltanBorrador.length > 0 && ` · falta usar: ${faltanBorrador.join(', ')}`}
         </p>
@@ -476,9 +476,9 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
           const t = ultimaDe();
           if (!t) return null;
           return (
-            <div className="mt-2 text-[15px]">
+            <div className="mt-2 text-cuerpo">
               {t.texto !== null && <p lang="en">«{t.texto}»</p>}
-              <p className="text-[13px] text-muted">
+              <p className="text-nota text-muted">
                 {Math.round(t.duracion_ms / 1000)} s · {t.pausas} pausas{t.palabras !== null && ` · ${t.palabras} palabras`}
                 {t.faltan?.length ? ` · faltó: ${t.faltan.join(', ')}` : ''}
               </p>
@@ -492,7 +492,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
     practica = (
       <section aria-label="Shadowing" className={caja}>
         <Instruccion ins={a.instruccion} nivel={l.nivel} />
-        <p className="text-[14px] text-muted">Escucha, repite encima del audio y marca cada repetición. Tres por frase; la tercera, sin leer. Con «Grabarme» ves qué palabras se entendieron y comparas tu voz con el modelo (cada toma guardada cuenta como una repetición).</p>
+        <p className="text-cuerpo text-muted">Escucha, repite encima del audio y marca cada repetición. Tres por frase; la tercera, sin leer. Con «Grabarme» ves qué palabras se entendieron y comparas tu voz con el modelo (cada toma guardada cuenta como una repetición).</p>
         <ol className="mt-2 space-y-3">
           {a.frases!.map((f, k) => {
             const marcar = () => {
@@ -503,7 +503,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
             const t = ultimaDe(`f${k}`);
             return (
               <li key={k} className="rounded-xl border border-white/10 p-3">
-                <p className="text-[17px] font-medium" lang="en">
+                <p className="text-sub font-medium" lang="en">
                   <PalabrasTocables texto={f} />
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -518,7 +518,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
                   </button>
                 </div>
                 <details className="mt-2">
-                  <summary className="cursor-pointer text-[15px] text-accent">🎙 Grabarme y revisar</summary>
+                  <summary className="cursor-pointer text-cuerpo text-accent">🎙 Grabarme y revisar</summary>
                   <GrabadoraIngles
                     leccionId={l.id}
                     actividadId={a.id}
@@ -549,7 +549,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
           const t = ultimaDe(undefined, k + 1);
           return (
             <div key={k} className="mt-3 rounded-xl border border-white/10 p-3">
-              <p className="text-[15px] font-semibold">
+              <p className="text-cuerpo font-semibold">
                 Ronda {k + 1} · {s} s{t && ` · ${ppm.ppm[k] ?? '—'} palabras/min · ${t.pausas} pausas`}
               </p>
               <GrabadoraIngles leccionId={l.id} actividadId={a.id} ronda={k + 1} limiteMs={s * 1000} etiqueta={t ? 'Repetir ronda' : `Grabar ronda de ${s} s`} onGuardada={(x) => nuevaToma(x, undefined, k + 1)} />
@@ -557,7 +557,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
           );
         })}
         {ppm.cambio !== null && (
-          <p className="mt-3 text-[15px]">
+          <p className="mt-3 text-cuerpo">
             De la ronda 1 a la 3: {ppm.cambio >= 0 ? '+' : ''}
             {ppm.cambio} palabras por minuto.
           </p>
@@ -569,24 +569,24 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
   return (
     <article>
       <header className="pt-4">
-        <Link to={`${BASE_INGLES}?leccion=${l.id}`} className="text-[14px] text-accent">
+        <Link to={`${BASE_INGLES}?leccion=${l.id}`} className="text-cuerpo text-accent">
           ← {l.id} · {l.titulo}
         </Link>
-        <p className="mt-3 text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
+        <p className="mt-3 text-nota font-semibold uppercase tracking-[0.12em] text-accent">
           {NOMBRE_BLOQUE[a.bloque]} · {NOMBRE_TIPO[a.practica]} · {a.minutos} min
         </p>
-        <h1 className="mt-1 font-display text-[26px] font-bold leading-tight">{a.titulo}</h1>
-        <div className="mt-1 flex items-center justify-between gap-2 text-[14px] text-muted">
+        <h1 className="mt-1 font-display text-titulo font-semibold leading-tight">{a.titulo}</h1>
+        <div className="mt-1 flex items-center justify-between gap-2 text-cuerpo text-muted">
           <p>{a.objetivo}</p>
         </div>
-        <button type="button" onClick={() => setVerReloj(!verReloj)} className="mt-2 text-[13px] text-muted" aria-label={verReloj ? 'Ocultar cronómetro' : 'Mostrar cronómetro'}>
+        <button type="button" onClick={() => setVerReloj(!verReloj)} className="mt-2 text-nota text-muted" aria-label={verReloj ? 'Ocultar cronómetro' : 'Mostrar cronómetro'}>
           ⏱ {verReloj ? `${reloj(ms)} en esta actividad · se pausa si sales` : 'Mostrar cronómetro'}
         </button>
         {pomodoro}
       </header>
 
       <section aria-label="Aprende" className={caja}>
-        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Aprende</p>
+        <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Aprende</p>
         <IlustracionIngles id={a.ilustracion} className="mt-2" />
         <div className="mt-1">
           <Parrafos texto={a.ensenanza} />
@@ -596,17 +596,17 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
 
       {tecnica(a.tecnica) && (
         <details className="mt-3 rounded-2xl border border-accent/30 bg-accent/5 p-4" data-testid="ingles-tecnica">
-          <summary className="cursor-pointer text-[15px]">
-            <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Técnica · </span>
+          <summary className="cursor-pointer text-cuerpo">
+            <span className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Técnica · </span>
             {tecnica(a.tecnica)!.nombre}
           </summary>
-          <p className="mt-2 text-[14px] text-muted">{tecnica(a.tecnica)!.para}</p>
-          <ol className="mt-2 list-decimal space-y-1 pl-5 text-[15px]">
+          <p className="mt-2 text-cuerpo text-muted">{tecnica(a.tecnica)!.para}</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-cuerpo">
             {tecnica(a.tecnica)!.como.map((c, i) => (
               <li key={i}>{c}</li>
             ))}
           </ol>
-          <p className="mt-2 text-[14px]">
+          <p className="mt-2 text-cuerpo">
             <span className="font-semibold">Evita:</span> {tecnica(a.tecnica)!.error}
           </p>
         </details>
@@ -614,11 +614,11 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
 
       {a.texto && (
         <section aria-label="Lectura" className={caja}>
-          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Lee</p>
+          <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Lee</p>
           <div className="mt-1" lang="en">
             <ParrafosTocables texto={a.texto} />
           </div>
-          <p className="mt-1 text-[12px] text-muted">Toca una palabra para ver su significado.</p>
+          <p className="mt-1 text-nota text-muted">Toca una palabra para ver su significado.</p>
           <div className="mt-2">
             <Escuchar id={`${a.id}-texto`} texto={a.texto.replace(/\*\*[^*]+:\*\*/g, '')} etiqueta="Escuchar el texto" />
           </div>
@@ -629,36 +629,36 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
 
       <section aria-label="Cierre" className={caja}>
         <details>
-          <summary className="cursor-pointer text-[15px] text-accent">Pista general</summary>
-          <p className="mt-1 text-[15px]">{a.pista}</p>
+          <summary className="cursor-pointer text-cuerpo text-accent">Pista general</summary>
+          <p className="mt-1 text-cuerpo">{a.pista}</p>
         </details>
         <div className="mt-2">
           {verSolucion ? (
-            <p className="text-[15px]" lang="en">{a.solucion}</p>
+            <p className="text-cuerpo" lang="en">{a.solucion}</p>
           ) : (
-            <button type="button" onClick={() => setVerSolucion(true)} className="text-[15px] text-accent">
+            <button type="button" onClick={() => setVerSolucion(true)} className="text-cuerpo text-accent">
               Ver solución
             </button>
           )}
         </div>
         <Ejemplo titulo="Segundo ejemplo" e={a.ejemplo2} id={`${a.id}-ej2`} />
-        <p className="mt-3 text-[14px]">
+        <p className="mt-3 text-cuerpo">
           <span className="font-semibold">Evidencia:</span> {a.evidencia}
         </p>
       </section>
 
       <div className="mt-4">
         {hecha ? (
-          <p className="text-center text-[15px] text-emerald-300">✓ Actividad hecha</p>
+          <p className="text-center text-cuerpo text-emerald-300">✓ Actividad hecha</p>
         ) : (
           <>
             <button type="button" onClick={marcarHecha} disabled={!cumple} className={principal}>
               Marcar como hecha
             </button>
-            {!cumple && <p className="mt-1 text-center text-[13px] text-muted">Se activa cuando completas la práctica.</p>}
+            {!cumple && <p className="mt-1 text-center text-nota text-muted">Se activa cuando completas la práctica.</p>}
           </>
         )}
-        {aviso && <p role="status" className="mt-2 text-center text-[15px] text-accent">{aviso}</p>}
+        {aviso && <p role="status" className="mt-2 text-center text-cuerpo text-accent">{aviso}</p>}
         {siguiente && (
           <Link to={`${BASE_INGLES}?leccion=${l.id}&actividad=${siguiente}`} className="mt-3 flex min-h-12 items-center justify-center rounded-full border border-accent/50 font-semibold text-accent">
             Siguiente actividad →

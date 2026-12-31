@@ -47,13 +47,13 @@ export function Mark() {
   return (
     <>
       <header className="pt-6">
-        <Link to="/" className="text-[14px] text-accent">
+        <Link to="/" className="text-cuerpo text-accent">
           ← Hoy
         </Link>
       </header>
-      {estado === 'cargando' && <p className="mt-4 text-[15px] text-muted">Preparando MARK…</p>}
+      {estado === 'cargando' && <p className="mt-4 text-cuerpo text-muted">Preparando MARK…</p>}
       {estado === 'sin_sesion' && (
-        <p className="mt-4 text-[15px] text-muted">
+        <p className="mt-4 text-cuerpo text-muted">
           Tu entrenamiento es privado.{' '}
           <Link to="/perfil" className="text-accent underline-offset-2 hover:underline">
             Entra con tu passkey
@@ -61,7 +61,7 @@ export function Mark() {
           .
         </p>
       )}
-      {estado === 'error' && <p className="mt-4 text-[15px] text-muted">No se pudo abrir MARK. Revisa tu conexión e inténtalo de nuevo.</p>}
+      {estado === 'error' && <p className="mt-4 text-cuerpo text-muted">No se pudo abrir MARK. Revisa tu conexión e inténtalo de nuevo.</p>}
       <div ref={raiz} className="mk mt-2" aria-label="MARK · entrenamiento" />
     </>
   );
