@@ -100,7 +100,7 @@ export function ClaseMarkdown({ markdown, ctx, entregables }: { markdown: string
                 {unidad[1]}
               </span>
               <div className="min-w-0">
-                <p className="text-nota font-semibold uppercase tracking-[0.14em] text-accent">Unidad {unidad[1]}</p>
+                <p className="text-nota font-semibold text-accent">Unidad {unidad[1]}</p>
                 <h2 className="font-display text-sub font-semibold leading-snug">{unidad[2]}</h2>
               </div>
             </div>
@@ -373,7 +373,7 @@ export function CabeceraSeccion({ titulo, franja }: { titulo: string; franja: st
           {unidad[1]}
         </span>
         <div className="min-w-0">
-          <p className="text-nota font-semibold uppercase tracking-[0.14em] text-accent">Unidad {unidad[1]}</p>
+          <p className="text-nota font-semibold text-accent">Unidad {unidad[1]}</p>
           <h2 className="font-display text-sub font-semibold leading-snug">{unidad[2]}</h2>
         </div>
       </div>
@@ -460,7 +460,7 @@ function Tabla({ tabla }: { tabla: Tokens.Table }) {
                 {r.slice(1).map((c, m) =>
                   c.text.trim() ? (
                     <div key={m}>
-                      <dt className="text-nota font-semibold uppercase tracking-[0.08em] text-muted">{cab[m + 1]}</dt>
+                      <dt className="text-nota font-semibold text-muted">{cab[m + 1]}</dt>
                       <dd className={tabla.align[m + 1] === 'right' ? 'tabular-nums' : ''}>{enLinea(c.tokens)}</dd>
                     </div>
                   ) : null,
@@ -881,7 +881,7 @@ function Recursos({ tabla }: { tabla: Tokens.Table }) {
         const icono = ICONO_RECURSO.find(([re]) => re.test(tipo))?.[1] ?? '📌';
         return (
           <li key={n} className="rounded-2xl border border-white/10 bg-surface p-4">
-            <p className="text-nota font-semibold uppercase tracking-[0.1em] text-muted">
+            <p className="text-nota font-semibold text-muted">
               <span aria-hidden="true">{icono} </span>
               {tipo}
             </p>
@@ -1023,7 +1023,7 @@ function Simulador({ tabla, codigo }: { tabla: Tokens.Table; codigo: string }) {
   const sol = (n: number) => `${n < 0 ? '−' : ''}S/${Math.abs(n).toLocaleString('es-PE')}`;
   return (
     <div className="mt-4 rounded-2xl border border-accent/30 bg-surface p-4">
-      <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Founder Decision Simulator</p>
+      <p className="text-nota font-semibold text-accent">Founder Decision Simulator</p>
       <div className="mt-2 grid gap-4">
         {filas.map((f) => (
           <label key={f.var} className="block">

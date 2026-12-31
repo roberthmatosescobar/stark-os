@@ -663,7 +663,7 @@ function Proximo({ todos, ahora, fila, nuevo }: { todos: Pendiente[]; ahora: num
                   aria-label={`${etiquetaLarga(d)}: ${marcas[d] ?? 0} ${marcas[d] === 1 ? 'pendiente' : 'pendientes'}`}
                   className="flex min-h-14 flex-col items-center justify-center rounded-xl hover:bg-white/5"
                 >
-                  <span className="text-micro uppercase text-muted">{etiquetaDia(d).split(',')[0]}</span>
+                  <span className="text-micro text-muted">{etiquetaDia(d).split(',')[0]}</span>
                   <span
                     className={`mt-1 grid h-8 w-8 place-items-center rounded-full text-cuerpo font-semibold ${
                       sel === d ? 'bg-accent text-bg' : d === hoy ? 'text-accent ring-1 ring-accent' : ''
@@ -687,7 +687,7 @@ function Proximo({ todos, ahora, fila, nuevo }: { todos: Pendiente[]; ahora: num
           {dia(sel)}
           {restoMes.length > 0 && (
             <>
-              <p className="mt-6 text-nota font-semibold uppercase tracking-[0.12em] text-muted">Resto de {nombreMes(mes).toLowerCase()}</p>
+              <p className="mt-6 text-nota font-semibold text-muted">Resto de {nombreMes(mes).toLowerCase()}</p>
               {restoMes.map(dia)}
             </>
           )}
@@ -732,7 +732,7 @@ function Hoja({ titulo, cerrar, children }: { titulo: string; cerrar: () => void
 }
 
 function Etiqueta({ children }: { children: ReactNode }) {
-  return <p className="mb-2 mt-4 text-nota font-semibold uppercase tracking-[0.12em] text-muted">{children}</p>;
+  return <p className="mb-2 mt-4 text-nota font-semibold text-muted">{children}</p>;
 }
 
 function ElegirTema({ valor, cambiar }: { valor: Tema | null; cambiar: (t: Tema | null) => void }) {

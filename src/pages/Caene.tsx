@@ -123,7 +123,7 @@ function Lista({ titulo, items, fuentes }: { titulo: string; items: Item[]; fuen
   if (!items.length) return null;
   return (
     <div className="mt-4">
-      <h4 className="text-nota font-semibold uppercase tracking-wide text-muted">{titulo}</h4>
+      <h4 className="text-nota font-semibold text-muted">{titulo}</h4>
       <ul className="mt-2 space-y-2">
         {items.map((h, i) => (
           <li key={i} className="flex gap-2 text-cuerpo leading-snug">
@@ -203,7 +203,7 @@ function InformeArea({ area, informe, onGenerar, ocupado }: { area: Area; inform
           <Lista titulo="Riesgos y cumplimiento" items={informe.riesgos} fuentes={informe.fuentes} />
           {informe.propuestas.length > 0 && (
             <div className="mt-4">
-              <h3 className="text-nota font-semibold uppercase tracking-wide text-muted">Propuestas para CAENE</h3>
+              <h3 className="text-nota font-semibold text-muted">Propuestas para CAENE</h3>
               <ul className="mt-2 space-y-2">
                 {informe.propuestas.map((p, i) => (
                   <li key={i} className="rounded-xl border border-accent/30 p-4">

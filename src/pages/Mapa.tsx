@@ -6,7 +6,7 @@ import { ApiError } from '../lib/api';
 import { mapaApi, type Dimension, type EstadoDim, type EventoDictado, type Mapa as Datos } from '../lib/mapa';
 
 const caja = 'mt-4 rounded-2xl border border-white/10 bg-surface p-4';
-const h2 = 'text-nota font-semibold uppercase tracking-[0.14em] text-muted';
+const h2 = 'text-nota font-semibold text-muted';
 const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-4 py-2 text-cuerpo';
 const botonSec = 'min-h-10 rounded-full border border-white/15 px-4 text-cuerpo disabled:opacity-60';
 const ESTADO: Record<EstadoDim, { icono: string; texto: string }> = {
@@ -168,7 +168,7 @@ function Detalle({ x }: { x: Dimension }) {
       {x.nota && <p className="mt-1 text-nota text-muted">{x.nota}</p>}
       {x.donde.ruta !== '/mostrar/mapa' && (
         <Link to={x.donde.ruta} className="mt-2 inline-block text-cuerpo text-accent">
-          Ir a {x.donde.texto} →
+          Ir a {x.donde.texto}
         </Link>
       )}
     </details>

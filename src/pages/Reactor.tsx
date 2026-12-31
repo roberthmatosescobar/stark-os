@@ -267,7 +267,7 @@ function VistaHoy(ctx: Ctx) {
         {negativo && r.por_cobrar > 0 && (
           <p className="mt-4 text-nota text-muted">Cuando registres lo que esperas cobrar ({soles(r.por_cobrar, oculto)}), este número se actualiza.</p>
         )}
-        <p className="mt-4 text-nota text-accent">Ver cómo se calcula →</p>
+        <p className="mt-4 text-nota text-accent">Ver cómo se calcula</p>
       </button>
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
@@ -628,7 +628,7 @@ function VistaMovimientos({ e, oculto, abrir }: Ctx) {
       ) : porDia.length ? (
         porDia.map(([dia, lista]) => (
           <section key={dia} className="mt-4">
-            <h3 className="flex justify-between px-1 text-nota uppercase tracking-[0.06em] text-muted">
+            <h3 className="flex justify-between px-1 text-nota text-muted">
               <span>{diaSemana(dia)}</span>
               <span>{soles(lista.filter((m) => m.tipo === tipoDia).reduce((a, m) => a + m.monto, 0), oculto)}</span>
             </h3>
@@ -1449,7 +1449,7 @@ function HojaSemana({ ctx, cerrar, n }: { ctx: Ctx; cerrar: () => void; n: numbe
             const delDia = (movs ?? []).filter((m) => m.fecha === d);
             return (
               <div key={d} className="mt-2">
-                <p className="flex justify-between text-nota uppercase tracking-[0.05em] text-muted">
+                <p className="flex justify-between text-nota text-muted">
                   <span>{diaSemana(d)}</span>
                   <span>{soles(delDia.reduce((a, m) => a + m.monto, 0), o)}</span>
                 </p>
@@ -2616,7 +2616,7 @@ function Configurar({ listo }: { listo: () => Promise<void> }) {
   return (
     <Marco>
       <div className="mt-4 rounded-3xl border border-accent/40 bg-surface p-6">
-        <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Configuración · paso {paso} de 2</p>
+        <p className="text-nota font-semibold text-accent">Configuración · paso {paso} de 2</p>
         {paso === 1 ? (
           <>
             <h2 className="mt-1 font-display text-titulo font-semibold">Tus cuentas y saldos de hoy</h2>
@@ -2759,7 +2759,7 @@ function Fecha({ f, aprox }: { f: string; aprox?: boolean }) {
         {aprox ? '≈' : ''}
         {Number(f.slice(8, 10))}
       </span>
-      <span className="block text-micro uppercase text-muted">{diaMes(f).split(' ')[1].replace('.', '')}</span>
+      <span className="block text-micro text-muted">{diaMes(f).split(' ')[1].replace('.', '')}</span>
     </span>
   );
 }

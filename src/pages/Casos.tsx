@@ -59,7 +59,7 @@ function TarjetaCaso({ c }: { c: Caso }) {
   const [aviso, setAviso] = useState('');
   return (
     <article aria-labelledby={`caso-${c.id}`} className="rounded-2xl border border-white/10 bg-surface p-6">
-      <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
+      <p className="text-nota font-semibold text-accent">
         {SECTORES[c.sector] ?? SECTORES.otros} · {USOS[c.uso] ?? USOS.otros}
       </p>
       <p className="mt-2 font-display text-cifra font-semibold leading-none text-accent" aria-label={`Resultado: ${c.cifra}`}>

@@ -20,7 +20,7 @@ export function ListaLecturas() {
   }, []);
   return (
     <section aria-label="Lecturas graduadas" className={caja} data-testid="ingles-lecturas">
-      <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Lecturas graduadas</p>
+      <p className="text-nota font-semibold text-muted">Lecturas graduadas</p>
       <p className="mt-1 text-cuerpo text-muted">Textos a tu nivel para leer mucho y con gusto: si entiendes casi todo, aprendes lo poco que falta sin esfuerzo. Toca cualquier palabra para ver su significado.</p>
       {aviso && <p role="alert" className="mt-2 text-cuerpo text-amber-200">{aviso}</p>}
       {lista && !lista.length && <p className="mt-2 text-cuerpo text-muted">Aún no hay lecturas cargadas.</p>}
@@ -67,7 +67,7 @@ export function LecturaVista({ id }: { id: string }) {
         <Link to={`${BASE_INGLES}?tab=practica`} className="text-cuerpo text-accent">
           ← Práctica
         </Link>
-        <p className="mt-4 text-nota font-semibold uppercase tracking-[0.12em] text-accent">
+        <p className="mt-4 text-nota font-semibold text-accent">
           Lectura graduada · {l.nivel} · {l.tema}
         </p>
         <h1 className="mt-1 font-display text-titulo font-semibold leading-tight" lang="en-GB">
@@ -107,7 +107,7 @@ export function LecturaVista({ id }: { id: string }) {
         </details>
       )}
       <section aria-label="Preguntas" className={caja}>
-        <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Comprensión</p>
+        <p className="text-nota font-semibold text-muted">Comprensión</p>
         <ol className="mt-2 space-y-4">
           {l.preguntas.map((p, k) => {
             const x = resultado(p.id);

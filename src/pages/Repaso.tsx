@@ -61,7 +61,7 @@ export function Repaso() {
         <Link to="/aprender" className="text-cuerpo text-accent">
           ← Aprender
         </Link>
-        <span className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Repaso diario</span>
+        <span className="text-nota font-semibold text-muted">Repaso diario</span>
       </div>
       <h1 className="mt-4 font-display text-cifra font-semibold leading-tight">Repaso de hoy</h1>
       <p className="mt-1 text-cuerpo text-muted">Executive, IA e inglés en una sola cola. Responde antes de voltear: recordar es lo que fija.</p>
@@ -119,7 +119,7 @@ function TarjetaAula({ t, listo }: { t: TarjetaAc; listo: (otraVez: boolean) => 
   };
   return (
     <section className="mt-6 rounded-2xl border border-violet-400/40 bg-card/70 p-6">
-      <p className="text-nota font-semibold uppercase tracking-wide text-muted">
+      <p className="text-nota font-semibold text-muted">
         {NOMBRE[t.clase_id.slice(0, 3)] ?? t.clase_id} · {t.clase_id}
       </p>
       <p className="mt-2 text-sub font-semibold">{t.frente}</p>
@@ -153,7 +153,7 @@ function TarjetaIngles({ t, listo }: { t: { id: string; leccion_id: string; es: 
   const enviar = async () => setR(await inglesApi.tarjeta(t.id, respuesta));
   return (
     <section className="mt-6 rounded-2xl border border-sky-400/40 bg-card/70 p-6">
-      <p className="text-nota font-semibold uppercase tracking-wide text-muted">Inglés · {t.leccion_id}</p>
+      <p className="text-nota font-semibold text-muted">Inglés · {t.leccion_id}</p>
       <p className="mt-2 text-sub font-semibold">{t.es}</p>
       <input
         value={respuesta}

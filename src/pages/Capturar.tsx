@@ -59,7 +59,7 @@ export function Capturar() {
       ) : (
         <>
           <form onSubmit={enviar} className="mt-6">
-            <label htmlFor="captura-texto" className="text-nota font-semibold uppercase tracking-[0.14em] text-muted">
+            <label htmlFor="captura-texto" className="text-nota font-semibold text-muted">
               Nueva captura
             </label>
             <textarea
@@ -82,7 +82,7 @@ export function Capturar() {
           )}
 
           <section aria-label="Por confirmar" className="mt-6">
-            <h2 className="text-nota font-semibold uppercase tracking-[0.14em] text-muted">Por confirmar {b ? `(${b.pendientes.length})` : ''}</h2>
+            <h2 className="text-nota font-semibold text-muted">Por confirmar {b ? `(${b.pendientes.length})` : ''}</h2>
             {estado === 'cargando' && <p className="mt-2 text-cuerpo text-muted">Cargando…</p>}
             {estado === 'error' && <p className="mt-2 text-cuerpo text-muted">No se pudo cargar la bandeja.</p>}
             {b && b.pendientes.length === 0 && <p className="mt-2 text-cuerpo text-muted">Bandeja vacía. Todo está en su lugar.</p>}
@@ -95,7 +95,7 @@ export function Capturar() {
 
           {b && b.preguntas.length > 0 && (
             <section aria-label="Preguntas de gerentes" className="mt-6">
-              <h2 className="text-nota font-semibold uppercase tracking-[0.14em] text-muted">Preguntas de gerentes ({b.preguntas.length})</h2>
+              <h2 className="text-nota font-semibold text-muted">Preguntas de gerentes ({b.preguntas.length})</h2>
               <p className="mt-1 text-nota text-muted">
                 Están en tu <Link to="/mostrar/radar" className="text-accent">radar de preguntas</Link>, agrupadas por tema.
               </p>

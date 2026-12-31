@@ -146,7 +146,7 @@ export function Compartir() {
             <ul aria-label="Enlaces compartidos" className="mt-2 space-y-4">
               {lista.map((c) => (
                 <li key={c.id} className="rounded-2xl border border-white/10 bg-surface p-6">
-                  <p className="text-nota font-semibold uppercase tracking-wide text-accent">{c.medio}</p>
+                  <p className="text-nota font-semibold text-accent">{c.medio}</p>
                   <a href={c.url} target="_blank" rel="noopener noreferrer" className="mt-1 block font-display text-sub font-semibold leading-snug hover:underline">
                     {c.titulo ?? c.url}
                   </a>

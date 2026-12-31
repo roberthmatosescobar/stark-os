@@ -64,7 +64,7 @@ function CentroPrograma({ p }: { p: Programa }) {
         <Link to="/aprender" className="text-cuerpo text-accent">
           ← Aprender
         </Link>
-        <p className="mt-2 text-nota font-semibold uppercase tracking-[0.14em]" style={{ color: p.color }}>
+        <p className="mt-2 text-nota font-semibold" style={{ color: p.color }}>
           {p.nombre}
         </p>
         <h1 className="font-display text-cifra font-semibold leading-tight">{p.titulo}</h1>
@@ -83,7 +83,7 @@ function CentroPrograma({ p }: { p: Programa }) {
         <>
           {/* Centro de control */}
           <section aria-label="Centro de control" className="mt-4 rounded-2xl border border-white/10 bg-card/70 p-4" style={{ boxShadow: `inset 3px 0 0 ${p.color}` }}>
-            <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Clase actual</p>
+            <p className="text-nota font-semibold text-muted">Clase actual</p>
             {actual ? (
               <>
                 <h2 className="mt-1 font-display text-sub font-semibold leading-snug">
@@ -95,7 +95,7 @@ function CentroPrograma({ p }: { p: Programa }) {
                 </p>
                 {importadaActual ? (
                   <Link to={`${p.base}/aula?clase=${actual.id}`} className="mt-4 flex min-h-12 items-center justify-center rounded-2xl bg-accent font-semibold text-bg">
-                    {estadoDe(actual.id, r) === 'disponible' ? 'Empezar la clase →' : 'Continuar donde te quedaste →'}
+                    {estadoDe(actual.id, r) === 'disponible' ? 'Empezar la clase' : 'Continuar donde te quedaste'}
                   </Link>
                 ) : (
                   <p className="mt-2 text-cuerpo text-muted">Todavía no llega. Aparecerá aquí sola en cuanto esté lista.</p>
@@ -373,7 +373,7 @@ export function Aula() {
         <Link to={p.base} className="text-cuerpo text-accent">
           ← {p.id === 'SEA' ? 'Executive Academy' : 'STARK Academy'}
         </Link>
-        <p className="mt-2 text-nota font-semibold uppercase tracking-[0.12em]" style={{ color: p.color }}>
+        <p className="mt-2 text-nota font-semibold" style={{ color: p.color }}>
           {clase.id} · v{clase.version} · {clase.duracion} min{completada ? ' · ✓ Completada' : ''}
         </p>
         <h1 className="font-display text-titulo font-semibold leading-tight">{clase.titulo}</h1>
@@ -442,7 +442,7 @@ export function Aula() {
           ← Anterior
         </button>
         <button type="button" disabled={sec >= secciones.length - 1} onClick={() => ir(sec + 1)} className="min-h-12 rounded-2xl bg-accent font-semibold text-bg disabled:opacity-30">
-          Siguiente →
+          Siguiente
         </button>
       </nav>
       {error && (
@@ -477,7 +477,7 @@ function Apuntes({ inicial, guardar }: { inicial: string; guardar: (t: string) =
     <section className="mt-6" aria-label="Mis apuntes">
       <label className="block">
         <span className="flex items-baseline justify-between">
-          <span className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">📝 Mis apuntes de esta sección</span>
+          <span className="text-nota font-semibold text-muted">📝 Mis apuntes de esta sección</span>
           <span className="text-nota text-muted" aria-live="polite">
             {estado === 'guardando' ? 'Guardando…' : estado === 'guardado' ? '✓ Guardado' : estado === 'error' ? 'No se pudo guardar' : ''}
           </span>

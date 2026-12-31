@@ -36,7 +36,7 @@ function Tarjeta({ titulo, accion, children }: { titulo: string; accion?: ReactN
   return (
     <section aria-label={titulo} className="mt-4 rounded-2xl border border-white/10 bg-surface p-4">
       <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-nota font-semibold uppercase tracking-[0.14em] text-muted">{titulo}</h2>
+        <h2 className="text-nota font-semibold text-muted">{titulo}</h2>
         {accion}
       </div>
       {children}
@@ -187,7 +187,7 @@ function RevisionDeHoy() {
   return (
     <Link to="/revision" className="mt-4 flex min-h-12 items-center justify-between rounded-2xl border border-accent/40 bg-surface px-4 py-4">
       <span>
-        <span className="block text-nota font-semibold uppercase tracking-[0.14em] text-accent">Revisión semanal</span>
+        <span className="block text-nota font-semibold text-accent">Revisión semanal</span>
         <span className="block text-cuerpo">{dia === 0 ? 'Tu semana en una sola vista' : 'Revisa cómo te fue la semana pasada'}</span>
       </span>
       <span className="text-accent">→</span>
@@ -225,7 +225,7 @@ function CaeneDeHoy() {
         {porHacer.map((p) => (
           <li key={p.hilo}>
             <Link to={destino(p.grupo)} className="block py-2">
-              <span className="block text-nota font-semibold uppercase tracking-wide" style={{ color: 'var(--arc-p3)' }}>
+              <span className="block text-nota font-semibold" style={{ color: 'var(--arc-p3)' }}>
                 Por hacer · pago o plazo
               </span>
               <span className="block text-cuerpo leading-snug">{p.asunto}</span>
@@ -359,7 +359,7 @@ function LoQueCambio() {
   };
   return (
     <section aria-label="Lo que cambió" className="mt-6 rounded-2xl border border-accent/40 bg-card/70 p-4">
-      <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Lo que cambió</p>
+      <p className="text-nota font-semibold text-accent">Lo que cambió</p>
       <p className="mt-2 text-cuerpo">La barra de abajo sigue tus tres metas del día:</p>
       <ul className="mt-2 space-y-1 text-cuerpo text-muted">
         <li><span className="font-semibold text-ink">Aprender:</span> academias, repaso, radar y biblioteca.</li>

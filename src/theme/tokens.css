@@ -223,10 +223,8 @@ input[type='date'].campo::-webkit-date-and-time-value {
 .etiqueta {
   display: block;
   margin-bottom: 6px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--color-muted);
 }
 

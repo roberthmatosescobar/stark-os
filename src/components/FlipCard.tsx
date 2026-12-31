@@ -6,7 +6,7 @@ import { guardarComoIdea } from '../lib/ideas';
 import { Link } from '../lib/router';
 import { detener, useVoz } from '../lib/voz';
 
-const etiqueta = 'text-nota font-semibold uppercase tracking-[0.12em] text-accent';
+const etiqueta = 'text-nota font-semibold text-accent';
 const accion =
   'min-h-11 rounded-full border border-white/20 px-2 text-cuerpo font-semibold hover:border-accent/60 aria-pressed:border-accent aria-pressed:text-accent disabled:opacity-45';
 
@@ -120,7 +120,7 @@ export function FlipCard({ articulo: a, grande = false, imagenGrande = grande }:
               <figcaption className="px-6 pt-2 text-right text-micro text-muted">Imagen: {a.medio}</figcaption>
             </figure>
           )}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-nota font-semibold uppercase tracking-[0.12em] text-accent">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-nota font-semibold text-accent">
             <span>{nombreCategoria(a.fuente.categoria)}</span>
             <span aria-hidden="true" className="text-muted">·</span>
             <span className="text-muted">{lugar(a)}</span>

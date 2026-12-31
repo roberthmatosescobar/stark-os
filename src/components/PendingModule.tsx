@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 export function PendingModule({ title, version, children }: { title: string; version: string; children?: ReactNode }) {
   return (
     <section className="rounded-2xl border border-white/10 bg-surface p-6" aria-label={`${title}, disponible en ${version}`}>
-      <p className="text-nota font-semibold uppercase tracking-[0.16em] text-accent">Disponible en {version}</p>
+      <p className="text-nota font-semibold text-accent">Disponible en {version}</p>
       <h2 className="mt-2 font-display text-sub font-semibold">{title}</h2>
       {children && <div className="mt-2 text-cuerpo leading-relaxed text-muted">{children}</div>}
     </section>
@@ -25,7 +25,7 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
 
 export function FixtureBadge() {
   return (
-    <span className="inline-flex items-center rounded-full border border-accent/40 px-2 py-1 text-micro font-semibold uppercase tracking-wider text-accent">
+    <span className="inline-flex items-center rounded-full border border-accent/40 px-2 py-1 text-micro font-semibold text-accent">
       Fixture de prueba
     </span>
   );

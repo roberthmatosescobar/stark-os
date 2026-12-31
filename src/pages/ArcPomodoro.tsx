@@ -426,7 +426,7 @@ function ElegirTarea({
   const chipCls = (on: boolean) => `min-h-10 shrink-0 rounded-full border px-4 text-cuerpo font-medium ${on ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`;
   return (
     <div>
-      <p className="mb-2 text-nota font-semibold uppercase tracking-[0.12em] text-muted">¿En qué te vas a enfocar?</p>
+      <p className="mb-2 text-nota font-semibold text-muted">¿En qué te vas a enfocar?</p>
       <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label="Área">
         <button type="button" aria-pressed={area === 'todas'} onClick={() => setArea('todas')} className={chipCls(area === 'todas')}>
           Todas
@@ -494,7 +494,7 @@ function ElegirDuracion({ valor, base, cambiar }: { valor: number; base: number;
   const [texto, setTexto] = useState(String(valor));
   return (
     <div>
-      <p className="mb-2 text-nota font-semibold uppercase tracking-[0.12em] text-muted">Duración de cada pomodoro</p>
+      <p className="mb-2 text-nota font-semibold text-muted">Duración de cada pomodoro</p>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Duración">
         {atajos.map((m) => (
           <button key={m} type="button" aria-pressed={!otra && valor === m} onClick={() => (setOtra(false), cambiar(m))} className={`min-h-10 rounded-full border px-4 text-cuerpo font-medium ${!otra && valor === m ? 'border-accent bg-accent/15 text-accent' : 'border-white/15'}`}>
@@ -725,7 +725,7 @@ function Tarjeta({ titulo, valor, pie, abrir, abierta }: { titulo: string; valor
       className={`block h-full w-full rounded-2xl border p-4 text-left ${abierta ? 'border-accent bg-accent/10' : 'border-white/10 bg-surface hover:border-white/25'}`}
     >
       <span className="flex items-start justify-between gap-2">
-        <span className="min-w-0 text-nota font-semibold uppercase tracking-[0.1em] text-muted">{titulo}</span>
+        <span className="min-w-0 text-nota font-semibold text-muted">{titulo}</span>
         <span className="shrink-0 text-nota text-accent" aria-hidden="true">
           {abierta ? '▴' : '▾'}
         </span>
@@ -772,7 +772,7 @@ function DetalleReporte({ datos, tipo, cambiado }: { datos: Reporte; tipo: 'enfo
       {!items.length && <p className="mt-2 text-cuerpo text-muted">Nada en este período.</p>}
       {dias.map((d) => (
         <div key={d} className="mt-4">
-          <p className="text-nota font-semibold uppercase tracking-[0.1em] text-muted">{etiquetaLarga(d)}</p>
+          <p className="text-nota font-semibold text-muted">{etiquetaLarga(d)}</p>
           <ul className="mt-1">
             {items
               .filter((i) => i.dia === d)

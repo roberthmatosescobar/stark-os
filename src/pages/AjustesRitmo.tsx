@@ -5,7 +5,7 @@ import { ApiError } from '../lib/api';
 import { DIAS, ritmoApi, type Bloque, type Presupuesto, type Ritmo } from '../lib/ritmo';
 
 const caja = 'mt-6 rounded-2xl border border-white/10 bg-surface p-4';
-const h2 = 'text-nota font-semibold uppercase tracking-[0.14em] text-muted';
+const h2 = 'text-nota font-semibold text-muted';
 const campo = 'min-h-11 rounded-xl border border-white/15 bg-bg px-4 text-cuerpo';
 
 function EditorBloque({ nombre, valor, cambiar, conDesde }: { nombre: string; valor: Bloque; cambiar: (b: Bloque) => void; conDesde?: boolean }) {

@@ -43,7 +43,7 @@ export function Inteligencia() {
         <Link to="/aprender" className="text-cuerpo text-accent">
           ← Aprender
         </Link>
-        <p className="mt-4 flex items-center gap-2 text-nota font-semibold uppercase tracking-[0.24em] text-muted">
+        <p className="mt-4 flex items-center gap-2 text-nota font-semibold text-muted">
           <span className="h-4 w-1 rounded-full bg-accent" aria-hidden="true" />
           Inteligencia artificial
         </p>

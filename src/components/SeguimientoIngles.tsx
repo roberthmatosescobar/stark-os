@@ -9,7 +9,7 @@ import { inglesApi, type AjustesAvisos, type MuestraVoz, type ResumenSemanal } f
 import { NOMBRE_TIPO, sumarDias, fechaLima, type TipoPractica } from '../../worker/ingles-calculo';
 
 const caja = 'mt-4 rounded-2xl border border-white/10 bg-card/70 p-4';
-const etiqueta = 'text-nota font-semibold uppercase tracking-[0.12em] text-muted';
+const etiqueta = 'text-nota font-semibold text-muted';
 const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-cuerpo';
 const fechaCorta = (f: string) => new Date(`${f.slice(0, 10)}T12:00:00Z`).toLocaleDateString('es-PE', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 

@@ -11,7 +11,7 @@ const destacada = 'block rounded-2xl border border-accent/40 bg-card/70 p-6 hove
 function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <section aria-label={titulo} className="mt-8">
-      <h2 className="mb-2 text-nota font-semibold uppercase tracking-[0.16em] text-muted">{titulo}</h2>
+      <h2 className="mb-2 text-nota font-semibold text-muted">{titulo}</h2>
       {children}
     </section>
   );
@@ -73,10 +73,10 @@ export function Personal() {
 
       <Grupo titulo="Cuerpo">
         <Link to="/explorar/mark" className={destacada}>
-          <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">MARK</p>
+          <p className="text-nota font-semibold text-accent">MARK</p>
           <h3 className="mt-1 font-display text-titulo font-semibold leading-snug">Tu entrenamiento</h3>
           <p className="mt-2 text-cuerpo text-muted">Tu rutina en casa o en el gimnasio, la técnica con figura 3D, tus series, récords y racha.</p>
-          <p className="mt-4 text-cuerpo font-semibold text-accent">Abrir MARK →</p>
+          <p className="mt-4 text-cuerpo font-semibold text-accent">Abrir MARK</p>
         </Link>
       </Grupo>
 
@@ -108,19 +108,19 @@ export function Personal() {
 
       <Grupo titulo="Tu semana">
         <Link to="/revision" className={destacada}>
-          <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Revisión semanal</p>
+          <p className="text-nota font-semibold text-accent">Revisión semanal</p>
           <h3 className="mt-1 font-display text-titulo font-semibold leading-snug">Tu semana en una sola vista</h3>
           <p className="mt-2 text-cuerpo text-muted">Cobros y pendientes de CAENE, tus gastos, tus horas de estudio y lo que hiciste, solo con cifras medidas.</p>
-          <p className="mt-4 text-cuerpo font-semibold text-accent">Abrir revisión →</p>
+          <p className="mt-4 text-cuerpo font-semibold text-accent">Abrir revisión</p>
         </Link>
       </Grupo>
 
       <Grupo titulo="Finanzas">
         <Link to="/reactor" className={destacada}>
-          <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">REACTOR</p>
+          <p className="text-nota font-semibold text-accent">REACTOR</p>
           <h3 className="mt-1 font-display text-titulo font-semibold leading-snug">Tus finanzas personales</h3>
           <p className="mt-2 text-cuerpo text-muted">Cuánto puedes gastar hoy sin descuidar lo que vence, en qué se va tu dinero y tus sobres del mes.</p>
-          <p className="mt-4 text-cuerpo font-semibold text-accent">Abrir REACTOR →</p>
+          <p className="mt-4 text-cuerpo font-semibold text-accent">Abrir REACTOR</p>
         </Link>
       </Grupo>
 

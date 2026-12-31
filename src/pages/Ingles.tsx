@@ -26,7 +26,7 @@ const PESTANAS: { id: Pestana; nombre: string }[] = [
   { id: 'progreso', nombre: 'Progreso' },
 ];
 const caja = 'mt-4 rounded-2xl border border-white/10 bg-card/70 p-4';
-const etiqueta = 'text-nota font-semibold uppercase tracking-[0.12em] text-muted';
+const etiqueta = 'text-nota font-semibold text-muted';
 const HABILIDAD: Record<string, string> = {
   listening: 'Listening', speaking: 'Speaking', grammar: 'Grammar', writing: 'Writing', reading: 'Reading',
   vocabulary: 'Vocabulary', pronunciation: 'Pronunciation', public_speaking: 'Public speaking',
@@ -102,7 +102,7 @@ function Clase({ r, leccionId, actividadId, pomodoro }: { r: ResumenIngles; lecc
   return (
     <>
       <header className="pt-4">
-        <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
+        <p className="text-nota font-semibold text-accent">
           {l.curso} · Unidad {l.unidad} · Semana {l.semana}, día {l.dia} · {l.id}
         </p>
         <h1 className="mt-1 font-display text-titulo font-semibold leading-tight">{l.titulo}</h1>
@@ -739,7 +739,7 @@ function PlanB({ r }: { r: ResumenIngles }) {
           )}
           {x.id !== 'speaking' ? (
             <button type="button" onClick={() => setPaso(x.id === 'repasos' ? 'shadowing' : 'speaking')} className="mt-4 min-h-12 w-full rounded-full border border-accent/50 font-semibold text-accent">
-              Siguiente paso →
+              Siguiente paso
             </button>
           ) : (
             <Link to={BASE_INGLES} className="mt-4 flex min-h-12 items-center justify-center rounded-full bg-accent font-semibold text-bg">
@@ -807,7 +807,7 @@ export function Ingles() {
         <Link to="/aprender" className="text-cuerpo text-accent">
           ← Aprender
         </Link>
-        <span className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Stark English Academy</span>
+        <span className="text-nota font-semibold text-muted">Stark English Academy</span>
       </div>
       <nav aria-label="Secciones de la academia" className="mt-4">
         <ul className="grid grid-cols-4 gap-1 rounded-2xl border border-white/10 bg-surface p-1">

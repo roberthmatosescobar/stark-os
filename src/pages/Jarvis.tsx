@@ -198,7 +198,7 @@ export function Jarvis() {
 
           {articulo && (
             <section aria-label="Nota en contexto" className="mt-4">
-              <p className="mb-2 text-nota font-semibold uppercase tracking-[0.12em] text-muted">Profundizando en</p>
+              <p className="mb-2 text-nota font-semibold text-muted">Profundizando en</p>
               <FlipCard articulo={articulo} />
             </section>
           )}
@@ -245,7 +245,7 @@ export function Jarvis() {
           {resp && (
             <section aria-label="Respuesta de JARVIS" className="glow-border mt-2 rounded-2xl bg-card/80 p-6">
               <p className="text-nota text-muted">{resp.pregunta}</p>
-              <p className="mt-1 text-nota font-semibold uppercase tracking-[0.12em] text-accent">{resp.motor === 'gemini' ? 'JARVIS · Gemini gratis' : resp.motor === 'argos' ? 'JARVIS · ARGOS (tus datos, sin IA externa)' : 'JARVIS · motor esencial'}</p>
+              <p className="mt-1 text-nota font-semibold text-accent">{resp.motor === 'gemini' ? 'JARVIS · Gemini gratis' : resp.motor === 'argos' ? 'JARVIS · ARGOS (tus datos, sin IA externa)' : 'JARVIS · motor esencial'}</p>
               {resp.aviso && <p className="mt-1 text-nota text-amber-200">{resp.aviso}</p>}
               <div className="mt-2">
                 <ConCitas texto={resp.respuesta} fuentes={resp.fuentes} />

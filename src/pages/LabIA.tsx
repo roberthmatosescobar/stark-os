@@ -51,7 +51,7 @@ function Rubrica({ valor, cambiar }: { valor: Partial<Record<Criterio, number>>;
   const total = CRITERIOS.every((c) => valor[c.id]) ? CRITERIOS.reduce((a, c) => a + (valor[c.id] ?? 0), 0) : null;
   return (
     <fieldset className="mt-4">
-      <legend className="flex w-full items-baseline justify-between text-nota font-semibold uppercase tracking-[0.12em] text-muted">
+      <legend className="flex w-full items-baseline justify-between text-nota font-semibold text-muted">
         <span>Tu evaluación · rúbrica</span>
         <span className="normal-case tracking-normal">{total === null ? 'Completa los 6 criterios' : `Total: ${total} de 18`}</span>
       </legend>
@@ -203,7 +203,7 @@ export function LabIA() {
             )}
             {clase && /^(SEA|SAI)-\d{3}$/.test(clase) && ejercicioInicial && <ConsignaEjercicio clase={clase} ejercicio={ejercicioInicial} marcador="Practicar" />}
 
-            <p className="mt-4 text-nota font-semibold uppercase tracking-[0.12em] text-muted">Modelo</p>
+            <p className="mt-4 text-nota font-semibold text-muted">Modelo</p>
             <div className="mt-2 grid grid-cols-4 gap-2" role="group" aria-label="Modelo">
               {MODELOS.map((m) => (
                 <button
@@ -220,7 +220,7 @@ export function LabIA() {
 
             {!clase && (
               <label className="mt-4 block">
-                <span className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Ejercicio (opcional)</span>
+                <span className="text-nota font-semibold text-muted">Ejercicio (opcional)</span>
                 <input
                   value={ejercicio}
                   maxLength={120}
@@ -232,7 +232,7 @@ export function LabIA() {
             )}
 
             <label className="mt-4 block">
-              <span className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">1 · Tu prompt</span>
+              <span className="text-nota font-semibold text-muted">1 · Tu prompt</span>
               <textarea
                 value={prompt}
                 rows={5}
@@ -254,7 +254,7 @@ export function LabIA() {
             </div>
 
             <label className="mt-4 block">
-              <span className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">2 · La respuesta del modelo</span>
+              <span className="text-nota font-semibold text-muted">2 · La respuesta del modelo</span>
               <textarea
                 value={respuesta}
                 rows={6}
@@ -268,7 +268,7 @@ export function LabIA() {
             <Rubrica valor={rubrica} cambiar={setRubrica} />
 
             <label className="mt-4 block">
-              <span className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">3 · Qué cambiarías en el prompt</span>
+              <span className="text-nota font-semibold text-muted">3 · Qué cambiarías en el prompt</span>
               <textarea
                 value={nota}
                 rows={2}
@@ -372,17 +372,17 @@ function Detalle({ p, recargar }: { p: Practica; recargar: () => Promise<void> }
   };
   return (
     <div className="mt-4 border-t border-white/10 pt-4">
-      <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Prompt</p>
+      <p className="text-nota font-semibold text-muted">Prompt</p>
       <p className="mt-1 whitespace-pre-wrap text-cuerpo">{p.prompt}</p>
       {p.respuesta && (
         <>
-          <p className="mt-4 text-nota font-semibold uppercase tracking-[0.12em] text-muted">Respuesta</p>
+          <p className="mt-4 text-nota font-semibold text-muted">Respuesta</p>
           <p className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap text-cuerpo">{p.respuesta}</p>
         </>
       )}
       {p.nota && (
         <>
-          <p className="mt-4 text-nota font-semibold uppercase tracking-[0.12em] text-muted">Qué cambiarías</p>
+          <p className="mt-4 text-nota font-semibold text-muted">Qué cambiarías</p>
           <p className="mt-1 whitespace-pre-wrap text-cuerpo">{p.nota}</p>
         </>
       )}

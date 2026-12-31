@@ -6,7 +6,7 @@ import { ApiError } from '../lib/api';
 import { radarApi, type PreguntaRadar, type Radar as Datos } from '../lib/radar';
 
 const caja = 'mt-4 rounded-2xl border border-white/10 bg-surface p-4';
-const h2 = 'text-nota font-semibold uppercase tracking-[0.14em] text-muted';
+const h2 = 'text-nota font-semibold text-muted';
 const campo = 'mt-1 w-full rounded-xl border border-white/15 bg-bg px-4 py-2 text-cuerpo';
 const boton = 'min-h-11 rounded-full bg-accent px-4 text-cuerpo font-semibold text-bg disabled:opacity-60';
 const botonSec = 'min-h-10 rounded-full border border-white/15 px-4 text-cuerpo';
