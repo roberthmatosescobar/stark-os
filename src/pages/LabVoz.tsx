@@ -535,7 +535,7 @@ function FichaDetalle({ f, etiqueta, datos, ctx, onCerrar }: { f: NonNullable<Re
       </div>
       <p className="mt-1 max-w-[68ch] text-cuerpo text-muted">{f.queEs}</p>
 
-      <h5 className="mt-4 text-nota font-semibold uppercase tracking-wide text-muted">Tu dato</h5>
+      <h5 className="mt-4 text-nota font-semibold text-muted">Tu dato</h5>
       <ul className="mt-1 space-y-1 text-cuerpo">
         {f.tuDato.map((t) => (
           <li key={t}>{t}</li>
@@ -545,7 +545,7 @@ function FichaDetalle({ f, etiqueta, datos, ctx, onCerrar }: { f: NonNullable<Re
 
       {etiqueta === 'Muletillas' && datos.muletillas && Object.keys(datos.muletillas).length > 0 && (
         <>
-          <h5 className="mt-4 text-nota font-semibold uppercase tracking-wide text-muted">Cuáles fueron</h5>
+          <h5 className="mt-4 text-nota font-semibold text-muted">Cuáles fueron</h5>
           <Muletillas m={datos.muletillas} />
           {ctx.texto && <TextoResaltado texto={ctx.texto} className="mt-2 text-cuerpo" />}
         </>
@@ -553,7 +553,7 @@ function FichaDetalle({ f, etiqueta, datos, ctx, onCerrar }: { f: NonNullable<Re
 
       {esPausa && largas.length > 0 && (
         <>
-          <h5 className="mt-4 text-nota font-semibold uppercase tracking-wide text-muted">Pausas de 1 s o más</h5>
+          <h5 className="mt-4 text-nota font-semibold text-muted">Pausas de 1 s o más</h5>
           <ul className="mt-1 grid gap-2">
             {largas.map((p) => (
               <li key={p.inicio} className="flex items-center justify-between gap-2 rounded-xl bg-bg/50 px-4 py-2 text-cuerpo">
@@ -571,7 +571,7 @@ function FichaDetalle({ f, etiqueta, datos, ctx, onCerrar }: { f: NonNullable<Re
         </>
       )}
 
-      <h5 className="mt-4 text-nota font-semibold uppercase tracking-wide text-muted">Con qué compararlo</h5>
+      <h5 className="mt-4 text-nota font-semibold text-muted">Con qué compararlo</h5>
       {f.referencias.length > 0 ? (
         <ul className="mt-1 grid gap-2">
           {f.referencias.map((r) => (
@@ -594,7 +594,7 @@ function FichaDetalle({ f, etiqueta, datos, ctx, onCerrar }: { f: NonNullable<Re
 
       {f.practica.length > 0 && (
         <>
-          <h5 className="mt-4 text-nota font-semibold uppercase tracking-wide text-muted">Qué practicar</h5>
+          <h5 className="mt-4 text-nota font-semibold text-muted">Qué practicar</h5>
           <ul className="mt-1 list-disc space-y-1 pl-6 text-cuerpo">
             {f.practica.map((t) => (
               <li key={t}>{t}</li>

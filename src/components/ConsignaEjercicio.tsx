@@ -17,7 +17,7 @@ export function TarjetaConsigna({ consigna, origen }: { consigna: Consigna; orig
     <section aria-label="Qué tienes que hacer" className="mt-4 rounded-2xl border border-accent/40 bg-accent/10 p-4">
       <button type="button" onClick={() => setAbierta(!abierta)} aria-expanded={abierta} className="flex w-full items-start justify-between gap-4 text-left">
         <span className="min-w-0">
-          <span className="block text-nota font-semibold uppercase tracking-[0.12em] text-accent">Qué tienes que hacer</span>
+          <span className="block text-nota font-semibold text-accent">Qué tienes que hacer</span>
           <span className="mt-1 block font-display text-sub font-semibold leading-snug">{consigna.titulo}</span>
           {(consigna.duracion || origen) && <span className="mt-1 block text-nota text-muted">{[origen, consigna.duracion].filter(Boolean).join(' · ')}</span>}
         </span>

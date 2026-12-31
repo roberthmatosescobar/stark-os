@@ -92,7 +92,7 @@ export function Bitacora() {
           {estado === 'ok' && d && d.logros.length === 0 && <p className="mt-4 text-cuerpo text-muted">Sin logros este mes. Usa el cierre del día o agrégalos aquí.</p>}
           {porFrente.map((g) => (
             <section key={g.id} aria-label={g.nombre} className="mt-4 rounded-2xl border border-white/10 bg-surface p-4">
-              <h3 className="text-nota font-semibold uppercase tracking-[0.14em] text-muted">
+              <h3 className="text-nota font-semibold text-muted">
                 {g.nombre} · {g.logros.length}
               </h3>
               <ul className="mt-2 divide-y divide-white/5">
@@ -121,7 +121,7 @@ export function Bitacora() {
           {d && d.meses.length > 1 && <p className="mt-4 text-nota text-muted">Meses con logros: {d.meses.map((m) => `${nombreMes(m.mes)} (${m.n})`).join(' · ')}</p>}
 
           <form onSubmit={agregar} aria-label="Agregar logro" className="mt-6 rounded-2xl border border-white/10 bg-surface p-4">
-            <h3 className="text-nota font-semibold uppercase tracking-[0.14em] text-muted">Agregar un logro de hoy</h3>
+            <h3 className="text-nota font-semibold text-muted">Agregar un logro de hoy</h3>
             <input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={160} aria-label="Logro" placeholder="Ej.: di la clase invitada en la universidad" className={`${campo} mt-2`} />
             <select value={frente} onChange={(e) => setFrente(e.target.value as Frente | '')} aria-label="Frente" className={`${campo} mt-2`}>
               <option value="">Elige el frente</option>

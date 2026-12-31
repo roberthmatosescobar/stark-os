@@ -259,7 +259,7 @@ function TarjetaHistoria({ historia, datos, hacer, ocupado }: { historia: Histor
   return (
     <article className={tarjeta}>
       <button type="button" className="block w-full text-left" aria-expanded={abierta} onClick={() => setAbierta((v) => !v)}>
-        <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
+        <p className="text-nota font-semibold text-accent">
           {historia.usada ? 'Usada' : 'Sin usar'}
           {historia.pilar ? ` · ${datos.pilares.find((p) => p.id === historia.pilar)?.nombre ?? ''}` : ''}
           {historia.fecha ? ` · ${fechaCorta(historia.fecha)}` : ''}
@@ -356,7 +356,7 @@ function RevisionJarvis({ pieza, hacer, ocupado }: { pieza: Pieza; hacer: Hacer;
     <div className="mt-2">
       {ev && (
         <div aria-label="Revisión de JARVIS" className="rounded-xl border border-white/10 bg-bg/60 p-4 text-cuerpo">
-          <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Revisión de JARVIS</p>
+          <p className="text-nota font-semibold text-muted">Revisión de JARVIS</p>
           <ul className="mt-2 space-y-1">
             {ev.criterios.map((c) => (
               <li key={c.nombre}>
@@ -1166,7 +1166,7 @@ export function PerfilVista({ datos, hacer, ocupado }: Props) {
           <div className="mt-2 space-y-2">
             {p.titulares.map((x, i) => (
               <article key={i} className={tarjeta}>
-                <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Titular {i + 1}</p>
+                <p className="text-nota font-semibold text-accent">Titular {i + 1}</p>
                 <p className="mt-1 text-cuerpo">{x}</p>
                 <div className="mt-2">
                   <Copiar texto={x} />
@@ -1174,14 +1174,14 @@ export function PerfilVista({ datos, hacer, ocupado }: Props) {
               </article>
             ))}
             <article className={tarjeta}>
-              <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Acerca de</p>
+              <p className="text-nota font-semibold text-accent">Acerca de</p>
               <p className="mt-1 whitespace-pre-line text-cuerpo leading-relaxed">{p.acerca}</p>
               <div className="mt-2">
                 <Copiar texto={p.acerca} />
               </div>
             </article>
             <article className={tarjeta}>
-              <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Para Destacados</p>
+              <p className="text-nota font-semibold text-accent">Para Destacados</p>
               <ul className="mt-1 space-y-1 text-cuerpo">
                 {p.destacados.map((d, i) => (
                   <li key={i}>• {d}</li>
@@ -1317,7 +1317,7 @@ export function Oportunidades({ datos, hacer, ocupado }: Props) {
           {datos.oportunidades.map((o) => (
             <li key={o.id} className={`${tarjeta} flex justify-between gap-2`}>
               <span>
-                <span className="block text-nota font-semibold uppercase tracking-[0.12em] text-accent">
+                <span className="block text-nota font-semibold text-accent">
                   {TIPOS_OPORTUNIDAD[o.tipo]} · {fechaCorta(o.fecha)}
                 </span>
                 {o.descripcion}

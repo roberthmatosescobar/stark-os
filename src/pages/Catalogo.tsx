@@ -60,7 +60,7 @@ export function Catalogo() {
           <li key={i.id} className={`rounded-2xl border p-6 ${i.tuPlan ? 'border-accent/50 bg-card/70' : 'border-white/10 bg-surface'}`}>
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">{i.empresa}</p>
+                <p className="text-nota font-semibold text-muted">{i.empresa}</p>
                 <h2 className="font-display text-sub font-semibold leading-snug">{i.nombre}</h2>
               </div>
               {i.tuPlan && <span className="shrink-0 rounded-full bg-accent px-2 py-1 text-nota font-semibold text-bg">Ya lo tienes</span>}

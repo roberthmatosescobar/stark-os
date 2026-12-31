@@ -36,7 +36,7 @@ export function Guardados() {
         <h1 className="font-display text-cifra font-semibold leading-tight">Mis guardados</h1>
         <p className="mt-1 text-muted">Las notas que guardaste con «Guardar» en el reverso de una tarjeta. Solo tú las ves.</p>
         <Link to="/explorar/ideas" className="mt-2 inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
-          Ver Mis ideas →
+          Ver Mis ideas
         </Link>
       </header>
 

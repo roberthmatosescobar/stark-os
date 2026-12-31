@@ -14,7 +14,7 @@ export function Seccion({ titulo, children, extra }: { titulo: string; children:
   return (
     <section aria-label={titulo} className="mt-6">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="text-nota font-semibold uppercase tracking-[0.16em] text-muted">{titulo}</h2>
+        <h2 className="text-nota font-semibold text-muted">{titulo}</h2>
         {extra}
       </div>
       {children}

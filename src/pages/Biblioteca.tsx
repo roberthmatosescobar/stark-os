@@ -43,7 +43,7 @@ function TarjetaPrompt({ p }: { p: Prompt }) {
   }
   return (
     <li className="rounded-2xl border border-white/10 bg-surface p-6">
-      <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
+      <p className="text-nota font-semibold text-accent">
         {p.categoria} · {p.para}
       </p>
       <h3 className="mt-1 font-display text-sub font-semibold leading-snug">{p.titulo}</h3>
@@ -80,7 +80,7 @@ function TarjetaLibro({ l, especial = false }: { l: Libro; especial?: boolean })
         <div className="flex gap-4">
           <Portada src={l.portada} alt={`Portada de ${l.titulo}`} />
           <div className="min-w-0">
-            <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
+            <p className="text-nota font-semibold text-accent">
               {especial
                 ? 'Recomendación especial'
                 : l.temas
@@ -99,9 +99,9 @@ function TarjetaLibro({ l, especial = false }: { l: Libro; especial?: boolean })
       reverso={
         <>
           <h3 className="font-display text-sub font-semibold leading-snug">{titulo}</h3>
-          <h4 className="mt-4 text-nota font-semibold uppercase tracking-wide text-accent">De qué trata</h4>
+          <h4 className="mt-4 text-nota font-semibold text-accent">De qué trata</h4>
           <p className="mt-1 text-cuerpo leading-relaxed">{l.resumen}</p>
-          <h4 className="mt-4 text-nota font-semibold uppercase tracking-wide text-accent">Por qué te importa</h4>
+          <h4 className="mt-4 text-nota font-semibold text-accent">Por qué te importa</h4>
           <p className="mt-1 text-cuerpo leading-relaxed">{l.importancia}</p>
           {especial && l.notaEspecial && <p className="mt-4 rounded-xl border border-accent/40 p-4 text-cuerpo">{l.notaEspecial}</p>}
           <a
@@ -126,7 +126,7 @@ function TarjetaNovedad({ n }: { n: Novedad }) {
         <div className="flex gap-4">
           <Portada src={n.portada} alt={`Portada de ${n.titulo}`} />
           <div className="min-w-0">
-            <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Novedad · {n.publicado}</p>
+            <p className="text-nota font-semibold text-accent">Novedad · {n.publicado}</p>
             <h3 className="mt-1 font-display text-sub font-semibold leading-snug">{n.titulo}</h3>
             <p className="mt-1 text-cuerpo text-muted">
               {n.autor}
@@ -139,7 +139,7 @@ function TarjetaNovedad({ n }: { n: Novedad }) {
       reverso={
         <>
           <h3 className="font-display text-sub font-semibold leading-snug">{n.titulo}</h3>
-          <h4 className="mt-4 text-nota font-semibold uppercase tracking-wide text-accent">De qué trata (según la editorial)</h4>
+          <h4 className="mt-4 text-nota font-semibold text-accent">De qué trata (según la editorial)</h4>
           <p className="mt-1 text-cuerpo leading-relaxed">{n.resumen}</p>
           <a
             href={n.url}
@@ -186,7 +186,7 @@ function ListaMedios({ grupo, tipo }: { grupo: DatosBiblioteca['podcasts']; tipo
                   </div>
                   {m.ultimo && (
                     <a href={m.ultimo.url} target="_blank" rel="noopener noreferrer" className="mt-4 block rounded-xl border border-white/10 p-4 hover:border-accent/50">
-                      <p className="text-nota font-semibold uppercase tracking-wide text-accent">
+                      <p className="text-nota font-semibold text-accent">
                         {tipo === 'podcast' ? 'Último episodio' : 'Video recomendado'} · {fechaCorta(m.ultimo.fecha)}
                       </p>
                       <p className="mt-1 text-cuerpo leading-snug">{m.ultimo.titulo ?? (tipo === 'podcast' ? 'Escuchar el episodio más reciente' : 'Ver el video más reciente')}</p>

@@ -651,7 +651,7 @@ function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista
     <div className="mt-4 space-y-4">
       <Preguntar />
       <section className={tarjeta} aria-labelledby="t-total">
-        <p id="t-total" className="text-nota uppercase tracking-wide text-muted">
+        <p id="t-total" className="text-nota text-muted">
           Facturado sin IGV · {anios[0]?.anio}–{ultimo?.anio}
         </p>
         <p className="mt-1 font-display text-cifra font-semibold tabular-nums leading-tight">{dinero(r.total ?? 0)}</p>
@@ -734,7 +734,7 @@ function Resumen({ r, cambiarVista }: { r: ResumenArgos; cambiarVista: (v: Vista
             {['primera vez en registros', 'continúa', 'regresa', 'fuera del umbral'].map((k) => (
               <div key={k}>
                 <button type="button" aria-expanded={abierto === k} onClick={() => setAbierto(abierto === k ? null : k)} className="flex min-h-11 w-full items-center justify-between text-left">
-                  <span className="first-letter:uppercase">{k}</span>
+                  <span className="first-letter:">{k}</span>
                   <span className="tabular-nums text-muted">{grupos[k]?.length ?? 0}</span>
                 </button>
                 {abierto === k ? (
@@ -1276,7 +1276,7 @@ function Ficha({ grupo }: { grupo: string }) {
           {f.org?.categoria ? ` · ${f.org.categoria}` : ''}
           {f.org?.sector ? ` · ${f.org.sector}` : ''}
         </p>
-        <p className="mt-4 text-nota uppercase tracking-wide text-muted">Facturado sin IGV, histórico</p>
+        <p className="mt-4 text-nota text-muted">Facturado sin IGV, histórico</p>
         <p className="font-display text-titulo font-semibold tabular-nums">{dinero(f.total)}</p>
         <p className="text-nota text-muted">
           {f.usd ? `Incluye ${dinero(f.usd, 'USD')} convertidos al tipo del informe. ` : ''}Primera factura {fechaCorta(f.primera)} · última {fechaCorta(f.ultima)}. Sin evidencia de cobro en

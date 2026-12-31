@@ -19,7 +19,7 @@ import { SONIDOS } from '../../worker/ingles-voz';
 import type { Actividad } from '../../worker/ingles-leccion';
 
 const caja = 'mt-4 rounded-2xl border border-white/10 bg-card/70 p-4';
-const etiqueta = 'text-nota font-semibold uppercase tracking-[0.12em] text-muted';
+const etiqueta = 'text-nota font-semibold text-muted';
 const boton = 'min-h-11 rounded-full border border-white/15 px-4 text-cuerpo';
 const LIBRE = 'LIBRE';
 const TEMAS = [
@@ -651,7 +651,7 @@ function Sonidos({ onToma }: { onToma: (t: TomaGuardada) => void }) {
             ← Anterior
           </button>
           <button type="button" disabled={par + 1 >= g.pares.length} onClick={() => cambiar(gid, par + 1)} className={`${boton} disabled:opacity-40`}>
-            Siguiente →
+            Siguiente
           </button>
         </div>
       </div>

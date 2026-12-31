@@ -8,7 +8,7 @@ import { COLOR_NIVEL, NOMBRE_META, ritmoApi, type Meta, type Ritmo } from '../li
 import { capturaApi } from '../lib/captura';
 
 const caja = 'mt-4 rounded-2xl border border-white/10 bg-surface p-4';
-const titulo = 'text-nota font-semibold uppercase tracking-[0.14em] text-muted';
+const titulo = 'text-nota font-semibold text-muted';
 const horaLima = () => Number(new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: 'numeric', hour12: false }).format(new Date()));
 
 function Check({ hecho }: { hecho: boolean }) {
@@ -31,7 +31,7 @@ function FilaMeta({ meta, cambiar }: { meta: Meta; cambiar: (m: Meta, c: { texto
         <Check hecho={meta.hecha} />
       </button>
       <div className="min-w-0 flex-1">
-        <p className="text-nota font-semibold uppercase tracking-[0.1em] text-accent">{NOMBRE_META[meta.tipo]}</p>
+        <p className="text-nota font-semibold text-accent">{NOMBRE_META[meta.tipo]}</p>
         {editando ? (
           <form
             className="mt-1 flex gap-2"
@@ -132,7 +132,7 @@ export function RitmoDeHoy() {
                 </button>
                 {p.id.startsWith('ejercicio') && !hechos.has(p.id) && (
                   <Link to="/explorar/mark" className="mb-1 ml-10 inline-flex min-h-9 items-center text-cuerpo font-medium text-accent">
-                    Entrenar con MARK →
+                    Entrenar con MARK
                   </Link>
                 )}
               </li>
@@ -187,7 +187,7 @@ export function RitmoDeHoy() {
               <div className="mt-2 flex items-center gap-4 text-nota">
                 {t.enlace && (
                   <Link to={t.enlace} className="font-medium text-accent">
-                    Abrir →
+                    Abrir
                   </Link>
                 )}
                 <span className="flex-1" />

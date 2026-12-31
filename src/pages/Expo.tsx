@@ -95,27 +95,27 @@ export function Expo() {
   return (
     <>
       <header className="pb-2 pt-6">
-        <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Mostrar · EXPO</p>
+        <p className="text-nota font-semibold text-accent">Mostrar · EXPO</p>
         <h1 className="font-display text-cifra font-semibold leading-tight">Tu marca personal</h1>
         <p className="mt-1 text-cuerpo text-muted">Tu meta 3 del día: tu red, lo que publicas y tu camino a speaker. JARVIS redacta en tu voz; publicas tú.</p>
         <div className="mt-2 flex flex-wrap gap-x-6">
           <Link to="/explorar/ideas" className="inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
-            Banco de ideas →
+            Banco de ideas
           </Link>
           <Link to="/mostrar/laboratorio" className="inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
-            Laboratorio de casos →
+            Laboratorio de casos
           </Link>
           <Link to="/mostrar/radar" className="inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
-            Radar de preguntas →
+            Radar de preguntas
           </Link>
           <Link to="/mostrar/simulador" className="inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
-            Simulador de preguntas →
+            Simulador de preguntas
           </Link>
           <Link to="/mostrar/mapa" className="inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
-            Mapa de autoridad →
+            Mapa de autoridad
           </Link>
           <Link to="/mostrar/escalera" className="inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
-            Escalera de la IA →
+            Escalera de la IA
           </Link>
         </div>
       </header>
@@ -489,7 +489,7 @@ function TarjetaPieza({ pieza, datos, hacer, ocupado }: { pieza: Pieza; datos: E
   return (
     <article className={`${tarjeta} ${vencida ? 'border-amber-300/30' : ''}`}>
       <button type="button" className="block w-full text-left" aria-expanded={abierta} onClick={() => setAbierta((v) => !v)}>
-        <div className="flex flex-wrap items-center gap-2 text-nota font-semibold uppercase tracking-[0.12em]">
+        <div className="flex flex-wrap items-center gap-2 text-nota font-semibold">
           <span className="text-accent">{TIPOS[pieza.tipo]}</span>
           <span className="text-muted">· {fechaCorta(pieza.fecha)}</span>
           <span className={pieza.estado === 'publicado' ? 'text-emerald-300' : 'text-muted'}>· {ESTADOS_PIEZA[pieza.estado]}</span>
@@ -643,7 +643,7 @@ function TarjetaCharla({ charla, datos, hacer, ocupado }: { charla: Charla; dato
   return (
     <article className={tarjeta}>
       <button type="button" className="block w-full text-left" aria-expanded={abierta} onClick={() => setAbierta((v) => !v)}>
-        <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
+        <p className="text-nota font-semibold text-accent">
           {ESTADOS_CHARLA[charla.estado]} · {charla.duracion} min · {ensayos.length} ensayo{ensayos.length === 1 ? '' : 's'}
         </p>
         <h3 className="mt-1 font-display text-sub font-semibold leading-snug">{charla.titulo}</h3>
@@ -937,7 +937,7 @@ function FormResultado({ pieza, hacer, ocupado }: { pieza: Pieza; hacer: Hacer; 
   return (
     <article className={tarjeta}>
       <button type="button" className="block w-full text-left" aria-expanded={abierto} onClick={() => setAbierto((x) => !x)}>
-        <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
+        <p className="text-nota font-semibold text-accent">
           {TIPOS[pieza.tipo]} · {fechaCorta(pieza.publicado ?? pieza.fecha)}
           {pieza.medido ? ` · ${pieza.impresiones != null ? nf.format(pieza.impresiones) : '—'} imp.` : ' · sin anotar'}
         </p>

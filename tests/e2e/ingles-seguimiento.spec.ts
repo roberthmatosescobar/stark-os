@@ -126,9 +126,9 @@ test('Plan B: tres pasos de 5 minutos desde la clase', async ({ page }) => {
   const pb = page.getByTestId('ingles-planb');
   await expect(pb.getByRole('heading', { name: 'Plan B · 15 min' })).toBeVisible();
   await expect(pb).toContainText('Mucho gusto.');
-  await pb.getByRole('button', { name: 'Siguiente paso →' }).click();
+  await pb.getByRole('button', { name: 'Siguiente paso' }).click();
   await expect(pb).toContainText('Nice to meet you');
-  await pb.getByRole('button', { name: 'Siguiente paso →' }).click();
+  await pb.getByRole('button', { name: 'Siguiente paso' }).click();
   await expect(pb.getByRole('button', { name: /Grabar 1 minuto/ })).toBeVisible();
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/ingles-planb.png`, fullPage: true });
 });

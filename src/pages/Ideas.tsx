@@ -49,7 +49,7 @@ function TarjetaIdea({ idea, actualizar }: { idea: Idea; actualizar: (ideas: Ide
   const terminada = idea.estado === 'publicada' || idea.estado === 'usada';
   return (
     <article aria-labelledby={`idea-${idea.id}`} className="rounded-2xl border border-white/10 bg-surface p-6">
-      <div className="flex flex-wrap items-center gap-2 text-nota font-semibold uppercase tracking-[0.12em]">
+      <div className="flex flex-wrap items-center gap-2 text-nota font-semibold">
         <span className="text-accent">{DESTINOS.find((d) => d.id === idea.destino)?.nombre}</span>
         <span aria-hidden="true" className="text-muted">
           ·
@@ -219,7 +219,7 @@ export function Ideas() {
           Lo que lees, convertido en criterio propio: para tus posts, tu conferencia, tus talleres y, algún día, tu libro. Solo tú lo ves.
         </p>
         <Link to="/mostrar?vista=contenido" className="mt-2 inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
-          Tus historias reales, en Contenido →
+          Tus historias reales, en Contenido
         </Link>
       </header>
 

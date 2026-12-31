@@ -65,7 +65,7 @@ function Ejemplo({ titulo, e, id }: { titulo: string; e: Actividad['ejemplo']; i
   if (!e.en) return null;
   return (
     <div className="mt-4 rounded-xl border-l-2 border-accent bg-surface/70 px-4 py-2">
-      <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">{titulo}</p>
+      <p className="text-nota font-semibold text-muted">{titulo}</p>
       <p className="mt-1 text-sub font-medium" lang="en">
         <PalabrasTocables texto={e.en} />
       </p>
@@ -134,7 +134,7 @@ export function Jarvis({ leccionId, a, itemId, texto, oral, tomaId, inicial, tem
     );
   return (
     <div className="mt-4 rounded-xl border border-accent/40 bg-accent/10 p-4" data-testid="ingles-jarvis">
-      <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">JARVIS</p>
+      <p className="text-nota font-semibold text-accent">JARVIS</p>
       {c.bien && <p className="mt-1 text-cuerpo">✓ {c.bien}</p>}
       {c.marcas.length === 0 ? (
         <p className="mt-1 text-cuerpo">No encontró errores.</p>
@@ -225,7 +225,7 @@ function Guiada({ leccionId, nivel, a, inicio, resueltos, onAvance }: { leccionI
   return (
     <section aria-label="Práctica guiada" className={caja}>
       <div className="flex items-center justify-between text-nota text-muted">
-        <span className="font-semibold uppercase tracking-[0.12em]">Práctica guiada</span>
+        <span className="font-semibold">Práctica guiada</span>
         <span>
           {i + 1} de {items.length}
         </span>
@@ -572,7 +572,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
         <Link to={`${BASE_INGLES}?leccion=${l.id}`} className="text-cuerpo text-accent">
           ← {l.id} · {l.titulo}
         </Link>
-        <p className="mt-4 text-nota font-semibold uppercase tracking-[0.12em] text-accent">
+        <p className="mt-4 text-nota font-semibold text-accent">
           {NOMBRE_BLOQUE[a.bloque]} · {NOMBRE_TIPO[a.practica]} · {a.minutos} min
         </p>
         <h1 className="mt-1 font-display text-titulo font-semibold leading-tight">{a.titulo}</h1>
@@ -586,7 +586,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
       </header>
 
       <section aria-label="Aprende" className={caja}>
-        <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Aprende</p>
+        <p className="text-nota font-semibold text-muted">Aprende</p>
         <IlustracionIngles id={a.ilustracion} className="mt-2" />
         <div className="mt-1">
           <Parrafos texto={a.ensenanza} />
@@ -597,7 +597,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
       {tecnica(a.tecnica) && (
         <details className="mt-4 rounded-2xl border border-accent/30 bg-accent/5 p-4" data-testid="ingles-tecnica">
           <summary className="cursor-pointer text-cuerpo">
-            <span className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Técnica · </span>
+            <span className="text-nota font-semibold text-accent">Técnica · </span>
             {tecnica(a.tecnica)!.nombre}
           </summary>
           <p className="mt-2 text-cuerpo text-muted">{tecnica(a.tecnica)!.para}</p>
@@ -614,7 +614,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
 
       {a.texto && (
         <section aria-label="Lectura" className={caja}>
-          <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Lee</p>
+          <p className="text-nota font-semibold text-muted">Lee</p>
           <div className="mt-1" lang="en">
             <ParrafosTocables texto={a.texto} />
           </div>
@@ -661,7 +661,7 @@ export function ActividadIngles({ d, a, onCambio, pomodoro }: { d: DetalleLeccio
         {aviso && <p role="status" className="mt-2 text-center text-cuerpo text-accent">{aviso}</p>}
         {siguiente && (
           <Link to={`${BASE_INGLES}?leccion=${l.id}&actividad=${siguiente}`} className="mt-4 flex min-h-12 items-center justify-center rounded-full border border-accent/50 font-semibold text-accent">
-            Siguiente actividad →
+            Siguiente actividad
           </Link>
         )}
       </div>

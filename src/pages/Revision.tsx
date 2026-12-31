@@ -135,7 +135,7 @@ function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
       aria-label={titulo}
       className="mt-4 rounded-2xl border border-white/10 bg-surface p-4"
     >
-      <h2 className="text-nota font-semibold uppercase tracking-[0.14em] text-muted">
+      <h2 className="text-nota font-semibold text-muted">
         {titulo}
       </h2>
       {children}
@@ -218,7 +218,7 @@ export function Revision() {
             onClick={() => ir(7)}
             className="min-h-11 rounded-full border border-white/15 px-4 text-cuerpo"
           >
-            Siguiente →
+            Siguiente
           </button>
         </div>
       </header>
@@ -291,7 +291,7 @@ export function Revision() {
               to="/argos"
               className="mt-2 inline-flex min-h-11 items-center text-cuerpo font-medium text-accent"
             >
-              Abrir ARGOS →
+              Abrir ARGOS
             </Link>
           </Bloque>
 

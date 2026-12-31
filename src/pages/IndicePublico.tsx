@@ -68,7 +68,7 @@ export function IndicePublico() {
       {d && (estado === 'listo' || estado === 'enviando') && (
         <>
           <header>
-            <p className="text-nota font-semibold uppercase tracking-[0.14em] text-accent">Encuesta · menos de 6 minutos</p>
+            <p className="text-nota font-semibold text-accent">Encuesta · menos de 6 minutos</p>
             <h1 className="mt-2 font-display text-titulo font-semibold leading-tight">{d.nombre}</h1>
             {d.autor && <p className="mt-1 text-cuerpo text-muted">{d.autor}</p>}
             <p className="mt-4 text-cuerpo leading-relaxed">

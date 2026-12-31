@@ -16,7 +16,7 @@ export interface Ctx2 {
 const enlaceSeguro = (u?: string) => !!u && /^https:\/\//i.test(u);
 const Caja = ({ color, titulo, children }: { color: string; titulo: string; children: React.ReactNode }) => (
   <section className={`mt-4 rounded-2xl border px-4 py-4 ${color}`}>
-    <p className="text-nota font-semibold uppercase tracking-wide">{titulo}</p>
+    <p className="text-nota font-semibold">{titulo}</p>
     {children}
   </section>
 );

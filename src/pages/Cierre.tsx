@@ -104,7 +104,7 @@ export function Cierre() {
         </button>
         <p className="mt-2 text-cuerpo text-muted">{grabando ? `${seg} s de 120` : formato ? 'Hasta 2 minutos. El audio no se guarda.' : 'Este navegador no graba audio: escribe tu cierre.'}</p>
       </section>
-      <label htmlFor="cierre-texto" className="mt-6 block text-nota font-semibold uppercase tracking-[0.14em] text-muted">
+      <label htmlFor="cierre-texto" className="mt-6 block text-nota font-semibold text-muted">
         Tu cierre
       </label>
       <textarea

@@ -61,7 +61,7 @@ export function Cuaderno() {
 
   return (
     <section aria-label="Cuaderno de frases" className="mt-4 rounded-2xl border border-white/10 bg-card/70 p-4" data-testid="ingles-cuaderno">
-      <p className="text-nota font-semibold uppercase tracking-[0.12em] text-muted">Mi cuaderno de frases · {frases?.length ?? 0}</p>
+      <p className="text-nota font-semibold text-muted">Mi cuaderno de frases · {frases?.length ?? 0}</p>
       <p className="mt-1 text-cuerpo text-muted">Guarda frases completas, no palabras sueltas. Con el significado en español entran a tus repasos desde mañana.</p>
       <form className="mt-2 grid gap-2" onSubmit={(e) => (e.preventDefault(), void agregar())}>
         <input value={en} onChange={(e) => setEn(e.target.value)} maxLength={300} lang="en" placeholder="Frase en inglés" aria-label="Frase en inglés" className="min-h-11 rounded-xl border border-white/15 bg-surface px-4 text-cuerpo" />

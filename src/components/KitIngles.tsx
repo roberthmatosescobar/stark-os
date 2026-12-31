@@ -4,7 +4,7 @@ import { inglesApi, uid, useHablar, usePrecargarAudio, type Leccion } from '../l
 import { PalabrasTocables } from './HablaIngles';
 
 const caja = 'mt-4 rounded-2xl border border-white/10 bg-card/70 p-4';
-const etiqueta = 'text-nota font-semibold uppercase tracking-[0.12em] text-muted';
+const etiqueta = 'text-nota font-semibold text-muted';
 
 /** Botón compacto: un toque escucha la frase (diálogos con su voz por personaje). */
 export function EscucharMini({ id, texto }: { id: string; texto: string }) {
@@ -86,11 +86,11 @@ export function KitClase({ l, abierto = true }: { l: Leccion; abierto?: boolean 
       {l.kit && (
         <div className="mt-4 grid gap-2">
           <div className="rounded-xl bg-accent/10 p-4">
-            <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Consejo del día</p>
+            <p className="text-nota font-semibold text-accent">Consejo del día</p>
             <p className="mt-1 text-cuerpo">{l.kit.consejo}</p>
           </div>
           <div className="rounded-xl bg-emerald-400/10 p-4">
-            <p className="text-nota font-semibold uppercase tracking-[0.12em] text-emerald-300">Úsalo hoy</p>
+            <p className="text-nota font-semibold text-emerald-300">Úsalo hoy</p>
             <p className="mt-1 text-cuerpo">{l.kit.usalo_hoy}</p>
           </div>
         </div>
@@ -98,7 +98,7 @@ export function KitClase({ l, abierto = true }: { l: Leccion; abierto?: boolean 
 
       {[...(l.tips ?? []).map((t) => ({ ...t, clase: 'tip' as const })), ...(l.datos ?? []).map((t) => ({ ...t, clase: 'dato' as const }))].map((t, i) => (
         <div key={i} className={`mt-2 rounded-xl p-4 ${t.clase === 'tip' ? 'bg-amber-400/10' : 'bg-teal-400/10'}`}>
-          <p className="text-nota font-semibold uppercase tracking-[0.12em]">{t.clase === 'tip' ? '💡 Tip' : '📊 Dato'}</p>
+          <p className="text-nota font-semibold">{t.clase === 'tip' ? '💡 Tip' : '📊 Dato'}</p>
           <p className="mt-1 text-cuerpo">{t.texto}</p>
           {t.fuente && (
             <p className="mt-1 text-nota text-muted">

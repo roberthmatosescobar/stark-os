@@ -11,7 +11,7 @@ const sub = `${tarjeta} ml-4 mt-2 border-l-2 border-l-accent/50`;
 function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <section aria-label={titulo} className="mt-8">
-      <h2 className="mb-2 text-nota font-semibold uppercase tracking-[0.16em] text-muted">{titulo}</h2>
+      <h2 className="mb-2 text-nota font-semibold text-muted">{titulo}</h2>
       {children}
     </section>
   );
@@ -27,12 +27,12 @@ export function Aprender() {
 
       <Grupo titulo="Prioridad: inglés hacia English IV">
         <Link to="/explorar/ingles" className={destacada}>
-          <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Stark English Academy</p>
+          <p className="text-nota font-semibold text-accent">Stark English Academy</p>
           <h3 className="mt-1 font-display text-titulo font-semibold leading-snug">Del English I al C2</h3>
           <p className="mt-2 text-cuerpo text-muted">
             Clases diarias en tres bloques, repasos espaciados, tus errores hasta resolverlos y JARVIS corrigiendo lo que escribes y lo que dices.
           </p>
-          <p className="mt-4 text-cuerpo font-semibold text-accent">Ir a la clase →</p>
+          <p className="mt-4 text-cuerpo font-semibold text-accent">Ir a la clase</p>
         </Link>
         <Link to="/explorar/ingles/laboratorio" className={sub}>
           <h3 className="text-cuerpo font-medium">🎧 Laboratorio de inglés</h3>
@@ -56,12 +56,12 @@ export function Aprender() {
 
       <Grupo titulo="Academias">
         <Link to="/explorar/ia" className={destacada}>
-          <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">STARK Academy · Programa 2027</p>
+          <p className="text-nota font-semibold text-accent">STARK Academy · Programa 2027</p>
           <h3 className="mt-1 font-display text-titulo font-semibold leading-snug">Líder en estrategia y transformación con IA</h3>
           <p className="mt-2 text-cuerpo text-muted">
             Aprende cómo funciona la IA, dónde aporta valor y dónde no, y cómo liderar su adopción en CAENE con evidencia, gobernanza y números.
           </p>
-          <p className="mt-4 text-cuerpo font-semibold text-accent">Ir al Aula →</p>
+          <p className="mt-4 text-cuerpo font-semibold text-accent">Ir al Aula</p>
         </Link>
         <Link to="/explorar/ia/laboratorio" className={sub}>
           <h3 className="text-cuerpo font-medium">🧪 Laboratorio de IA</h3>
@@ -69,12 +69,12 @@ export function Aprender() {
         </Link>
 
         <Link to="/explorar/executive" className={`${tarjeta} mt-6 p-6`}>
-          <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">STARK Executive Academy</p>
+          <p className="text-nota font-semibold text-accent">STARK Executive Academy</p>
           <h3 className="mt-1 font-display text-titulo font-semibold leading-snug">Comunicación, voz y negociación del fundador</h3>
           <p className="mt-2 text-cuerpo text-muted">
             Entrena tu voz, tu presencia y tu forma de argumentar, vender y negociar como cofundador y accionista, con casos reales de CAENE.
           </p>
-          <p className="mt-4 text-cuerpo font-semibold text-accent">Ir al Aula →</p>
+          <p className="mt-4 text-cuerpo font-semibold text-accent">Ir al Aula</p>
         </Link>
         <Link to="/explorar/executive/laboratorio" className={sub}>
           <h3 className="text-cuerpo font-medium">🎙️ Laboratorio de voz</h3>
@@ -84,10 +84,10 @@ export function Aprender() {
 
       <Grupo titulo="Información">
         <Link to="/inteligencia" className={destacada}>
-          <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Radar</p>
+          <p className="text-nota font-semibold text-accent">Radar</p>
           <h3 className="mt-1 font-display text-titulo font-semibold leading-snug">IA, negocios y mercados</h3>
           <p className="mt-2 text-cuerpo text-muted">La edición del día, el radar global, tus búsquedas y lo que guardaste. Es la fuente de «La señal de la semana».</p>
-          <p className="mt-4 text-cuerpo font-semibold text-accent">Abrir el radar →</p>
+          <p className="mt-4 text-cuerpo font-semibold text-accent">Abrir el radar</p>
         </Link>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Link to="/explorar/casos" className={tarjeta}>
@@ -111,12 +111,12 @@ export function Aprender() {
 
       <Grupo titulo="Biblioteca">
         <Link to="/explorar/chronos" className={destacada}>
-          <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Chronos</p>
+          <p className="text-nota font-semibold text-accent">Chronos</p>
           <h3 className="mt-1 font-display text-titulo font-semibold leading-snug">Tu biblioteca personal</h3>
           <p className="mt-2 text-cuerpo text-muted">
             Tus libros en un estante, dónde vas en cada uno, tus notas y citas, lo esencial de cada libro y la Biblioteca semanal con novedades.
           </p>
-          <p className="mt-4 text-cuerpo font-semibold text-accent">Abrir Chronos →</p>
+          <p className="mt-4 text-cuerpo font-semibold text-accent">Abrir Chronos</p>
         </Link>
         <Link to="/explorar/catalogo" className={`${tarjeta} mt-2`}>
           <h3 className="text-cuerpo font-medium">Catálogo verificado de herramientas de IA</h3>

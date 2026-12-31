@@ -8,7 +8,7 @@ import { escaleraApi } from '../lib/escalera';
 import { diagnosticar, type Contenido, type EstadoBaranda, type Respuesta } from '../lib/escalera-calculo';
 
 const caja = 'mt-4 rounded-2xl border border-white/10 bg-surface p-4';
-const h2 = 'text-nota font-semibold uppercase tracking-[0.14em] text-muted';
+const h2 = 'text-nota font-semibold text-muted';
 const OPCIONES: { v: Respuesta; t: string }[] = [
   { v: 'si', t: 'Sí' },
   { v: 'parte', t: 'En parte' },

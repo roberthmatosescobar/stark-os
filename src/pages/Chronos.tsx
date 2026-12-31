@@ -260,7 +260,7 @@ function Principal({ vista }: { vista: Vista }) {
       {d && estado === 'ok' && vista === 'biblioteca' && <SeguirLeyendo libros={d.libros} />}
       {vista === 'inicio' && estado !== 'cargando' && (
         <Link to="/explorar/biblioteca" className="mt-6 block rounded-2xl border border-white/10 bg-surface p-4 hover:border-accent/50">
-          <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Por descubrir</p>
+          <p className="text-nota font-semibold text-accent">Por descubrir</p>
           <h3 className="mt-1 font-display text-sub font-semibold">Biblioteca semanal</h3>
           <p className="mt-1 text-cuerpo text-muted">7 libros y 1 especial cada semana, más podcasts y canales, según el tema del mes.</p>
         </Link>
@@ -304,7 +304,7 @@ function Inicio({ d }: { d: EstadoChronos }) {
             <Portada libro={actual} />
           </Link>
           <div className="min-w-0 flex-1">
-            <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Sigue leyendo</p>
+            <p className="text-nota font-semibold text-accent">Sigue leyendo</p>
             <h2 className="mt-1 font-display text-sub font-semibold leading-snug">{actual.titulo}</h2>
             <p className="text-nota text-muted">{actual.autor}</p>
             <div className="mt-2">
@@ -320,7 +320,7 @@ function Inicio({ d }: { d: EstadoChronos }) {
             )}
             <div className="mt-2 flex flex-wrap gap-x-4">
               <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(actual.id)}&leer=1`} className="inline-flex min-h-11 items-center text-cuerpo font-semibold text-accent">
-                Seguir leyendo →
+                Seguir leyendo
               </Link>
               <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(actual.id)}#avance`} className="inline-flex min-h-11 items-center text-cuerpo text-muted">
                 Registrar avance
@@ -333,7 +333,7 @@ function Inicio({ d }: { d: EstadoChronos }) {
         const quietos = leyendo.filter((l) => l.id !== actual?.id && d.ritmo?.[l.id]?.alerta);
         return quietos.length ? (
           <section aria-label="Alerta de ritmo" className="mt-4 rounded-2xl border border-amber-300/40 bg-surface p-4">
-            <p className="text-nota font-semibold uppercase tracking-[0.12em] text-amber-300">Alerta de ritmo</p>
+            <p className="text-nota font-semibold text-amber-300">Alerta de ritmo</p>
             <ul className="mt-1 space-y-1 text-cuerpo">
               {quietos.map((l) => (
                 <li key={l.id}>
@@ -351,7 +351,7 @@ function Inicio({ d }: { d: EstadoChronos }) {
       {d.repaso && d.repaso.total > 0 && (
         <section aria-label="Repaso de hoy" className="mt-4 flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-surface p-4">
           <div>
-            <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">Repaso de hoy</p>
+            <p className="text-nota font-semibold text-accent">Repaso de hoy</p>
             <p className="mt-1 text-cuerpo">
               {d.repaso.pendientes
                 ? `${d.repaso.pendientes} ${d.repaso.pendientes === 1 ? 'tarjeta' : 'tarjetas'} (${d.repaso.vencidas} para repasar, ${d.repaso.nuevas_hoy} nuevas)`
@@ -568,14 +568,14 @@ function Progreso({ d }: { d: EstadoChronos }) {
     <section className="mt-6">
       <div className="grid grid-cols-3 gap-2" aria-label="Lectura, memoria y aplicación" role="group">
         <div className="rounded-2xl border border-white/10 bg-surface p-4">
-          <p className="text-micro font-semibold uppercase tracking-[0.1em] text-accent">Lectura</p>
+          <p className="text-micro font-semibold text-accent">Lectura</p>
           <p className="mt-1 font-display text-titulo font-semibold leading-none">{d.semana.paginas}</p>
           <p className="mt-1 text-nota leading-snug text-muted">
             págs. en 7 días · {terminados.length} {terminados.length === 1 ? 'terminado' : 'terminados'} en {anio}
           </p>
         </div>
         <div className="rounded-2xl border border-white/10 bg-surface p-4">
-          <p className="text-micro font-semibold uppercase tracking-[0.1em] text-accent">Memoria</p>
+          <p className="text-micro font-semibold text-accent">Memoria</p>
           <p className="mt-1 font-display text-titulo font-semibold leading-none">
             {d.repaso?.medicion.dias7.porcentaje != null ? `${d.repaso.medicion.dias7.porcentaje} %` : '—'}
           </p>
@@ -584,7 +584,7 @@ function Progreso({ d }: { d: EstadoChronos }) {
           </p>
         </div>
         <div className="rounded-2xl border border-white/10 bg-surface p-4">
-          <p className="text-micro font-semibold uppercase tracking-[0.1em] text-accent">Aplicación</p>
+          <p className="text-micro font-semibold text-accent">Aplicación</p>
           <p className="mt-1 font-display text-titulo font-semibold leading-none">{d.aplicacion?.verificadas_30 ?? 0}</p>
           <p className="mt-1 text-nota leading-snug text-muted">
             verificadas en 30 días · {d.aplicacion?.pasos_cumplidos ?? 0} de {d.aplicacion?.pasos_enviados ?? 0} pasos del plan
@@ -774,7 +774,7 @@ function Repaso({ de, tema, alTerminar }: { de: string | null; tema: string | nu
         {t.nueva ? ' · nueva' : ''}
       </p>
       <div className="mt-2 rounded-2xl border border-white/10 bg-surface p-6">
-        <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">{t.libro_titulo}</p>
+        <p className="text-nota font-semibold text-accent">{t.libro_titulo}</p>
         {t.idea && <p className="text-nota text-muted">{t.idea}</p>}
         <h2 className="mt-4 font-display text-titulo font-semibold leading-snug">{t.pregunta}</h2>
         {!ver ? (
@@ -1438,7 +1438,7 @@ function FichaLibro({ id }: { id: string }) {
             <Portada libro={l} grande />
           </div>
           <div className="min-w-0">
-            <p className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
+            <p className="text-nota font-semibold text-accent">
               {NOMBRE_ESTADO[l.estado]}
               {l.archivado ? ' · Archivado' : ''}
               {l.ronda > 1 ? ` · Relectura ${l.ronda}` : ''}
@@ -1922,7 +1922,7 @@ function PlanLibro({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) 
                   }
                 />
                 <span className="min-w-0">
-                  <span className="block text-nota font-semibold uppercase tracking-[0.08em] text-accent">Día {x.dia}</span>
+                  <span className="block text-nota font-semibold text-accent">Día {x.dia}</span>
                   <span className="block font-semibold leading-snug">{x.titulo}</span>
                   {x.detalle && <span className="mt-1 block text-cuerpo text-muted">{x.detalle}</span>}
                   {e && (
@@ -2010,7 +2010,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
         )}
         {v && (
           <div className="mt-4 rounded-xl border border-white/10 bg-bg p-4">
-            <p className="text-nota font-semibold uppercase tracking-[0.1em] text-accent">
+            <p className="text-nota font-semibold text-accent">
               Veredicto · {v.nota}/10 · {NOMBRE_LECTURA[v.lectura]}
             </p>
             <p className="mt-1">{v.porque}</p>
@@ -2043,7 +2043,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
           <div className="mt-4 space-y-4">
             {p.rutas_lectura.map((r) => (
               <div key={r.titulo} className="rounded-xl border border-white/10 bg-bg p-4">
-                <p className="text-nota font-semibold uppercase tracking-[0.1em] text-accent">
+                <p className="text-nota font-semibold text-accent">
                   {r.minutos >= 120 ? `${Math.round(r.minutos / 60)} horas` : r.minutos >= 60 ? '1 hora' : `${r.minutos} minutos`}
                 </p>
                 <p className="font-semibold">{r.titulo}</p>
@@ -2260,7 +2260,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
           <ul className="space-y-2">
             {p.conexiones.map((c, i) => (
               <li key={i}>
-                <span className="text-nota font-semibold uppercase tracking-[0.08em] text-accent">{NOMBRE_RELACION[c.relacion]}</span>{' '}
+                <span className="text-nota font-semibold text-accent">{NOMBRE_RELACION[c.relacion]}</span>{' '}
                 {c.hacia_libro ? (
                   <Link to={`${BASE_CHRONOS}?libro=${encodeURIComponent(c.hacia_libro)}`} className="font-semibold underline">
                     {c.hacia}
@@ -2335,7 +2335,7 @@ function CapasPaquete({ ficha, recargar }: { ficha: Ficha; recargar: () => void 
           <ul className="space-y-2">
             {p.curaduria.map((c) => (
               <li key={c.titulo}>
-                <span className="text-nota uppercase tracking-[0.08em] text-muted">{c.tipo}</span>{' '}
+                <span className="text-nota text-muted">{c.tipo}</span>{' '}
                 {c.url ? (
                   <a href={c.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent underline">
                     {c.titulo}
@@ -2514,7 +2514,7 @@ function Notas({ ficha, recargar }: { ficha: Ficha; recargar: () => void }) {
       <ul className="mt-4 space-y-4" aria-label="Notas guardadas">
         {ficha.notas.map((n) => (
           <li key={n.id} className="rounded-xl border border-white/10 bg-bg p-4">
-            <p className="text-nota font-semibold uppercase tracking-[0.08em] text-accent">
+            <p className="text-nota font-semibold text-accent">
               {NOMBRE_TIPO_NOTA[n.tipo]}
               {n.pagina ? ` · ${ubicacionNota(n.pagina)}` : ''}
               {n.origen === 'kindle' ? ' · Kindle' : ''} <span className="font-normal normal-case tracking-normal text-muted">· {fecha.format(new Date(n.creado))}</span>
@@ -2836,7 +2836,7 @@ function ResumenSemanal() {
   if (!t) return null;
   return (
     <section aria-labelledby="t-resumen" className="mt-4 rounded-2xl border border-accent/40 bg-card/70 p-4">
-      <h2 id="t-resumen" className="text-nota font-semibold uppercase tracking-[0.12em] text-accent">
+      <h2 id="t-resumen" className="text-nota font-semibold text-accent">
         Tu semana
       </h2>
       <p className="mt-1 text-cuerpo leading-relaxed">{t}</p>
@@ -2971,7 +2971,7 @@ function MapaConexiones() {
           <li key={i} className="rounded-xl border border-white/10 bg-surface p-4 text-cuerpo">
             <p>
               <span className="font-semibold">{titulo(a.desde)}</span>{' '}
-              <span className="text-nota uppercase tracking-[0.06em]" style={{ color: COLOR_RELACION[a.tipo] }}>
+              <span className="text-nota" style={{ color: COLOR_RELACION[a.tipo] }}>
                 {a.tipo === 'parecida' ? 'se parece a' : NOMBRE_RELACION[a.tipo as keyof typeof NOMBRE_RELACION]}
               </span>{' '}
               <span className="font-semibold">{titulo(a.hacia)}</span>

@@ -142,7 +142,7 @@ test('desde Formación se abre la academia, con su propia barra, y se hace una c
   await expect(page.getByText('✓ Actividad hecha')).toBeVisible();
 
   // Escritura: un fallo muestra la respuesta esperada; la pista marca el intento como «con ayuda».
-  await page.getByRole('link', { name: 'Siguiente actividad →' }).click();
+  await page.getByRole('link', { name: 'Siguiente actividad' }).click();
   await expect(page.getByRole('button', { name: 'Marcar como hecha' })).toBeDisabled();
   await page.getByRole('button', { name: 'Pista' }).click();
   await expect(page.getByText('Este intento quedará como «con ayuda».')).toBeVisible();
