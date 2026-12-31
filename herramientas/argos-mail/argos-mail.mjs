@@ -453,6 +453,28 @@ async function respaldar(forzar = false) {
  * Baja un archivo de STARK OS trozo por trozo (cada pedido lee una sola fila en el servidor, así no se pasa del tiempo
  * de cálculo del plan gratuito) y comprueba su huella. Devuelve null si falta algo.
  */
+/** PDF que ya están en ARGOS pero sin su texto (de antes de que esta laptop los leyera): se bajan, se leen aquí y se envía solo el texto. */
+async function completarPdfPendientes(maximo = 150) {
+  let hechos = 0;
+  while (hechos < maximo) {
+    const p = await api('POST', '/api/argos-mail/pdf-pendientes', { limite: 20 }).catch(() => null);
+    const lista = p?.pendientes ?? [];
+    if (!lista.length) break;
+    const items = [];
+    for (const d of lista) {
+      const datos = await bajarArchivo(d.sha).catch(() => null);
+      // Dañado, protegido o que no se pudo bajar: queda leído sin texto para no repetirlo cada día.
+      const texto = datos ? await Promise.race([textoPdf(datos), pausa(30_000).then(() => null)]) : null;
+      items.push({ sha: d.sha, texto: texto ?? '' });
+      if (items.length === 10) await api('POST', '/api/argos-mail/texto', { items: items.splice(0) });
+    }
+    if (items.length) await api('POST', '/api/argos-mail/texto', { items });
+    hechos += lista.length;
+  }
+  if (hechos) log(`PDF pendientes: ${hechos} leídos en esta laptop.`);
+  return hechos;
+}
+
 async function bajarArchivo(sha) {
   const h = { Authorization: `Bearer ${CONF.token}` };
   const trozos = [];
@@ -671,6 +693,7 @@ async function main() {
   await reportar(final, corrida);
   log('Fin:', final, SIMULAR ? '(simulación: no se envió nada)' : '');
   if (!SIMULAR) {
+    await completarPdfPendientes().catch((e) => log('PDF pendientes: no se pudo terminar:', e?.message ?? e));
     await aligerarAntiguas().catch((e) => log('Propuestas: no se pudo terminar de aligerar:', e?.message ?? e));
     await respaldar(); // una vez por semana, después de leer
   }
