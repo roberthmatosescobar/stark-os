@@ -121,8 +121,32 @@ export function esperaRespuesta(c: Pick<CorreoHilo, 'asunto' | 'extracto' | 'eti
 /** Algo que CAENE tiene que hacer aunque nadie espere una respuesta: un enlace o un plazo de pago. */
 const ACCION =
   /enlace de pago|link de pago|payment link|realizar el pago|finalizar la emisi[oó]n|pendiente de pago|pago pendiente|pagar antes|fecha l[ií]mite (de pago|para)|vence(n)? (el|hoy|ma[nñ]ana)|vencimiento de (su |la )?(pago|factura|reserva)|caduca|expira/i;
-const PUBLICIDAD = /cobra a |cobra en|descubre|webinar|\bdemo\b|oferta|descuento|promoci|suscr[ií]bete|reg[ií]strate/i;
+// Publicidad (también la de universidades y cursos, aunque llegue a tu nombre): «últimas horas», «tu beneficio vence hoy», «hasta agotar cupos».
+const PUBLICIDAD = /cobra a |cobra en|descubre|webinar|\bdemo\b|oferta|descuento|promoci|suscr[ií]bete|reg[ií]strate|beneficio|[uú]ltimas? horas|[uú]ltimo d[ií]a|hasta agotar|aprovecha|cupos|cursos|inscr[ií]bete|matr[ií]cula|\bbecas?\b|\b\d{1,2} ?% (de )?(dscto|off)/i;
 const YA_PAGADO = /ha sido pagad|pago (realizado|confirmado|exitoso|recibido)|gracias por tu (pago|compra)|crea tu|evaluar tu viaje|c[oó]mo estuvo/i;
+/** Señales de que una compra ya se hizo: boletos emitidos, tarjeta de embarque, compra confirmada. */
+const COMPRADO = /ha sido pagad|pago (realizado|confirmado|exitoso|recibido)|gracias por tu (pago|compra)|ya compraste|compra (confirmada|exitosa|realizada)|confirmaci[oó]n de (tu |la )?(compra|reserva|pago)|tarjeta de embarque|boarding pass|check-?in|boletos? electr[oó]nicos?|e-?tickets?|itinerario|comprobante de pago/i;
+const VACIAS = new Set(['para', 'compra', 'pago', 'enlace', 'link', 'disponible', 'boletos', 'boleto', 'pasajes', 'reserva', 'factura', 'caene', 'fwd', 'con', 'los', 'las', 'del']);
+/** Marcas de un pago (palabras en mayúsculas del asunto como «LATAM», y el nombre del dominio): sirven para cruzar la compra. */
+export function marcas(c: Pick<CorreoHilo, 'asunto' | 'dominio'>): string[] {
+  const m = new Set<string>();
+  for (const w of (c.asunto ?? '').match(/\b[A-ZÁÉÍÓÚÑ]{3,}\b/g) ?? []) if (!VACIAS.has(w.toLowerCase())) m.add(w.toLowerCase());
+  const b = dominioBase(c.dominio)?.split('.')[0];
+  if (b && b.length >= 3) m.add(b);
+  return [...m];
+}
+/** ¿Algún correo posterior, de cualquier buzón, muestra que esa compra ya se hizo (boletos, tarjeta de embarque…)? */
+export function yaComprado(accion: Pick<CorreoHilo, 'asunto' | 'dominio' | 'fecha'>, correos: Pick<CorreoHilo, 'asunto' | 'extracto' | 'dominio' | 'fecha'>[]): boolean {
+  const m = marcas(accion);
+  if (!m.length) return false;
+  return correos.some((c) => {
+    if (c.fecha <= accion.fecha) return false;
+    const t = `${c.asunto ?? ''} ${(c.extracto ?? '').slice(0, 400)}`;
+    if (!COMPRADO.test(t)) return false;
+    const donde = `${(c.dominio ?? '').toLowerCase()} ${t.toLowerCase()}`;
+    return m.some((w) => donde.includes(w));
+  });
+}
 /** Solo correos dirigidos (no masivos) y que no anuncien que ya se pagó. */
 export const esAccion = (c: Pick<CorreoHilo, 'asunto' | 'extracto' | 'masivo'>) => {
   const t = `${c.asunto ?? ''} ${c.extracto ?? ''}`;
@@ -166,7 +190,7 @@ export function sinRespuesta(correos: CorreoHilo[], hoy: string, minimo = 2): Si
     const grupo = ultimo.grupo ?? (base ? grupoBase.get(base) ?? null : null);
     // Solo pagos y plazos de CAENE (pasajes, auspicios, facturas): nunca los personales de nadie (estudios, compras).
     const deCaene = !!grupo || (!!ultimo.dominio && conCaene.has(ultimo.dominio));
-    const accion = deCaene && esAccion(ultimo) && !REACCION.test(ultimo.extracto ?? '');
+    const accion = deCaene && esAccion(ultimo) && !REACCION.test(ultimo.extracto ?? '') && !yaComprado(ultimo, correos);
     let motivo: 'pedido' | 'accion';
     if (accion) motivo = 'accion';
     else {

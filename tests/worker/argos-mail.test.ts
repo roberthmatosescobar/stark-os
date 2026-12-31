@@ -102,6 +102,26 @@ describe('Seguimiento: lo que CAENE no puede olvidar (puro)', () => {
     expect(r.filter((x) => x.motivo === 'accion').map((x) => [x.hilo, x.nivel])).toEqual([['pago', 'critico']]); // la cuota personal no aparece
     expect(r.map((x) => x.hilo)).not.toContain('personal');
   });
+  it('la publicidad de una universidad cliente («tu beneficio vence hoy», «últimas horas») no es «por hacer»', () => {
+    const base = { de_correo: 'promo@universidad.test', dominio: 'universidad.test' };
+    const r = sinRespuesta(
+      [
+        e({ ...base, hilo: 'caene', fecha: '2026-12-01T10:00:00Z', asunto: 'Convenio CAENE', extracto: 'Propuesta de convenio con CAENE.' }),
+        e({ ...base, hilo: 'p1', fecha: '2026-12-29T10:00:00Z', asunto: '⏰ Ana, ¡ÚLTIMAS HORAS! Tu beneficio vence hoy 29/12: mira tus cursos virtuales', extracto: 'Aprovecha.' }),
+        e({ ...base, hilo: 'p2', fecha: '2026-12-27T10:00:00Z', asunto: '⏰ Ana, ¡HOY es el último día! Aprovecha tu beneficio hasta agotar cupos', extracto: 'Vence hoy.' }),
+      ] as any,
+      '2026-12-30',
+    );
+    expect(r.filter((x) => x.motivo === 'accion')).toEqual([]);
+  });
+  it('un enlace de pago ya no es «por hacer» si después llegan los boletos o la tarjeta de embarque de esa marca', () => {
+    const pago = e({ hilo: 'pago', fecha: '2026-12-24T14:00:00Z', asunto: 'Fwd: Enlace de pago disponible para la compra de boletos de AEROSINT.', de_correo: 'agente@agencia.test', dominio: 'agencia.test', extracto: 'Hola, el link de pago.' });
+    const embarque = e({ hilo: 'emb', direccion: 'entrante', fecha: '2026-12-26T10:00:00Z', asunto: 'Aquí está la tarjeta de embarque para Cusco', de_correo: 'info@aerosint.test', dominio: 'aerosint.test', extracto: 'Tu vuelo.', masivo: 1 });
+    const otra = e({ hilo: 'otra', direccion: 'entrante', fecha: '2026-12-26T10:00:00Z', asunto: 'Tu tarjeta de embarque', de_correo: 'info@otraaerolinea.test', dominio: 'otraaerolinea.test', extracto: 'Tu vuelo.', masivo: 1 });
+    const agencia = e({ hilo: 'agencia', fecha: '2026-12-22T10:00:00Z', asunto: 'Re: Solicitud de pasajes CAENE', de_correo: 'agente@agencia.test', dominio: 'agencia.test', extracto: 'Te comparto los tickets.' });
+    expect(sinRespuesta([agencia, pago, otra] as any, '2026-12-30').filter((x) => x.motivo === 'accion').map((x) => x.hilo)).toEqual(['pago']);
+    expect(sinRespuesta([agencia, pago, embarque] as any, '2026-12-30').filter((x) => x.motivo === 'accion')).toEqual([]);
+  });
   it('orden: pagos y plazos primero; luego del más reciente al más antiguo', () => {
     const base = { grupo: 'G9', de_correo: 'ana@empresa.test', dominio: 'empresa.test', asunto: 'RE: Propuesta', extracto: '¿Podrían confirmarnos?' };
     const r = sinRespuesta(
