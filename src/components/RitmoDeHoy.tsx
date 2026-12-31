@@ -1,4 +1,5 @@
-// 0.53 Ritmo de hoy: lo primero que ves en Hoy. Tu mañana (rutina guiada con racha), tus tres metas y el briefing.
+// 0.53 Ritmo de hoy: lo primero que ves en Hoy. 0.74.2: arriba, un solo dato protagonista (metas cumplidas) y su lista;
+// luego tu mañana (rutina guiada con racha) y el briefing.
 // La rutina se oculta cuando está completa o pasado el mediodía, para no estorbar el resto del día.
 import { useEffect, useState } from 'react';
 import { Link } from '../lib/router';
@@ -82,8 +83,36 @@ export function RitmoDeHoy() {
   const hechos = new Set(r.rutina.hechos);
   const mostrarRutina = !r.rutina.completa && horaLima() < 12;
   const cumplidas = r.metas.filter((m) => m.hecha).length;
+  const faltan = r.metas.filter((m) => !m.hecha).map((m) => NOMBRE_META[m.tipo]);
+  const estadoDia =
+    cumplidas === 3
+      ? 'Día cumplido: tus tres metas están hechas.'
+      : `Te ${faltan.length === 1 ? 'falta' : 'faltan'} ${faltan.length === 1 ? faltan[0] : `${faltan.slice(0, -1).join(', ')} y ${faltan.at(-1)}`}.`;
   return (
     <>
+      {/* Diseño 2.0 · un solo dato protagonista: cuántas de tus tres metas llevas hoy. */}
+      <section aria-label="Metas de hoy" className="mt-6">
+        <p className="flex items-baseline gap-2">
+          <span className="font-display text-heroe font-medium tracking-tight">{cumplidas}</span>
+          <span className="text-sub text-muted">de 3 metas</span>
+        </p>
+        <p className="mt-2 text-cuerpo text-muted">{estadoDia}</p>
+        <div className="mt-4 grid grid-cols-3 gap-2" aria-hidden="true">
+          {r.metas.map((m) => (
+            <span key={m.tipo} className={`h-1 rounded-full ${m.hecha ? 'bg-accent' : 'bg-white/10'}`} />
+          ))}
+        </div>
+      </section>
+
+      <section aria-label="Tus tres metas" className="mt-6">
+        <h2 className={titulo}>Tus tres metas</h2>
+        <ul className="mt-2 divide-y divide-white/5">
+          {r.metas.map((m) => (
+            <FilaMeta key={`${m.tipo}-${m.texto}`} meta={m} cambiar={(meta, c) => hacer(ritmoApi.meta(meta.tipo, c))} />
+          ))}
+        </ul>
+      </section>
+
       {mostrarRutina ? (
         <section aria-label="Tu mañana" className={caja}>
           <div className="flex items-baseline justify-between gap-4">
@@ -132,18 +161,6 @@ export function RitmoDeHoy() {
           )}
         </div>
       )}
-
-      <section aria-label="Tus tres metas" className={caja}>
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 className={titulo}>Tus tres metas</h2>
-          <span className="text-nota text-muted">{cumplidas} de 3</span>
-        </div>
-        <ul className="mt-1 divide-y divide-white/5">
-          {r.metas.map((m) => (
-            <FilaMeta key={`${m.tipo}-${m.texto}`} meta={m} cambiar={(meta, c) => hacer(ritmoApi.meta(meta.tipo, c))} />
-          ))}
-        </ul>
-      </section>
 
       <section aria-label="Briefing" className={caja}>
         <div className="flex items-baseline justify-between gap-4">

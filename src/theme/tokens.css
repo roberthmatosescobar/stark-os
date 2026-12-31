@@ -29,6 +29,9 @@
   --text-titulo--line-height: 1.25;
   --text-cifra: 34px;
   --text-cifra--line-height: 1.1;
+  /* El único dato protagonista de una pantalla (p. ej. las metas cumplidas en Hoy). */
+  --text-heroe: 64px;
+  --text-heroe--line-height: 1;
 }
 
 :root {

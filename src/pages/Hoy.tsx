@@ -31,8 +31,6 @@ function useCarga<T>(pedir: () => Promise<T>): Carga<T> {
   return c;
 }
 
-const saludo = (h: number) => (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches');
-const horaDeLima = () => Number(new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: 'numeric', hour12: false }).format(new Date()));
 
 function Tarjeta({ titulo, accion, children }: { titulo: string; accion?: ReactNode; children: ReactNode }) {
   return (
@@ -388,8 +386,7 @@ export function Hoy() {
     <>
       <header className="pt-6">
         <p className="text-nota text-muted">{fecha}</p>
-        <h1 className="mt-1 font-display text-cifra font-semibold leading-none">Hoy</h1>
-        <p className="mt-2 text-cuerpo text-muted">{saludo(horaDeLima())}. Esto es lo que te toca.</p>
+        <h1 className="mt-1 font-display text-titulo font-semibold leading-none">Hoy</h1>
       </header>
       <LoQueCambio />
       <RitmoDeHoy />

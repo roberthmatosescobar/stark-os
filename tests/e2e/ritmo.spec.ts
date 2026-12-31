@@ -28,10 +28,14 @@ test('Hoy: tres metas que se marcan y briefing con útil / no útil', async ({ p
   });
   await page.goto('/');
   const metas = page.getByRole('region', { name: 'Tus tres metas' });
+  const hero = page.getByRole('region', { name: 'Metas de hoy' });
   await expect(metas).toContainText('Clase de prueba');
-  await expect(metas).toContainText('0 de 3');
+  // Diseño 2.0: el dato protagonista de Hoy son las metas cumplidas, con lo que falta.
+  await expect(hero).toContainText('0de 3 metas');
+  await expect(hero).toContainText('Te faltan Aprender, Probar y Mostrar.');
   await page.getByRole('button', { name: 'Marcar meta de Probar' }).click();
-  await expect(metas).toContainText('1 de 3');
+  await expect(hero).toContainText('1de 3 metas');
+  await expect(hero).toContainText('Te faltan Aprender y Mostrar.');
   const briefing = page.getByRole('region', { name: 'Briefing' });
   await expect(briefing).toContainText('Día con espacio');
   await briefing.getByRole('button', { name: 'Útil', exact: true }).click();
