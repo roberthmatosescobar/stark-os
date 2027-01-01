@@ -41,7 +41,7 @@
     "linkedom": "^0.18.12",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2",
     "wrangler": "^4.172.1"
   },
