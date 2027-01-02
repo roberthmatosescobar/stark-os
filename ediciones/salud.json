@@ -1,5 +1,5 @@
 {
- "generado": "2027-01-02T04:22:38.962Z",
+ "generado": "2027-01-02T09:53:16.005Z",
  "fuentes": [
   {
    "id": "elperuano-normas",
@@ -38,7 +38,7 @@
    "nombre": "El Comercio",
    "ok": true,
    "notas": 100,
-   "vigentes": 12,
+   "vigentes": 7,
    "error": null
   },
   {
@@ -61,8 +61,8 @@
    "id": "gestion-economia",
    "nombre": "Gestión Economía",
    "ok": true,
-   "notas": 57,
-   "vigentes": 36,
+   "notas": 54,
+   "vigentes": 35,
    "error": null
   },
   {
@@ -86,7 +86,7 @@
    "nombre": "Enfoque Derecho",
    "ok": true,
    "notas": 10,
-   "vigentes": 4,
+   "vigentes": 3,
    "error": null
   },
   {
@@ -149,8 +149,8 @@
    "id": "elpais-america",
    "nombre": "El País América",
    "ok": true,
-   "notas": 88,
-   "vigentes": 12,
+   "notas": 100,
+   "vigentes": 13,
    "error": null
   },
   {
@@ -238,7 +238,7 @@
    "nombre": "Financial Times",
    "ok": true,
    "notas": 25,
-   "vigentes": 22,
+   "vigentes": 20,
    "error": null
   },
   {
@@ -294,7 +294,7 @@
    "nombre": "Nikkei Asia",
    "ok": true,
    "notas": 100,
-   "vigentes": 32,
+   "vigentes": 31,
    "error": null
   },
   {
@@ -326,7 +326,7 @@
    "nombre": "El País Tecnología",
    "ok": true,
    "notas": 22,
-   "vigentes": 10,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -614,7 +614,7 @@
    "nombre": "gob.pe · MEF, PRODUCE, SUNAT, INEI",
    "ok": true,
    "notas": 100,
-   "vigentes": 4,
+   "vigentes": 5,
    "error": null
   },
   {
@@ -622,7 +622,7 @@
    "nombre": "Indecopi",
    "ok": true,
    "notas": 100,
-   "vigentes": 2,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -677,7 +677,7 @@
    "id": "expansion-mx",
    "nombre": "Expansión (México)",
    "ok": true,
-   "notas": 39,
+   "notas": 37,
    "vigentes": 19,
    "error": null
   },
@@ -694,7 +694,7 @@
    "nombre": "Diario Financiero (Chile)",
    "ok": true,
    "notas": 100,
-   "vigentes": 18,
+   "vigentes": 21,
    "error": null
   },
   {
@@ -742,7 +742,7 @@
    "nombre": "StartSe",
    "ok": true,
    "notas": 100,
-   "vigentes": 12,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -782,7 +782,7 @@
    "nombre": "El País · Economía",
    "ok": true,
    "notas": 41,
-   "vigentes": 10,
+   "vigentes": 11,
    "error": null
   },
   {
@@ -790,7 +790,7 @@
    "nombre": "Reuters · Negocios",
    "ok": true,
    "notas": 100,
-   "vigentes": 17,
+   "vigentes": 18,
    "error": null
   },
   {
@@ -814,7 +814,7 @@
    "nombre": "CNBC · Tecnología",
    "ok": true,
    "notas": 30,
-   "vigentes": 13,
+   "vigentes": 14,
    "error": null
   },
   {
@@ -846,7 +846,7 @@
    "nombre": "Andreessen Horowitz (a16z)",
    "ok": true,
    "notas": 100,
-   "vigentes": 16,
+   "vigentes": 18,
    "error": null
   },
   {
@@ -854,7 +854,7 @@
    "nombre": "Foro Económico Mundial · IA",
    "ok": true,
    "notas": 100,
-   "vigentes": 0,
+   "vigentes": 1,
    "error": null
   },
   {
@@ -942,7 +942,7 @@
    "nombre": "Hipertextual",
    "ok": true,
    "notas": 15,
-   "vigentes": 10,
+   "vigentes": 9,
    "error": null
   },
   {
